@@ -29,7 +29,7 @@ export const hybridBillingSteps = [
   "S10.1", "S10.2", "S10.3", "S10.4", "S10.5", "S10.6", "S10.7",
 ] as const;
 
-export const mergedSteps: readonly string[] = ["S1", "S4.1"];
+export const mergedSteps: readonly string[] = ["S1", "S4.1", "S7.4"];
 
 export const interimEntries: readonly InterimEntry[] = [
   {
@@ -45,22 +45,6 @@ export const interimEntries: readonly InterimEntry[] = [
       "그동안 {link}에서 고객 계약을 설정하세요.",
       "Meanwhile, set up customer contracts in {link}.",
       "في الأثناء، اضبط عقود العملاء في {link}.",
-    ],
-  },
-  {
-    screen: "B10",
-    step: "S7.4",
-    purpose: [
-      "이 화면에서는 적용된 청구 범위를 청구 항목과 제출 내역까지 추적해 보여 줄 예정입니다.",
-      "This page will trace applied billing coverage through charge lines and submissions.",
-      "ستتتبّع هذه الصفحة تغطية الفوترة المطبّقة عبر بنود الرسوم والتقديمات.",
-    ],
-    meanwhile: "B08",
-    meanwhileView: "charges",
-    meanwhileText: [
-      "그동안 {link}에서 청구 항목을 검토하세요.",
-      "Meanwhile, review charge lines in {link}.",
-      "في الأثناء، راجع بنود الرسوم في {link}.",
     ],
   },
   {

@@ -1,453 +1,368 @@
-import {
-  protections,
-  views,
-  type ClaimRecord,
-  type Data,
-  type ReadResult,
-  type View,
+import type { ContractsPage, ContractsQuery } from "../../../../service/contracts";
+import type {
+  ClaimApplication,
+  ClaimComponent,
+  ClaimHold,
+  ClaimRemaining,
+  ClaimReversal,
+  ClaimRevision,
+  ClaimSource,
+  ContractRef,
+  ContractTrace,
+  CoverageRead,
+  Read,
+  Scope,
+  Trace,
 } from "./contract";
 export * from "./contract";
-export class ServiceError extends Error {
-  constructor(
-    public readonly code: string,
-    public readonly requestId: string,
-  ) {
-    super(code);
-    this.name = "ServiceError";
+
+export type Reader = {
+  read(path: string): Promise<Record<string, unknown>>;
+  contracts(query: ContractsQuery): Promise<ContractsPage>;
+  parties(): Promise<{ id: string; name: string }[]>;
+};
+
+export class ReadRefused extends Error {
+  constructor(readonly failure: "unauthenticated" | "denied", readonly code: string) {
+    super(failure);
   }
 }
-const maxBytes = 2 * 1024 * 1024;
-const hash = (v: unknown): v is string =>
-  typeof v === "string" && /^[a-f0-9]{64}$/.test(v);
-const text = (v: unknown, max = 4096): v is string =>
-  typeof v === "string" &&
-  v.length > 0 &&
-  v.length <= max &&
-  !/[\u0000-\u001f\u007f]/.test(v);
-const nullable = (v: unknown, max = 4096) => v === null || text(v, max);
-const id = (v: unknown): v is string =>
-  typeof v === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(v);
-const cursor = (v: unknown): v is string =>
-  typeof v === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(v);
-const count = (v: unknown): v is number =>
-  Number.isSafeInteger(v) && Number(v) >= 0 && Number(v) <= 1000000000;
-const exact = (v: unknown, names: string[]) =>
-  !!v &&
-  typeof v === "object" &&
-  !Array.isArray(v) &&
-  Object.keys(v).length === names.length &&
-  names.every((k) => Object.hasOwn(v, k));
-function iso(v: unknown): v is string {
-  if (!text(v, 64)) return false;
-  const m =
-    /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(Z|[+-](\d{2}):(\d{2}))$/.exec(
-      v,
-    );
-  if (
-    !m ||
-    m[1].startsWith("0000") ||
-    Number(m[2]) > 23 ||
-    Number(m[3]) > 59 ||
-    Number(m[4]) > 59 ||
-    (m[5] !== "Z" && (Number(m[6]) > 23 || Number(m[7]) > 59))
-  )
-    return false;
-  const day = Date.parse(m[1] + "T00:00:00Z");
-  return (
-    Number.isFinite(day) &&
-    new Date(day).toISOString().slice(0, 10) === m[1] &&
-    Number.isFinite(Date.parse(v))
-  );
+
+class Malformed extends Error {
+  constructor(where: string) {
+    super("invalid_response:" + where);
+  }
 }
-const optionalTime = (v: unknown) => v === null || iso(v);
+
+export const pageLimit = 5;
+export const detailLimit = 100;
+const concurrency = 4;
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
+const idPattern = /^[A-Za-z0-9._:-]{1,128}$/;
+const day = /^\d{4}-\d{2}-\d{2}$/;
+const time = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$/;
+
 export function validDecimal(v: unknown): v is string {
-  if (
-    typeof v !== "string" ||
-    v.length > 80 ||
-    !/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(v)
-  )
-    return false;
-  const digits = v.replace(/[-.]/g, "");
-  return digits.length <= 76 && (v.split(".")[1]?.length ?? 0) <= 38;
+  return typeof v === "string" && v.length <= 80 && /^-?(0|[1-9]\d*)(\.\d{1,38})?$/.test(v);
 }
-const counter = (v: unknown) =>
-  v === null || (validDecimal(v) && !v.startsWith("-"));
-const reference = (v: unknown) => v === null || id(v);
-function record(r: ClaimRecord) {
-  if (
-    !exact(r, [
-      "id",
-      "revision",
-      "application_id",
-      "obligation_id",
-      "purpose",
-      "target",
-      "protection",
-      "partial",
-      "updated_at",
-      "coverage",
-      "amounts",
-      "lineage",
-      "correction",
-      "external",
-      "blockers",
-    ]) ||
-    !id(r.id) ||
-    !nullable(r.revision, 256) ||
-    !reference(r.application_id) ||
-    !reference(r.obligation_id) ||
-    !nullable(r.purpose, 256) ||
-    !protections.includes(r.protection) ||
-    !(r.partial === null || typeof r.partial === "boolean") ||
-    !iso(r.updated_at)
-  )
-    return false;
-  if (
-    !exact(r.target, [
-      "label",
-      "entity",
-      "customer",
-      "contract",
-      "component",
-      "period",
-    ]) ||
-    !text(r.target.label, 512) ||
-    ![
-      r.target.entity,
-      r.target.customer,
-      r.target.contract,
-      r.target.component,
-    ].every((v) => nullable(v, 256)) ||
-    !nullable(r.target.period, 128)
-  )
-    return false;
-  const c = r.coverage;
-  if (
-    !exact(c, [
-      "identity",
-      "universe",
-      "unit",
-      "unit_version",
-      "description",
-      "reserved",
-      "applied",
-      "reversed",
-      "available",
-    ]) ||
-    ![c.identity, c.universe, c.unit, c.unit_version].every((v) =>
-      nullable(v, 256),
-    ) ||
-    !nullable(c.description, 1024) ||
-    ![c.reserved, c.applied, c.reversed, c.available].every(counter) ||
-    (r.protection === "outcome_unknown" && c.available !== null)
-  )
-    return false;
-  if (
-    !Array.isArray(r.amounts) ||
-    r.amounts.length > 16 ||
-    new Set(r.amounts.map((a) => `${a?.currency}:${a?.basis}`)).size !==
-      r.amounts.length ||
-    !r.amounts.every(
-      (a) =>
-        exact(a, ["currency", "basis", "applied", "remaining", "reversed"]) &&
-        typeof a.currency === "string" &&
-        /^[A-Z]{3}$/.test(a.currency) &&
-        ["net", "tax", "gross", "expense"].includes(a.basis) &&
-        [a.applied, a.remaining, a.reversed].every(
-          (v) => v === null || validDecimal(v),
-        ),
-    )
-  )
-    return false;
-  if (
-    !exact(r.lineage, [
-      "source",
-      "allocation",
-      "sales",
-      "charge_line",
-      "submission",
-    ]) ||
-    !Object.values(r.lineage).every(reference)
-  )
-    return false;
-  const x = r.correction;
-  if (
-    !exact(x, ["original_claim_id", "linked_claim_ids", "disposition"]) ||
-    !reference(x.original_claim_id) ||
-    x.original_claim_id === r.id ||
-    !Array.isArray(x.linked_claim_ids) ||
-    x.linked_claim_ids.length > 16 ||
-    new Set(x.linked_claim_ids).size !== x.linked_claim_ids.length ||
-    !x.linked_claim_ids.every((v) => id(v) && v !== r.id) ||
-    ![
-      "none",
-      "money_only",
-      "quantity_reversal",
-      "replacement_pending",
-      "cancelled",
-      "superseded",
-      "unknown",
-    ].includes(x.disposition)
-  )
-    return false;
-  if (
-    !Array.isArray(r.external) ||
-    r.external.length > 16 ||
-    new Set(r.external.map((e) => `${e?.kind}:${e?.id}`)).size !==
-      r.external.length ||
-    !r.external.every(
-      (e) =>
-        exact(e, ["kind", "id", "revision", "observed_at", "outcome"]) &&
-        ["erp_order", "prepayment", "invoice", "submission", "other"].includes(
-          e.kind,
-        ) &&
-        id(e.id) &&
-        nullable(e.revision, 256) &&
-        optionalTime(e.observed_at) &&
-        ["pending", "unknown", "applied", "not_applied", "cancelled"].includes(
-          e.outcome,
-        ),
-    )
-  )
-    return false;
-  if (
-    r.external.some(
-      (e) => e.outcome === "pending" || e.outcome === "unknown",
-    ) &&
-    c.available !== null
-  )
-    return false;
-  return (
-    Array.isArray(r.blockers) &&
-    r.blockers.length <= 16 &&
-    new Set(r.blockers.map((b) => b?.code)).size === r.blockers.length &&
-    r.blockers.every(
-      (b) => exact(b, ["code", "text"]) && id(b.code) && text(b.text, 1024),
-    )
-  );
+
+function need(ok: boolean, where: string) {
+  if (!ok) throw new Malformed(where);
 }
-export function query(params: URLSearchParams, view: string): URLSearchParams {
-  const q = new URLSearchParams({
-    view,
-    state: params.get("claim-state") ?? "",
-    q: (params.get("claim-q") ?? "").trim().replace(/\s+/g, " "),
+function str(o: Obj, k: string, where: string, optional = false): string {
+  const v = o[k];
+  if (v === undefined && optional) return "";
+  need(typeof v === "string" && v.length <= 4096 && !/[\u0000-\u001f\u007f]/.test(v), `${where}.${k}`);
+  return v as string;
+}
+function ident(o: Obj, k: string, where: string, optional = false): string {
+  const v = str(o, k, where, optional);
+  need(v === "" ? optional : idPattern.test(v), `${where}.${k}`);
+  return v;
+}
+function dec(o: Obj, k: string, where: string, optional = false): string {
+  const v = o[k];
+  if ((v === undefined || v === "") && optional) return "";
+  need(validDecimal(v), `${where}.${k}`);
+  return v as string;
+}
+function date(o: Obj, k: string, where: string, optional = false): string {
+  const v = str(o, k, where, optional);
+  need(v === "" ? optional : day.test(v), `${where}.${k}`);
+  return v;
+}
+function stamp(o: Obj, k: string, where: string): string {
+  const v = str(o, k, where, true);
+  need(v === "" || time.test(v), `${where}.${k}`);
+  return v;
+}
+function list(o: Obj, k: string, where: string): unknown[] {
+  const v = o[k];
+  need(Array.isArray(v) && v.length <= 1000, `${where}.${k}`);
+  return v as unknown[];
+}
+function obj(v: unknown, where: string): Obj {
+  need(isObj(v), where);
+  return v as Obj;
+}
+function envelope(body: unknown, where: string): Obj {
+  const o = obj(body, where);
+  need(o.schema === 1 && o.read_only === true, `${where}.schema`);
+  return o;
+}
+
+function scopeOf(v: unknown, where: string): Scope {
+  const o = obj(v, where);
+  return { contract: ident(o, "contract", where, true), component: ident(o, "component", where, true), instance: ident(o, "instance", where, true) };
+}
+
+function componentOf(v: unknown, where: string): ClaimComponent {
+  const o = obj(v, where);
+  need(typeof o.billable === "boolean", `${where}.billable`);
+  return {
+    id: ident(o, "id", where),
+    kind: ident(o, "kind", where),
+    billable: o.billable as boolean,
+    route: ident(o, "route", where),
+    reference: str(o, "reference", where, true),
+    instances: list(o, "instances", where).map((x, i) => {
+      need(typeof x === "string" && idPattern.test(x), `${where}.instances.${i}`);
+      return x as string;
+    }),
+    billing: ident(o, "billing", where),
+  };
+}
+
+export function revisionsOf(body: unknown, contract: string): ClaimRevision[] {
+  const o = envelope(body, "contract");
+  need(o.contract === contract, "contract.contract");
+  return list(o, "revisions", "contract").map((v, i) => {
+    const where = `revisions.${i}`;
+    const r = obj(v, where);
+    need(Number.isSafeInteger(r.number) && (r.number as number) > 0, `${where}.number`);
+    return {
+      number: r.number as number,
+      from: date(r, "from", where),
+      to: date(r, "to", where, true),
+      effective_to: date(r, "effective_to", where, true),
+      path: ident(r, "path", where),
+      state: ident(r, "state", where),
+      author: ident(r, "author", where, true),
+      approver: ident(r, "approver", where, true),
+      approved_at: stamp(r, "approved_at", where),
+      components: list(r, "components", where).map((c, j) => componentOf(c, `${where}.components.${j}`)),
+    };
   });
-  for (const k of ["cursor", "snapshot", "permission_revision"])
-    if (params.has("claim-" + k)) q.set(k, params.get("claim-" + k)!);
-  return q;
 }
-export function validQuery(q: URLSearchParams) {
-  return (
-    ![...q.keys()].some(
-      (k) =>
-        ![
-          "view",
-          "state",
-          "q",
-          "cursor",
-          "snapshot",
-          "permission_revision",
-        ].includes(k),
-    ) &&
-    new Set(q.keys()).size === [...q.keys()].length &&
-    views.includes(q.get("view") as View) &&
-    q.has("state") &&
-    ["", ...protections].includes(q.get("state") ?? "") &&
-    q.has("q") &&
-    (q.get("q") ?? "").length <= 128 &&
-    !/[\u0000-\u001f\u007f]/.test(q.get("q") ?? "") &&
-    (!q.has("snapshot") || hash(q.get("snapshot"))) &&
-    (!q.has("permission_revision") || hash(q.get("permission_revision"))) &&
-    (!q.has("cursor") ||
-      (cursor(q.get("cursor")) &&
-        hash(q.get("snapshot")) &&
-        hash(q.get("permission_revision"))))
-  );
+
+function reversalOf(v: unknown, where: string): ClaimReversal {
+  const o = obj(v, where);
+  return {
+    id: ident(o, "id", where),
+    application: ident(o, "application", where),
+    quantity: dec(o, "quantity", where),
+    amount: dec(o, "amount", where),
+    state: ident(o, "state", where),
+    author: ident(o, "author", where, true),
+    approver: ident(o, "approver", where, true),
+    written_at: stamp(o, "written_at", where),
+    approved_at: stamp(o, "approved_at", where),
+  };
 }
-export function valid(d: Data, q: URLSearchParams): boolean {
+
+export function applicationOf(v: unknown, where = "application"): ClaimApplication {
+  const o = obj(v, where);
+  const a = obj(o.application, `${where}.application`);
+  const inner = `${where}.application`;
+  return {
+    id: ident(a, "id", inner),
+    scope: scopeOf(a.scope, `${inner}.scope`),
+    start: date(a, "start", inner, true),
+    end: date(a, "end", inner, true),
+    mode: ident(a, "mode", inner),
+    source: ident(a, "source", inner, true),
+    quantity: dec(a, "quantity", inner),
+    amount: dec(a, "amount", inner),
+    currency: ident(a, "currency", inner),
+    calculation: ident(a, "calculation", inner, true),
+    origin: ident(a, "origin", inner, true),
+    reference: str(a, "reference", inner, true),
+    state: ident(o, "state", where),
+    reversed_quantity: dec(o, "reversed_quantity", where, true),
+    reversed_amount: dec(o, "reversed_amount", where, true),
+    confirmed_at: stamp(o, "confirmed_at", where),
+    reversals: o.reversals === undefined ? null : list(o, "reversals", where).map((r, i) => reversalOf(r, `${where}.reversals.${i}`)),
+  };
+}
+
+export function applicationsOf(body: unknown): { rows: ClaimApplication[]; next: string } {
+  const o = envelope(body, "applications");
+  return { rows: list(o, "applications", "applications").map((v, i) => applicationOf(v, `applications.${i}`)), next: ident(o, "next", "applications", true) };
+}
+
+export function applicationDetailOf(body: unknown, id: string): ClaimApplication {
+  const o = envelope(body, "detail");
+  const out = applicationOf(o.application, "detail");
+  need(out.id === id && out.reversals !== null, "detail.application");
+  return out;
+}
+
+export function holdsOf(body: unknown): { rows: ClaimHold[]; next: string } {
+  const o = envelope(body, "holds");
+  const rows = list(o, "holds", "holds").map((v, i) => {
+    const where = `holds.${i}`;
+    const h = obj(v, where);
+    need(Number.isSafeInteger(h.count) && (h.count as number) >= 0, `${where}.count`);
+    return {
+      id: ident(h, "id", where),
+      kind: ident(h, "kind", where),
+      state: ident(h, "state", where),
+      scope: scopeOf(h.scope, `${where}.scope`),
+      start: date(h, "start", where, true),
+      end: date(h, "end", where, true),
+      reason: ident(h, "reason", where, true),
+      count: h.count as number,
+      applications: list(h, "applications", where).map((x, j) => {
+        need(typeof x === "string" && idPattern.test(x), `${where}.applications.${j}`);
+        return x as string;
+      }),
+    };
+  });
+  return { rows, next: ident(o, "next", "holds", true) };
+}
+
+export function sourceOf(body: unknown, id: string): ClaimSource {
+  const o = envelope(body, "source");
+  const s = obj(o.source, "source.source");
+  const out: ClaimSource = {
+    source: ident(s, "source", "source"),
+    quantity: dec(s, "quantity", "source", true),
+    amount: dec(s, "amount", "source", true),
+    currency: ident(s, "currency", "source", true),
+    used_quantity: dec(s, "used_quantity", "source", true),
+    used_amount: dec(s, "used_amount", "source", true),
+    remaining: list(s, "remaining", "source").map((v, i): ClaimRemaining => {
+      const where = `source.remaining.${i}`;
+      const r = obj(v, where);
+      return { application: ident(r, "application", where), scope: scopeOf(r.scope, `${where}.scope`), quantity: dec(r, "quantity", where, true), amount: dec(r, "amount", where, true) };
+    }),
+  };
+  need(out.source === id, "source.source");
+  return out;
+}
+
+const enc = encodeURIComponent;
+
+function failure(e: unknown): { refused?: ReadRefused; code: string } {
+  const failed = e as { failure?: unknown; code?: unknown; message?: unknown };
+  const code = typeof failed?.code === "string" && failed.code ? failed.code : typeof failed?.message === "string" ? failed.message : "unavailable";
+  if (failed?.failure === "unauthenticated") return { refused: new ReadRefused("unauthenticated", code), code };
+  if (failed?.failure === "denied") return { refused: new ReadRefused("denied", code), code };
+  return { code };
+}
+
+async function attempt<T>(run: () => Promise<T>, missing = "unsupported_command"): Promise<Read<T>> {
   try {
-    if (
-      !validQuery(q) ||
-      !exact(d, [
-        "schema",
-        "numeric_format",
-        "read_only",
-        "commands",
-        "source_mode",
-        "auth_scope",
-        "snapshot",
-        "permission_revision",
-        "view",
-        "selection",
-        "cursor",
-        "next_cursor",
-        "total",
-        "observed_at",
-        "records",
-      ]) ||
-      d.schema !== 1 ||
-      d.numeric_format !== "decimal-strings-read-v1" ||
-      d.read_only !== true ||
-      d.commands !== "unconnected" ||
-      d.source_mode !== "synthetic" ||
-      !hash(d.auth_scope) ||
-      !hash(d.snapshot) ||
-      !hash(d.permission_revision) ||
-      !iso(d.observed_at) ||
-      d.view !== q.get("view") ||
-      !exact(d.selection, ["state", "q"]) ||
-      d.selection.state !== q.get("state") ||
-      d.selection.q !== q.get("q") ||
-      d.cursor !== (q.get("cursor") ?? null) ||
-      !(d.next_cursor === null || cursor(d.next_cursor)) ||
-      (d.next_cursor !== null && d.next_cursor === d.cursor) ||
-      (q.has("snapshot") && d.snapshot !== q.get("snapshot")) ||
-      (q.has("permission_revision") &&
-        d.permission_revision !== q.get("permission_revision"))
-    )
-      return false;
-    if (
-      !(d.total === null || count(d.total)) ||
-      !Array.isArray(d.records) ||
-      d.records.length > 25 ||
-      new Set(d.records.map((r) => r?.id)).size !== d.records.length ||
-      !d.records.every(record) ||
-      (d.total !== null && d.total < d.records.length) ||
-      (d.next_cursor !== null &&
-        (d.records.length !== 25 || (d.total !== null && d.total <= 25))) ||
-      (d.cursor === null &&
-        d.next_cursor === null &&
-        d.total !== null &&
-        d.total !== d.records.length)
-    )
-      return false;
-    return d.records.every(
-      (r) =>
-        (!d.selection.state || r.protection === d.selection.state) &&
-        (d.view !== "partial" || r.partial === true) &&
-        (d.view !== "references" || r.external.length > 0) &&
-        (d.view !== "reversals" ||
-          r.correction.original_claim_id !== null ||
-          r.correction.linked_claim_ids.length > 0 ||
-          !["none", "unknown"].includes(r.correction.disposition)),
-    );
-  } catch {
-    return false;
+    return { kind: "ok", value: await run() };
+  } catch (e) {
+    const f = failure(e);
+    if (f.refused) throw f.refused;
+    if (f.code === missing) return { kind: "none" };
+    return { kind: "failed", code: f.code };
   }
 }
-async function boundedText(response: Response, signal: AbortSignal) {
-  const length = response.headers.get("Content-Length");
-  if (
-    length !== null &&
-    /^\d+$/.test(length) &&
-    BigInt(length) > BigInt(maxBytes)
-  ) {
-    await response.body?.cancel().catch(() => {});
-    throw new ServiceError("response_too_large", "");
+
+async function paged<T>(reader: Reader, path: string, parse: (b: unknown) => { rows: T[]; next: string }): Promise<{ rows: T[]; more: boolean }> {
+  const rows: T[] = [];
+  let next = "";
+  for (let page = 0; page < pageLimit; page++) {
+    const got = parse(await reader.read(path + (next ? "&after=" + enc(next) : "")));
+    rows.push(...got.rows);
+    next = got.next;
+    if (!next) return { rows, more: false };
   }
-  if (!response.body) return "";
-  const reader = response.body.getReader(),
-    chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    for (;;) {
-      if (signal.aborted) throw new DOMException("Aborted", "AbortError");
-      const item = await reader.read();
-      if (item.done) break;
-      size += item.value.byteLength;
-      if (size > maxBytes) {
-        await reader.cancel().catch(() => {});
-        throw new ServiceError("response_too_large", "");
-      }
-      chunks.push(item.value);
+  return { rows, more: true };
+}
+
+export async function pool<T, R>(items: readonly T[], run: (item: T) => Promise<R>, width = concurrency): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let index = 0;
+  const lanes = Array.from({ length: Math.min(width, items.length) }, async () => {
+    while (index < items.length) {
+      const mine = index++;
+      out[mine] = await run(items[mine]);
     }
-  } finally {
-    reader.releaseLock();
-  }
-  const result = new Uint8Array(size);
-  let after = 0;
-  for (const chunk of chunks) {
-    result.set(chunk, after);
-    after += chunk.length;
-  }
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(result);
-  } catch {
-    throw new ServiceError("response_invalid", "");
-  }
+  });
+  await Promise.all(lanes);
+  return out;
 }
-function safeFailure(body: unknown, status: number) {
-  const o =
-    body && typeof body === "object" ? (body as Record<string, unknown>) : {};
-  const fallback =
-    status === 403
-      ? "permission_denied"
-      : status === 409
-        ? "query_stale"
-        : "service_unavailable";
-  return new ServiceError(
-    status === 401 || o.code === "unauthenticated" || o.error === "unauthenticated"
-      ? "unauthenticated"
-      : typeof o.error === "string" && /^[a-z][a-z0-9_]{0,63}$/.test(o.error)
-        ? o.error
-        : fallback,
-    typeof o.request_id === "string" &&
-      /^[A-Za-z0-9._:-]{1,128}$/.test(o.request_id)
-      ? o.request_id
-      : "",
-  );
+
+export function effectiveRevision(revisions: ClaimRevision[], today: string): ClaimRevision | undefined {
+  const live = revisions.filter((r) => r.state !== "withdrawn");
+  const current = live.filter((r) => r.state === "approved" && r.from <= today && (!r.effective_to || today < r.effective_to));
+  return (current.length ? current : live).at(-1) ?? revisions.at(-1);
 }
-export async function load(
-  q: URLSearchParams,
-  signal: AbortSignal,
-): Promise<ReadResult> {
-  q = new URLSearchParams(q);
-  if (!validQuery(q)) throw new ServiceError("request_invalid", "");
-  if (signal.aborted) throw new DOMException("Aborted", "AbortError");
-  let response: Response;
-  try {
-    response = await fetch("/api/claim-history?" + q.toString(), {
-      method: "GET",
-      headers: { "X-HB-Local-Client": "1" },
-      cache: "no-store",
-      redirect: "error",
-      signal,
+
+export const coveredBilling = new Set(["platform", "external_order", "route_unknown"]);
+
+export function coverageScopes(contract: string, revision: ClaimRevision | undefined): Scope[] {
+  if (!revision) return [];
+  return revision.components
+    .filter((c) => coveredBilling.has(c.billing))
+    .flatMap((c) => c.instances.map((instance) => ({ contract, component: c.id, instance })));
+}
+
+async function contractList(reader: Reader, today: string): Promise<{ rows: ContractsPage["contracts"]; more: boolean }> {
+  const rows: ContractsPage["contracts"] = [];
+  let after = "";
+  for (let page = 0; page < pageLimit; page++) {
+    let got: ContractsPage;
+    try {
+      got = await reader.contracts({ on: today, limit: 100, ...(after ? { after } : {}) });
+    } catch (e) {
+      const f = failure(e);
+      throw f.refused ?? e;
+    }
+    rows.push(...got.contracts);
+    after = got.next;
+    if (!after) return { rows, more: false };
+  }
+  return { rows, more: true };
+}
+
+async function traceOf(reader: Reader, contract: ContractRef, today: string): Promise<ContractTrace> {
+  const revisions = await attempt(async () => revisionsOf(await reader.read("/claims/contracts/" + enc(contract.id)), contract.id));
+  const scopes = coverageScopes(contract.id, revisions.kind === "ok" ? effectiveRevision(revisions.value, today) : undefined);
+  const coverage = await pool(scopes, async (scope): Promise<CoverageRead> => {
+    let more = false;
+    const read = await attempt(async () => {
+      const got = await paged(reader, `/claims/coverage?contract=${enc(scope.contract)}&component=${enc(scope.component)}&instance=${enc(scope.instance)}`, applicationsOf);
+      more = got.more;
+      return got.rows;
     });
-  } catch (e) {
-    if (signal.aborted) throw e;
-    throw new ServiceError("service_unavailable", "");
+    return { scope, read, more };
+  });
+  let externalsMore = false, holdsMore = false;
+  const externals = await attempt(async () => {
+    const got = await paged(reader, "/claims/externals?contract=" + enc(contract.id), applicationsOf);
+    externalsMore = got.more;
+    return got.rows;
+  });
+  const holds = await attempt(async () => {
+    const got = await paged(reader, "/claims/holds?contract=" + enc(contract.id), holdsOf);
+    holdsMore = got.more;
+    return got.rows;
+  });
+  return { contract, revisions, coverage, externals, holds, externalsMore, holdsMore };
+}
+
+export function appliedOf(contracts: ContractTrace[]): ClaimApplication[] {
+  const seen = new Map<string, ClaimApplication>();
+  for (const c of contracts) {
+    for (const cov of c.coverage) if (cov.read.kind === "ok") for (const a of cov.read.value) seen.set(a.id, a);
+    if (c.externals.kind === "ok") for (const a of c.externals.value) seen.set(a.id, a);
   }
-  if (signal.aborted) {
-    await response.body?.cancel().catch(() => {});
-    throw new DOMException("Aborted", "AbortError");
-  }
-  if (response.redirected) {
-    await response.body?.cancel().catch(() => {});
-    throw new ServiceError("response_invalid", "");
-  }
-  if (response.status === 401) {
-    await response.body?.cancel().catch(() => {});
-    throw new ServiceError("unauthenticated", "");
-  }
-  if (response.status === 404 || response.status === 501) {
-    await response.body?.cancel().catch(() => {});
-    return { kind: "unconnected" };
-  }
-  let body: unknown;
-  try {
-    body = JSON.parse(await boundedText(response, signal));
-  } catch (e) {
-    if (signal.aborted || e instanceof ServiceError) throw e;
-    throw new ServiceError("response_invalid", "");
-  }
-  if (signal.aborted) throw new DOMException("Aborted", "AbortError");
-  if (!response.ok) throw safeFailure(body, response.status);
-  if (
-    body &&
-    typeof body === "object" &&
-    (body as { source_mode?: unknown }).source_mode === "live"
-  )
-    throw new ServiceError("producer_unbound", "");
-  if (!valid(body as Data, q)) throw new ServiceError("response_invalid", "");
-  return { kind: "loaded", data: body as Data };
+  return [...seen.values()];
+}
+
+export async function loadTrace(reader: Reader, today: string): Promise<Trace> {
+  const [listed, parties] = await Promise.all([
+    contractList(reader, today),
+    reader.parties().catch((e) => {
+      const f = failure(e);
+      if (f.refused?.failure === "unauthenticated") throw f.refused;
+      return [] as { id: string; name: string }[];
+    }),
+  ]);
+  const names = new Map(parties.map((p) => [p.id, p.name]));
+  const refs: ContractRef[] = listed.rows.map((c) => ({ id: c.id, name: c.name, buyer: c.buyer, buyerName: names.get(c.buyer) ?? "", currency: c.currency, state: c.state }));
+  const contracts = await pool(refs, (ref) => traceOf(reader, ref, today));
+  const applied = appliedOf(contracts);
+  const wanted = applied.slice(0, detailLimit);
+  const details = await pool(wanted, async (a) => ({ id: a.id, read: await attempt(async () => applicationDetailOf(await reader.read("/claims/applications/" + enc(a.id)), a.id)) }));
+  const sourceIds = [...new Set(applied.filter((a) => a.source).map((a) => a.source))].slice(0, detailLimit);
+  const sources = await pool(sourceIds, async (id) => ({ id, read: await attempt(async () => sourceOf(await reader.read("/claims/sources/" + enc(id)), id)) }));
+  return { today, contracts, contractsMore: listed.more, sources, details, detailsCapped: applied.length > detailLimit };
 }

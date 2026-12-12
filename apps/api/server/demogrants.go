@@ -34,6 +34,12 @@ type demoCapability struct {
 
 var demoCapabilities = []demoCapability{
 	{"input_authority", inputauthority.Confirm, SampleAdmin2, AdminLogin, Admin3Login},
+	{"input_authority", inputauthority.Inspect, SampleAdmin, Admin2Login, Admin3Login},
+	{"input_authority", inputauthority.Inspect, SampleAdmin2, AdminLogin, Admin3Login},
+	{"input_authority", inputauthority.Inspect, SampleAdmin3, AdminLogin, Admin2Login},
+	{"pricing_authority", pricingauthority.Inspect, SampleAdmin, Admin2Login, Admin3Login},
+	{"pricing_authority", pricingauthority.Propose, SampleAdmin, Admin2Login, Admin3Login},
+	{"pricing_authority", pricingauthority.Use, SampleAdmin, Admin2Login, Admin3Login},
 	{"pricing_authority", pricingauthority.Inspect, SampleAdmin2, AdminLogin, Admin3Login},
 	{"pricing_authority", pricingauthority.Propose, SampleAdmin2, AdminLogin, Admin3Login},
 	{"pricing_authority", pricingauthority.Use, SampleAdmin2, AdminLogin, Admin3Login},

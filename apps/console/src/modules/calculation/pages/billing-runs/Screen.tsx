@@ -12,6 +12,8 @@ import { problemOf, type Problem } from "./runs-read";
 import { c, sectionLabel } from "./runs-copy";
 import { RunList } from "./RunList";
 import { MonthPage } from "./MonthPage";
+import { ChargeDetail } from "./ChargeDetail";
+import { chargeOf } from "./explain-model";
 import SourceEvidence, { evidenceItems } from "./SourceEvidence";
 import "./screen.css";
 import "./runs.css";
@@ -19,7 +21,8 @@ import "./runs.css";
 export const items = [
   "B08:list:months", "B08:list:older", "B08:month:header", "B08:month:stepper", "B08:month:rights", "B08:month:summary", "B08:month:customers", "B08:month:detail",
   "B08:month:blockers", "B08:action:record-approval", "B08:action:propose-close", "B08:action:approve-close", "B08:action:withdraw-close", "B08:state:closed-no-reopen",
-  "B08:month:details", "B08:state:loading", "B08:state:empty", "B08:state:missing", "B08:state:failed", "B08:state:denied", ...evidenceItems,
+  "B08:month:details", "B08:charge:top", "B08:charge:layers", "B08:charge:lines", "B08:charge:excluded", "B08:charge:fees", "B08:charge:not-charged", "B08:charge:evidence",
+  "B08:charge:withheld", "B08:charge:bounds", "B08:state:loading", "B08:state:empty", "B08:state:missing", "B08:state:failed", "B08:state:denied", ...evidenceItems,
 ];
 
 function readerOf(api: AdminClient): Reader {
@@ -112,6 +115,7 @@ export default function Screen({ locale: l, params, view, objectId, onState, onD
   const target = objectId;
   const landing = landingOf(target, view);
   const query = carriedQuery(params);
+  const charge = landing.kind === "month" ? chargeOf(params) : "";
   const [exact, setExact] = useState(false);
   const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
   useEffect(() => onDirty(false), [onDirty]);
@@ -134,7 +138,9 @@ export default function Screen({ locale: l, params, view, objectId, onState, onD
         </label>
         <p id="b08r-exact-note" className="b08r-muted">{c.exactNote(l)}</p>
       </div>
-      {landing.kind === "month" ? (
+      {landing.kind === "month" && charge ? (
+        <ChargeDetail key={`${landing.period}|${charge}`} l={l} reader={reader} period={landing.period} contract={charge} query={query} exact={exact} names={names} onReview={review} />
+      ) : landing.kind === "month" ? (
         <MonthPage key={landing.period} l={l} api={api} reader={reader} period={landing.period} params={params} query={query} section={landing.section} viewer={viewer} exact={exact} names={names} onReview={review} />
       ) : (
         <ListPage l={l} reader={reader} params={params} query={query} section={landing.section} unknownObject={landing.kind === "unknown-object"} exact={exact} onReview={review} />

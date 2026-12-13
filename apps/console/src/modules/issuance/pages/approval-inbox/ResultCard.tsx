@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { DataNote } from "../../../../shared/DataNote";
 import DocumentPanel from "./documents/Panel";
 import type { DocumentBinding } from "./documents/use-documents";
@@ -115,6 +116,8 @@ export default function ResultCard({
   documents,
   refresh,
   surface,
+  title,
+  lead,
 }: {
   locale: Locale;
   record: ApprovalRecord;
@@ -124,6 +127,8 @@ export default function ResultCard({
   documents: DocumentBinding;
   refresh: () => void;
   surface: "desktop" | "mobile";
+  title?: string;
+  lead?: ReactNode;
 }) {
   const sourceStates = [
     [
@@ -245,15 +250,16 @@ export default function ResultCard({
       <header>
         <div>
           <h2 tabIndex={-1} data-b09-detail-heading>
-            <bdi dir="auto">{r.target.label}</bdi>
+            <bdi dir="auto">{title ?? r.target.label}</bdi>
           </h2>
-          <p>{kindLabel(l, r.kind)}</p>
+          <p>{kindLabel(l, r.kind)}{r.target.period && <> · <bdi dir="ltr">{r.target.period}</bdi></>}</p>
           <p className="b09-meta">{statusLabel(l, r.status)}</p>
         </div>
         <Button blocked={decision.state.entries[r.id]?.phase === "pending"} onClick={close}>
           {t(l, "Close details", "상세 닫기", "إغلاق التفاصيل")}
         </Button>
       </header>
+      {lead}
       <KindBoundary locale={l} kind={r.kind} />
       {r.evidence.blockers.some((b) => b.code === "current_checks_unverified") && <p data-b09-current-check>{blockerText(l, "current_checks_unverified", "")}</p>}
       <DecisionPanel locale={l} record={r} binding={decision} surface={surface} refresh={refresh} />

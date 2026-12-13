@@ -178,7 +178,7 @@ export function MonthPage({ l, api, reader, period, params, query, section, view
   }
   const detail = phase.detail;
   const run = detail.run;
-  const ctx = { l, api, run, lang, exact, onChanged: changed };
+  const ctx = { l, api, run, lang, exact, onChanged: changed, query };
   const select = (contract: string) => monthHref(period, params, { row: contract });
   const columns: Column<Row>[] = [
     { key: "customer", header: c.colCustomer(l), label: c.colCustomer(l), rowHeader: true, col: "b08r-c-customer", cell: (r) => (

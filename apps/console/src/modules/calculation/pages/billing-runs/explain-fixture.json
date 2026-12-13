@@ -1,0 +1,343 @@
+{
+ "schema": 1,
+ "read_only": true,
+ "amount_basis": "rated_candidate_total",
+ "cost_rule": "candidate_input_cost",
+ "period": "2027-01",
+ "cycle": "bill-run-2027-01",
+ "top": {
+  "contract": "demo-contract-retail",
+  "contract_name": "Demo Retail Co. managed cloud (synthetic)",
+  "customer": "demo-retail",
+  "billing_profile": "demo-retail-profile",
+  "status": "in_review",
+  "held": null,
+  "blockers": [],
+  "closing_items": [
+   {
+    "stage": "approve",
+    "state": "open",
+    "waiver_pending": false
+   },
+   {
+    "stage": "issue",
+    "state": "open",
+    "waiver_pending": false
+   },
+   {
+    "stage": "deliver",
+    "state": "open",
+    "waiver_pending": false
+   },
+   {
+    "stage": "settle",
+    "state": "open",
+    "waiver_pending": false
+   }
+  ],
+  "candidates": [
+   {
+    "id": "demo-2027-01-retail-gcp-candidate",
+    "digest": "8951d5943fa3056abaef50efad7ee8e92f8577b6177437bf73bc503ab4412f07",
+    "rating_total": "8904.2",
+    "currency": "USD",
+    "cost_basis": "billed",
+    "cost": "8244.628084",
+    "approval_state": "pending",
+    "approval": "demo-2027-01-retail-gcp-charge",
+    "rejected_request": false
+   }
+  ],
+  "charge": [
+   {
+    "currency": "USD",
+    "amount": "8904.2"
+   }
+  ],
+  "margin": [
+   {
+    "currency": "USD",
+    "cost_basis": "billed",
+    "charge": "8904.2",
+    "cost": "8244.628084",
+    "margin": "659.571916",
+    "margin_percent": "7.41"
+   }
+  ],
+  "approval_state": "pending",
+  "as_of": "2026-12-13T14:22:31Z"
+ },
+ "layers": [
+  {
+   "candidate": "demo-2027-01-retail-gcp-candidate",
+   "account": "0SYNTH-RETAIL-000001",
+   "provider": "sample-provider-03",
+   "currency": "USD",
+   "has_held_rule": false,
+   "traces": [
+    {
+     "rule": "markup",
+     "total": "8904.2",
+     "steps": [
+      {
+       "name": "costs_above_zero",
+       "basis": "",
+       "parameter": "",
+       "outcome": "2061157021/250000"
+      },
+      {
+       "name": "costs_below_zero",
+       "basis": "",
+       "parameter": "",
+       "outcome": "0"
+      },
+      {
+       "name": "base",
+       "basis": "2061157021/250000",
+       "parameter": "0.08",
+       "outcome": "55651239567/6250000"
+      },
+      {
+       "name": "base_amount",
+       "basis": "55651239567/6250000",
+       "parameter": "0.01",
+       "outcome": "8904.2"
+      },
+      {
+       "name": "passed",
+       "basis": "",
+       "parameter": "",
+       "outcome": "0"
+      },
+      {
+       "name": "passed_amount",
+       "basis": "0",
+       "parameter": "0.01",
+       "outcome": "0"
+      },
+      {
+       "name": "total",
+       "basis": "",
+       "parameter": "",
+       "outcome": "8904.2"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "lines": {
+  "items": [
+   {
+    "candidate": "demo-2027-01-retail-gcp-candidate",
+    "provider": "sample-provider-03",
+    "id": "dac7ffa5adb641990114a1f9bd7835bd2ff40a5196a7cfac2fd192f4c13725db",
+    "class": "service_fee",
+    "sku": "gcp-care-enhanced",
+    "service": "",
+    "group": "",
+    "cost": "329.91",
+    "quantity": "1",
+    "currency": "USD",
+    "account": "0SYNTH-RETAIL-000001",
+    "charges": [
+     {
+      "rule": "markup",
+      "kind": "rated",
+      "amount": "356.3",
+      "currency": "USD"
+     }
+    ],
+    "sources": [
+     {
+      "kind": "locator",
+      "document": "invoice-2027-01-retail-gcp",
+      "key": "r1-csv:r2",
+      "chunk": 1,
+      "position": 1,
+      "digest": "08f1bdd4b1140c0cc8bdd31608e0517de5a8ea11522b6d909c49b85bf9ab3bec",
+      "line": "dac7ffa5adb641990114a1f9bd7835bd2ff40a5196a7cfac2fd192f4c13725db"
+     }
+    ]
+   },
+   {
+    "candidate": "demo-2027-01-retail-gcp-candidate",
+    "provider": "sample-provider-03",
+    "id": "7329d1ce0deb80bda0cd1756eb738ccf4bba8d8ec58aa0da49dc26c1992d0ab4",
+    "class": "csp_usage",
+    "sku": "gcp-bq-analysis-asia-northeast3",
+    "service": "",
+    "group": "",
+    "cost": "79.44",
+    "quantity": "0",
+    "currency": "USD",
+    "account": "0SYNTH-RETAIL-000001",
+    "charges": [],
+    "sources": [
+     {
+      "kind": "locator",
+      "document": "invoice-2027-01-retail-gcp",
+      "key": "r1-csv:r3",
+      "chunk": 1,
+      "position": 2,
+      "digest": "2b7a4719ea565805c45c8bb2a5d0bef0fa4f7690c61fa3a266eb1bce3e3cd0d2",
+      "line": "7329d1ce0deb80bda0cd1756eb738ccf4bba8d8ec58aa0da49dc26c1992d0ab4"
+     }
+    ]
+   },
+   {
+    "candidate": "demo-2027-01-retail-gcp-candidate",
+    "provider": "sample-provider-03",
+    "id": "425a05086369ddb18b242ffae591b6cb1f396393311f1bf00c7ca211aad3b723",
+    "class": "csp_usage",
+    "sku": "gcp-sql-pg-4vcpu-asia-northeast3",
+    "service": "",
+    "group": "",
+    "cost": "60.3386",
+    "quantity": "230.3",
+    "currency": "USD",
+    "account": "0SYNTH-RETAIL-000001",
+    "charges": [],
+    "sources": [
+     {
+      "kind": "locator",
+      "document": "invoice-2027-01-retail-gcp",
+      "key": "r1-csv:r4",
+      "chunk": 1,
+      "position": 3,
+      "digest": "42cc2497d5856af2009b2dae194c9615c772d659cbbeadfbdb834c034e106a9c",
+      "line": "425a05086369ddb18b242ffae591b6cb1f396393311f1bf00c7ca211aad3b723"
+     }
+    ],
+    "excluded_reason": "credit"
+   }
+  ],
+  "next": "EYiB3GC9zUwAAABk",
+  "totals": {
+   "count": 117,
+   "listed": 117,
+   "excluded": 1,
+   "not_sold": 0,
+   "cost": [
+    {
+     "currency": "USD",
+     "amount": "8244.628084"
+    }
+   ],
+   "line_charge": [
+    {
+     "currency": "USD",
+     "amount": "8904.2"
+    }
+   ],
+   "unattached_charge": [
+    {
+     "currency": "USD",
+     "amount": "50"
+    }
+   ],
+   "complete": true
+  }
+ },
+ "excluded": [
+  {
+   "reason": "credit",
+   "count": 1,
+   "lines": [
+    {
+     "candidate": "demo-2027-01-retail-gcp-candidate",
+     "account": "0SYNTH-RETAIL-000001",
+     "provider": "sample-provider-03",
+     "line": "425a05086369ddb18b242ffae591b6cb1f396393311f1bf00c7ca211aad3b723"
+    }
+   ]
+  }
+ ],
+ "unattached_charges": [
+  {
+   "candidate": "demo-2027-01-retail-gcp-candidate",
+   "account": "0SYNTH-RETAIL-000001",
+   "provider": "sample-provider-03",
+   "rule": "support-fee",
+   "kind": "fee",
+   "line": "",
+   "amount": "50",
+   "currency": "USD"
+  }
+ ],
+ "accounts_not_charged": [
+  {
+   "provider": "sample-provider-01",
+   "account": "0SYNTH-RETAIL-000009",
+   "source": "payer_attribution",
+   "binding": "",
+   "reason": "no_link",
+   "data": "received",
+   "action": {
+    "command": "charge_binding.propose"
+   }
+  },
+  {
+   "provider": "sample-provider-01",
+   "account": "0SYNTH-RETAIL-000010",
+   "source": "charge_binding",
+   "binding": "b-1",
+   "reason": "no_data",
+   "data": "not_received",
+   "action": null
+  }
+ ],
+ "evidence": [
+  {
+   "candidate": "demo-2027-01-retail-gcp-candidate",
+   "account": "0SYNTH-RETAIL-000001",
+   "provider": "sample-provider-03",
+   "digest": "8951d5943fa3056abaef50efad7ee8e92f8577b6177437bf73bc503ab4412f07",
+   "approval": "demo-2027-01-retail-gcp-charge",
+   "normalization_run": "demo-2027-01-retail-gcp",
+   "source_version": "focus-1.2-export",
+   "target": "focus-1.2-subset",
+   "mapping_revision": 1,
+   "manifest_reference": 1,
+   "profile": "focus-exact",
+   "profile_revision": "1",
+   "mapping_digest": "9a78336d0baebe84e4171a1eb2c47a72aa417c2344f9ae194967024f4e69a7b6",
+   "target_digest": "206b2751b33ea45c0927872191adfc3ea159b0f4ed41ad293323eaf1e9d71813",
+   "source": {
+    "manifest": 1,
+    "content_digest": "9e50603d2dd66dd21884efca1a0e8e8bcaa7cb45092b530157168cc5240839e0",
+    "attribution_digest": "80fd829e41f0021270e298c749782107ae41ec35fd4d183d20b3577337d64286"
+   },
+   "recorded_input": {
+    "review": "demo-2027-01-retail-gcp-review",
+    "digest": "aba37249a766d0a9ffecf5602094cfe09a45ac54a6d773973bf47223555eacc4",
+    "scope_revision": 1,
+    "source_run": "demo-2027-01-retail-gcp",
+    "document": "provider-invoice-2027-01-retail-gcp",
+    "document_revision": 1,
+    "document_digest": "16cbb49b1d16d0b7e1ae00a28df2137ddcd9d750d8f8f3432dc5574b938c90b0",
+    "confirmed_by": "sample-admin-2",
+    "confirmed_at": "2026-12-13T14:03:33Z"
+   },
+   "recorded_binding": {
+    "binding": "demo-2027-01-retail-gcp-binding",
+    "binding_version": 1,
+    "binding_digest": "e5945b13d4c9fd0cb568b25bdb4b0e39326198ab7c574cc39ccc54e3c15f7ff8",
+    "run": "demo-2027-01-retail-gcp",
+    "account": "0SYNTH-RETAIL-000001",
+    "from": "2027-01-01",
+    "to_exclusive": "2027-02-01"
+   }
+  }
+ ],
+ "bounds": {
+  "candidates_max": 20,
+  "lines_max_per_candidate": 2000,
+  "accounts_max": 200,
+  "candidates": 1,
+  "candidates_listed": 1,
+  "truncated": false,
+  "lines_truncated": [],
+  "accounts_truncated": false
+ }
+}

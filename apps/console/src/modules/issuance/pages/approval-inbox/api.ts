@@ -236,6 +236,7 @@ export function query(params: URLSearchParams, view: string): URLSearchParams {
       : (params.get("approval-kind") ?? ""),
   );
   q.set("q", (params.get("approval-q") ?? "").trim().replace(/\s+/g, " "));
+  if (params.get("approval-origin") === "live") q.set("origin", "live");
   for (const k of ["cursor", "snapshot", "permission_revision"])
     if (params.has("approval-" + k)) q.set(k, params.get("approval-" + k)!);
   return q;
@@ -251,12 +252,14 @@ export function validQuery(q: URLSearchParams) {
           "cursor",
           "snapshot",
           "permission_revision",
+          "origin",
         ].includes(k),
     ) ||
     new Set(q.keys()).size !== [...q.keys()].length ||
     !views.includes(q.get("view") as View) ||
     !["", ...kinds].includes(q.get("kind") ?? "") ||
     (q.get("q") ?? "").length > 128 ||
+    (q.has("origin") && !["live", "sample"].includes(q.get("origin")!)) ||
     /[\u0000-\u001f\u007f]/.test(q.get("q") ?? "")
   )
     return false;
@@ -339,6 +342,7 @@ export function valid(d: Data, q: URLSearchParams): boolean {
     return d.records.every(
       (r) =>
         (!d.selection.kind || r.kind === d.selection.kind) &&
+        (!q.has("origin") || r.origin === q.get("origin")) &&
         (d.view !== "recognition" || r.kind === "monthly_recognition") &&
         (d.view !== "decisions" ||
           (["approved", "rejected"].includes(r.status) &&

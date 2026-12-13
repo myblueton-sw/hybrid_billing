@@ -383,3 +383,26 @@ func TestSharedPoolChargebackRunsAwaitingPublicationAreCounted(t *testing.T) {
 		t.Fatal("an unavailable registry was counted")
 	}
 }
+
+func TestSharedPoolOpenerAndStagerOtherThanTheStarterAreRefusedOnPublish(t *testing.T) {
+	f := setup(t, SeedSample).ready()
+	opener, approver, starter, stager := f.as(AdminLogin), f.as(Admin2Login), f.as(Admin3Login), f.as(Admin2Login)
+	f.ok(t, "open", sharedPoolRun(f, opener, sharedPoolOpen, "sp-1", sharedPoolOpenFields("1", "100", "capacity", "3", "msp")), sharedPoolOpened, "")
+	f.ok(t, "approve", sharedPoolRun(f, approver, sharedPoolApprove, "sp-1", map[string]string{"version": "1"}), sharedPoolApproved, "")
+	f.ok(t, "start", sharedPoolRun(f, starter, sharedPoolRunStart, "sp-1", sharedPoolRunFields("1", "r1", "purpose", "chargeback", "chunks", "2")), string(sharedpool.Staging), "")
+	f.ok(t, "the starter stages", sharedPoolRun(f, starter, sharedPoolStage, "sp-1", sharedPoolRunFields("1", "r1", "position", "1", "weights", `[{"target":"org-a","bearer":"organization","weight":"1"}]`)),
+		string(sharedpool.Staging), "")
+	f.ok(t, "another person stages", sharedPoolRun(f, stager, sharedPoolStage, "sp-1", sharedPoolRunFields("1", "r1", "position", "2", "weights", `[{"target":"org-b","bearer":"organization","weight":"1"}]`)),
+		string(sharedpool.Staging), "")
+	f.ok(t, "seal", sharedPoolRun(f, starter, sharedPoolSeal, "sp-1", sharedPoolRunFields("1", "r1")), string(sharedpool.Sealed), "")
+	for name, a := range map[string]actor{"the opener": opener, "the stager": stager, "the starter": starter} {
+		f.code(t, name+" reviews", sharedPoolRun(f, a, sharedPoolReview, "sp-1", sharedPoolRunFields("1", "r1")), 403, string(commands.SelfApprovalDenied))
+		f.code(t, name+" publishes", sharedPoolRun(f, a, sharedPoolPublish, "sp-1", sharedPoolRunFields("1", "r1", "digest", "any-digest")), 403, string(commands.SelfApprovalDenied))
+	}
+	f.s.domain.Lock()
+	view, err := f.s.sharedPools.registry.Run(SampleWorkspace, "sp-1", 1, "r1")
+	f.s.domain.Unlock()
+	if err != nil || view.State != sharedpool.Sealed || view.Review.Digest != "" || view.Starter != SampleAdmin3 {
+		t.Fatalf("a refused publication changed the run: %+v %v", view, err)
+	}
+}

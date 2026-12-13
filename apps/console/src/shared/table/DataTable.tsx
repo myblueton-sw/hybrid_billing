@@ -88,7 +88,7 @@ export function DataTable<R>({
   useClientLayout(() => {
     const box = region.current, inner = table.current;
     if (!box || !inner || typeof ResizeObserver === "undefined") return;
-    const measure = () => setOverflow(inner.offsetWidth > box.clientWidth + 1);
+    const measure = () => setOverflow(Math.max(inner.offsetWidth, box.scrollWidth) > box.clientWidth + 1);
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(box);

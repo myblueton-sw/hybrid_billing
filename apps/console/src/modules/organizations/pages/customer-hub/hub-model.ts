@@ -158,7 +158,7 @@ export function listColumns(width: ListWidth, paneOpen: boolean, typed: boolean)
   return width === "mid" || paneOpen ? all.filter((k) => k !== "change") : all;
 }
 
-export const columnRem: Record<string, number> = { name: 14, type: 9, status: 10, next: 12, charge: 10, accounts: 10, change: 11 };
+export const columnRem: Record<string, number> = { name: 12, type: 9, status: 10, next: 12, charge: 12, accounts: 10, change: 11 };
 
 export const listMinRem = (keys: readonly string[]) => keys.reduce((n, k) => n + (columnRem[k] ?? 0), 0);
 

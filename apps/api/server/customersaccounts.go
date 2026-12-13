@@ -173,13 +173,6 @@ func (s *Server) customerAccountScan(workspace string, isParty map[string]bool) 
 	}
 }
 
-func customerCandidateAccount(v chargeCandidate) string {
-	if b := v.Envelope.Input.Binding; b != nil && b.Account != "" {
-		return b.Account
-	}
-	return v.Envelope.Input.Normalized.Binding.Scope
-}
-
 func (s *Server) customerChargeFactsOf(workspace, customer, period string, contracts []*contractMeta) (customerChargeFacts, error) {
 	out := customerChargeFacts{current: map[string][]string{}, stale: map[string]bool{}, provider: map[string]string{}, links: map[string]bool{}}
 	for _, m := range contracts {
@@ -188,21 +181,21 @@ func (s *Server) customerChargeFactsOf(workspace, customer, period string, contr
 			return out, err
 		}
 		for _, ref := range current {
-			account := customerCandidateAccount(ref.view)
-			if account == "" {
+			found := explainAccountOf(ref)
+			if found.Account == "" {
 				out.unattributed = true
 				continue
 			}
-			out.current[account] = append(out.current[account], ref.id)
-			if provider := ref.view.Envelope.Input.Normalized.Binding.Provider; provider != "" {
-				out.provider[account] = provider
+			out.current[found.Account] = append(out.current[found.Account], ref.id)
+			if found.Provider != "" {
+				out.provider[found.Account] = found.Provider
 			}
 		}
 		for _, ref := range stale {
-			if account := customerCandidateAccount(ref.view); account != "" {
-				out.stale[account] = true
-				if provider := ref.view.Envelope.Input.Normalized.Binding.Provider; provider != "" && out.provider[account] == "" {
-					out.provider[account] = provider
+			if found := explainAccountOf(ref); found.Account != "" {
+				out.stale[found.Account] = true
+				if found.Provider != "" && out.provider[found.Account] == "" {
+					out.provider[found.Account] = found.Provider
 				}
 			}
 		}

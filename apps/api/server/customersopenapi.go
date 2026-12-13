@@ -8,7 +8,7 @@ import (
 const (
 	customerTypeRule = "type is external_customer (a legal entity that buys on an active external_invoice billing profile), group_entity (any other legal entity) or internal_unit; it comes from the data, never from the operating profile. " +
 		"Without type= the default follows the workspace profile: msp and an unset profile list external_customer, single_enterprise lists internal_unit, group lists all; type=external_customer, group_entity, internal_unit or all overrides it"
-	customerPeriodRule = "period is the query's period, else the newest bill-run period whose close is not closed (period_source newest_unclosed_run), else the newest bill-run period (newest_run), else the current UTC month (clock_month)"
+	customerPeriodRule = "period is the query's period (period_source query), else the oldest bill-run period whose close is not closed (oldest_open_run), else the newest bill-run period (newest_run), else the current UTC month (server_clock); the same rule and values as the settlement summary"
 	customerMoneyRule  = "a customer's bill-run rows are the rows of the period's cycle whose contract names the customer (contract revision 1 customer, as the bill-run read). charge and margin are the bill-run figures over those rows' current candidates, exact decimal text per currency and cost basis, " +
 		"identical to the bill-run row for a customer with one contract. previous and change appear only for a currency (and cost basis) present in both periods; change_absent no_previous_run, not_in_previous_run or previous_not_calculated otherwise; " +
 		"charge_absent no_bill_run or not_in_run when the period has no row for the customer, and not_calculated when its rows have no current candidate (never a zero charge). status is the bill-run row status of lowest rank (held before not_calculated), not_in_run or no_bill_run"
@@ -43,8 +43,9 @@ func customerReadPath(detail bool) map[string]any {
 		"503": readCodes(readError(commands.DependencyUnavailable), string(commands.DependencyUnavailable), string(commands.AuthorityUnavailable))}
 	return map[string]any{"get": map[string]any{"operationId": operation, "x-admission": []string{string(gate.AdministerInstallation)}, "x-admission-rule": "the organizations read's admission", "x-kind": gate.InstallationKind,
 		"parameters": params, "x-session": true, "x-csrf": true, "x-query": "each listed parameter at most once; any other parameter is 422 invalid_request", "x-detail-bounds": bounds,
-		"x-scope":    "the session's workspace only; another workspace's customer and a missing customer answer the same 404 body, which differs only in request_id",
-		"x-sections": "omitted_sections lists money (closing read rights: summary, charge, status, next_action, accounts, charges), account_data (normalization rights), pricing (view_cost on pricing evidence) and approvals (approval view) when the viewer lacks the right; an omitted section is absent, never zero. Line-level cost is not part of this read",
-		"x-type":     customerTypeRule, "x-period": customerPeriodRule, "x-money": customerMoneyRule, "x-accounts": customerAccountRule, "x-row-status": billRunRowRule, "x-cost-rule": billRunCostText,
+		"x-scope":           "the session's workspace only; another workspace's customer and a missing customer answer the same 404 body, which differs only in request_id",
+		"x-sections":        "omitted_sections lists money (closing read rights: summary, charge, status, next_action, accounts, charges), account_data (normalization rights), pricing (view_cost on pricing evidence) and approvals (approval view) when the viewer lacks the right; an omitted section is absent, never zero. Line-level cost is not part of this read",
+		"x-session-profile": "GET /session carries workspace_profile (msp, single_enterprise, group, or null when the workspace profile is unset, unknown or unreadable), read from the organizations registry for the session workspace; the console uses MSP labels for null",
+		"x-type":            customerTypeRule, "x-period": customerPeriodRule, "x-money": customerMoneyRule, "x-accounts": customerAccountRule, "x-row-status": billRunRowRule, "x-cost-rule": billRunCostText,
 		"responses": responses}}
 }

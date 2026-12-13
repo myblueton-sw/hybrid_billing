@@ -18,10 +18,6 @@ const (
 	customerPage         = 50
 	customerCursorDomain = "customers-list"
 
-	periodFromQuery     = "query"
-	periodFromUnclosed  = "newest_unclosed_run"
-	periodFromNewest    = "newest_run"
-	periodFromClock     = "clock_month"
 	typeFromProfile     = "profile_default"
 	typeFromQuery       = "query"
 	customerUnavailable = "unavailable"
@@ -116,34 +112,12 @@ func customerQueryOf(values url.Values, detail bool) (customerQuery, bool) {
 
 func (s *Server) customerPeriod(workspace string, q *customerQuery, now time.Time) error {
 	if q.period != "" {
-		q.source = periodFromQuery
+		q.source = settlementFromQuery
 		return nil
 	}
-	ids, err := s.closing.registry.Cycles(workspace)
-	if err != nil {
-		return err
-	}
-	periods := []string{}
-	for _, id := range ids {
-		v, err := s.closing.registry.CycleOf(workspace, id)
-		if err != nil {
-			return err
-		}
-		periods = append(periods, v.Cycle.Period)
-	}
-	sort.Sort(sort.Reverse(sort.StringSlice(periods)))
-	for _, period := range periods {
-		if !s.closing.closed(workspace, closingCyclePrefix+period) {
-			q.period, q.source = period, periodFromUnclosed
-			return nil
-		}
-	}
-	if len(periods) > 0 {
-		q.period, q.source = periods[0], periodFromNewest
-		return nil
-	}
-	q.period, q.source = now.Format("2006-01"), periodFromClock
-	return nil
+	var err error
+	q.period, q.source, err = s.settlementDefaultPeriod(workspace, now)
+	return err
 }
 
 func (s *Server) customerTypes(workspace string, q *customerQuery) *string {

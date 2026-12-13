@@ -83,6 +83,15 @@ func TestSessionCarriesTheWorkspaceProfileFromTheRegistry(t *testing.T) {
 	if got := sessionRead(f, a); got.body["workspace_profile"] != "msp" {
 		t.Fatalf("another workspace's profile reached the session %s", got.raw)
 	}
+	closingCalendar(t, f)
+	closingCycle(t, f, "2026-11")
+	closingCycle(t, f, "2026-10")
+	if got := customersGet(f, a, ""); got.body["period"] != "2026-10" || got.body["period_source"] != settlementFromOpenRun || readObject(t, got.body["run"])["cycle"] != closingCyclePrefix+"2026-10" {
+		t.Fatalf("the oldest open run is the default period %s", got.raw)
+	}
+	if got := customersGet(f, a, "/sample-le-north?period=2026-11"); got.body["period"] != "2026-11" || got.body["period_source"] != settlementFromQuery {
+		t.Fatalf("query period %s", got.raw)
+	}
 	setWorkspaceProfile(t, f, SampleWorkspace, organizations.ProfileSingleEnterprise)
 	if got := sessionRead(f, a); got.body["workspace_profile"] != "single_enterprise" {
 		t.Fatalf("changed profile %s", got.raw)
@@ -137,7 +146,7 @@ func TestCustomerMoneyIsTheBillRunMoneyForTheSameCustomerAndPeriod(t *testing.T)
 	_, rows := billRunWant(t, "bill run", f, period, billRunOpen, map[string]string{contract: billRunApproved, other: billRunNotCalculated})
 	customer, otherCustomer := rows[contract]["customer"].(string), rows[other]["customer"].(string)
 	list := customersGet(f, a, "")
-	if list.body["period"] != period || list.body["period_source"] != periodFromUnclosed || fmt.Sprint(list.body["run"]) != fmt.Sprint(map[string]any{"cycle": closingCyclePrefix + period, "status": billRunOpen}) {
+	if list.body["period"] != period || list.body["period_source"] != settlementFromOpenRun || fmt.Sprint(list.body["run"]) != fmt.Sprint(map[string]any{"cycle": closingCyclePrefix + period, "status": billRunOpen}) {
 		t.Fatalf("list header %s", list.raw)
 	}
 	row := customerRow(t, list, customer)
@@ -391,7 +400,7 @@ func TestCustomerListDefaultsSearchPagingAndRefusals(t *testing.T) {
 	f := setup(t, SeedSample).ready()
 	a := f.as(AdminLogin)
 	list := customersGet(f, a, "")
-	if fmt.Sprint(customerIDs(t, list)) != "[sample-le-north sample-le-south]" || list.body["type_source"] != typeFromProfile || list.body["period_source"] != periodFromClock || list.body["period"] != start.Format("2006-01") || list.body["run"] != nil {
+	if fmt.Sprint(customerIDs(t, list)) != "[sample-le-north sample-le-south]" || list.body["type_source"] != typeFromProfile || list.body["period_source"] != settlementFromClock || list.body["period"] != start.Format("2006-01") || list.body["run"] != nil {
 		t.Fatalf("msp default %s", list.raw)
 	}
 	if row := customerRow(t, list, "sample-le-north"); row["status"] != billRunNoRun || row["charge_absent"] != absentNoRun || row["next_action"] != nil {

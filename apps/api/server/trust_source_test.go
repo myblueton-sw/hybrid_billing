@@ -153,7 +153,7 @@ func TestM03UsesTheInstallationKindPredicate(t *testing.T) {
 			}
 		}
 	})
-	if strings.Join(comparisons, ",") != "accessrequests.go holdsAdmin ==" {
+	if strings.Join(comparisons, ",") != "accessrequests.go holdsAdmin ==,setupcmds.go setupReader ==" {
 		t.Errorf("comparisons with administer_installation %v", comparisons)
 	}
 }

@@ -13,11 +13,12 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/organizations"
 )
 
-func customersGet(f world, a actor, path string) reply {
-	return pricingGet(f, a, "/customers"+path)
+func customersGet(f world, login, path string) reply {
+	return pricingGet(f, f.as(login), "/customers"+path)
 }
 
-func sessionRead(f world, a actor) reply {
+func sessionRead(f world, login string) reply {
+	a := f.as(login)
 	return f.do("GET", "/api/v1/session", "", func(r *http.Request) {
 		r.Header.Set(clientHeader, ConsoleClient)
 		r.AddCookie(a.cookie)
@@ -38,6 +39,9 @@ func customerIDs(t *testing.T, got reply) []string {
 
 func customerRow(t *testing.T, got reply, id string) map[string]any {
 	t.Helper()
+	if got.status != 200 {
+		t.Fatalf("customer list %s", got.raw)
+	}
 	for _, row := range got.body["customers"].([]any) {
 		if m := readObject(t, row); m["id"] == id {
 			return m
@@ -75,7 +79,7 @@ func otherCustomerWorkspace(t *testing.T, f world, period string) {
 
 func TestSessionCarriesTheWorkspaceProfileFromTheRegistry(t *testing.T) {
 	f := setup(t, SeedSample).ready()
-	a := f.as(AdminLogin)
+	a := AdminLogin
 	got := sessionRead(f, a)
 	if got.status != 200 || got.body["workspace_profile"] != "msp" || got.body["workspace"] != SampleWorkspace || got.body["csrf_token"] == nil {
 		t.Fatalf("session %s", got.raw)
@@ -113,7 +117,7 @@ func TestCustomerReadsStayInsideTheSessionWorkspace(t *testing.T) {
 	closingCalendar(t, f)
 	closingCycle(t, f, period, contract, otherSampleContract(contract))
 	otherCustomerWorkspace(t, f, period)
-	a := f.as(AdminLogin)
+	a := AdminLogin
 	for _, path := range []string{"", "?type=all", "?type=group_entity", "?type=internal_unit", "?q=theirs&type=all", "?period=" + period} {
 		got := customersGet(f, a, path)
 		if got.status != 200 || strings.Contains(got.raw, "theirs") || got.body["profile"] != "msp" {
@@ -143,7 +147,7 @@ func TestCustomerMoneyIsTheBillRunMoneyForTheSameCustomerAndPeriod(t *testing.T)
 	other := otherSampleContract(contract)
 	closingCalendar(t, f)
 	closingCycle(t, f, period, contract, other)
-	a := f.as(AdminLogin)
+	a := AdminLogin
 	_, rows := billRunWant(t, "bill run", f, period, billRunOpen, map[string]string{contract: billRunApproved, other: billRunNotCalculated})
 	customer, otherCustomer := rows[contract]["customer"].(string), rows[other]["customer"].(string)
 	list := customersGet(f, a, "")
@@ -246,6 +250,17 @@ func TestCustomerChangeIsExactAgainstThePreviousPeriod(t *testing.T) {
 		fmt.Sprint(got.partial) != "[held not_calculated]" || (*got.margin)[0].Cost != "65" {
 		t.Fatalf("waived rows leave the charge, partial rows are named %+v %+v %v", got, got.charge, err)
 	}
+	waivedOnly := func(name string, charge string) customerPeriodRows {
+		return customerPeriodRows{period: name, exists: true, rows: map[string][]customerRunRow{"c": {{row: billRunRowRead{Status: billRunWaived}, figures: []billRunFigure{{currency: "USD", basis: "billed", charge: charge, cost: "1", costable: true}}}}}}
+	}
+	got, err = customerMoneyOf(waivedOnly("2026-10", "40"), prior, "c")
+	if err != nil || got.chargeAbsent != absentWaived || fmt.Sprint(*got.waived) != "[{USD 40}]" || fmt.Sprint(*got.charge) != fmt.Sprint([]customerMoney{{Currency: "USD", Previous: "12.6", ChangeAbsent: absentWaived}}) {
+		t.Fatalf("a fully waived period %+v %+v %v", got, got.charge, err)
+	}
+	got, err = customerMoneyOf(current, waivedOnly("2026-09", "40"), "c")
+	if err != nil || got.changeAbsent != "" || got.chargeAbsent != "" || (*got.charge)[0].ChangeAbsent != absentWaived || (*got.charge)[1].ChangeAbsent != absentWaived || (*got.margin)[0].ChangeAbsent != absentWaived {
+		t.Fatalf("a fully waived previous period %+v %+v %v", got, got.charge, err)
+	}
 	cases := map[string]struct {
 		current, prior customerPeriodRows
 		charge, change string
@@ -330,7 +345,7 @@ func TestCustomerAccountsDeriveChargedFromCandidatesAndLinks(t *testing.T) {
 	f, contract, period := approvedChargeWorld(t)
 	closingCalendar(t, f)
 	closingCycle(t, f, period, contract, otherSampleContract(contract))
-	a := f.as(AdminLogin)
+	a := AdminLogin
 	detail := customersGet(f, a, "/sample-le-north")
 	byID := map[string]map[string]any{}
 	for _, row := range readObject(t, detail.body["accounts"])["rows"].([]any) {
@@ -383,7 +398,7 @@ func TestCustomerSectionsAreOmittedWithoutTheirRight(t *testing.T) {
 	f, contract, period := approvedChargeWorld(t)
 	closingCalendar(t, f)
 	closingCycle(t, f, period, contract)
-	detail := customersGet(f, f.as(AdminLogin), "/sample-le-north")
+	detail := customersGet(f, AdminLogin, "/sample-le-north")
 	if _, present := detail.body["pricing"]; present || fmt.Sprint(detail.body["omitted_sections"]) != "["+sectionPricing+"]" {
 		t.Fatalf("pricing without view_cost %s", detail.raw)
 	}
@@ -408,14 +423,14 @@ func TestCustomerSectionsAreOmittedWithoutTheirRight(t *testing.T) {
 		t.Fatal(got)
 	}
 	demo := setupDemo(t, SeedSample, true).demoReady()
-	if got := customersGet(demo, demo.as(AdminLogin), "/sample-le-north"); got.status != 200 || got.body["pricing"] == nil || fmt.Sprint(got.body["omitted_sections"]) != "[]" {
+	if got := customersGet(demo, AdminLogin, "/sample-le-north"); got.status != 200 || got.body["pricing"] == nil || fmt.Sprint(got.body["omitted_sections"]) != "[]" {
 		t.Fatalf("pricing with view_cost %s", got.raw)
 	}
 }
 
 func TestCustomerListDefaultsSearchPagingAndRefusals(t *testing.T) {
 	f := setup(t, SeedSample).ready()
-	a := f.as(AdminLogin)
+	a := AdminLogin
 	list := customersGet(f, a, "")
 	if fmt.Sprint(customerIDs(t, list)) != "[sample-le-north sample-le-south]" || list.body["type_source"] != typeFromProfile || list.body["period_source"] != settlementFromClock || list.body["period"] != start.Format("2006-01") || list.body["run"] != nil {
 		t.Fatalf("msp default %s", list.raw)
@@ -461,8 +476,8 @@ func TestCustomerListDefaultsSearchPagingAndRefusals(t *testing.T) {
 	}
 	for _, path := range []string{"", "/sample-le-north"} {
 		f.code(t, "unauthenticated "+path, f.do("GET", "/api/v1/customers"+path, "", nil), 401, string(commands.Unauthenticated))
-		f.code(t, "csrf "+path, f.do("GET", "/api/v1/customers"+path, "", func(r *http.Request) { r.AddCookie(a.cookie) }), 403, CodeCSRF)
-		if got := customersGet(f, f.as(MemberLogin), path); got.status != 401 && got.status != 403 || got.body["code"] != string(commands.Unauthenticated) && got.body["code"] != string(commands.PermissionDenied) {
+		f.code(t, "csrf "+path, f.do("GET", "/api/v1/customers"+path, "", func(r *http.Request) { r.AddCookie(f.as(a).cookie) }), 403, CodeCSRF)
+		if got := customersGet(f, MemberLogin, path); got.status != 401 && got.status != 403 || got.body["code"] != string(commands.Unauthenticated) && got.body["code"] != string(commands.PermissionDenied) {
 			t.Fatalf("member %s", got.raw)
 		}
 	}
@@ -499,7 +514,7 @@ func TestCustomerChargeLeavesWaivedRowsOutAndNamesPartialSums(t *testing.T) {
 	second := "sample-contract-02"
 	closingCalendar(t, f)
 	id := closingCycle(t, f, period, contract, second)
-	a := f.as(AdminLogin)
+	a := AdminLogin
 	partial := customerRow(t, customersGet(f, a, ""), "sample-le-north")
 	if fmt.Sprint(partial["charge"]) != "[map[amount:15 currency:USD]]" || fmt.Sprint(partial["charge_partial"]) != "["+billRunNotCalculated+"]" || partial["status"] != billRunNotCalculated {
 		t.Fatalf("a partial sum is marked %v", partial)
@@ -527,20 +542,20 @@ func TestCustomerAccountDataAndApprovalsAreOmittedWithoutTheirRight(t *testing.T
 	f, contract, period := approvedChargeWorld(t)
 	closingCalendar(t, f)
 	closingCycle(t, f, period, contract)
-	full := customersGet(f, f.as(AdminLogin), "/sample-le-north")
+	full := customersGet(f, AdminLogin, "/sample-le-north")
 	if full.body["approvals"] == nil || !strings.Contains(full.raw, `"data":[`) {
 		t.Fatalf("full view %s", full.raw)
 	}
-	noData := customersGet(f, f.as(Admin3Login), "/sample-le-north")
+	noData := customersGet(f, Admin3Login, "/sample-le-north")
 	if noData.status != 200 || strings.Contains(noData.raw, `"data":`) || !strings.Contains(fmt.Sprint(noData.body["omitted_sections"]), sectionData) || noData.body["accounts"] == nil || noData.body["approvals"] == nil {
 		t.Fatalf("no normalization right %s", noData.raw)
 	}
 	f.must(f.s.admin.RevokeGrant("approval-"+SampleAdmin3, 1))
-	noApprovals := customersGet(f, f.as(Admin3Login), "/sample-le-north")
+	noApprovals := customersGet(f, Admin3Login, "/sample-le-north")
 	if _, present := noApprovals.body["approvals"]; present || fmt.Sprint(noApprovals.body["omitted_sections"]) != fmt.Sprint([]string{sectionData, sectionPricing, sectionApprovals}) {
 		t.Fatalf("no approval view %s", noApprovals.raw)
 	}
-	if list := customersGet(f, f.as(Admin3Login), ""); list.status != 200 || fmt.Sprint(list.body["omitted_sections"]) != fmt.Sprint([]string{sectionData, sectionPricing, sectionApprovals}) {
+	if list := customersGet(f, Admin3Login, ""); list.status != 200 || fmt.Sprint(list.body["omitted_sections"]) != fmt.Sprint([]string{sectionData, sectionPricing, sectionApprovals}) {
 		t.Fatalf("list %s", list.raw)
 	}
 }

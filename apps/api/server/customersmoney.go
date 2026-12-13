@@ -20,6 +20,7 @@ const (
 	absentPreviousNoCalc = "previous_not_calculated"
 	absentNotInPrevPer   = "not_in_previous_period"
 	absentNotInCurPer    = "not_in_current_period"
+	absentWaived         = "waived"
 
 	nextCalculate      = "calculate_charge"
 	nextRequest        = "request_approval"
@@ -92,6 +93,7 @@ type customerTotals struct {
 	waived     []billRunMoney
 	partial    []string
 	calculated bool
+	allWaived  bool
 }
 
 func (s *Server) customerPeriodOf(workspace, period string, now time.Time, only map[string]bool) (customerPeriodRows, error) {
@@ -142,9 +144,10 @@ func customerStatusOf(p customerPeriodRows, rows []customerRunRow) string {
 }
 
 func customerFiguresOf(rows []customerRunRow) (customerTotals, error) {
-	out := customerTotals{partial: []string{}}
+	out := customerTotals{partial: []string{}, allWaived: len(rows) > 0}
 	statuses, figures := []string{}, [][]billRunFigure{}
 	for _, r := range rows {
+		out.allWaived = out.allWaived && r.row.Status == billRunWaived
 		statuses, figures = append(statuses, r.row.Status), append(figures, r.figures)
 		out.calculated = out.calculated || len(r.figures) > 0
 		if (r.row.Status == billRunNotCalculated || r.row.Status == billRunHeld) && !slices.Contains(out.partial, r.row.Status) {
@@ -198,6 +201,10 @@ func customerMoneyOf(current, previous customerPeriodRows, customer string) (cus
 	if len(now.partial) > 0 {
 		out.partial = now.partial
 	}
+	missingNow, missingBefore := absentNotInCurPer, absentNotInPrevPer
+	if now.allWaived {
+		out.chargeAbsent, missingNow = absentWaived, absentWaived
+	}
 	var prior customerTotals
 	switch {
 	case !previous.exists:
@@ -218,8 +225,11 @@ func customerMoneyOf(current, previous customerPeriodRows, customer string) (cus
 	if len(prior.partial) > 0 {
 		out.previousPartial = prior.partial
 	}
+	if prior.allWaived {
+		missingBefore = absentWaived
+	}
 	for index := range charge {
-		charge[index].ChangeAbsent = absentNotInPrevPer
+		charge[index].ChangeAbsent = missingBefore
 		for _, p := range prior.money {
 			if p.Currency == charge[index].Currency {
 				charge[index].Previous, charge[index].ChangeAbsent = p.Amount, ""
@@ -231,14 +241,14 @@ func customerMoneyOf(current, previous customerPeriodRows, customer string) (cus
 	}
 	for _, p := range prior.money {
 		if !slices.ContainsFunc(charge, func(m customerMoney) bool { return m.Currency == p.Currency }) {
-			charge = append(charge, customerMoney{Currency: p.Currency, Previous: p.Amount, ChangeAbsent: absentNotInCurPer})
+			charge = append(charge, customerMoney{Currency: p.Currency, Previous: p.Amount, ChangeAbsent: missingNow})
 		}
 	}
 	sort.Slice(charge, func(a, b int) bool { return charge[a].Currency < charge[b].Currency })
 	out.charge = &charge
 	for index := range margin {
 		m := &margin[index]
-		m.ChangeAbsent = absentNotInPrevPer
+		m.ChangeAbsent = missingBefore
 		for _, p := range prior.margins {
 			if p.Currency != m.Currency || p.CostBasis != m.CostBasis {
 				continue

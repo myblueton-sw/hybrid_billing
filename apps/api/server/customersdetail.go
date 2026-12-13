@@ -309,6 +309,9 @@ func (s *Server) customerChargesOf(workspace string, contracts []*contractMeta, 
 		} else if !totals.calculated {
 			month.Absent = absentNotCalculated
 		} else {
+			if totals.allWaived {
+				month.Absent = absentWaived
+			}
 			month.Charge, month.Margin, month.Waived = totals.money, totals.margins, totals.waived
 			if len(totals.partial) > 0 {
 				month.Partial = totals.partial

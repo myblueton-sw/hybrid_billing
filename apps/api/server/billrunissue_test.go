@@ -352,3 +352,29 @@ func coveredDraftFixture(t *testing.T, f world, id, candidate string) string {
 	}
 	return id
 }
+
+func TestBillRunIssueRefusesReplacementOnAClosedRun(t *testing.T) {
+	w := submittedIssueWorld(t)
+	f, admin, second := w.f, w.f.as(AdminLogin), w.f.as(Admin2Login)
+	w.j.grant(t, f, "issuance_draft_authority", draftauthority.Inspect, SampleAdmin)
+	w.approveDraft(t)
+	w.completeApprove(t, admin)
+	w.waive(t, admin, second, "sample-contract-03")
+	p := closingRun(f, admin, billRunOpPropose, w.cycle, nil)
+	f.ok(t, "propose close", p, closingClosePending, "")
+	f.ok(t, "approve close", closingRun(f, second, billRunOpApprove, w.cycle, map[string]string{"digest": field(p, "digest")}), closingCloseClosed, "")
+	journalComplete(t, f, w.cycle, w.contract, closing.StageIssue, "issue-draft-lost-at-restart")
+	before := issueItem(t, f, w.cycle, w.contract)
+	wantReasons(t, "a replacement on a closed run", issueRun(f, admin, w.cycle, issueFields(w.contract, w.draft, f.s.financialIssuance.drafts[w.draft].Digest)), reasonRunClosed)
+	after := issueItem(t, f, w.cycle, w.contract)
+	if evidence, done := lastCompletion(after); !done || evidence.Reference != "issue-draft-lost-at-restart" || len(after.History) != len(before.History) || f.s.closing.failed {
+		t.Fatalf("a closed run's issue item changed: %+v", after)
+	}
+	rec := closingRecord{V: closingRecordVersion, Op: closingOpItemReplace, Workspace: SampleWorkspace, Actor: SampleAdmin, At: f.s.closing.at.Format(closingTimeFormat), Reason: reasonIssueEvidenceStale,
+		CycleID: w.cycle, Contract: w.contract, Stage: closing.StageIssue, Evidence: &closingEvidenceRecord{Kind: closing.EvidenceInternal, Reference: w.draft}}
+	_, err := f.s.closing.apply(&rec, false)
+	documentFailure(t, closingRefusal(err), commands.PrerequisiteFailed)
+	if len(issueItem(t, f, w.cycle, w.contract).History) != len(before.History) || f.s.closing.failed {
+		t.Fatal("the journal path replaced a closed run's issue item")
+	}
+}

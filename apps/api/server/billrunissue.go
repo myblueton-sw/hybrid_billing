@@ -64,6 +64,9 @@ func (h billRunIssueHandler) Apply(ctx commands.Context) (commands.Outcome, erro
 		return commands.Outcome{}, err
 	}
 	if stale {
+		if s.closing.closed(ws, id) {
+			return commands.Outcome{}, refuse(commands.PrerequisiteFailed, reasonRunClosed)
+		}
 		rec.Op, rec.Reason = closingOpItemReplace, reasonIssueEvidenceStale
 	}
 	before := s.closingCycleSeq(ws, id)
@@ -222,6 +225,9 @@ func (h *closingHost) replaceIssue(rec *closingRecord, actor closing.Actor, repl
 }
 
 func (h *closingHost) replaceable(workspace, cycleID, contract string) error {
+	if h.closed(workspace, cycleID) {
+		return closing.Refusal{Reason: reasonRunClosed}
+	}
 	cycle, err := h.registry.CycleOf(workspace, cycleID)
 	if err != nil {
 		return err

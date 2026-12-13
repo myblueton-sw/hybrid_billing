@@ -39,9 +39,8 @@ import {
   SourceInstant,
   SourceText,
 } from "../../../sources/collected-focus/SourceValues";
-import { focusHref } from "../../../sources/collected-focus/query";
-import FocusChart from "./FocusChart";
-import Sum, { MissingCount } from "./Sum";
+import { explorerHref, focusHref } from "../../../sources/collected-focus/query";
+import Sum, { MissingCount } from "../../../sources/pages/cost-explorer/Sum";
 import { KpiGroup, KpiTile } from "../../../../shared/kpi/KpiTile";
 import { RowListMore, useRowListMore } from "../../../../shared/table/RowListMore";
 import "./overview.css";
@@ -105,20 +104,12 @@ export default function Overview({
     return () => controller.abort();
   }, [key, retry]);
   useEffect(() => setSearch(query.get("q") ?? ""), [key]);
-  const chartCurrency = data?.options.currencies.includes(
-    params.get("focus-currency") ?? "",
-  )
-    ? params.get("focus-currency")!
-    : data?.options.currencies.includes("USD")
-      ? "USD"
-      : (data?.options.currencies[0] ?? "USD");
   useEffect(() => {
     onState(
       JSON.stringify({
         selection: data?.selection ?? null,
         after: data?.after ?? null,
         account_after: data?.account_after ?? null,
-        chartCurrency,
         snapshot: data?.snapshot ?? null,
         company: data?.company ?? null,
         row_count: data?.row_count ?? null,
@@ -137,12 +128,9 @@ export default function Overview({
         "overview:field:organization-search",
         "overview:field:cost-basis",
         "overview:action:page",
-        "overview:field:chart-currency",
         "overview:state:unconnected",
         ...(data
           ? [
-              "overview:data:monthly-cost",
-              "overview:data:source-breakdown",
               "overview:data:organization-breakdown",
               "overview:section:detail",
               "U01:state:value-missing-zero",
@@ -150,7 +138,7 @@ export default function Overview({
           : []),
       ],
     );
-  }, [data, error, view, chartCurrency, onState]);
+  }, [data, error, view, onState]);
   function change(values: Record<string, string>, continuation = false) {
     const next = new URLSearchParams(location.hash.split("?")[1]);
     if (!continuation)
@@ -627,99 +615,11 @@ export default function Overview({
                 </dl>
               </section>
               </div>
-              <div className="focus-analysis">
-                <FocusChart
-                  data={data}
-                  currency={chartCurrency}
-                  locale={l}
-                  onCurrency={(v) => change({ currency: v })}
-                  onMonth={(v) => change({ period: v })}
-                />
-                <section className="unified-panel focus-providers">
-                  <header>
-                    <h2>
-                      {t(
-                        l,
-                        "Provider composition",
-                        "공급사별 구성",
-                        "توزيع المزودين",
-                      )}
-                    </h2>
-                    <span>{label}</span>
-                  </header>
-                  {table(
-                    t(l, "Provider amounts", "공급사별 금액", "مبالغ المزودين"),
-                    <table className="focus-provider-rows">
-                      <thead>
-                        <tr>
-                          <th>{t(l, "Provider", "공급사", "المزود")}</th>
-                          <th>{label}</th>
-                          <th>{t(l, "Rows", "행", "صفوف")}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {data.amounts.map((a) => (
-                          <tr className="focus-subtotal" key={a.currency}>
-                            <th>
-                              {a.currency} {t(l, "total", "합계", "المجموع")}
-                            </th>
-                            <td data-label={label}>
-                              <Sum
-                                value={a[basis].coefficient}
-                                currency={a.currency}
-                                locale={l}
-                              />
-                              {a[basis].missing > 0 && (
-                                <small>
-                                  <MissingCount
-                                    count={a[basis].missing}
-                                    locale={l}
-                                  />
-                                </small>
-                              )}
-                            </td>
-                            <td data-label={t(l, "Rows", "행", "صفوف")}>{a.rows}</td>
-                          </tr>
-                        ))}
-                        {data.providers.flatMap((p) =>
-                          p.amounts.map((a) => (
-                            <tr key={p.provider + a.currency}>
-                              <th>
-                                <button
-                                  onClick={() =>
-                                    change({
-                                      provider: p.provider,
-                                      account: "",
-                                    })
-                                  }
-                                >
-                                  <ProviderLabel id={p.provider} names={names} />
-                                </button>
-                              </th>
-                              <td data-label={label}>
-                                <Sum
-                                  value={a[basis].coefficient}
-                                  currency={a.currency}
-                                  locale={l}
-                                />
-                                {a[basis].missing > 0 && (
-                                  <small>
-                                    <MissingCount
-                                      count={a[basis].missing}
-                                      locale={l}
-                                    />
-                                  </small>
-                                )}
-                              </td>
-                              <td data-label={t(l, "Rows", "행", "صفوف")}>{a.rows}</td>
-                            </tr>
-                          )),
-                        )}
-                      </tbody>
-                    </table>,
-                  )}
-                </section>
-              </div>
+              <p>
+                <a href={explorerHref(params)}>
+                  {t(l, "Cost explorer", "비용 탐색기", "مستكشف التكاليف")}
+                </a>
+              </p>
               <section className="unified-panel focus-accounts">
                 <header>
                   <div>

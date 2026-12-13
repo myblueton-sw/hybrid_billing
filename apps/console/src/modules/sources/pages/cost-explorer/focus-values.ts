@@ -4,9 +4,9 @@ import type {
   Basis,
   Measure,
   OverviewData,
-} from "../../../sources/collected-focus/api";
-export { decimal, money, scale } from "../../../sources/collected-focus/values";
-import { scale } from "../../../sources/collected-focus/values";
+} from "../../collected-focus/api";
+export { decimal, money, scale } from "../../collected-focus/values";
+import { scale } from "../../collected-focus/values";
 export const amountFor = (
   amounts: Amount[],
   currency: string,

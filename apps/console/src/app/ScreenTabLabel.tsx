@@ -8,6 +8,7 @@ import { tabLabel as billingTab } from "../modules/calculation/pages/billing-run
 import { tabLabel as marketplaceTab } from "../modules/pricing/pages/marketplace/copy";
 import { tabLabel as reconcileTab } from "../modules/sources/pages/reconciliation-service/copy";
 import { vc } from "../modules/sources/pages/vm-history/copy";
+import { explorerTab } from "../modules/sources/pages/cost-explorer/copy";
 import { tabs as vmTabs } from "../modules/sources/pages/vm-history/model";
 type Tab = { key: string; labelKo: string };
 export function screenTabText(id: string, l: Locale, t: Tab): string {
@@ -21,6 +22,8 @@ export function screenTabText(id: string, l: Locale, t: Tab): string {
     livePricing = id === "B01" || id === "B03" || id === "B04";
   return id === "R02"
     ? historyTab(l, t.key)
+    : id === "S04" && explorerTab(l, t.key)
+    ? explorerTab(l, t.key)!
     : id === "S06" && reconcileTab(l, t.key)
     ? reconcileTab(l, t.key)!
     : id === "B02" && (vmTabs as readonly string[]).includes(t.key)

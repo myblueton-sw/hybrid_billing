@@ -1,7 +1,7 @@
 import type { Locale } from "../../../../shared/types";
 import { text as t } from "../../../../shared/copy";
-import { missingCount } from "../../../sources/collected-focus/labels";
-import { decimal } from "../../../sources/collected-focus/values";
+import { missingCount } from "../../collected-focus/labels";
+import { decimal } from "../../collected-focus/values";
 export const noValues = (l: Locale) =>
   t(l, "No values present", "값 없음", "لا قيم موجودة");
 export default function Sum({

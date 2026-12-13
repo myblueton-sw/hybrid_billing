@@ -31,3 +31,7 @@ export function focusHref(
   if (snapshot) next.set("focus-snapshot", snapshot);
   return `#${path}?${next}`;
 }
+export function explorerHref(params: URLSearchParams) {
+  const [path, query] = focusHref("/source-data", params).split("?");
+  return `${path}?view=overview&${query}`;
+}

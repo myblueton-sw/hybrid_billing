@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   validOverview,
   type OverviewData,
-} from "../../../sources/collected-focus/api";
+} from "./api";
 function sample(): OverviewData {
   const measure = {
     coefficient: "1000000000000000001",

@@ -1,7 +1,7 @@
 import type { Locale } from "../../../../shared/types";
 import { text as t } from "../../../../shared/copy";
-import type { OverviewData } from "../../../sources/collected-focus/api";
-import { missingCount } from "../../../sources/collected-focus/labels";
+import type { OverviewData } from "../../collected-focus/api";
+import { missingCount } from "../../collected-focus/labels";
 import { chartSeries, decimal, signedScale } from "./focus-values";
 import Sum, { noValues } from "./Sum";
 export default function FocusChart({
@@ -20,7 +20,7 @@ export default function FocusChart({
   const values = chartSeries(data, currency),
     axis = signedScale(values.map((v) => v.measure?.coefficient));
   return (
-    <section className="unified-panel focus-trend">
+    <section className="src-box focus-trend">
       <header>
         <div>
           <h2>

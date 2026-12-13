@@ -1,0 +1,57 @@
+import type { Locale } from "../../../../shared/types";
+import type { Amount, Basis, OverviewData } from "../../collected-focus/api";
+import { ProviderLabel, type ProviderNames } from "../../collected-focus/provider-label";
+import Sum, { MissingCount } from "./Sum";
+import { xc } from "./copy";
+
+function Measure({ a, basis, l }: { a: Amount; basis: Basis; l: Locale }) {
+  return (
+    <>
+      <Sum value={a[basis].coefficient} currency={a.currency} locale={l} />
+      {a[basis].missing > 0 && <small className="cx-sub"><MissingCount count={a[basis].missing} locale={l} /></small>}
+    </>
+  );
+}
+
+export default function Providers({ data, basis, names, locale: l, onProvider }: {
+  data: OverviewData; basis: Basis; names: ProviderNames; locale: Locale; onProvider: (id: string) => void;
+}) {
+  const label = xc.basisLabel(l, basis);
+  return (
+    <section className="src-box cx-providers" aria-labelledby="cx-providers-title">
+      <header className="cx-head">
+        <h2 id="cx-providers-title">{xc.composition(l)}</h2>
+        <span className="cx-muted">{label}</span>
+      </header>
+      <div className="cx-table-wrap" role="region" aria-label={xc.compositionTable(l)} tabIndex={0}>
+        <table className="cx-table">
+          <thead>
+            <tr><th scope="col">{xc.provider(l)}</th><th scope="col" className="cx-num">{label}</th><th scope="col" className="cx-num">{xc.rows(l)}</th></tr>
+          </thead>
+          <tbody>
+            {data.amounts.map((a) => (
+              <tr className="cx-subtotal" key={a.currency}>
+                <th scope="row">{xc.total(l, a.currency)}</th>
+                <td className="cx-num" data-label={label}><Measure a={a} basis={basis} l={l} /></td>
+                <td className="cx-num" data-label={xc.rows(l)}>{a.rows}</td>
+              </tr>
+            ))}
+            {data.providers.flatMap((p) =>
+              p.amounts.map((a) => (
+                <tr key={p.provider + a.currency}>
+                  <th scope="row">
+                    <button type="button" className="cx-link" onClick={() => onProvider(p.provider)}>
+                      <ProviderLabel id={p.provider} names={names} />
+                    </button>
+                  </th>
+                  <td className="cx-num" data-label={label}><Measure a={a} basis={basis} l={l} /></td>
+                  <td className="cx-num" data-label={xc.rows(l)}>{a.rows}</td>
+                </tr>
+              )),
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}

@@ -81,6 +81,10 @@
       {
         "key": "history",
         "labelKo": "변환 이력"
+      },
+      {
+        "key": "overview",
+        "labelKo": "비용 탐색기"
       }
     ],
     "scopeKeys": [

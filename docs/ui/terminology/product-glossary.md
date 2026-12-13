@@ -1109,3 +1109,24 @@ Terms of the read-only U02 page, which reads `GET /api/v1/closing/cycles[/{id}]`
 | month-close / U02 column | 월 마감 | Month close | إقفال الشهر | Column heading for the state of the month's two-person close (not proposed, waiting for approval, closed). Same close as B08's "Close". Not the U02 screen name. | U02 month list |
 | past-due-since / per customer | {date}부터 기한 지남 | Past due since {date} | متأخرة منذ {date} | Shown on a customer's step that is not done or on hold after the stage's current due date. The date is the stage's due date, because the read has no per-customer due. Not-yet-due steps show plain "Not done". | U02 customers table |
 | past-due filter | 기한 지남 고객만 표시 | Showing only customers past due on {step} | يُعرض فقط العملاء المتأخرون في {step} | The result of following a step's past-due count; "Show all customers" removes it. | U02 customers table |
+
+## U01 Home (HYB-492 step S3.2)
+
+Terms of the U01 page, which reads `GET /api/v1/settlement/summary` ([S3.1](../../features/HYB-492/s3-1.md)). It reuses the B08 terms for run status, stepper, blockers and close refusals, and the U01 heading and Home rows above. KO and AR are AI drafts pending technical-writing and native-language review (`../design-system/terminology.md`, rule 7).
+
+| Concept ID / screen | Preferred KO | Preferred EN | AR candidate | Definition and forbidden implications | Current scope |
+| --- | --- | --- | --- | --- | --- |
+| period-source / `period_source` | 가장 오래된 미마감 월 / 가장 최근 청구 실행 월(모든 월 마감) / 이번 달(청구 실행 없음) / 선택한 월 | Oldest open month / Newest bill run; every month is closed / Current month; no bill run exists yet / Chosen month | أقدم شهر غير مُقفَل / أحدث تشغيل فوترة؛ كل الأشهر مُقفَلة / الشهر الحالي؛ لا يوجد تشغيل فوترة بعد / الشهر المختار | Why the server showed this month. A server choice, not a user setting; "open" means the close is not recorded, not the run status Open. | U01 scope bar |
+| money / U01 anchor | 금액 | Money | المبالغ | The section holding Charge, Cost ({basis}), Margin and Margin % per currency. Never one total across currencies. | U01 |
+| charge / bill-run figure | 청구 금액 | Charge | الرسوم | The month's calculated charge per currency from the bill run. Not invoiced, paid or approved by itself. | U01, B08 |
+| margin-percent | 마진율 | Margin % | نسبة الهامش | Margin as a percentage of charge, as recorded on the bill run. The previous month's value is shown beside it; the console computes no percentage change. | U01 |
+| not-charged-this-month | 이번 달 청구 없음 | Not charged this month | لا رسوم هذا الشهر | A currency with a charge in the previous month and none in this one. Not zero. | U01 money |
+| change-absent reasons | (see the console copy) | No change shown: … | لا تغيير معروض: … | Why a month-over-month change is not shown: no previous bill run, not charged in the currency in one of the months, margin missing in one month, or a zero previous charge for the percentage. Never shown as a zero change. | U01 money |
+| approved-or-waived count | {total}곳 중 {n}곳 승인·면제 | {n} of {total} approved or waived | {n} من {total} معتمدون أو مُعفَون | The server's `ready` count: approved, waived or invoiced customers out of all customers in the run. Not ready to close. | U01 bill run |
+| actions-needed / U01 anchor | 처리 필요 항목 | Actions needed | الإجراءات المطلوبة | The ranked work list of the month; "See all" opens U04 All actions needed. | U01 |
+| not-available-yet / `unavailable` item | 아직 확인할 수 없음 | Not available yet | غير متاح بعد | An action item whose count cannot be given, with the reason in words (not built yet, source unreadable, rights not checkable, too many records). Never a zero and never a permission refusal: items the viewer may not see are omitted. | U01 actions, due dates |
+| does-not-apply / `not_applicable` item | 해당 없음 | Does not apply: … | لا ينطبق: … | The item has no meaning for this month (no bill run, or the month is closed). | U01 actions |
+| who-can-act | 처리할 수 있는 사람 | Who can act | من يمكنه التصرف | The rights that act on an item, named as people with that right (charge approvers, pricing operators, reconciliation approvers, invoice preparers, closing operators, close approvers). It grants nothing and does not say the viewer holds the right. | U01 actions |
+| due-dates-and-overdue / U01 anchor | 결제 기한·연체 | Due dates and overdue | مواعيد الاستحقاق والمتأخرات | Receivables aging of the whole workspace, not the month: Not yet due, Due today, Overdue and Payment unknown per currency. | U01 |
+| payment-unknown / `unknown` bucket | 입금 미확인 | Payment unknown | الدفع غير مؤكد | Past due, but the last payment confirmation is too old to tell. Kept apart from overdue and never added to it. | U01 due dates |
+| recent-changes / U01 anchor | 최근 변경 | Recent changes | التغييرات الأخيرة | The newest entries of R02 History and audit. Not a complete audit; the history is kept for a limited time. | U01 |

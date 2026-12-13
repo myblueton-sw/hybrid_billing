@@ -1,0 +1,295 @@
+.planning-app:has(.u01-home) .planning-tabs {
+  display: none;
+}
+.planning-main .u01-home {
+  inline-size: 100%;
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--container-gap);
+  align-items: start;
+  color: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+.u01-home p {
+  margin: 0;
+}
+.planning-main .u01-home h2 {
+  margin: 0;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  font-weight: var(--weight-strong);
+}
+.u01-home h3 {
+  margin: 0;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-weight: var(--weight-strong);
+}
+.u01-top,
+.u01-heading,
+.u01-section,
+.u01-failed,
+.u01-anchors,
+.u01-explorer {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+}
+.u01-top,
+.u01-section,
+.u01-failed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-1);
+}
+.u01-top {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-12) var(--space-24);
+}
+.u01-rights {
+  flex: 1 1 100%;
+  max-inline-size: 72ch;
+}
+.u01-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-8) var(--space-24);
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.u01-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  font-weight: var(--weight-strong);
+}
+.u01-field select {
+  min-inline-size: 14rem;
+  font-weight: var(--weight-regular);
+}
+.u01-source,
+.u01-scope-note {
+  padding-block-end: var(--space-4);
+}
+.u01-scope-note {
+  flex-basis: 100%;
+  max-inline-size: 72ch;
+}
+.u01-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4) var(--space-16);
+}
+.planning-main .u01-home .u01-heading h2 {
+  font-size: var(--text-20);
+  line-height: var(--text-20-lh);
+}
+.u01-anchors ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-20);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.u01-muted {
+  color: var(--text-muted);
+}
+.u01-unknown,
+.u01-unknown-line {
+  font-weight: var(--weight-strong);
+  color: var(--text-body);
+}
+.u01-unknown-line {
+  max-inline-size: 72ch;
+}
+.u01-currency {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-inline-size: 0;
+}
+.u01-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--space-12);
+  margin: 0;
+}
+.u01-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  padding: var(--space-12);
+  background: var(--surface-muted);
+  border-radius: var(--radius-sm);
+}
+.u01-tile dt {
+  color: var(--text-muted);
+  font-weight: var(--weight-strong);
+}
+.u01-tile dd {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  min-inline-size: 0;
+}
+.u01-value {
+  font-size: var(--text-20);
+  line-height: var(--text-20-lh);
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+.u01-value .u01-unknown {
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+}
+.u01-note,
+.u01-reason {
+  display: block;
+  color: var(--text-muted);
+  overflow-wrap: break-word;
+}
+.u01-change-amount {
+  white-space: nowrap;
+}
+.u01-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-20);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.u01-run-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-16);
+}
+.u01-blockers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding-inline-start: var(--space-20);
+  max-inline-size: 72ch;
+}
+.u01-previous {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+}
+.u01-actions,
+.u01-changes {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.u01-action,
+.u01-changes li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-block: var(--space-8);
+  border-block-end: 1px solid var(--border-divider);
+  min-inline-size: 0;
+}
+.u01-action:last-child,
+.u01-changes li:last-child {
+  border-block-end: 0;
+}
+.u01-action-title {
+  overflow-wrap: break-word;
+}
+.u01-action-state {
+  font-weight: var(--weight-strong);
+}
+.u01-who {
+  color: var(--text-muted);
+  font-size: var(--font-size-meta);
+  line-height: var(--line-height-meta);
+}
+.u01-lines {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.u01-dues {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+.u01-dues :is(th, td) {
+  padding: var(--space-8) var(--space-12);
+  text-align: start;
+  vertical-align: top;
+  border-block-end: 1px solid var(--border-divider);
+}
+.u01-dues thead th {
+  color: var(--text-muted);
+  background: var(--surface-muted);
+}
+@media (min-width: 1280px) {
+  .planning-main .u01-home {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .u01-home > [data-u01-section="bill-run"] {
+    grid-column: 1;
+  }
+  .u01-home > [data-u01-section="actions"] {
+    grid-column: 2;
+  }
+}
+@media (max-width: 767px) {
+  .u01-top,
+  .u01-section,
+  .u01-failed {
+    padding: var(--space-12);
+  }
+  .u01-field,
+  .u01-field select {
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .u01-tiles {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .u01-value {
+    font-size: var(--text-16);
+    line-height: var(--text-16-lh);
+  }
+  .u01-dues thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .u01-dues,
+  .u01-dues tbody,
+  .u01-dues tr,
+  .u01-dues :is(th, td) {
+    display: block;
+  }
+  .u01-dues td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--text-muted);
+    font-size: var(--font-size-meta);
+    line-height: var(--line-height-meta);
+  }
+}

@@ -1,820 +1,211 @@
-import {
-  Fragment,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import { PermittedOptions } from "../../../../shared/PermittedOptions";
-import SlowReadHint from "../../../../shared/SlowReadHint";
-import {
-  Denied,
-  SignedOut,
-  isDenied,
-  requeryBlock,
-} from "../../../../shared/state-view/SignedOut";
-import type { ScreenProps } from "../../../../shared/types";
-import { text as t } from "../../../../shared/copy";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import type { ScreenProps, Locale } from "../../../../shared/types";
 import { useLocation } from "../../../../shared/navigation";
-import {
-  loadOverview,
-  ServiceError,
-  type Basis,
-  type OverviewData,
-} from "../../../sources/collected-focus/api";
-import {
-  ProviderLabel,
-  providerNames,
-  providerOptionText,
-} from "../../../sources/collected-focus/provider-label";
-import {
-  provenanceClass,
-  provenanceClasses,
-} from "../../../sources/collected-focus/fields";
-import {
-  fieldLabel as sourceLabel,
-  provenanceLabel,
-} from "../../../sources/collected-focus/labels";
-import {
-  SourceAmount,
-  SourceInstant,
-  SourceText,
-} from "../../../sources/collected-focus/SourceValues";
-import { collectedRowsHref, explorerHref } from "../../../sources/collected-focus/query";
-import Sum, { MissingCount } from "../../../sources/pages/cost-explorer/Sum";
-import { KpiGroup, KpiTile } from "../../../../shared/kpi/KpiTile";
-import { RowListMore, useRowListMore } from "../../../../shared/table/RowListMore";
-import "./overview.css";
-import { DataNote } from "../../../../shared/DataNote";
-import "./focus.css";
+import { useAdminClient } from "../../../../service/context";
 import { Button } from "../../../../shared/controls/Button";
-const keys = [
-  "period",
-  "provider",
-  "account",
-  "basis",
-  "q",
-  "after",
-  "account_after",
-  "snapshot",
+import { Denied, SignedOut } from "../../../../shared/state-view/SignedOut";
+import { StateView } from "../../../../shared/state-view/StateView";
+import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
+import { Fill } from "../../../calculation/pages/billing-runs/RunParts";
+import { loadRuns } from "../../../calculation/pages/billing-runs/runs-api";
+import { monthHref } from "../../../calculation/pages/billing-runs/runs-model";
+import { problemOf, type Problem } from "../../../calculation/pages/billing-runs/runs-read";
+import { pageOf } from "../../../history/pages/activity-history/api";
+import { loadSummary, type Reader, type Summary } from "./summary-api";
+import { anchorHref, anchorId, anchorOfView, askedPeriod, carried, homeQuery, periodHref, periodOptions, screenHref, type Anchor } from "./home-model";
+import { anchorLabel, h, sourceLabel } from "./home-copy";
+import { asOfText, BillRunBody, MoneyBody } from "./MoneyRun";
+import { ActionList, DuesBody, RecentBody, type Recent } from "./WorkLists";
+import "./focus.css";
+import "./home.css";
+
+export const items = [
+  "U01:scope:period", "U01:scope:period-source", "U01:heading:settlement", "U01:nav:anchors", "U01:money:figures", "U01:money:change", "U01:money:counts",
+  "U01:bill-run:stepper", "U01:bill-run:previous", "U01:bill-run:link", "U01:actions:list", "U01:actions:unavailable", "U01:actions:who", "U01:actions:see-all",
+  "U01:due-dates:buckets", "U01:changes:recent", "U01:link:cost-explorer", "U01:anchor:legacy-keys", "U01:layout:mobile-order", "U01:state:loading",
+  "U01:state:failed", "U01:state:denied", "U01:state:no-bill-run",
 ];
-export default function Overview({
-  locale: l,
-  onState,
-  view = "settlement",
-}: ScreenProps & { view?: string }) {
-  const detailHeading = useRef<HTMLHeadingElement>(null);
-  const hash = useLocation(),
-    params = new URLSearchParams(hash.split("?")[1]),
-    query = new URLSearchParams();
-  for (const key of keys)
-    if (params.has(`focus-${key}`)) query.set(key, params.get(`focus-${key}`)!);
-  if (query.has("q")) query.set("q", query.get("q")!.trim());
-  const key = query.toString(),
-    generation = useRef(0);
-  const [state, setState] = useState<{
-    key: string;
-    data?: OverviewData;
-    error?: string;
-  }>({ key });
-  const [retry, setRetry] = useState(0),
-    [opened, setOpened] = useState<{ key: string; id: string | null }>({
-      key: "",
-      id: null,
-    });
-  const data = state.key === key ? state.data : undefined,
-    error = state.key === key ? state.error : undefined;
-  const names = providerNames(data);
-  useEffect(() => {
-    const controller = new AbortController(),
-      current = ++generation.current;
-    setState({ key });
-    loadOverview(new URLSearchParams(key), controller.signal)
-      .then((data) => {
-        if (!controller.signal.aborted && current === generation.current)
-          setState({ key, data });
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted && current === generation.current)
-          setState({
-            key,
-            error: e instanceof ServiceError ? e.code : "service_unavailable",
-          });
-      });
-    return () => controller.abort();
-  }, [key, retry]);
-  useEffect(() => {
-    onState(
-      JSON.stringify({
-        selection: data?.selection ?? null,
-        after: data?.after ?? null,
-        account_after: data?.account_after ?? null,
-        snapshot: data?.snapshot ?? null,
-        company: data?.company ?? null,
-        row_count: data?.row_count ?? null,
-        source: "collected-focus",
-        status: error ?? (data ? "loaded" : "loading"),
-        view,
-      }),
-      [
-        "overview:region:layout",
-        "U01:scope:collected-focus",
-        "U01:scope:provenance",
-        "U01:summary:amount-meanings",
-        "overview:field:reporting-month",
-        "overview:field:source-selection",
-        "overview:field:cost-basis",
-        "overview:action:page",
-        "overview:state:unconnected",
-        ...(data
-          ? [
-              "overview:section:detail",
-              "U01:state:value-missing-zero",
-            ]
-          : []),
-      ],
-    );
-  }, [data, error, view, onState]);
-  function change(values: Record<string, string>, continuation = false) {
-    const next = new URLSearchParams(location.hash.split("?")[1]);
-    if (!continuation)
-      for (const name of ["after", "account_after", "snapshot"])
-        next.delete(`focus-${name}`);
-    for (const [name, value] of Object.entries(values))
-      value ? next.set(`focus-${name}`, value) : next.delete(`focus-${name}`);
-    location.hash = `${location.hash.split("?")[0]}?${next}`;
-  }
-  function page(name: "after" | "account_after", value: number) {
-    if (data) change({ [name]: String(value), snapshot: data.snapshot }, true);
-  }
-  function refresh() {
-    if (
-      query.has("snapshot") ||
-      query.has("after") ||
-      query.has("account_after")
-    )
-      change({});
-    else {
-      setState({ key });
-      setRetry((n) => n + 1);
-    }
-  }
-  useEffect(() => {
-    if (data?.selection.account) detailHeading.current?.focus();
-  }, [data?.snapshot]);
-  const basis: Basis =
-    data?.selection.basis ??
-    (query.get("basis") === "effective_cost"
-      ? "effective_cost"
-      : "billed_cost");
-  const label =
-    basis === "billed_cost"
-      ? t(l, "Billed cost", "청구 비용", "التكلفة المفوترة")
-      : t(l, "Effective cost", "실효 비용", "التكلفة الفعلية");
-  const provenanceLine = provenanceClasses
-    .map(
-      (c) =>
-        [
-          c,
-          Object.entries(data?.provenance ?? {})
-            .filter(([k]) => provenanceClass(k) === c)
-            .reduce((n, [, v]) => n + v, 0),
-        ] as const,
-    )
-    .filter(([, n]) => n > 0)
-    .map(([c, n]) => `${provenanceLabel(l, c)} ${n}`)
-    .join(" · ");
-  const pageKey = data ? `${data.snapshot}:${data.after}` : "",
-    openId = opened.key === pageKey ? opened.id : null;
-  const sourceMore = useRowListMore(`${key}|${pageKey}`, data?.rows.length ?? 0);
-  const sourceHeads = [
-    sourceLabel(l, "charge_month"),
-    `${sourceLabel(l, "provider")} · ${sourceLabel(l, "service")}`,
-    `${sourceLabel(l, "billing_account")} · ${sourceLabel(l, "sub_account")}`,
-    sourceLabel(l, "billed_cost"),
-    sourceLabel(l, "effective_cost"),
-    sourceLabel(l, "evidence_class"),
-  ];
-  const table = (label: string, children: React.ReactNode) => (
-    <div
-      className="table-wrap focus-table"
-      role="region"
-      aria-label={label}
-      tabIndex={0}
-    >
+
+type Phase = { kind: "loading" } | { kind: "loaded"; summary: Summary } | { kind: "problem"; problem: Problem };
+
+const narrowQuery = "(max-width: 767px)";
+function useNarrow(): boolean {
+  return useSyncExternalStore(
+    (callback) => {
+      if (typeof window === "undefined" || !window.matchMedia) return () => undefined;
+      const list = window.matchMedia(narrowQuery);
+      list.addEventListener("change", callback);
+      return () => list.removeEventListener("change", callback);
+    },
+    () => (typeof window !== "undefined" && !!window.matchMedia ? window.matchMedia(narrowQuery).matches : false),
+    () => false,
+  );
+}
+
+export function sectionOrder(narrow: boolean, dues: boolean): Anchor[] {
+  const order: Anchor[] = narrow ? ["actions", "money", "bill-run", "due-dates", "changes"] : ["money", "bill-run", "actions", "due-dates", "changes"];
+  return dues ? order : order.filter((a) => a !== "due-dates");
+}
+
+export function Section({ l, anchor, children }: { l: Locale; anchor: Anchor; children: ReactNode }) {
+  return (
+    <section id={anchorId(anchor)} className="u01-section" aria-labelledby={anchorId(anchor) + "-title"} data-u01-section={anchor}>
+      <h2 id={anchorId(anchor) + "-title"} tabIndex={-1}>{anchorLabel(l, anchor)}</h2>
       {children}
-    </div>
-  );
-  const pager = (
-    name: "after" | "account_after",
-    total: number,
-    offset: number,
-    next: number | null,
-  ) => (
-    <nav
-      className="overview-paging"
-      aria-label={
-        name === "after"
-          ? t(l, "Source rows pages", "원천 행 페이지", "صفحات الصفوف")
-          : t(l, "Account pages", "계정 페이지", "صفحات الحسابات")
-      }
-    >
-      <span>
-        <bdi>
-          {total ? offset + 1 : 0}–{Math.min(offset + 25, total)} / {total}
-        </bdi>
-      </span>
-      <Button
-        blocked={offset === 0}
-        onClick={() => page(name, Math.max(0, offset - 25))}
-      >
-        {t(l, "Previous", "이전", "السابق")}
-      </Button>
-      <Button
-        blocked={next === null}
-        onClick={() => next !== null && page(name, next)}
-      >
-        {t(l, "Next", "다음", "التالي")}
-      </Button>
-    </nav>
-  );
-  const unconnected = (
-    <section className="unified-panel">
-      <h2>
-        {t(
-          l,
-          "Operational ledgers not connected",
-          "업무 원장 미연결",
-          "السجلات التشغيلية غير متصلة",
-        )}
-      </h2>
-      <p>
-        {t(
-          l,
-          "Sales, allocation execution, closing, approval, ERP and receivables require their own operational records. Collected FOCUS costs do not establish completion or outstanding balances.",
-          "판매·배분 실행·마감·승인·ERP·미수는 각 업무 원장 연결이 필요합니다. 수집된 FOCUS 비용으로 완료 상태나 미수 잔액을 생성하지 않습니다.",
-          "تتطلب المبيعات والتخصيص والإقفال والاعتماد وERP والمستحقات سجلات مستقلة. لا تثبت تكاليف FOCUS اكتمال الأعمال أو الأرصدة المستحقة.",
-        )}
-      </p>
     </section>
   );
+}
+
+export function HomeBody({ l, summary, query, recent, narrow, onJump }: {
+  l: Locale; summary: Summary; query: URLSearchParams; recent: Recent; narrow: boolean; onJump?: (a: Anchor) => void;
+}) {
+  const keep = carried(query);
+  const order = sectionOrder(narrow, !!summary.dues);
+  const body: Record<Anchor, ReactNode> = {
+    money: <MoneyBody l={l} money={summary.money} period={summary.period} />,
+    "bill-run": <BillRunBody l={l} run={summary.billRun} monthLink={monthHref(summary.period, keep)} closingLink={screenHref("U02", query)} />,
+    actions: <ActionList l={l} actions={summary.actions} period={summary.period} query={query} seeAll={screenHref("U04", query)} />,
+    "due-dates": summary.dues ? <DuesBody l={l} dues={summary.dues} /> : null,
+    changes: (
+      <RecentBody l={l} recent={recent} allHref={screenHref("R02", query)} entryHref={(id) => screenHref("R02", query, { view: "detail", "hist-entry": id })} />
+    ),
+  };
   return (
-    <div
-      className="overview-dashboard unified-overview focus-overview" data-layout="containers"
-      data-focus-state={error ? "error" : data ? "loaded" : "loading"}
-      data-focus-query={key}
-    >
-      {!isDenied(error) && (
-        <div className="unified-filters filter-bar">
-          <label>
-            {t(l, "Charge-start month", "과금 시작 월", "شهر بدء الرسوم")}
-            <select
-              id="focus-period"
-              disabled={!data}
-              value={query.get("period") ?? "all"}
-              onChange={(e) => change({ period: e.target.value })}
-            >
-              <option value="all">
-                {t(
-                  l,
-                  "All collected periods",
-                  "전체 수집 기간",
-                  "كل الفترات المجمعة",
-                )}
-              </option>
-              <PermittedOptions
-                l={l}
-                current={query.get("period") ?? ""}
-                listed={data?.options.periods}
-                skip={["all"]}
-              />
-            </select>
-          </label>
-          <label>
-            {t(l, "Provider", "공급사", "المزود")}
-            <select
-              id="focus-provider"
-              disabled={!data}
-              value={query.get("provider") ?? ""}
-              onChange={(e) => change({ provider: e.target.value, account: "" })}
-            >
-              <option value="">
-                {t(l, "All providers", "전체 공급사", "كل المزودين")}
-              </option>
-              <PermittedOptions
-                l={l}
-                current={query.get("provider") ?? ""}
-                listed={data?.options.providers}
-                label={(v) => providerOptionText(names, v)}
-              />
-            </select>
-          </label>
-          <fieldset className="focus-basis">
-            <legend>{t(l, "Cost basis", "비용 기준", "أساس التكلفة")}</legend>
-            {(["billed_cost", "effective_cost"] as const).map((b) => (
-              <label key={b}>
-                <input
-                  type="radio"
-                  name="cost-basis"
-                  value={b}
-                  checked={basis === b}
-                  onChange={() => change({ basis: b })}
-                />
-                {b === "billed_cost"
-                  ? t(l, "Billed cost", "청구 비용", "التكلفة المفوترة")
-                  : t(l, "Effective cost", "실효 비용", "التكلفة الفعلية")}
-              </label>
-            ))}
-          </fieldset>
-          <div className="unified-actions filter-bar-actions">
-            <Button
-              onClick={() => {
-                const next = new URLSearchParams(params);
-                for (const k of keys) next.delete(`focus-${k}`);
-                location.hash = `${location.hash.split("?")[0]}?${next}`;
-              }}
-            >
-              {t(l, "Reset scope", "전체 통합 보기", "إعادة النطاق")}
-            </Button>
-            <button
-              {...requeryBlock(error === "unauthenticated")}
-              onClick={error === "unauthenticated" ? undefined : refresh}
-              disabled={!data && !error}
-            >
-              {t(l, "Refresh query", "새로 조회", "تحديث الاستعلام")}
-            </button>
-          </div>
-        </div>
+    <>
+      <header className="u01-heading">
+        <h2>{h.heading(l, { month: summary.period })}</h2>
+        <p className="u01-muted">{asOfText(l, summary.asOf)}</p>
+      </header>
+      <nav className="u01-anchors" aria-label={h.onThisPage(l)}>
+        <ul>
+          {order.map((a) => (
+            <li key={a}>
+              <a href={anchorHref(a, query)} onClick={(e) => { if (onJump) { e.preventDefault(); onJump(a); } }}>{anchorLabel(l, a)}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      {order.map((a) => <Section key={a} l={l} anchor={a}>{body[a]}</Section>)}
+      <p className="u01-explorer">
+        <Fill text={h.costExplorer(l)} values={{ link: <a href={screenHref("S04", query, { view: "overview" })}>{h.costExplorerLink(l)}</a> }} />
+      </p>
+    </>
+  );
+}
+
+export function ScopeBar({ l, summary, periods, query }: { l: Locale; summary: Summary | null; periods: readonly string[]; query: URLSearchParams }) {
+  const asked = askedPeriod(query);
+  const options = periodOptions(summary, periods);
+  return (
+    <div className="u01-scope" role="group" aria-label={h.scopeLabel(l)}>
+      <label className="u01-field">
+        <span>{h.month(l)}</span>
+        <select
+          value={asked}
+          onChange={(e) => { location.hash = periodHref(query, e.target.value); }}
+        >
+          <option value="">{h.defaultMonth(l, { period: summary && !asked ? summary.period : "—" })}</option>
+          {options.map((p) => <option key={p} value={p}>{p}</option>)}
+        </select>
+      </label>
+      {summary && (
+        <p className="u01-source">
+          <Fill text={h.shownBecause(l, { period: "{period}", source: "{source}" })} values={{ period: <bdi dir="ltr">{summary.period}</bdi>, source: <strong>{sourceLabel(l, summary.source)}</strong> }} />
+        </p>
       )}
-      {!data && !error && (
-        <section role="status" className="unified-panel">
-          <h2>
-            {t(
-              l,
-              "Reading collected FOCUS data",
-              "수집된 FOCUS 데이터 조회 중",
-              "جارٍ قراءة بيانات FOCUS المجمعة",
-            )}
-          </h2>
-          <p>
-            {t(
-              l,
-              "Verifying authorized accounts and sealed source revisions.",
-              "허용된 계정과 확정된 수집 리비전을 확인하고 있습니다.",
-              "التحقق من الحسابات المصرح بها وإصدارات المصدر.",
-            )}
-            <SlowReadHint locale={l} />
-          </p>
-        </section>
-      )}
-      {error === "unauthenticated" && <SignedOut l={l} />}
-      {isDenied(error) && (
-        <Denied
-          l={l}
-          target={t(l, "Billing overview", "통합 빌링 현황", "نظرة عامة على الفوترة")}
-          error={error}
-          onRecheck={refresh}
-          wholePage
-        />
-      )}
-      {error && error !== "unauthenticated" && !isDenied(error) && (
-        <section role="alert" className="unified-panel">
-          <h2>
-            {t(
-              l,
-              "Collected data unavailable",
-              "수집 데이터 조회 불가",
-              "البيانات المجمعة غير متاحة",
-            )}
-          </h2>
-          <p>
-            {t(
-              l,
-              "The source, permission or selection could not be verified. Refresh to start a new query; previous amounts are cleared.",
-              "원천·권한·조회 범위를 확인하지 못했습니다. 새로 조회하면 현재 범위에서 다시 시작합니다. 이전 금액은 제거했습니다.",
-              "تعذر التحقق من المصدر أو الصلاحية أو النطاق. أعد الاستعلام؛ تم مسح المبالغ السابقة.",
-            )}
-          </p>
-          <p>
-            <bdi>{error}</bdi>
-          </p>
-          <Button onClick={refresh}>
-            {t(l, "Refresh query", "다시 조회", "إعادة الاستعلام")}
-          </Button>
-        </section>
-      )}
-      {data && (
-        <>
-          <div className="overview-basis">
-            <DataNote>
-              {t(
-                l,
-                "Collected FOCUS samples",
-                "수집된 FOCUS 샘플",
-                "عينات FOCUS مجمعة",
-              )}{" "}
-              <bdi>{data.versions.join(", ")}</bdi> ·{" "}
-              {provenanceLine && (
-                <>
-                  <span data-u01-provenance>{provenanceLine}</span> ·{" "}
-                </>
-              )}
-              {t(
-                l,
-                "No FX conversion · query only",
-                "환산 없음 · 조회 전용",
-                "دون تحويل عملة · للقراءة فقط",
-              )}
-            </DataNote>
-            <details>
-              <summary>
-                {t(
-                  l,
-                  "Source and organization basis",
-                  "수집·조직 기준",
-                  "أساس المصدر والمؤسسة",
-                )}
-              </summary>
-              <p>
-                {t(
-                  l,
-                  "Amounts use charge-start month in each tenant timezone without proration. Periods differ by provider. BilledCost and EffectiveCost are separate source costs, not customer sales or approved allocations.",
-                  "테넌트 시간대의 과금 시작 월을 사용하며 기간 배분하지 않습니다. 공급사별 수집 기간이 다릅니다. BilledCost와 EffectiveCost는 원천 비용이며 고객 판매·승인된 배분 금액과 다릅니다.",
-                  "تُنسب القيم لشهر بدء الرسوم حسب المنطقة الزمنية للمستأجر دون توزيع زمني. تختلف الفترات بين المزودين. التكاليف مستقلة عن المبيعات والتخصيصات المعتمدة.",
-                )}
-              </p>
-              <p>
-                {t(
-                  l,
-                  "Internal company membership is synthetic sample authorization. BillingAccountId and SubAccountId are FOCUS-observed scopes; legal entities, departments and native ancestry are unverified.",
-                  "내부 회사 구성은 합성 샘플 권한 매핑입니다. BillingAccountId·SubAccountId는 FOCUS에서 확인된 계정 범위이며, 법인·부서·원천 조직 계층은 미확인입니다.",
-                  "عضوية الشركة الداخلية تخويل تجريبي. الحسابات مرصودة في FOCUS؛ الكيانات القانونية والأقسام والتسلسل المؤسسي غير متحقق منها.",
-                )}
-              </p>
-              <p>
-                <bdi>{data.company}</bdi> ·{" "}
-                {data.tenants.map((v) => (
-                  <bdi key={v.key}>
-                    {v.key} ({v.timezone}){" "}
-                  </bdi>
-                ))}
-              </p>
-              <p>
-                {t(
-                  l,
-                  "Finalized slices · authorized source scope",
-                  "확정 수집 슬라이스 · 전체 권한 원천 범위",
-                  "شرائح نهائية · نطاق المصدر المصرح به",
-                )}
-                : {data.coverage.finalized_slices}/{data.coverage.slices}.{" "}
-                {t(
-                  l,
-                  "Operator coverage assertions are unverified; source finalization is not financial closing.",
-                  "운영자 수집 범위 선언은 미검증이며, 수집 확정은 재무 마감이 아닙니다.",
-                  "إقرارات تغطية المشغل غير متحققة؛ نهائية المصدر ليست إقفالاً مالياً.",
-                )}
-              </p>
-              <p>
-                {t(l, "Query observed at", "조회 시각", "وقت الاستعلام")}:{" "}
-                <bdi>{data.observed_at}</bdi>
-              </p>
-              <p>
-                {t(
-                  l,
-                  "Account scopes distinguish provider, billing account and subaccount within authorized tenant access; they are not legal entities or unique billing accounts. A selection reference identifies the chosen source context; a source data reference identifies the collected dataset. Neither signifies financial approval.",
-                  "계정 범위는 접근 권한 내 공급사·결제 계정·하위 계정을 구분하며 법인 수나 고유 결제 계정 수가 아닙니다. 조회 기준 ID는 선택한 조회 범위, 수집 데이터 기준 ID는 수집 데이터 집합을 식별하며 재무 승인을 뜻하지 않습니다.",
-                  "تميّز نطاقات الحسابات المزود وحساب الفوترة والحساب الفرعي ضمن وصول المستأجر المصرّح به؛ وليست كيانات قانونية أو حسابات فوترة فريدة. يحدّد مرجع الاستعلام نطاق البيانات المختار ومرجع بيانات المصدر مجموعة البيانات المجمعة؛ ولا يدل أيّ منهما على اعتماد مالي.",
-                )}
-              </p>
-              <p>
-                {t(
-                  l,
-                  "Selection reference ID",
-                  "조회 기준 ID",
-                  "معرّف مرجع الاستعلام",
-                )}
-                : <bdi>{data.snapshot}</bdi>
-              </p>
-            </details>
-          </div>
-          {view !== "settlement" ? (
-            unconnected
-          ) : (
-            <>
-              <div className="focus-summary">
-              <KpiGroup
-                className="focus-amounts"
-                width="wide"
-                label={t(l, "Cost summary", "비용 요약", "ملخص التكلفة")}
-              >
-                {data.amounts.map((a) => {
-                  const sum = (
-                    <Sum
-                      value={a[basis].coefficient}
-                      currency={a.currency}
-                      locale={l}
-                    />
-                  );
-                  return (
-                    <KpiTile
-                      key={a.currency}
-                      locale={l}
-                      label={`${a.currency} · ${label}`}
-                      state={a[basis].coefficient === null ? "unavailable" : "ready"}
-                      value={sum}
-                      message={sum}
-                      note={
-                        <>
-                          {a.rows} {t(l, "rows", "행", "صفوف")} ·{" "}
-                          {a[basis].missing ? (
-                            <MissingCount count={a[basis].missing} locale={l} />
-                          ) : (
-                            t(
-                              l,
-                              "No values missing",
-                              "값 누락 없음",
-                              "دون قيم مفقودة",
-                            )
-                          )}
-                        </>
-                      }
-                    />
-                  );
-                })}
-                {!data.amounts.length && (
-                  <KpiTile
-                    locale={l}
-                    label={label}
-                    state="empty"
-                    message={t(
-                      l,
-                      "No matching rows",
-                      "해당 범위 행 없음",
-                      "لا صفوف مطابقة",
-                    )}
-                  />
-                )}
-              </KpiGroup>
-              <section
-                className="focus-scope-facts"
-                aria-label={t(l, "Selected scope", "선택 범위", "النطاق المحدد")}
-              >
-                <dl>
-                  <div>
-                    <dt>{t(l, "Selected scope", "선택 범위", "النطاق المحدد")}</dt>
-                    <dd>
-                      <strong data-focus-rows>{data.row_count}</strong> /{" "}
-                      {data.authorized_rows}{" "}
-                      {t(l, "authorized rows", "권한 범위 행", "صفوف مصرح بها")}{" "}
-                      · {data.account_count}{" "}
-                      {t(l, "account scopes", "계정 범위 수", "نطاقات حسابات")} ·{" "}
-                      {data.providers.length}{" "}
-                      {t(l, "providers", "공급사", "مزودين")}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>
-                      {t(
-                        l,
-                        "Operational connection",
-                        "업무 연결",
-                        "الاتصال التشغيلي",
-                      )}
-                    </dt>
-                    <dd>
-                      {t(
-                        l,
-                        "Sales · allocation · AR · closing",
-                        "판매·배분·미수·마감",
-                        "المبيعات · التخصيص · المستحقات · الإقفال",
-                      )}{" "}
-                      · {t(l, "Not connected", "미연결", "غير متصل")}
-                    </dd>
-                  </div>
-                </dl>
-              </section>
-              </div>
-              <p>
-                <a href={explorerHref(params)}>
-                  {t(
-                    l,
-                    "Open cost explorer: monthly trend, providers and accounts",
-                    "비용 탐색기 열기: 월별 추이·공급사·계정",
-                    "فتح مستكشف التكاليف: الاتجاه الشهري والمزودون والحسابات",
-                  )}
-                </a>
-              </p>
-              <section className="unified-panel focus-source">
-                <a href={collectedRowsHref(params, data.snapshot)}>
-                  {t(
-                    l,
-                    "Open consolidated cost and usage",
-                    "통합 비용·사용량 명세 열기",
-                    "فتح تفاصيل التكلفة والاستخدام الموحدة",
-                  )}
-                </a>
-                <header>
-                  <h2 ref={detailHeading} tabIndex={-1}>
-                    {t(
-                      l,
-                      "Collected source details",
-                      "수집 원천 상세",
-                      "تفاصيل المصدر المجمع",
-                    )}
-                  </h2>
-                  <span>
-                    {data.row_count}{" "}
-                    {t(
-                      l,
-                      "rows in selected scope",
-                      "행 · 선택 범위",
-                      "صفوف ضمن النطاق",
-                    )}
-                  </span>
-                </header>
-                {table(
-                  t(
-                    l,
-                    "Collected FOCUS rows",
-                    "수집 FOCUS 행",
-                    "صفوف FOCUS المجمعة",
-                  ),
-                  <table className="row-list focus-source-rows" role="table" {...sourceMore.table}>
-                    <thead role="rowgroup">
-                      <tr role="row">
-                        <th role="columnheader">
-                          {sourceLabel(l, "charge_month")}
-                        </th>
-                        <th role="columnheader">
-                          <span>{sourceLabel(l, "provider")}</span>
-                          <span>{sourceLabel(l, "service")}</span>
-                        </th>
-                        <th role="columnheader">
-                          <span>{sourceLabel(l, "billing_account")}</span>
-                          <span>{sourceLabel(l, "sub_account")}</span>
-                        </th>
-                        <th role="columnheader">
-                          {sourceLabel(l, "billed_cost")}
-                        </th>
-                        <th role="columnheader">
-                          {sourceLabel(l, "effective_cost")}
-                        </th>
-                        <th role="columnheader">
-                          {sourceLabel(l, "evidence_class")}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody role="rowgroup">
-                      {data.rows.map((r) => (
-                        <Fragment key={r.id}>
-                          <tr data-u01-row={r.id} role="row">
-                            <td
-                              role="cell"
-                              data-u01-field="charge_month"
-                              data-cell="month"
-                              data-label={sourceHeads[0]}
-                            >
-                              <bdi>{r.charge_month}</bdi>
-                            </td>
-                            <td role="cell" data-cell="provider" data-label={sourceHeads[1]}>
-                              <ProviderLabel id={r.provider} names={names} />
-                              <small data-u01-field="service">
-                                <SourceText value={r.service} locale={l} />
-                              </small>
-                            </td>
-                            <td
-                              role="cell"
-                              data-cell="account"
-                              data-label={sourceHeads[2]}
-                              data-row-wide
-                            >
-                              <bdi
-                                id={`u01-row-${r.id}`}
-                                data-u01-field="billing_account"
-                              >
-                                {r.billing_account}
-                              </bdi>
-                              <small data-u01-field="sub_account">
-                                <SourceText value={r.sub_account} locale={l} />
-                              </small>
-                            </td>
-                            <td
-                              role="cell"
-                              data-u01-field="billed_cost"
-                              data-cell="billed"
-                              data-label={sourceHeads[3]}
-                            >
-                              <SourceAmount
-                                value={r.billed_cost}
-                                currency={r.currency}
-                                locale={l}
-                              />
-                            </td>
-                            <td
-                              role="cell"
-                              data-u01-field="effective_cost"
-                              data-cell="effective"
-                              data-label={sourceHeads[4]}
-                            >
-                              <SourceAmount
-                                value={r.effective_cost}
-                                currency={r.currency}
-                                locale={l}
-                              />
-                            </td>
-                            <td
-                              role="cell"
-                              data-cell="evidence"
-                              data-label={sourceHeads[5]}
-                              data-row-wide
-                            >
-                              <span data-u01-field="evidence_class">
-                                {provenanceLabel(
-                                  l,
-                                  provenanceClass(r.evidence_class),
-                                )}
-                              </span>
-                              <button
-                                className="focus-evidence-toggle"
-                                data-u01-evidence-toggle={r.id}
-                                aria-expanded={openId === r.id}
-                                aria-controls={`u01-evidence-${r.id}`}
-                                aria-describedby={`u01-row-${r.id}`}
-                                onClick={() =>
-                                  setOpened({
-                                    key: pageKey,
-                                    id: openId === r.id ? null : r.id,
-                                  })
-                                }
-                              >
-                                {t(
-                                  l,
-                                  "Charge period and delivery lineage",
-                                  "과금 기간·수집본 식별 정보",
-                                  "فترة الرسوم وبيانات تتبّع التسليم",
-                                )}
-                              </button>
-                            </td>
-                          </tr>
-                          {openId === r.id && (
-                            <tr
-                              className="focus-evidence"
-                              id={`u01-evidence-${r.id}`}
-                              role="row"
-                              data-row-detail
-                            >
-                              <td role="cell" colSpan={6}>
-                                <div className="focus-evidence-box">
-                                  <dl>
-                                    {(
-                                      ["charge_start", "charge_end"] as const
-                                    ).map((k) => (
-                                      <div key={k} data-u01-field={k}>
-                                        <dt>{sourceLabel(l, k)}</dt>
-                                        <dd>
-                                          <SourceInstant
-                                            value={r[k]}
-                                            locale={l}
-                                          />
-                                        </dd>
-                                      </div>
-                                    ))}
-                                    {(["batch", "ordinal"] as const).map(
-                                      (k) => (
-                                        <div key={k} data-u01-field={k}>
-                                          <dt>{sourceLabel(l, k)}</dt>
-                                          <dd>
-                                            <bdi dir="ltr">{r[k]}</bdi>
-                                          </dd>
-                                        </div>
-                                      ),
-                                    )}
-                                  </dl>
-                                </div>
-                              </td>
-                            </tr>
-                          )}
-                        </Fragment>
-                      ))}
-                    </tbody>
-                  </table>,
-                )}
-                <RowListMore value={sourceMore.control} locale={l} />
-                {!data.row_count && (
-                  <p>
-                    {t(
-                      l,
-                      "No rows in this selection",
-                      "해당 범위에 수집 행이 없습니다",
-                      "لا صفوف ضمن هذا النطاق",
-                    )}
-                  </p>
-                )}
-                {pager("after", data.row_count, data.after, data.next_after)}
-              </section>
-            </>
-          )}
-        </>
-      )}
+      <p className="u01-muted u01-scope-note">{h.scopeNote(l)}</p>
     </div>
+  );
+}
+
+export default function Screen({ locale: l, onState }: ScreenProps & { view?: string }) {
+  const hash = useLocation();
+  const query = useMemo(() => homeQuery(hash), [hash]);
+  const asked = askedPeriod(query);
+  const jumpTo = anchorOfView(query.get("view"));
+  const api = useAdminClient();
+  const reader = useMemo<Reader>(() => ({ read: (path) => api.read(path) }), [api]);
+  const narrow = useNarrow();
+  const [phase, setPhase] = useState<Phase>({ kind: "loading" });
+  const [turn, setTurn] = useState(0);
+  const [periods, setPeriods] = useState<string[]>([]);
+  const [recent, setRecent] = useState<Recent>({ kind: "loading" });
+  const seq = useRef(0);
+  const jumped = useRef("");
+  useEffect(() => {
+    const mine = ++seq.current;
+    setPhase({ kind: "loading" });
+    setRecent({ kind: "loading" });
+    loadSummary(reader, asked).then(
+      (summary) => { if (mine === seq.current) setPhase({ kind: "loaded", summary }); },
+      (error) => { if (mine === seq.current) setPhase({ kind: "problem", problem: problemOf(error) }); },
+    );
+    reader.read("/history?limit=5").then(
+      (body) => {
+        if (mine !== seq.current) return;
+        try {
+          setRecent({ kind: "loaded", entries: pageOf(body).entries.slice(0, 5) });
+        } catch {
+          setRecent({ kind: "failed" });
+        }
+      },
+      (error) => { if (mine === seq.current) setRecent({ kind: problemOf(error).kind === "denied" ? "denied" : "failed" }); },
+    );
+    loadRuns(reader).then(
+      (page) => { if (mine === seq.current) setPeriods(page.runs.map((r) => r.period)); },
+      () => undefined,
+    );
+    return () => { seq.current++; };
+  }, [reader, asked, turn]);
+  const jump = useCallback((a: Anchor, replace = true) => {
+    const section = document.getElementById(anchorId(a));
+    if (!section) return;
+    section.scrollIntoView({ block: "start" });
+    document.getElementById(anchorId(a) + "-title")?.focus({ preventScroll: true });
+    if (replace) history.replaceState(history.state, "", anchorHref(a, new URLSearchParams(location.hash.split("?")[1] ?? "")));
+  }, []);
+  const loaded = phase.kind === "loaded";
+  useEffect(() => {
+    const key = `${jumpTo}:${asked}:${turn}`;
+    if (!loaded || !jumpTo || jumped.current === key) return;
+    jumped.current = key;
+    requestAnimationFrame(() => jump(jumpTo, false));
+  }, [loaded, jumpTo, asked, turn, jump]);
+  useEffect(() => {
+    const s = phase.kind === "loaded" ? phase.summary : null;
+    onState(JSON.stringify({
+      screen: "U01", read: "settlement.summary", status: phase.kind === "problem" ? phase.problem.kind : phase.kind, period: s?.period ?? null, source: s?.source ?? null,
+      asOf: s?.asOf ?? null, actions: s ? s.actions.map((a) => [a.kind, a.state, a.count]) : [], dues: s ? (s.dues?.state ?? "omitted") : null,
+      recent: recent.kind, view: query.get("view"), anchor: jumpTo, narrow,
+    }), items);
+  }, [onState, phase, recent, query, jumpTo, narrow]);
+  const summary = phase.kind === "loaded" ? phase.summary : null;
+  const problem = phase.kind === "problem" ? phase.problem : null;
+  if (problem?.kind === "denied") {
+    return (
+      <section className="u01-home" data-layout="containers" aria-label={h.pageLabel(l)}>
+        <Denied l={l} id="u01-denied" target={h.summaryLabel(l)} error={problem.error} onRecheck={() => setTurn((n) => n + 1)} wholePage />
+      </section>
+    );
+  }
+  return (
+    <section className="u01-home" data-layout="containers" data-u01-state={phase.kind} aria-label={h.pageLabel(l)}>
+      <div className="u01-top">
+        <p className="u01-rights">{h.rights(l)}</p>
+        <ScopeBar l={l} summary={summary} periods={periods} query={query} />
+        <Button onClick={() => setTurn((n) => n + 1)} busy={phase.kind === "loading"}>{h.refresh(l)}</Button>
+      </div>
+      {phase.kind === "loading" && <StateView l={l} evidence={{ kind: "loading" }} note={h.loading(l)} />}
+      {problem?.kind === "signed-out" && <SignedOut l={l} />}
+      {problem && problem.kind !== "signed-out" && (
+        <section className="u01-failed" role="alert" aria-labelledby="u01-failed-title">
+          <h2 id="u01-failed-title">{h.failedTitle(l)}</h2>
+          <p>{h.failedText(l)}</p>
+          <Button onClick={() => setTurn((n) => n + 1)}>{h.retry(l)}</Button>
+          <TechnicalRef l={l} code={problem.kind === "failed" ? problem.code : "unsupported_command"} />
+        </section>
+      )}
+      {summary && <HomeBody l={l} summary={summary} query={query} recent={recent} narrow={narrow} onJump={jump} />}
+    </section>
   );
 }

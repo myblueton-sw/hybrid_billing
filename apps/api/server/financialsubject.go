@@ -109,7 +109,13 @@ func (s *Server) billingEnvelope(in chargeInput, envelope []byte) error {
 	if err != nil {
 		return errCandidateConflict
 	}
-	rebuilt, err := json.Marshal(chargeEnvelope{Schema: chargeBillingSchema, Input: in, Result: result})
+	var converted *fxCaptureResult
+	if in.FX != nil {
+		if converted, err = p.candidates.fxRebuilt(in, result); err != nil {
+			return errCandidateConflict
+		}
+	}
+	rebuilt, err := json.Marshal(chargeEnvelope{Schema: chargeBillingSchema, Input: in, Result: result, FXResult: converted})
 	if err != nil || !bytes.Equal(rebuilt, envelope) {
 		return errCandidateConflict
 	}

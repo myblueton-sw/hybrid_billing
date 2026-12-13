@@ -14,7 +14,7 @@ func documentBilled(c chargeCandidate, subject approvals.Subject) (string, []rat
 	if in.FX == nil && converted == nil {
 		return subject.Currency, result.Charges, result.Total == subject.Amount
 	}
-	if in.FX == nil || converted == nil || c.Envelope.Schema != chargeFXSchema || converted.Currency != subject.Currency || converted.Total != subject.Amount || result.Currency == subject.Currency {
+	if in.FX == nil || converted == nil || c.Envelope.Schema != chargeFXSchema && c.Envelope.Schema != chargeBillingSchema || converted.Currency != subject.Currency || converted.Total != subject.Amount || result.Currency == subject.Currency {
 		return "", nil, false
 	}
 	charges := converted.Charges
@@ -84,4 +84,13 @@ func documentFXFacts(c chargeCandidate) (map[string]any, []map[string]string) {
 		rows = append(rows, map[string]string{"source_amount": charge.Amount, "converted_amount": line.Amount, "fee": line.Fee})
 	}
 	return header, rows
+}
+
+func explainFXFacts(c chargeCandidate) map[string]any {
+	header, _ := documentFXFacts(c)
+	if header == nil || c.Envelope.Input.FX == nil {
+		return nil
+	}
+	header["currency"] = c.Envelope.FXResult.Currency
+	return header
 }

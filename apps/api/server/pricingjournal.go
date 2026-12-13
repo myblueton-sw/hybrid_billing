@@ -286,6 +286,13 @@ func (s *Server) restorePricing(host *pricingHost, entries []appendjournal.Entry
 		return fmt.Errorf("%w: pricing journal: %w", ErrConfig, err)
 	}
 	host.usage = usage
+	workspaces := make([]string, 0, len(read.ops))
+	for _, op := range read.ops {
+		workspaces = append(workspaces, op.Workspace)
+	}
+	if err := s.chargeProducer.rebuildLinkIndex(workspaces); err != nil {
+		return fmt.Errorf("%w: pricing journal: %w", ErrConfig, err)
+	}
 	current := host.access.pricingJournalSettings()
 	if read.settings == nil || *read.settings != current {
 		if read.settingsN >= pricingSettingsLimit {

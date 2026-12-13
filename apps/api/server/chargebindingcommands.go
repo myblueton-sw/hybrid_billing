@@ -303,6 +303,7 @@ func (h pricingPolicyCommand) recordLink(ctx commands.Context, r *pricingpolicy.
 	if err != nil {
 		return commands.Outcome{}, chargeLinkError(err)
 	}
+	p.linkIndex.add(link)
 	return commands.Outcome{Fields: chargeLinkFields(link), BusinessState: "linked", ResultRevision: h.s.Next()}, nil
 }
 

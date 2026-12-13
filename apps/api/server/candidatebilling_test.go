@@ -172,8 +172,11 @@ func TestV10IsOnlyUsedWithItsMembersAndNeverMistaken(t *testing.T) {
 			in.Template = &pricingpolicy.Ref{ID: "template", Digest: strings.Repeat("c", 64)}
 		},
 		"a version 1 policy": func(in *chargeInput) { in.Normalized.Pricing.Proposal.Kind = "" },
-		"FX": func(in *chargeInput) {
+		"FX with a correction": func(in *chargeInput) {
 			in.Normalized.BillingProfile.Currency = "KRW"
+			in.FX = &fxBinding{Snapshot: "snapshot", Digest: strings.Repeat("e", 64), ContentDigest: strings.Repeat("f", 64), Corrects: "request"}
+		},
+		"FX without a conversion": func(in *chargeInput) {
 			in.FX = &fxBinding{Snapshot: "snapshot", Digest: strings.Repeat("e", 64), ContentDigest: strings.Repeat("f", 64)}
 		},
 		"formulas": func(in *chargeInput) {
@@ -191,6 +194,16 @@ func TestV10IsOnlyUsedWithItsMembersAndNeverMistaken(t *testing.T) {
 		if _, err := store.capture(in); !errors.Is(err, errCandidateInvalid) || len(store.records) != 0 {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+	converting := billingFixture()
+	converting.Normalized.BillingProfile.Currency = "KRW"
+	converting.FX = &fxBinding{Snapshot: "snapshot", Digest: strings.Repeat("e", 64), ContentDigest: strings.Repeat("f", 64)}
+	if !billingUse(converting) {
+		t.Error("a converting v10 input with a billing FX binding is not a billing use")
+	}
+	var unconverted chargeCandidates
+	if _, err := unconverted.capture(converting); fxReason(err) != "prerequisite_failed[fx_unavailable]" || len(unconverted.records) != 0 {
+		t.Errorf("a converting v10 input without an FX resolver: %v", err)
 	}
 	var store chargeCandidates
 	in := billingFixture()

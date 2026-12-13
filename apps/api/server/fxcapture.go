@@ -5,10 +5,12 @@ import (
 	"errors"
 	"math/big"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/fx"
+	"github.com/myblueton-sw/hybrid_billing/modules/normalize"
 	"github.com/myblueton-sw/hybrid_billing/modules/pricingpolicy"
 	"github.com/myblueton-sw/hybrid_billing/modules/rating"
 )
@@ -23,7 +25,10 @@ const (
 	fxCaptureHeld        = "fx_line_held"
 	fxCaptureUnconverted = "fx_not_converted"
 	fxCaptureSnapshot    = "fx_snapshot"
+	sourceCurrencyMixed  = "source_currency_mixed"
 )
+
+var errSourceCurrencyMixed = errors.New("the pricing scope's source runs are in several currencies")
 
 type fxCaptureError struct {
 	code   commands.Code
@@ -225,6 +230,111 @@ func fxPeriodOverlaps(b normalizedBinding, from, to time.Time) bool {
 	return e1 == nil && e2 == nil && first.Before(to) && last.AddDate(0, 0, 1).After(from)
 }
 
+type chargeLinkFact struct {
+	Run      string
+	From, To time.Time
+}
+
+type chargeLinkIndex struct {
+	mu    sync.Mutex
+	links map[pricingpolicy.Scope][]chargeLinkFact
+}
+
+func newChargeLinkIndex() *chargeLinkIndex {
+	return &chargeLinkIndex{links: map[pricingpolicy.Scope][]chargeLinkFact{}}
+}
+
+func (x *chargeLinkIndex) reset(links []pricingpolicy.BindingLink) {
+	if x == nil {
+		return
+	}
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	x.links = map[pricingpolicy.Scope][]chargeLinkFact{}
+	for _, link := range links {
+		x.links[link.Scope] = append(x.links[link.Scope], chargeLinkFact{Run: link.Run, From: link.From, To: link.To})
+	}
+}
+
+func (x *chargeLinkIndex) add(link pricingpolicy.BindingLink) {
+	if x == nil {
+		return
+	}
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	x.links[link.Scope] = append(x.links[link.Scope], chargeLinkFact{Run: link.Run, From: link.From, To: link.To})
+}
+
+func (x *chargeLinkIndex) of(scope pricingpolicy.Scope) []chargeLinkFact {
+	if x == nil {
+		return nil
+	}
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	return append([]chargeLinkFact(nil), x.links[scope]...)
+}
+
+func (p *normalizedCharges) rebuildLinkIndex(workspaces []string) error {
+	if p.pricingPolicies == nil {
+		p.linkIndex.reset(nil)
+		return nil
+	}
+	seen := map[string]bool{}
+	var all []pricingpolicy.BindingLink
+	for _, workspace := range workspaces {
+		if seen[workspace] {
+			continue
+		}
+		seen[workspace] = true
+		links, err := p.pricingPolicies.Links(workspace)
+		if err != nil {
+			return err
+		}
+		all = append(all, links...)
+	}
+	p.linkIndex.reset(all)
+	return nil
+}
+
+func (p *normalizedCharges) linkedSourceCurrencies(scope pricingpolicy.Scope, from, to time.Time, found map[string]bool) error {
+	for _, fact := range p.linkIndex.of(scope) {
+		if !fact.From.Before(to) || !from.Before(fact.To) {
+			continue
+		}
+		view, err := p.normal.Run(scope.Workspace, fact.Run)
+		if errors.Is(err, normalize.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		spec := view.Spec
+		effective, err := p.normal.Effective(scope.Workspace, normalize.CountKey{Provider: spec.Mapping.Provider, Scope: spec.Input.Scope, Period: spec.Input.Period, Target: spec.Mapping.Target})
+		if err != nil {
+			return err
+		}
+		if effective.Run != fact.Run || (effective.Standing != normalize.Counted && effective.Standing != normalize.OriginalsUnavailable) {
+			continue
+		}
+		field := ""
+		for _, candidate := range p.targetFor(view.Spec.Mapping.SourceVersion).Fields {
+			if candidate.Kind == normalize.Cost && candidate.Cost == normalize.Billed {
+				if field != "" {
+					return errCandidateInvalid
+				}
+				field = candidate.Name
+			}
+		}
+		if field == "" {
+			return errCandidateInvalid
+		}
+		for currency := range view.Spec.Expected[field] {
+			found[currency] = true
+		}
+	}
+	return nil
+}
+
 func (p *normalizedCharges) scopeSourceCurrency(scope pricingpolicy.Scope, from, to time.Time, fallback string) (string, error) {
 	found := map[string]bool{}
 	for key, body := range p.captureBindings {
@@ -250,6 +360,9 @@ func (p *normalizedCharges) scopeSourceCurrency(scope pricingpolicy.Scope, from,
 			found[currency] = true
 		}
 	}
+	if err := p.linkedSourceCurrencies(scope, from, to, found); err != nil {
+		return "", err
+	}
 	switch len(found) {
 	case 0:
 		return fallback, nil
@@ -258,5 +371,5 @@ func (p *normalizedCharges) scopeSourceCurrency(scope pricingpolicy.Scope, from,
 			return currency, nil
 		}
 	}
-	return "", errCandidateInvalid
+	return "", errSourceCurrencyMixed
 }

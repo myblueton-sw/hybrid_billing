@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { AdminError } from "../../../../service/admin";
 import { detailOf, Malformed } from "./api";
-import { assetGate, bearerOrder, carriedQuery, controlsOf, inclusions, kindOrder, landingOf, periodText, poolHref, problemOf, refusalCode, retentionProblem, stamp, tabOf } from "./model";
+import { assetGate, bearerOrder, carriedQuery, controlsOf, decimalSum, finerThan, inclusions, kindOrder, landingOf, periodText, poolHref, problemOf, refusalCode, retentionProblem, stamp, tabOf } from "./model";
 import { busanBlocked, daejeonWithdrawn, seoulApproved, seoulDraft } from "./fixtures";
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -85,4 +85,26 @@ test("read failures map to signed out, denied, missing or failed with a referenc
   assert.equal(refusalCode(new AdminError("refused", ["document_retention_short"], 0, "", "prerequisite_failed")), "document_retention_short");
   assert.equal(refusalCode(new AdminError("self", [], 0, "", "self_approval_denied")), "self_approval_denied");
   assert.equal(refusalCode(new Error("x")), "");
+});
+
+test("the exact sum keeps the largest scale of its inputs, trailing zeros included, and handles negatives, zero and large integers", () => {
+  assert.equal(decimalSum(["0.05", "0.05"]), "0.10");
+  assert.equal(decimalSum(["100.50", "1"]), "101.50");
+  assert.equal(decimalSum(["1.5", "0.25", "2"]), "3.75");
+  assert.equal(decimalSum(["-1.25", "0.5"]), "-0.75");
+  assert.equal(decimalSum(["-3", "1"]), "-2");
+  assert.equal(decimalSum(["0", "0.00"]), "0.00");
+  assert.equal(decimalSum([]), "0");
+  assert.equal(decimalSum(["123456789012345678901234567890", "1"]), "123456789012345678901234567891");
+});
+
+test("an amount is marked like the server does: when its scale is finer than the rounding unit's scale", () => {
+  assert.equal(finerThan("100.50", "0.1"), true);
+  assert.equal(finerThan(decimalSum(["0.05", "0.05"]), "0.1"), true);
+  assert.equal(finerThan("100.5", "0.1"), false);
+  assert.equal(finerThan("9000.5", "1"), true);
+  assert.equal(finerThan("-0.25", "0.01"), false);
+  assert.equal(finerThan("-0.255", "0.01"), true);
+  assert.equal(finerThan("0", "1"), false);
+  assert.equal(finerThan("123456789012345678901234567890", "1"), false);
 });

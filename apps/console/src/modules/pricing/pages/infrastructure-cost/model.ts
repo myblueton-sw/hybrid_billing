@@ -111,8 +111,7 @@ function scaled(v: string, scale: number): bigint {
 function unscaled(n: bigint, scale: number): string {
   const negative = n < 0n;
   const digits = (negative ? -n : n).toString().padStart(scale + 1, "0");
-  const text = scale ? (digits.slice(0, -scale) + "." + digits.slice(-scale)).replace(/0+$/, "").replace(/\.$/, "") : digits;
-  return (negative ? "-" : "") + text;
+  return (negative ? "-" : "") + (scale ? digits.slice(0, -scale) + "." + digits.slice(-scale) : digits);
 }
 
 export function decimalSum(values: string[]): string {
@@ -120,11 +119,7 @@ export function decimalSum(values: string[]): string {
   return unscaled(values.reduce((sum, v) => sum + scaled(v, scale), 0n), scale);
 }
 
-export function isMultiple(amount: string, quantum: string): boolean {
-  const scale = Math.max(scaleOf(amount), scaleOf(quantum));
-  const unit = scaled(quantum, scale);
-  return unit === 0n || scaled(amount, scale) % unit === 0n;
-}
+export const finerThan = (amount: string, quantum: string) => scaleOf(amount) > scaleOf(quantum);
 
 export const counted = (v: Version) => v.components.filter((item) => !item.includedIn && item.amount);
 

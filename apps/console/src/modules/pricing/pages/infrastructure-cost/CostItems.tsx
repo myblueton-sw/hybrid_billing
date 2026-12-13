@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import type { Component, PoolDetail, Registered, Version } from "./api";
-import { assetGate, inclusions, isMultiple, offQuantum, stamp } from "./model";
+import { assetGate, inclusions, finerThan, offQuantum, stamp } from "./model";
 import { assetKindLabel, bearerLabel, c, coverKindLabel, gradeLabel, kindLabel, measureLabel } from "./copy";
 import { moneyText } from "../../../calculation/pages/billing-runs/runs-model";
 import { Id, Ltr, Money, Section } from "./Parts";
@@ -22,7 +22,7 @@ function ComponentAmount({ l, item, currency, quantum }: { l: Locale; item: Comp
     return (
       <span className="b01-lines">
         <Money amount={item.amount} currency={currency} exact />
-        {!item.includedIn && !isMultiple(item.amount, quantum) && <strong data-b01-off-quantum="true">{c.offQuantum(l, quantum)}</strong>}
+        {!item.includedIn && finerThan(item.amount, quantum) && <strong data-b01-off-quantum="true">{c.offQuantum(l, quantum)}</strong>}
       </span>
     );
   }

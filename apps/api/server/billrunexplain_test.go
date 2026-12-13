@@ -247,19 +247,15 @@ func TestBillRunExplainIsSessionBoundAndMapsOutages(t *testing.T) {
 	})
 	explainOK(t, explainGet(f, a1, period, contract, ""))
 	missing := explainGet(f, a1, period, "no-such-contract", "")
-	for _, got := range []reply{missing, explainGet(f, a1, period, foreign, ""), explainGet(f, a1, nextPeriod(period), contract, ""), explainGet(f, a1, period, otherSampleContract(contract), "")} {
+	for _, got := range []reply{missing, explainGet(f, a1, "2026-13", contract, ""), explainGet(f, a1, "2026-1", contract, ""), explainGet(f, a1, "bad", contract, ""), explainGet(f, a1, period, "bad%20id", ""), explainGet(f, a1, period, foreign, ""), explainGet(f, a1, nextPeriod(period), contract, ""), explainGet(f, a1, period, otherSampleContract(contract), "")} {
 		if got.status != 404 || got.body["code"] != string(commands.UnsupportedCommand) || fmt.Sprint(got.body["fields"], got.body["next_action"]) != fmt.Sprint(missing.body["fields"], missing.body["next_action"]) ||
 			strings.Contains(got.raw, "other-workspace") || strings.Contains(got.raw, foreign) {
 			t.Fatalf("not found answers differ: %s", got.raw)
 		}
 	}
-	for _, path := range []string{"2026-13", "2026-1", "bad"} {
-		f.code(t, "period "+path, explainGet(f, a1, path, contract, ""), 422, string(commands.InvalidRequest))
-	}
 	for _, query := range []string{"?x=1", "?after=", "?after=a&after=b"} {
 		f.code(t, "query "+query, explainGet(f, a1, period, contract, query), 422, string(commands.InvalidRequest))
 	}
-	f.code(t, "bad id", explainGet(f, a1, period, "bad%20id", ""), 422, string(commands.InvalidRequest))
 	path := "/api/v1/bill-runs/" + period + "/customers/" + contract
 	f.code(t, "unauthenticated", f.do("GET", path, "", nil), 401, string(commands.Unauthenticated))
 	f.code(t, "csrf", f.do("GET", path, "", func(r *http.Request) { r.AddCookie(a1.cookie) }), 403, CodeCSRF)

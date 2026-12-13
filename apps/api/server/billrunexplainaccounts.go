@@ -97,6 +97,42 @@ type explainAccountScan struct {
 	profile  string
 	records  []pricingpolicy.Record
 	links    []pricingpolicy.BindingLink
+	runs     map[normalize.CountKey]normalize.Standing
+	runsRead bool
+	runsOK   bool
+}
+
+func (a *explainAccountScan) standings() (map[normalize.CountKey]normalize.Standing, bool) {
+	if a.runsRead {
+		return a.runs, a.runsOK
+	}
+	a.runsRead = true
+	normal := a.s.chargeProducer.normal
+	if normal == nil {
+		return nil, false
+	}
+	live, _, err := normal.RunIDs(a.viewer.workspace)
+	if err != nil || len(live) > explainRunMax {
+		return nil, false
+	}
+	a.runs = map[normalize.CountKey]normalize.Standing{}
+	for _, id := range live {
+		view, err := normal.Run(a.viewer.workspace, id)
+		if err != nil {
+			return nil, false
+		}
+		standing, err := normal.Standing(a.viewer.workspace, id)
+		if err != nil {
+			return nil, false
+		}
+		spec := view.Spec
+		key := normalize.CountKey{Provider: spec.Mapping.Provider, Scope: spec.Input.Scope, Period: spec.Input.Period, Target: spec.Mapping.Target}
+		if a.runs[key] != normalize.Counted {
+			a.runs[key] = standing
+		}
+	}
+	a.runsOK = true
+	return a.runs, true
 }
 
 func (a *explainAccountScan) action(reason string, target string) (*explainAction, error) {
@@ -151,16 +187,18 @@ func (a *explainAccountScan) bound(record pricingpolicy.Record, account string, 
 	}
 	p := a.s.chargeProducer
 	target := p.targetFor(m.SourceVersion).ID
-	if p.normal == nil || target == "" {
+	if target == "" {
 		return explainUnknown, explainDataUnknown
 	}
-	effective, err := p.normal.Effective(a.viewer.workspace, normalize.CountKey{Provider: m.Provider, Scope: account, Period: a.label, Target: target})
-	switch {
-	case err != nil:
+	runs, ok := a.standings()
+	if !ok {
 		return explainUnknown, explainDataUnknown
-	case effective.Standing == normalize.StandingNone:
+	}
+	standing, found := runs[normalize.CountKey{Provider: m.Provider, Scope: account, Period: a.label, Target: target}]
+	switch {
+	case !found:
 		return explainNoData, explainDataNone
-	case effective.Standing != normalize.Counted || !effective.Usable:
+	case standing != normalize.Counted:
 		return explainDataUnusable, explainDataReceived
 	}
 	return explainNotLinked, explainDataReceived

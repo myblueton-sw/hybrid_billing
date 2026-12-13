@@ -15,6 +15,7 @@ const (
 	explainLineMax      = 2000
 	explainLinePage     = 100
 	explainAccountMax   = 200
+	explainRunMax       = 10000
 )
 
 var (
@@ -154,6 +155,9 @@ func explainSections(ref closingCandidateRef, account explainCandidateRef, appro
 
 func (s *Server) billRunExplain(viewer explainViewer, period, target, after string, now time.Time) (explainBody, error) {
 	workspace := viewer.workspace
+	if !closingPeriodForm.MatchString(period) || !validRequestID(target) {
+		return explainBody{}, errExplainNotFound
+	}
 	cycle, err := s.closing.registry.CycleOf(workspace, closingCyclePrefix+period)
 	if errors.Is(err, closing.ErrNotFound) {
 		return explainBody{}, errExplainNotFound
@@ -241,7 +245,7 @@ func (s *Server) billRunExplainRead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	period, target := r.PathValue("period"), r.PathValue("id")
-	if !closingQueryAllowed(r) || !closingPeriodForm.MatchString(period) || !validRequestID(target) {
+	if !closingQueryAllowed(r) {
 		failCode(w, commands.InvalidRequest, request)
 		return
 	}

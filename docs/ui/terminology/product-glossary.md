@@ -1136,3 +1136,27 @@ Terms of the U01 page, which reads `GET /api/v1/settlement/summary` ([S3.1](../.
 | due-dates-and-overdue / U01 anchor | 결제 기한·연체 | Due dates and overdue | مواعيد الاستحقاق والمتأخرات | Receivables aging of the whole workspace, not the month: Not yet due, Due today, Overdue and Payment unknown per currency. | U01 |
 | payment-unknown / `unknown` bucket | 입금 미확인 | Payment unknown | الدفع غير مؤكد | Past due, but the last payment confirmation is too old to tell. Kept apart from overdue and never added to it. | U01 due dates |
 | recent-changes / U01 anchor | 최근 변경 | Recent changes | التغييرات الأخيرة | The newest entries of R02 History and audit. Not a complete audit; the history is kept for a limited time. | U01 |
+
+## B09 inbox and B08 charge explanation (HYB-492 step S4.7)
+
+Terms of the B09 live inbox and the B08 charge explanation (`GET /api/v1/bill-runs/{period}/customers/{contract}`, [S4.4](../../features/HYB-492/s4-4.md)). They reuse the B08 and U01 terms for charge, cost and margin. KO and AR are AI drafts pending technical-writing and native-language review (`../design-system/terminology.md`, rule 7).
+
+| Concept ID / screen | Preferred KO | Preferred EN | AR candidate | Definition and forbidden implications | Current scope |
+| --- | --- | --- | --- | --- | --- |
+| inbox tabs | 대기 / 결정됨 / 이력 | Pending / Decided / History | قيد الانتظار / تم البتّ / السجل | The three visible B09 tabs. Legacy keys map into them; "Decided" lists decisions the viewer recorded, not every closed request. | B09 |
+| sample request / `origin=sample` | 샘플 | Sample | تجريبي | A request from the server's sample data, tagged on its row. Not a live customer request. | B09 |
+| live-only filter / `origin=live` | 실제 요청만 보기 | Show live requests only | عرض الطلبات الفعلية فقط | Hides sample requests. Unchecked, sample rows stay visible with their tag. | B09 toolbar |
+| no previous approved month / `previous_approved: null` | 이전 승인 월 없음 | No previous approved month | لا يوجد شهر سابق معتمد | The Change column when no earlier month of this customer has an approved charge. Never a zero change. | B09 |
+| prepared-by / requested-by | 작성자 / 요청자 | Prepared by / Requested by | أعدّه / طلبه | The request's author and requester. Neither may approve it. | B09 |
+| four-eyes line | {author}님이 작성하고 {requester}님이 요청했습니다. 승인할 수 있습니다. | Prepared by {author}, requested by {requester}. You can approve. | أعدّه {author} وطلبه {requester}. يمكنك الاعتماد. | States who prepared and requested, then whether the viewer may approve or why not. The server checks again when approving. | B09 detail |
+| bulk approval | 일괄 승인 | Bulk approval | الاعتماد الجماعي | One separate approval per selected row, at most one request per second, after one identity confirmation. Not a single combined approval and never one total across currencies. | B09 |
+| outcome unknown | 처리 결과 미확인 | Outcome unknown | نتيجة غير معروفة | The approval may have been recorded; check History before trying again. Not a failure. | B09 bulk results |
+| not sent | 보내지 않음 | Not sent | لم يُرسل | Nothing was sent for the row (identity not confirmed, or stopped). | B09 bulk results |
+| charge explanation | 청구 금액 설명 | Charge explanation | شرح الرسوم | How one customer's monthly charge was reached: figures, pricing layer order, lines, exclusions, fees, accounts not charged and evidence. Read only; nothing is recalculated. | B08, B09 pane |
+| pricing layer order | 요금 적용 순서 | Pricing layer order | ترتيب طبقات التسعير | The recorded calculation steps per rule, in recorded order. | B08 |
+| unit cost | 단가 | Unit cost | تكلفة الوحدة | Cost divided by quantity, for display only; blank when quantity is absent or zero. Not a price list rate. | B08 lines |
+| accounts not charged | 청구되지 않은 계정 | Accounts not charged | الحسابات غير المفروض عليها رسوم | Accounts found for the customer and month without a current calculation, with the reason in words. A link is the server's suggestion, checked again when run. | B08 |
+| fees not tied to a line / `unattached_charges` | 줄에 묶이지 않은 수수료 | Fees not tied to a line | رسوم غير مرتبطة ببند | Charges of a calculation that belong to no single line. | B08 |
+| excluded lines | 제외된 줄 | Excluded lines | البنود المستبعدة | Lines left out of the charge, grouped by the recorded reason. | B08 |
+| line detail withheld / `withheld: "permission"` | 줄 상세는 비용 조회 권한이 있어야 볼 수 있습니다 | Line detail needs the cost-view permission | تتطلب تفاصيل البنود صلاحية عرض التكلفة | Lines, exclusions, fees and evidence are not sent without cost-view; figures, layers and accounts stay. | B08 |
+| short kind labels | 청구 금액 / 요금 규칙 / 조정 / 최종 ERP 금액 / 인식 | Charge / Pricing rule / Adjustment / Final ERP amount / Recognition | الرسوم / قاعدة التسعير / التسوية / مبلغ ERP النهائي / الإثبات | The Kind column of B09 for billing_result, policy, adjustment, final_erp_amount and monthly_recognition. | B09 |

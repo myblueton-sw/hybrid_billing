@@ -969,6 +969,7 @@ export default function App() {
                   interimScreen(screen.id) ||
                   liveBilling ||
                   liveOverview ||
+                  liveInbox ||
                   (liveService &&
                   !(
                     liveOverview ||
@@ -1064,7 +1065,7 @@ export default function App() {
                 }
               >
                 <PageChrome.Provider value={holdChrome}>
-                  <ScreenBody live={live} screen={screen} l={l} params={params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
+                  <ScreenBody live={live} screen={screen} l={l} params={route.subjectId ? new URLSearchParams([...params, ["charge", route.subjectId]]) : params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
                     objectId={route.objectId} cloud={route.cloud} serviceSession={serviceSession} onState={onState} setDirty={setDirty} canLeave={canLeave} />
                 </PageChrome.Provider>
               </div>

@@ -99,7 +99,7 @@ test("the rate comes from the base step of the matching rule", () => {
 });
 
 test("links: detail route, source rows, server hints and paging append", () => {
-  assert.equal(chargeHref("2027-01", contract, new URLSearchParams("lang=ko&row=x&view=charges")), "#/billing-runs/2027-01?lang=ko&charge=demo-contract-retail");
+  assert.equal(chargeHref("2027-01", contract, new URLSearchParams("lang=ko&row=x&view=charges")), "#/billing-runs/2027-01/demo-contract-retail?lang=ko");
   assert.equal(chargeOf(new URLSearchParams("charge=demo-contract-retail")), contract);
   assert.equal(chargeOf(new URLSearchParams("charge=bad%20value")), "");
   const x = explanationOf(body(), "2027-01", contract);

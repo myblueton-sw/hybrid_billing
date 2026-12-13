@@ -17,6 +17,7 @@ export type ResolvedRoute = {
   path: string;
   query: URLSearchParams;
   objectId?: string;
+  subjectId?: string;
   tab?: string;
   step?: string;
   tool?: string;
@@ -134,6 +135,8 @@ export function resolveRoute(
     if (suffix.length > 2) return fallback();
     objectId = suffix[0];
     tab = suffix[1];
+    if (screen.id === "B08" && tab && /^\d{4}-(0[1-9]|1[0-2])$/.test(objectId) && /^[A-Za-z0-9._:-]{1,128}$/.test(tab) && !screen.tabs.some((t) => t.key === tab))
+      return { ...base, screen, path, objectId, subjectId: tab, legacyId };
     if (tab && !screen.tabs.some((t) => t.key === tab)) return fallback();
   }
   return { ...base, screen, path, objectId, tab, step, legacyId };

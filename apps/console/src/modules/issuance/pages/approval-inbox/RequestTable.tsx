@@ -11,7 +11,7 @@ import { Exact } from "./BulkApprove";
 import { moneyText } from "../../../calculation/pages/billing-runs/runs-model";
 import type { Picking } from "./Inbox";
 
-function Customer({ l, r, selected, select }: { l: Locale; r: ApprovalRecord; selected: boolean; select: (id: string | null) => void }) {
+function Customer({ l, r, selected, select, compact }: { l: Locale; r: ApprovalRecord; selected: boolean; select: (id: string | null) => void; compact: boolean }) {
   const c = customerOf(r);
   const text = c.kind === "name" ? c.name : c.kind === "id" ? ix(l, "idMarked", { id: c.id }) : r.target.label;
   return (
@@ -21,6 +21,7 @@ function Customer({ l, r, selected, select }: { l: Locale; r: ApprovalRecord; se
         <span className="b09-name" dir={c.kind === "name" ? "auto" : "ltr"}>{text}</span>
       </Button>
       {c.kind === "none" && <span className="b09-sub">{notProvided(l)}</span>}
+      {compact && <span className="b09-sub">{kindShort(l, r.kind)}</span>}
       {r.origin === "sample" && <StatusBadge tone="neutral" className="b09-sample"><span title={ix(l, "sampleNote")}>{ix(l, "sample")}</span></StatusBadge>}
     </span>
   );
@@ -98,12 +99,12 @@ function CheckCell({ l, r, picking, actor, capability, locked }: { l: Locale; r:
   );
 }
 
-export function RequestTable({ l, records, selected, select, actor, capability, picking, eligible, locked }: {
+export function RequestTable({ l, records, selected, select, actor, capability, picking, eligible, locked, compact = false }: {
   l: Locale; records: readonly ApprovalRecord[]; selected: ApprovalRecord | undefined; select: (id: string | null) => void; actor: string; capability: boolean;
-  picking?: Picking; eligible: readonly ApprovalRecord[]; locked: boolean;
+  picking?: Picking; eligible: readonly ApprovalRecord[]; locked: boolean; compact?: boolean;
 }) {
-  const columns: Column<ApprovalRecord>[] = [
-    { key: "customer", header: ix(l, "colCustomer"), label: ix(l, "colCustomer"), rowHeader: true, col: "b09-c-customer", cell: (r) => <Customer l={l} r={r} selected={selected?.id === r.id} select={select} /> },
+  const all: Column<ApprovalRecord>[] = [
+    { key: "customer", header: ix(l, "colCustomer"), label: ix(l, "colCustomer"), rowHeader: true, col: "b09-c-customer", cell: (r) => <Customer l={l} r={r} selected={selected?.id === r.id} select={select} compact={compact} /> },
     { key: "period", header: ix(l, "colPeriod"), label: ix(l, "colPeriod"), kind: "date", cell: (r) => (r.target.period ? <bdi dir="ltr">{r.target.period}</bdi> : <span className="b09-meta">{notProvided(l)}</span>) },
     { key: "kind", header: ix(l, "colKind"), label: ix(l, "colKind"), cell: (r) => kindShort(l, r.kind) },
     { key: "amount", header: ix(l, "colAmount"), label: ix(l, "colAmount"), kind: "num", cell: (r) => (
@@ -118,8 +119,9 @@ export function RequestTable({ l, records, selected, select, actor, capability, 
     { key: "waiting", header: ix(l, "colWaiting"), label: ix(l, "colWaiting"), kind: "date", show: "wide", cell: (r) => <bdi dir="ltr">{waitingSince(r.updated_at)}</bdi> },
     { key: "blockers", header: ix(l, "colBlockers"), label: ix(l, "colBlockers"), col: "b09-c-blockers", cellClass: () => "b09-col-blockers", cell: (r) => <Blockers l={l} r={r} /> },
   ];
+  const columns = compact ? all.filter((c) => ["customer", "period", "amount", "change"].includes(c.key)) : all;
   return (
-    <DataTable id="b09-requests" l={l} label={ix(l, "colCustomer")} columns={columns} rows={records} rowKey={(r) => r.id} isSelected={(r) => r.id === selected?.id} className="b09-requests"
+    <DataTable id="b09-requests" l={l} label={ix(l, "colCustomer")} columns={columns} rows={records} rowKey={(r) => r.id} isSelected={(r) => r.id === selected?.id} className={compact ? "b09-requests b09-compact" : "b09-requests"}
       select={picking ? {
         header: <HeaderCheck l={l} picking={picking} eligible={eligible} locked={locked} />,
         cell: (r) => <CheckCell l={l} r={r} picking={picking} actor={actor} capability={capability} locked={locked} />,

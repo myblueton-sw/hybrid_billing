@@ -43,6 +43,13 @@ test("rows show customer, period, kind, amount, change, people, waiting since an
   assert.doesNotMatch(html, /data-b09-pick="c"/);
 });
 
+test("the split view keeps customer, period, amount and change, and folds the kind under the customer", () => {
+  const html = renderToStaticMarkup(<RequestTable l="en" records={rows()} selected={rows()[0]} select={() => {}} actor="me" capability eligible={[]} locked={false} compact />);
+  for (const h of ["Customer", "Period", "Amount", "Change"]) assert.match(html, new RegExp(`data-label="${h}"`));
+  for (const h of ["Kind", "Blockers", "Waiting since"]) assert.doesNotMatch(html, new RegExp(`data-label="${h}"`));
+  assert.match(html, /<span class="b09-sub">Charge<\/span>/);
+});
+
 test("the four-eyes line names both people and says whether the viewer can approve", () => {
   const can = visible(renderToStaticMarkup(<FourEyesLine l="en" record={charge("a")} actor="viewer" capability />));
   assert.match(can, /Prepared by Author A, requested by Requester B\. You can approve\./);

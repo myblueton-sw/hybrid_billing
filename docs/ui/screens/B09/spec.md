@@ -28,7 +28,7 @@ Acceptance references: AUD-AR-01, AUD-AR-06, AUD-AR-07, AUD-QA-01, ERPC-01, ERPC
 
 Implements HYB-492 step S4.7, design section 4.5. Sources: the approval-review read (`view`, `kind`, `q`, `origin`), the bill-run detail read and the charge explanation read (see the B08 specification).
 
-Tabs: Pending, Decided, History. Legacy keys map as in design section 4.0: `pending`, `decisions` and `history` map one to one; `drafts` and `recognition` open under Pending with their narrower content; `results` and `delegation` open under History. The legacy view is named with a link back to the full tab.
+Tabs: Pending, Decided, History. The shell's own tab strip is hidden for the live inbox. Legacy keys map as in design section 4.0: `pending`, `decisions` and `history` map one to one; `drafts` and `recognition` open under Pending with their narrower content; `results` and `delegation` open under History. The legacy view is named with a link back to the full tab.
 
 Toolbar: approval type, request search, and "Show live requests only", which sends `origin=live`; sample rows otherwise stay and carry a "Sample" tag.
 
@@ -45,14 +45,14 @@ Columns:
 - Waiting since: `updated_at` to the minute, in UTC.
 - Blockers: the first one, with a count of the rest.
 
-At container widths below 880 px, Prepared by / Requested by and Waiting since are hidden. The four-eyes line in the detail repeats them. Below 480 px, each row stacks into labelled pairs.
+At container widths below 880 px, Prepared by / Requested by and Waiting since are hidden. The four-eyes line in the detail repeats them. While the split pane is open, the list keeps Customer (with the kind beneath it), Period, Amount and Change, so it does not scroll sideways; Kind and Blockers are in the pane. Below 480 px, each row stacks into labelled pairs.
 
 Detail:
 
 - At 1280 px and wider, selecting a row opens a sticky, scrollable pane beside the list (3:2).
 - The pane first shows the four-eyes line: "Prepared by A, requested by B. You can approve." Otherwise it gives the reason the viewer cannot approve: they prepared it, they requested it, the request is not pending, it is not a charge request, or approval is unavailable in this session.
 - For a charge row, the pane shows the charge explanation. The contract is found by matching the request ID to `candidates[].approval` in the bill-run read for that period, up to five pages.
-- Below 1280 px, the selected request replaces the list with a "Back to requests" control. The charge explanation is a link to the B08 page.
+- Below 1280 px, the selected request replaces the list with a "Back to requests" control. The charge explanation is a link to the B08 page at `#/billing-runs/<YYYY-MM>/<contract>`.
 
 Bulk approve (Pending only, for viewers holding the approval capability):
 
@@ -77,7 +77,6 @@ The screens were rendered in EN, KO and AR against a local demo API: Pending at 
 
 Residuals:
 
-- The shell still draws the seven-key tab strip above B09's own strip, until `App.tsx` hides it for B09 as it does for B08.
 - Identity confirmation runs before every bulk batch, even when a recent confirmation is still valid, because the client cannot read the step-up window.
 - KO and AR copy are drafts pending native review.
 

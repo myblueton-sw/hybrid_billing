@@ -27,7 +27,7 @@ Readers: anyone with the bill-run read. Proposing and withdrawing a close need t
 | `#/billing-runs`, `?view=runs` | List view |
 | `#/billing-runs/<YYYY-MM>` | Month page for that period |
 | `#/billing-runs/<YYYY-MM>?row=<contract>` | Month page with that customer selected |
-| `#/billing-runs/<YYYY-MM>?charge=<contract>` | Charge explanation page for that customer and month (HYB-513) |
+| `#/billing-runs/<YYYY-MM>/<contract>` | Charge explanation page for that customer and month (HYB-513); `?charge=<contract>` on the month address is an alias |
 | `#/billing-runs?view=<inputs, trace, comparison, validation, recognition>` | Newest month with "Month details" open at that section; the list with the disclosure when no month exists |
 | `#/billing-runs/<other object>` (for example `RUN-0001`) | List with a notice; a section key still opens that section in the newest month |
 | `?view=charges` | Charge capture (unchanged; not part of this screen) |
@@ -94,7 +94,7 @@ Reading order:
 
 When the read returns `withheld: "permission"`, the page states that line detail needs the cost-view permission; the top, the layer order and the accounts not charged stay, and the lines, excluded, fees and evidence sections are absent.
 
-At 1280 px and wider the lines table fits the content width; below that it scrolls sideways; below 480 px container width each line stacks into labelled pairs.
+At 1280 px and wider the lines table fits the content width; below that it scrolls sideways with the table's "Scroll sideways" note; below 480 px container width each line stacks into labelled pairs.
 
 ## States
 
@@ -119,11 +119,11 @@ AWS Billing and Cost Management bills page (month list with status, then per-ser
 ## Verification record (HYB-513)
 
 - Parser, unit-cost, rate, link and paging tests in `explain-model.test.ts`; section, withheld, bounds, hint-link and locale tests in `explain-render.test.tsx`.
-- Rendered EN, KO and AR at 1440, 1024 and 390 against a local API with the demo load (`#/billing-runs/2027-01?charge=demo-contract-retail`). Checked: no page overflow, no clipped or overlapping cells, no border of 2 px or more. The withheld state is covered by fixtures only; demo users hold the cost-view permission. This is not owner screen acceptance.
+- Rendered EN, KO and AR at 1440, 1024 and 390 against a local API with the demo load (`#/billing-runs/2027-01/demo-contract-retail`). Checked: no page overflow, no clipped or overlapping cells, no border of 2 px or more. The withheld state is covered by fixtures only; demo users hold the cost-view permission. This is not owner screen acceptance.
 
 ## Residuals and read-contract gaps
 
-- The charge explanation uses `?charge=<contract>` instead of the designed `#/billing-runs/<YYYY-MM>/<contract>` path, because the path form needs the shell router (`planning/routing.ts`, `App.tsx`). Cost explorer has no single-row link, so Source opens the filtered rows. The explanation read has no run status, so the full page shows no next-step block.
+- Cost explorer has no single-row link, so Source opens the filtered rows. The explanation read has no run status, so the full page shows no next-step block.
 - Deferred: the Accounts and Change columns of design section 4.1 (until the read provides accounts charged and the previous month's approved charge); "Open next month's run" (Closing opens runs today); "Calculate missing charges"; "Request approval for calculated customers"; a resizable pane.
 - The read has no viewer rights (the rights line is generic), no revision for `expected_revision` (borrowed from the normalization read), no accounts-charged count and no previous-month change (hence the deferred columns), no per-row blockers in the list read (the list counts Approved or waived, not ready to close), no customer display name and no as-of time (the client read time is shown).
 - KO and AR copy are drafts pending native review.

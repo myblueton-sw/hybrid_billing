@@ -1,5 +1,4 @@
 import type { Layer, Line } from "./explain-api";
-import { monthHref } from "./runs-model";
 
 const decimal = /^(-?)(\d+)(?:\.(\d+))?$/;
 const rational = /^(-?\d+)\/(\d+)$/;
@@ -66,7 +65,10 @@ export function chargeOf(params: URLSearchParams): string {
 }
 
 export function chargeHref(period: string, contract: string, query: URLSearchParams): string {
-  return monthHref(period, query, { charge: contract, row: null, view: null });
+  const next = new URLSearchParams(query);
+  for (const k of ["charge", "row", "view"]) next.delete(k);
+  const q = next.toString();
+  return `#/billing-runs/${encodeURIComponent(period)}/${encodeURIComponent(contract)}${q ? "?" + q : ""}`;
 }
 
 export function sourceHref(line: Line, period: string, lang: string): string {

@@ -371,6 +371,12 @@
 #content .b09-requests .dt-table col.b09-c-change {
   inline-size: 170px;
 }
+#content .b09-compact .dt-table col.b09-c-customer {
+  inline-size: 170px;
+}
+#content .b09-compact .dt-table col.b09-c-change {
+  inline-size: 150px;
+}
 #content .b09-requests .dt-table col.b09-c-blockers {
   inline-size: 180px;
 }

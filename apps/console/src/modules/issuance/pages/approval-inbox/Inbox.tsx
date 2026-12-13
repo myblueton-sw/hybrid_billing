@@ -100,7 +100,7 @@ export default function Inbox({
                 onApprove={() => bulk.open(bulkSplit(d.records, picking.picked, actor, capability))} onClear={() => picking.set(new Set())} />
             )}
             {!selected && <p className="b09-meta">{t(l, "Select a request to inspect its target, source amounts and evidence.", "요청을 선택하면 대상·원천 금액·근거를 확인할 수 있습니다.", "اختر طلباً لفحص هدفه ومبالغ المصدر وأدلته.")}</p>}
-            <RequestTable l={l} records={d.records} selected={selected} select={select} actor={actor} capability={capability} picking={bulkOn ? picking : undefined} eligible={eligible} locked={running} />
+            <RequestTable l={l} records={d.records} selected={selected} select={select} actor={actor} capability={capability} picking={bulkOn ? picking : undefined} eligible={eligible} locked={running} compact={!!selected && wide} />
           </section>
           {selected && (
             <aside className="b09-desktop-detail">

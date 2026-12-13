@@ -78,8 +78,7 @@ test("the panel uses the plain copy, names itself by its heading, keeps the step
   const tab = renderToStaticMarkup(createElement(InterimPanel, { l: "en", entry: interimFor("B09", "recognition")!, query: new URLSearchParams() }));
   assert.match(tab, /href="#\/approvals\?view=pending"/);
   assert.match(tab, /aria-labelledby="interim-title-B09-recognition"/);
-  const invoices = renderToStaticMarkup(createElement(InterimPanel, { l: "en", entry: interimFor("I01", "documents")!, query: new URLSearchParams() }));
-  assert.ok(invoices.includes(`Meanwhile, review charges in <a href="#/billing-runs?view=charges">Bill runs</a>.`));
+  assert.equal(interimFor("I01", "documents"), undefined);
   for (const e of interimEntries) for (const text of e.meanwhileText) assert.equal(text.split("{link}").length, 2, e.screen);
 });
 
@@ -88,7 +87,7 @@ test("interim screens drop the purpose subtitle and say in About this data that 
     for (const l of ["en", "ko", "ar"] as const) assert.equal(pageDescriptionOf(l, id), undefined, `${l} ${id}`);
     assert.equal(dataSourceDetailOf("en", id, "Work service not connected"), "This page is not built yet; other pages use demo data.");
   }
-  assert.equal(dataSourceDetailOf("ko", "I01", "x"), "이 화면은 아직 만들어지지 않았습니다. 다른 화면은 데모 데이터를 사용합니다.");
+  assert.equal(dataSourceDetailOf("ko", "I02", "x"), "이 화면은 아직 만들어지지 않았습니다. 다른 화면은 데모 데이터를 사용합니다.");
   assert.equal(dataSourceDetailOf("ar", "B11", "x"), "هذه الصفحة لم تُبنَ بعد؛ تستخدم الصفحات الأخرى البيانات التجريبية.");
   assert.ok(pageDescriptionOf("en", "B09"));
   assert.equal(dataSourceDetailOf("en", "B09", "Approval review"), "Approval review");

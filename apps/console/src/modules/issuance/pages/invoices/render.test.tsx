@@ -1,0 +1,110 @@
+import assert from "node:assert/strict";
+import * as nodeModule from "node:module";
+import test from "node:test";
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { Session } from "../../../../service/api";
+import type { AdminClient } from "../../../../service/admin";
+import { ServiceContext } from "../../../../service/context";
+import { documents, inspection, loadedRun, runRow, summaryRow } from "./fixtures";
+import { runLinkOf } from "./model";
+
+const assetStub = /\.(css|svg)(\?.*)?$/;
+if (typeof nodeModule.registerHooks === "function") nodeModule.registerHooks({ load: (url, context, next) => (assetStub.test(url) ? { format: "module", source: "export default ''", shortCircuit: true } : next(url, context)) });
+else nodeModule.register("data:text/javascript," + encodeURIComponent(`export async function load(url, context, next) { return ${assetStub}.test(url) ? { format: "module", source: "export default ''", shortCircuit: true } : next(url, context); }`));
+const { ListTable, ScopeBar } = await import("./List");
+const { DocumentBody } = await import("./Detail");
+const { RecordIssued } = await import("./Record");
+
+const visible = (html: string) => html.replace(/[⁦-⁩]/g, "").replace(/‑/g, "-").replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+const noop = () => undefined;
+const session = (profile: unknown): Session => ({ user: "u", workspace: "w", role: "administrator", login: "a@b.c", csrf: "c", profile: profile as Session["profile"] });
+const within = (profile: unknown, node: ReactNode) => renderToStaticMarkup(<ServiceContext.Provider value={{ session: session(profile), signOut: noop }}>{node}</ServiceContext.Provider>);
+const docs = () => ({ rows: documents(), count: 4, snapshot: "s".repeat(64) });
+const read = () => loadedRun([runRow("sample-contract-01", "open"), runRow("sample-contract-02", "done", "done", "invoiced")]);
+const api = {} as AdminClient;
+
+test("the list shows the latest month's documents with review state, total, bill-run state and the charge link", () => {
+  const html = within("msp", <ListTable l="en" docs={docs()} run={read()} query={new URLSearchParams("lang=en")} width="wide" />);
+  const text = visible(html);
+  assert.match(text, /Invoices, 2026-11/);
+  assert.match(text, /Customer Review state Total Bill run Source charge/);
+  assert.match(text, /North Holdings \(sample\) Document draft-north-01 Approved, counts as issued 16\.00 USD Not recorded as issued yet Charge explanation sample-contract-01/);
+  assert.match(text, /South Trading \(sample\) Document draft-south-01 In review 1,234\.56 EUR Recorded as issued/);
+  assert.match(html, /title="1234\.565 EUR"/);
+  assert.match(text, /sample-le-east Document draft-east-01 Waiting for review 50\.00 USD Unknown: no source contract Source charge not recorded on this document/);
+  assert.match(html, /href="#\/billing-runs\/2026-11\/sample-contract-01\?lang=en"/);
+  assert.match(html, /href="#\/invoices\/draft-north-01\?lang=en"/);
+  assert.match(text, /3 shown; end of list/);
+  assert.match(text, /Approved total by currency 16\.00 USD Currencies are never added together\. 2 documents that are not approved are not included\./);
+  assert.doesNotMatch(text, /draft-north-00/);
+});
+
+test("the narrow list stacks each document and an empty workspace says documents are not zero", () => {
+  const stacked = visible(within("msp", <ListTable l="en" docs={docs()} run={read()} query={new URLSearchParams("period=2026-10")} width="narrow" />));
+  assert.match(stacked, /Invoices, 2026-10 North Holdings \(sample\) Document draft-north-00 Approved, counts as issued 7\.50 USD/);
+  const empty = visible(within("msp", <ListTable l="en" docs={{ rows: [], count: 0, snapshot: "s".repeat(64) }} run={null} query={new URLSearchParams()} width="wide" />));
+  assert.match(empty, /No documents yet\..*This is not a zero amount\./);
+});
+
+test("the scope bar offers the month and a customer filter only when it can narrow the list", () => {
+  const html = visible(within("msp", <ScopeBar l="en" query={new URLSearchParams()} docs={docs()} busy={false} onRefresh={noop} />));
+  assert.match(html, /Month Latest month with documents \(2026-11\) 2026-11 2026-10 Customer All customers \(3\)/);
+  const one = visible(within("msp", <ScopeBar l="en" query={new URLSearchParams("period=2026-10")} docs={docs()} busy={false} onRefresh={noop} />));
+  assert.match(one, /Customer: North Holdings \(sample\)/);
+  assert.doesNotMatch(one, /All customers/);
+});
+
+test("mode labels change the nouns, never the amounts or the actions", () => {
+  const base = visible(within("msp", <ListTable l="en" docs={docs()} run={read()} query={new URLSearchParams()} width="wide" />));
+  const enterprise = visible(within("single_enterprise", <ListTable l="en" docs={docs()} run={read()} query={new URLSearchParams()} width="wide" />));
+  const group = visible(within("group", <ListTable l="en" docs={docs()} run={read()} query={new URLSearchParams()} width="wide" />));
+  assert.match(enterprise, /Chargeback statements, 2026-11 Department Review state Total Chargeback run Source charge/);
+  assert.match(group, /Invoices and internal statements, 2026-11 Group company Review state Total Bill run Source charge/);
+  const amounts = (s: string) => s.match(/[\d,]+\.\d+ (USD|EUR)/g);
+  assert.deepEqual(amounts(enterprise), amounts(base));
+  assert.deepEqual(amounts(group), amounts(base));
+  for (const l of ["ko", "ar"] as const) {
+    const html = within("single_enterprise", <ListTable l={l} docs={docs()} run={read()} query={new URLSearchParams()} width="wide" />);
+    assert.match(visible(html), l === "ko" ? /2026-11 내부 비용 청구 명세서/ : /كشوف التحميل الداخلي للتكاليف، 2026-11/);
+  }
+});
+
+test("the detail links the document to its charge, says lines are not traced yet and lists the lines", () => {
+  const row = summaryRow();
+  const link = runLinkOf(read(), row.contract);
+  const html = within("msp", <DocumentBody l="en" row={row} inspection={inspection()} link={link} query={new URLSearchParams("lang=en")} more="idle" onMore={noop} action={null} />);
+  const text = visible(html);
+  assert.match(text, /North Holdings \(sample\) Document draft-north-01/);
+  assert.match(text, /Total 16\.00 USD Review state Approved, counts as issued/);
+  assert.match(text, /Issue date 2026-11-16 Due date 2026-12-16 Payment term Net 30 days/);
+  assert.match(text, /This document was drafted from the North Holdings \(sample\) charge for 2026-11\./);
+  assert.match(html, /href="#\/billing-runs\/2026-11\/sample-contract-01\?lang=en"/);
+  assert.match(text, /The document traces to the charge as a whole\. Its lines are not yet traced to individual charge lines\./);
+  assert.match(text, /Line Description Amount Tax line Charge line 1 Cloud usage, November 2026 15\.00 USD No Not traced to a charge line yet 2 Synthetic tax 1\.00 USD Yes/);
+  assert.match(text, /All 2 lines shown/);
+  assert.match(text, /Bill run Not recorded as issued yet Open the 2026-11 bill run/);
+  assert.match(text, /Charge candidate candidate-north-01/);
+  for (const l of ["ko", "ar"] as const) {
+    const t = visible(within("msp", <DocumentBody l={l} row={row} inspection={inspection({ next: "1", count: 12 })} link={link} query={new URLSearchParams()} more="idle" onMore={noop} action={null} />));
+    assert.match(t, l === "ko" ? /전체 12개 항목 중 2개 표시 항목 더 보기/ : /عُرض 2 من 12 بندًا عرض مزيد من البنود/);
+  }
+});
+
+test("record as issued is a primary action for an open item, the same action replaces stale evidence, and blocked states say why", () => {
+  const row = summaryRow();
+  const open = visible(within("msp", <RecordIssued l="en" api={api} row={row} inspection={inspection()} link={runLinkOf(read(), row.contract)} revision="r-1" onDone={noop} onReload={noop} />));
+  assert.match(open, /^ ?Record as issued for the bill run ?$/);
+  const doneLink = runLinkOf(loadedRun([runRow("sample-contract-01", "done", "done", "invoiced")]), row.contract);
+  const done = visible(within("msp", <RecordIssued l="en" api={api} row={row} inspection={inspection()} link={doneLink} revision="r-1" onDone={noop} onReload={noop} />));
+  assert.match(done, /Recorded as issued\. If closing reports that the issue evidence is stale, record this document again: the same action replaces the stale evidence\. Record as issued for the bill run/);
+  const review = visible(within("msp", <RecordIssued l="en" api={api} row={summaryRow({ review_state: "prepared" })} inspection={inspection()} link={runLinkOf(read(), row.contract)} revision="r-1" onDone={noop} onReload={noop} />));
+  assert.match(review, /Only an approved document can be recorded as issued\./);
+  assert.doesNotMatch(review, /<button/);
+  const approve = visible(within("msp", <RecordIssued l="en" api={api} row={row} inspection={inspection()} link={runLinkOf(loadedRun([runRow("sample-contract-01", "open", "open")]), row.contract)} revision="r-1" onDone={noop} onReload={noop} />));
+  assert.match(approve, /Record the charge approval in the bill run first/);
+  const norev = visible(within("msp", <RecordIssued l="en" api={api} row={row} inspection={inspection()} link={runLinkOf(read(), row.contract)} revision="" onDone={noop} onReload={noop} />));
+  assert.match(norev, /The current revision could not be read/);
+  const enterprise = visible(within("single_enterprise", <RecordIssued l="ko" api={api} row={row} inspection={inspection()} link={runLinkOf(read(), row.contract)} revision="r-1" onDone={noop} onReload={noop} />));
+  assert.match(enterprise, /내부 비용 청구 실행에 발행됨으로 기록/);
+});

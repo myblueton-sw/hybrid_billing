@@ -1,0 +1,169 @@
+import { useEffect, useRef, useState } from "react";
+import type { Locale } from "../../../../shared/types";
+import { Button } from "../../../../shared/controls/Button";
+import { Denied, SignedOut } from "../../../../shared/state-view/SignedOut";
+import { StateView } from "../../../../shared/state-view/StateView";
+import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
+import { DataTable, type Column } from "../../../../shared/table/DataTable";
+import { loadDocuments, loadRunRows, problemOf, type DraftReader, type Documents, type Problem, type Reader, type RunRead, type Summary } from "./api";
+import { approvedTotals, chosenPeriod, customerName, customersOf, detailHref, listHref, periodsOf, runLinkOf, scopeOf, shownRows } from "./model";
+import { useInvoiceCopy } from "./copy";
+import { Amount, ChargeLink, ReviewBadge, RunCell } from "./Parts";
+
+export type ListPhase = { kind: "loading" } | { kind: "loaded"; docs: Documents } | { kind: "problem"; problem: Problem };
+export type ListWidth = "wide" | "narrow";
+
+const go = (href: string) => { location.hash = href; };
+
+export function ScopeBar({ l, query, docs, busy, onRefresh }: { l: Locale; query: URLSearchParams; docs: Documents | null; busy: boolean; onRefresh: () => void }) {
+  const { t } = useInvoiceCopy();
+  const scope = scopeOf(query);
+  const rows = docs?.rows ?? [];
+  const periods = periodsOf(rows);
+  const period = chosenPeriod(scope, rows);
+  const customers = customersOf(rows, period);
+  return (
+    <div className="i01-scope" role="group" aria-label={t(l, "scopeLabel")}>
+      {periods.length > 0 && (
+        <label className="i01-field">
+          <span>{t(l, "month")}</span>
+          <select value={scope.period && periods.includes(scope.period) ? scope.period : ""} onChange={(e) => go(listHref(query, { period: e.target.value || null, customer: null }))}>
+            <option value="">{t(l, "latestMonth", { period: periods[0] })}</option>
+            {periods.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+        </label>
+      )}
+      {customers.length > 1 ? (
+        <label className="i01-field">
+          <span>{t(l, "customer")}</span>
+          <select value={customers.some((c) => c.id === scope.customer) ? scope.customer : ""} onChange={(e) => go(listHref(query, { customer: e.target.value || null }))}>
+            <option value="">{t(l, "allCustomers", { n: customers.length })}</option>
+            {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
+      ) : customers.length === 1 ? (
+        <p className="i01-scope-text" dir="auto">{t(l, "oneCustomer", { name: customers[0].name })}</p>
+      ) : null}
+      <div className="i01-scope-end">
+        <Button onClick={onRefresh} busy={busy}>{t(l, "refresh")}</Button>
+      </div>
+    </div>
+  );
+}
+
+function Stacked({ l, rows, run, query }: { l: Locale; rows: Summary[]; run: RunRead | null; query: URLSearchParams }) {
+  const { t } = useInvoiceCopy();
+  return (
+    <ul className="i01-stack">
+      {rows.map((r) => (
+        <li key={r.draft} className="i01-stack-item">
+          <a className="i01-name" href={detailHref(r.draft, query)} dir="auto">{customerName(r)}</a>
+          <span className="i01-id">{t(l, "documentId", { id: r.draft })}</span>
+          <div className="i01-stack-line">
+            <ReviewBadge l={l} row={r} />
+            <Amount amount={r.total} currency={r.currency} />
+          </div>
+          <div className="i01-stack-line">
+            <RunCell l={l} link={runLinkOf(run, r.contract)} />
+          </div>
+          <ChargeLink l={l} row={r} query={query} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function ListTable({ l, docs, run, query, width }: { l: Locale; docs: Documents; run: RunRead | null; query: URLSearchParams; width: ListWidth }) {
+  const { t } = useInvoiceCopy();
+  const scope = scopeOf(query);
+  const period = chosenPeriod(scope, docs.rows);
+  const customer = customersOf(docs.rows, period).some((c) => c.id === scope.customer) ? scope.customer : "";
+  const rows = shownRows(docs.rows, period, customer);
+  const sums = approvedTotals(rows);
+  const columns: Column<Summary>[] = [
+    { key: "customer", header: t(l, "colCustomer"), label: t(l, "colCustomer"), rowHeader: true, col: "i01-c-name", cellClass: () => "i01-cell-name", cell: (r) => (
+      <span className="i01-lines">
+        <a className="i01-name" href={detailHref(r.draft, query)} title={customerName(r)} dir="auto">{customerName(r)}</a>
+        <span className="i01-id">{t(l, "documentId", { id: r.draft })}</span>
+      </span>
+    ) },
+    { key: "review", header: t(l, "colReview"), label: t(l, "colReview"), col: "i01-c-state", cell: (r) => <ReviewBadge l={l} row={r} /> },
+    { key: "total", header: t(l, "colTotal"), label: t(l, "colTotal"), kind: "amount", col: "i01-c-money", cell: (r) => <Amount amount={r.total} currency={r.currency} /> },
+    { key: "run", header: t(l, "colRun"), label: t(l, "colRun"), col: "i01-c-state", cell: (r) => <RunCell l={l} link={runLinkOf(run, r.contract)} /> },
+    { key: "charge", header: t(l, "colCharge"), label: t(l, "colCharge"), col: "i01-c-charge", cellClass: () => "i01-cell-wrap", cell: (r) => <ChargeLink l={l} row={r} query={query} /> },
+  ];
+  if (docs.count === 0) return <section className="i01-block" aria-labelledby="i01-empty-title"><h2 id="i01-empty-title">{t(l, "pageLabel")}</h2><p className="i01-text">{t(l, "noDocuments")}</p></section>;
+  return (
+    <section className="i01-block i01-table-area" aria-labelledby="i01-table-title">
+      <h2 id="i01-table-title">{t(l, "tableLabel", { period })}</h2>
+      {run?.kind === "failed" || run?.kind === "denied" ? <p className="i01-muted i01-text">{t(l, "runReadFailed")}</p> : null}
+      {rows.length === 0 ? <p>{t(l, "noRows")}</p> : width === "narrow" ? (
+        <Stacked l={l} rows={rows} run={run} query={query} />
+      ) : (
+        <DataTable id="i01-documents" l={l} label={t(l, "tableLabel", { period })} columns={columns} rows={rows} rowKey={(r) => r.draft} className="i01-table" />
+      )}
+      {rows.length > 0 && <p className="i01-count" role="status">{t(l, "shownEnd", { n: rows.length })}</p>}
+      {rows.length > 0 && (
+        <div className="i01-totals" aria-labelledby="i01-totals-title">
+          <h3 id="i01-totals-title">{t(l, "totalsHead")}</h3>
+          {sums.totals.length ? (
+            <p className="i01-total-lines">{sums.totals.map((m) => <Amount key={m.currency} amount={m.amount} currency={m.currency} />)}</p>
+          ) : <p>{t(l, "totalsNone")}</p>}
+          <p className="i01-muted i01-text">{t(l, "notCombined")}{sums.left > 0 && sums.totals.length > 0 ? " " + t(l, "totalsLeft", { n: sums.left }) : ""}</p>
+        </div>
+      )}
+      <p className="i01-muted i01-text">{t(l, "synthetic")}</p>
+    </section>
+  );
+}
+
+export function ListProblem({ l, problem, onRetry }: { l: Locale; problem: Problem; onRetry: () => void }) {
+  const { t } = useInvoiceCopy();
+  if (problem.kind === "signed-out") return <SignedOut l={l} />;
+  if (problem.kind === "denied") return <Denied l={l} id="i01-denied" target={t(l, "pageLabel")} error={problem.error} onRecheck={onRetry} />;
+  return (
+    <section className="i01-block" role="alert" aria-labelledby="i01-failed-title">
+      <h2 id="i01-failed-title">{t(l, "failedTitle")}</h2>
+      <p>{t(l, "failedText")}</p>
+      <Button onClick={onRetry}>{t(l, "retry")}</Button>
+      <TechnicalRef l={l} code={problem.kind === "failed" ? problem.code : "unsupported_command"} />
+    </section>
+  );
+}
+
+export function ListView({ l, client, reader, query, width, onPhase }: { l: Locale; client: DraftReader; reader: Reader; query: URLSearchParams; width: ListWidth; onPhase: (p: ListPhase, period: string, run: RunRead | null) => void }) {
+  const { t } = useInvoiceCopy();
+  const [phase, setPhase] = useState<ListPhase>({ kind: "loading" });
+  const [run, setRun] = useState<RunRead | null>(null);
+  const [turn, setTurn] = useState(0);
+  const seq = useRef(0);
+  useEffect(() => {
+    const mine = ++seq.current;
+    setPhase({ kind: "loading" });
+    loadDocuments(client).then(
+      (docs) => { if (mine === seq.current) setPhase({ kind: "loaded", docs }); },
+      (error) => { if (mine === seq.current) setPhase({ kind: "problem", problem: problemOf(error) }); },
+    );
+    return () => { seq.current++; };
+  }, [client, turn]);
+  const period = phase.kind === "loaded" ? chosenPeriod(scopeOf(query), phase.docs.rows) : "";
+  useEffect(() => {
+    setRun(null);
+    if (!period) return;
+    let live = true;
+    loadRunRows(reader, period).then((r) => { if (live) setRun(r); });
+    return () => { live = false; };
+  }, [reader, period, turn]);
+  useEffect(() => onPhase(phase, period, run), [onPhase, phase, period, run]);
+  const head = <ScopeBar l={l} query={query} docs={phase.kind === "loaded" ? phase.docs : null} busy={phase.kind === "loading"} onRefresh={() => setTurn((n) => n + 1)} />;
+  return (
+    <>
+      <p className="i01-rights i01-text">{t(l, "rights")}</p>
+      {head}
+      {phase.kind === "loading" ? <StateView l={l} evidence={{ kind: "loading" }} note={t(l, "loading")} />
+        : phase.kind === "problem" ? <ListProblem l={l} problem={phase.problem} onRetry={() => setTurn((n) => n + 1)} />
+        : <ListTable l={l} docs={phase.docs} run={run} query={query} width={width} />}
+    </>
+  );
+}
+

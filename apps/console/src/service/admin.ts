@@ -669,6 +669,7 @@ export type CommandId =
   | "bill_run.close_propose"
   | "bill_run.close_approve"
   | "bill_run.close_withdraw"
+  | "bill_run.issue_complete"
   | "closing.item_complete"
   | "onboarding.setup_start"
   | "onboarding.setup_answer"

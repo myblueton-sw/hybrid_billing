@@ -107,6 +107,7 @@ func (s *Server) Document() ([]byte, error) {
 	}
 	reads["/contracts"] = contractsReadPath()
 	reads["/history"] = auditReadPath()
+	reads["/bill-runs/{period}/customers/{id}"] = billRunExplainPath()
 	for path, entry := range orgReadPaths() {
 		reads[path] = entry
 	}

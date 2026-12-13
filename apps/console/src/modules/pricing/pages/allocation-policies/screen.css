@@ -402,3 +402,13 @@
     font-weight: var(--weight-regular);
   }
 }
+@media (max-width: 1279px) {
+  .b03-wide col.b03-at-wide {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .b03-table-stack tbody tr[aria-current="true"] {
+    background: var(--surface-active);
+  }
+}

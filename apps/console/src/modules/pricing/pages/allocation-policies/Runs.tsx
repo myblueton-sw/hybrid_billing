@@ -13,18 +13,18 @@ export function RunsTable({ l, detail, query }: { l: Locale; detail: PoolDetail;
     <Section id="b03-runs" title={c.runsTitle(l)}>
       {v.runs.length === 0 ? <p className="b03-text">{c.noRun(l)}</p> : (
         <div className="b03-table-wrap">
-          <table className="b03-table" id="b03-run-table">
+          <table className="b03-table b03-table-stack" id="b03-run-table">
             <thead>
               <tr><th scope="col">{c.colRun(l)}</th><th scope="col">{c.colState(l)}</th><th scope="col">{c.colCalc(l)}</th><th scope="col">{c.colPurpose(l)}</th><th scope="col">{c.colConservation(l)}</th></tr>
             </thead>
             <tbody>
               {v.runs.map((r) => (
                 <tr key={r.id} aria-current={r.id === shown ? "true" : undefined} data-b03-run={r.id}>
-                  <th scope="row">{r.id === shown ? <strong><Id v={r.id} /> <span className="b03-muted">({c.shown(l)})</span></strong> : <a href={poolHref(query, detail.id, v.version, r.id)}><Id v={r.id} /></a>}</th>
-                  <td><StateBadge l={l} state={r.state} /></td>
-                  <td>{r.state === "withdrawn" ? <span className="b03-muted">—</span> : <CalcBadge l={l} state={r.calculation.state} />}</td>
-                  <td>{purposeLabel(l, r.purpose)}</td>
-                  <td>{r.conservation ? <Equation l={l} value={r.conservation} /> : <strong>{c.notCalculatedShort(l)}</strong>}</td>
+                  <th scope="row" className="b03-wrap" data-label={c.colRun(l)}>{r.id === shown ? <strong><Id v={r.id} /> <span className="b03-muted">({c.shown(l)})</span></strong> : <a href={poolHref(query, detail.id, v.version, r.id)}><Id v={r.id} /></a>}</th>
+                  <td data-label={c.colState(l)}><StateBadge l={l} state={r.state} /></td>
+                  <td data-label={c.colCalc(l)}>{r.state === "withdrawn" ? <span className="b03-muted">—</span> : <CalcBadge l={l} state={r.calculation.state} />}</td>
+                  <td data-label={c.colPurpose(l)}>{purposeLabel(l, r.purpose)}</td>
+                  <td data-label={c.colConservation(l)}>{r.conservation ? <Equation l={l} value={r.conservation} /> : <strong>{c.notCalculatedShort(l)}</strong>}</td>
                 </tr>
               ))}
             </tbody>

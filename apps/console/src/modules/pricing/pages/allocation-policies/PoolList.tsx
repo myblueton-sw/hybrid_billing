@@ -69,7 +69,7 @@ export function PoolList({ l, pools, next, query, viewer, more, moreFailed, onMo
   }
   const columns: Column<PoolSummary>[] = [
     { key: "pool", header: c.colPool(l), label: c.colPool(l), rowHeader: true, cell: (p) => <PoolCell l={l} p={p} query={query} viewer={viewer} fold /> },
-    { key: "approval", header: c.colApproval(l), label: c.colApproval(l), headerClass: "b03-at-wide", cellClass: () => "b03-at-wide", cell: (p) => <ApprovalCell l={l} p={p} viewer={viewer} /> },
+    { key: "approval", header: c.colApproval(l), label: c.colApproval(l), col: "col-text b03-at-wide", headerClass: "b03-at-wide", cellClass: () => "b03-at-wide", cell: (p) => <ApprovalCell l={l} p={p} viewer={viewer} /> },
     { key: "runs", header: c.colRuns(l), label: c.colRuns(l), cell: (p) => <Runs l={l} p={p} query={query} /> },
     { key: "chargebacks", header: c.colChargebacks(l), label: c.colChargebacks(l), cell: (p) => <Chargebacks l={l} p={p} query={query} /> },
   ];

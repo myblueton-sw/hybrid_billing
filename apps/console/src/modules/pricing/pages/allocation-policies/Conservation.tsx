@@ -34,7 +34,7 @@ function Unbalanced({ l, value }: { l: Locale; value: Read }) {
       <p><strong>{c.unbalancedTitle(l)}</strong></p>
       {balance.causes.map((cause) => (
         <p key={cause.kind} data-b03-cause={cause.kind}>
-          {cause.kind === "parts" ? c.unbalancedParts(l, money(cause.gap)) : cause.kind === "bearers" ? c.unbalancedBearers(l, money(cause.sum), money(value.total)) : cause.agree ? c.unbalancedFlag(l) : c.unbalancedFlagAlso(l)}
+          {cause.kind === "parts" ? c.unbalancedParts(l, money(cause.gap)) : cause.kind === "bearers" ? c.unbalancedBearers(l, <Money amount={cause.sum} currency={value.currency} />, <Money amount={value.total} currency={value.currency} />) : cause.agree ? c.unbalancedFlag(l) : c.unbalancedFlagAlso(l)}
         </p>
       ))}
       {balance.serverSaid && <p>{c.serverDisagrees(l)}</p>}

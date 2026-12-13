@@ -90,8 +90,9 @@ test("bearer amounts that do not add up to the total name both amounts and no ze
   ((broken.pool.run.conservation as Record<string, unknown>).by_bearer as Record<string, unknown>).unattributed = "170";
   const html = detail(broken, "shared-platform", "pools");
   assert.match(html, /data-b03-cause="bearers"/);
+  assert.match(html, /title="4490.0 USD">4,490.00 USD/);
   assert.doesNotMatch(html, /data-b03-cause="(parts|flag)"/);
-  assert.match(visible(html), /Bearer amounts add up to 4,490.0 USD ?; the total is 4,500.00 USD ?\./);
+  assert.match(visible(html), /Bearer amounts add up to 4,490.00 USD ?; the total is 4,500.00 USD ?\./);
   assert.doesNotMatch(visible(html), /by 0\.00|by -?0 USD/);
   assert.match(visible(html), /The server reported this run as balanced, but the amounts it sent do not add up\./);
 });

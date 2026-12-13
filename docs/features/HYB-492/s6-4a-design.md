@@ -1,7 +1,7 @@
 ---
 type: Design
 title: HYB-492 S6.4a FX on the charge (server)
-description: Design note for step S6.4a (HYB-528). It records why capture refuses FX on a v10 charge today, the smallest change that converts a v10 charge through a released FX snapshot and records the snapshot, where the FX step appears in the charge explanation, how cost, charge and FX difference stay separate, and the files and owner decisions the change needs. Design only; independent design review is pending.
+description: Design note for step S6.4a (HYB-528). It records why capture refuses FX on a v10 charge today, the smallest change that converts a v10 charge through a released FX snapshot and records the snapshot, where the FX step appears in the charge explanation, how cost, charge and FX difference stay separate, and the files and owner decisions the change needs. Revised after design review round 1 (PASS-WITH-CHANGES, findings F1 to F10 folded in); design only, bounded re-review pending.
 status: draft
 ticket: HYB-528
 updated: 2026-12-13
@@ -28,6 +28,10 @@ sources:
   - resource: ../../../modules/fx/convert.go
   - resource: ../../../modules/fx/state.go
   - resource: ../../../modules/pricingpolicy/registry.go
+  - resource: ../../../modules/normalize/types.go
+  - resource: ../../../apps/api/server/chargebindingcommands.go
+  - resource: ../../../apps/api/server/pricingpolicycommands.go
+  - resource: ../../../apps/api/server/financialpreview.go
 ---
 
 # HYB-492 S6.4a FX on the charge (server)
@@ -81,19 +85,37 @@ Step S6.4a of [design.md](design.md) (`design.md:996-1005`), sub-ticket HYB-528,
 
 ## 3. Design
 
-The smallest change keeps the v10 label, adds the existing FX binding to the v10 path, and makes the v10 seal, document and explanation paths carry the conversion that v9 already carries. It adds no command, right or reason.
+The smallest change keeps the v10 label, adds the existing FX binding to the v10 path, and makes the v10 seal, document and explanation paths carry the conversion that v9 already carries. It adds no command or right. It adds one reason, `source_currency_mixed` (D1).
 
 ### D1. A v10 scope prices in its source currency
 
-`scopeSourceCurrency` (`fxcapture.go:228`) also counts the source currency of each run linked to the scope whose link window overlaps `[from, to)`. That currency is the counted input-review document's currency, the value capture compares at `candidatecapture.go:160`. Several currencies refuse, as they do today (`fxcapture.go:253-261`). With no link, the result falls back to the billing-profile currency, as today.
+`scopeSourceCurrency` (`fxcapture.go:228`) also counts the source currency of the v10 runs that price the scope. Legacy capture bindings are read as today. With no qualifying run, the result falls back to the billing-profile currency, as today.
 
-- **Constraint.** `Current` runs under the pricing registry's lock (`registry.go:69-77`, `journal.go:193-196`). D1 must not call `pricingpolicy.Registry.Links` or any other registry method from inside it, because that would deadlock.
-  - It reads a server-side index of links (scope to run and window). The `charge_link.record` handler writes the index after `RecordLink` returns (`chargebindingcommands.go:298-306`). The index is rebuilt from `Links` once the pricing journal has replayed; replay takes targets from the journal, not from `Current` (`journal.go:194-200`).
-  - The index holds derived facts only, and it is not journaled.
+- **Which runs count (review F2).** Links accumulate in the pricing registry and cannot be removed.
+  - A linked run counts only while it is the effective counted run of its count key. That is the same test `linkRun` uses: `Standing == Counted`, `Usable`, and `Run` is the run (`chargebindingcommands.go:233-253`).
+  - Its link window must overlap `[from, to)`.
+  - A run that is re-linked, recounted or superseded therefore stops counting without removing its link.
+  - Two effective runs of the scope in the window (for example two accounts) both count. One currency gives that currency; more than one refuses (below).
+- **Where the currency comes from (review F1).** The currency comes from the journaled normalized run, not from the input-review document or `p.sources`.
+  - The input-review document currency is typed in later. `p.sources` is not restored at restart.
+  - The value used is the set of currency keys of `p.normal.Run(ws, run).Spec.Expected[costField]` (`modules/normalize/types.go:210-219`).
+  - `costField` is the run target's single cost field whose basis is billed, as in `costField` (`inputreviewcounted.go:171-188`); v10 capture accepts only the billed basis (`candidatecapture.go:160`).
+  - The capture check of the counted document's currency against the policy currency stays as the backstop (`candidatecapture.go:160`).
+- **Mixed currencies (review F7).** Today a mixed set returns `errCandidateInvalid` (`fxcapture.go:261`). The commands map that to a generic `invalid_request` (`pricingpolicycommands.go:35`), which tells the user nothing.
+  - D1 returns a dedicated sentinel instead. `pricingPolicyError` maps it to `prerequisite_failed` with the reason `source_currency_mixed`.
+  - The reason applies to `pricing_policy.propose`, `.approve` and `.capture`, because all three resolve the target. It is declared on `.capture` and added to the pinned capture reasons.
+  - The legacy path produces the same reason for the same condition.
+- **Link index and locks (review F3).**
+  - `Current` runs inside the pricing registry's lock (`modules/pricingpolicy/registry.go:69-77`, `journal.go:193-196`). It must not call `Links` or any other registry method, because the mutex is not reentrant.
+  - D1 therefore reads a server-side link index. The index maps the pricing scope (workspace included) to `{run, from, to}`. It holds no currency or standing; both are read live from the normalize registry.
+  - **Lock order:** domain lock, then pricing registry, then normalize registry or index. The index has its own mutex, held only to copy entries out, and never held while calling anything else. The normalize registry never calls into pricing.
+  - **Serialization:** every command runs under the domain write lock (`commands.go:225-227`). Index writes therefore never race a capture or a propose. Reads that resolve pricing evidence also take the exclusive domain lock (S2.2 addendum, `design.md:1252`).
+  - **Construction:** every `normalizedCharges` constructor creates the index empty (`approvalnormalized.go:158`). `newPricingPolicies` (`candidatepricing.go:104-114`) and the pricing journal open rebuild it from `Links` once replay ends (`server.go:516`). Replay takes targets from the journal, not from `Current` (`journal.go:194-200`). After a successful `RecordLink` (`chargebindingcommands.go:298-306`), the `charge_link.record` handler appends the new link.
+  - The index is derived and is not journaled.
 - **Effect.** A scope whose source and billing currencies are equal is unchanged.
-  - Once a scope links a run in a different source currency, its target currency becomes the source currency.
+  - Once a scope has an effective run in a different source currency, its target currency becomes the source currency.
   - An approved policy of that scope in the billing currency then no longer resolves (`evidence_stale`). A source-currency policy must be proposed and approved, with four-eyes.
-  - This is a money-rule effect; see Q2.
+  - This is a money-rule effect; see Q2. In the walkthrough, the link must come before the policy proposal.
 
 ### D2. v10 capture binds FX
 
@@ -103,7 +125,7 @@ In `captureBillingLocked`'s v10 branch (`candidatepricing.go:154-163`), the orde
 2. Replace the `fx_with_v10` refusal with `input.FX, err = p.candidates.bindFX(input)`, the same call as the legacy path (`candidatepricing.go:170`).
 3. Call `p.candidates.capture(input)`.
 
-The binding is a billing use with no `Corrects`; `captureVersioned` passes no correction (`candidatecapture.go:275`).
+The binding is a billing use with no `Corrects` (D5).
 
 ### D3. The v10 billing-use check admits a billing FX binding
 
@@ -113,9 +135,14 @@ The FX term of `billingUse` (`approvalproducer.go:411`) becomes: refuse `FX` whe
 
 `candidateSchema` already answers v10 before v9 when a period, template or binding is present (`approvalproducer.go:320-326`). `FX` and `FXResult` are `omitempty` (`approvalproducer.go:58`, `:82`), so the bytes and digests of existing v10 candidates do not change. A new v11 label would need every label switch to learn it (`formulacandidate.go:158-170`, `financialsubject.go:161`, `evidencerestrict.go:93`) for no behaviour gain; see Q4.
 
-### D5. Refusal mapping in `captureVersioned`
+### D5. Refusals in `captureVersioned`
 
-`captureVersioned` maps errors through `billingError`, which knows only `billingRefusal` (`candidatecapture.go:232-238`, `:277-282`). D5 adds the `fxCaptureError` branch that `capture` already has (`candidatecapture.go:199-208`): log `fx_capture_refused` with the reason, then `refuse(code, reason)`.
+- **FX refusals.** `captureVersioned` maps errors through `billingError`, which knows only `billingRefusal` (`candidatecapture.go:232-238`, `:277-282`). D5 adds the `fxCaptureError` branch that `capture` already has (`candidatecapture.go:199-208`): log `fx_capture_refused` with the reason, then `refuse(code, reason)`.
+- **`corrects` on v10 (review F4).** Today `captureVersioned` silently ignores a supplied `corrects` field (`candidatecapture.go:275`). D5 refuses it with `prerequisite_failed`, using existing declared reasons:
+  - a converting v10 capture refuses `fx_correction_unknown`, because no correction of a converted v10 charge is wired;
+  - a non-converting v10 capture refuses `fx_correction_unconverted`, as the legacy path does for the same input (`fxcapture.go:68-71`).
+  - This is a behaviour change for callers that send `corrects` today (section 7).
+- **Size.** Exceeding the candidate size bound keeps its existing mapping (D9).
 
 ### D6. Receipt
 
@@ -128,19 +155,33 @@ When the candidate converted, the `captureVersioned` outcome (`candidatecapture.
   - It then rebuilds through `fx.convert`, as `fxEnvelope` does (`fxseal.go:13-28`).
   - The shared helper lives in `fxseal.go`; `financialsubject.go` changes by one call.
 - **Document.** `documentBilled` (`fxdocument.go:17`) accepts `chargeBillingSchema` as well as `chargeFXSchema` when `Input.FX` and `FXResult` are both present. Every other check stays.
+- **Preview labels (review F9).** For a converted v10 charge, the preview has three currencies to keep apart:
+  - `currency` is the billing currency, `source_currency` is the rating currency, and line `amount` is in `currency` (`financialpreview.go:207-222`);
+  - the v10 `billing` block (`financialpreview.go:53-64`, `:228-233`) carries no amounts. Its not-sold, netted, covered and claim rows refer to source-currency rating lines.
+  - The preview OpenAPI description (`financialpreview.go:307`) gains one sentence saying so.
 - **Issuance.** Issuing a converted v10 charge is not verified in this step; see residual R1.
 
 ### D8. Charge explanation FX member
 
-Each `layers[]` entry of `GET /api/v1/bill-runs/{period}/customers/{id}` gains an optional `fx` object, present only when the candidate recorded a conversion (`billrunexplain.go:45-50`, `:152-160`).
+Each `layers[]` entry of `GET /api/v1/bill-runs/{period}/customers/{id}` gains an optional `fx` object (`billrunexplain.go:45-50`, `:152-160`).
 
-- Members come from the recorded `FXResult`, using the same keys as the preview's `fx` header (`fxdocument.go:69-87`), plus the target `currency`:
+- **When present (review F8).** `fx` is present for every candidate that recorded a conversion, so legacy v9 candidates that are current in a bill run get it as well as v10 ones. It is absent otherwise.
+- **Currencies.** `layers[].currency` stays the rating currency (`billrunexplain.go:155`). `fx.currency` is the target (billing) currency.
+- **Members.** They come from the recorded `FXResult`, using the same keys as the preview's `fx` header (`fxdocument.go:69-87`), plus the target `currency`:
   - `snapshot`, `snapshot_digest`, `content_digest`, `use`;
   - `source_currency`, `source_total`;
   - `currency`, `amounts`, `amount_once`, `amount_difference`;
   - `fees`, `fee_once`, `fee_difference`, `total`;
   - `rate`, present when all lines share one rate: `level`, `policy`, `version`, `method`, `date`, `date_used`, `month`, `quoted_rate`, `unit`, `sales_rate`, `fee`, `quantum`, `amount_mode`.
 - No current rate is read.
+
+### D9. Candidate size with `FXResult` (review F5)
+
+- The envelope, including `FXResult`, must fit `candidateBytes` = 1 MiB (`approvalproducer.go:25`, `:257-258`). A v10 candidate may hold up to 1,000 lines (`approvalproducer.go:151`).
+- **Estimate.** A converted line with its `Rate` encodes to about 0.5 KiB. A synthetic sample line measured 534 bytes, with no JSON tags on `fx.Converted` and `fx.Rate` (`modules/fx/types.go:344-371`). So `FXResult` adds about 0.5 MiB at 1,000 lines. Long exact fractions in `Exact` add more.
+  - A maximal candidate (1,000 lines, traces and `FXResult`) may therefore exceed the bound. Legacy v9 has the same exposure today.
+- **Refusal.** Exceeding the bound returns `errCandidateLimit` before any record is stored (`approvalproducer.go:257-258`). That maps to `prerequisite_failed` (`pricingpolicycommands.go:43`), on the v10 path through `billingError`. No partial candidate is ever kept.
+- The test at maximum lines (test 11) records the actual size. A dedicated reason for this refusal is not added in this step.
 
 ## 4. Trace placement and the explanation
 
@@ -169,6 +210,9 @@ Each `layers[]` entry of `GET /api/v1/bill-runs/{period}/customers/{id}` gains a
 - **Separate stores.** Cost, rated charge and billed charge sit in three separate places, and none overwrites another. SP-03 rule 1 holds: cost work stays in the provider currency (`source-pricing-and-cost-obligations.md:62`).
 - **Margin unchanged.** The bill-run margin stays charge minus cost in the rating currency on one cost basis (`billrunread.go:287`, `billrunfigures.go:144-190`, `billrunopenapi.go:19-22`). It never uses a converted figure or a current rate, so A5 holds.
 - **Approval amount.** The charge approval subject and the issued amount are the billed charge in the billing currency (`financialsubject.go:241`, `fxdocument.go:12-38`).
+- **Rounding difference (review F10).** `amount_difference` and `fee_difference` cover only target-side rounding: the sum of per-line rounded converted amounts (or fees) minus the once-rounded group value (`convert.go:167-182`).
+  - Source-side rounding to the policy quantum is in the rating trace.
+  - The sales-rate spread (`Amount − AtQuoted` per line) is not part of either difference.
 - **Recorded FX difference.**
   - The candidate records the selling-side FX components above. They are signed components and not subject to the positive-rate check (`source-pricing-and-cost-obligations.md:69`).
   - The explanation reports them through `fx` (D8).
@@ -181,8 +225,8 @@ S6.4a adds or removes no approval. Five gates apply before a converted v10 charg
 
 | Gate | Four-eyes rule | Evidence |
 |---|---|---|
-| Rate observation | the approver is not the recorder | `modules/fx/registry.go:258` |
-| FX policy version | the approvers exclude the author; the command refuses self-approval | `modules/fx/registry.go:500-504`; `fxapproval.go:204-240` |
+| Rate observation | the approver is not the recorder | `modules/fx/registry.go:255` |
+| FX policy version | the approvers exclude the author; the command refuses self-approval | `modules/fx/registry.go:505-509`; `fxapproval.go:204-240` |
 | Snapshot release | the releaser is not the preparer; release needs an approved `StageFXSnapshot` request under the snapshot approval policy and authority limit | `modules/fx/state.go:32`; `fxsnapshot.go:171-195`; `fxapproval.go:91-112` |
 | Unapproved feed rates | capture, request and release refuse them unless the provider is synthetic | `fxcapture.go:149-151`; `fxsnapshot.go:167-170` |
 | Charge approval | the `StageCharge` subject carries the converted amount and currency; the author is the capture author | `financialsubject.go:241-247` |
@@ -190,10 +234,17 @@ S6.4a adds or removes no approval. Five gates apply before a converted v10 charg
 Capture uses only a snapshot in state `released` (`fxcapture.go:101-103`, `:126`). What happens to the snapshot after capture:
 
 - **Withdrawn, recheck pending or stale.** A rate revision makes the snapshot recheck pending and then stale (`modules/fx/state.go:157-211`); a withdrawal makes it withdrawn. Then:
-  - the candidate stops being current (`approvalproducer.go:484-487`), so the bill run drops it (`billrunopenapi.go:18`), and R23 admits a recapture;
-  - approval evidence refuses it through `fxCandidateUsable` (`fxrecheck.go:63-75`, `financialsubject.go:164`), so its approval is stale;
+  - the candidate stops being current (`approvalproducer.go:484-487`). The bill run drops it (`billrunopenapi.go:18`), and the row shows `not_calculated` with `changed_after_calculation` (`billrunopenapi.go:13`). R23 admits a recapture.
+  - the charge request's evidence check refuses it through `fxCandidateUsable` (`fxrecheck.go:63-75`, `financialsubject.go:164`), so the request cannot be approved or executed.
+  - `approval_stale` is the blocker for a candidate that stays current while its evidence fails; see the next case.
   - recovery needs a new snapshot released under four-eyes, a recapture and a new charge approval. That is SP-03 rule 6 (`source-pricing-and-cost-obligations.md:67`).
-- **Corrected.** A correction that keeps the original rate (`Corrects`, `fx.UseCorrection`, `fxcorrection.go:18-52`) is not offered for v10: D3 refuses `Corrects` on v10. Corrections of converted v10 charges are residual R2.
+- **A second released snapshot holding the same need (review F6).** The first snapshot stays released, so the candidate stays current. But the evidence check rebinds FX (`financialsubject.go:215-218`), and the rebinding is now ambiguous (`fxcapture.go:136-138`). As a result:
+  - the evidence check refuses, and an approved row shows `approval_stale`;
+  - the seal re-check of D7 refuses;
+  - a recapture is refused, by R23 (`revision_conflict`) and by `fx_snapshot_ambiguous`.
+  - The charge is stuck until one of the two snapshots is withdrawn, which is a recorded `fx.snapshot_withdraw` with a reason (`fxsnapshot.go:136-150`).
+  - Legacy v9 behaves the same way. The recovery path is documented here and tested (test 7); automatic preference between snapshots is not added.
+- **Corrected.** A correction that keeps the original rate (`Corrects`, `fx.UseCorrection`, `fxcorrection.go:18-52`) is not offered for v10: D3 and D5 refuse `corrects` on v10. Corrections of converted v10 charges are residual R2.
 - **Issued documents** are sealed and never re-rated to a later rate (SP-03 rule 6).
 
 ## 7. Public contract changes
@@ -201,12 +252,16 @@ Capture uses only a snapshot in state `released` (`fxcapture.go:101-103`, `:126`
 | Change | Where | Additive |
 |---|---|---|
 | A converting v10 capture succeeds instead of being refused | `pricing_policy.capture` behaviour | Behaviour change for a case that is unreachable today (section 2); no field removed |
+| `corrects` on a v10 capture refuses `prerequisite_failed` with `fx_correction_unknown` (converting) or `fx_correction_unconverted` (not converting) instead of being ignored | `pricing_policy.capture` behaviour (D5) | No: behaviour change for callers that send `corrects` with a versioned policy; both reasons are already declared |
 | Receipt fields `fx_snapshot`, `fx_snapshot_digest`, `converted_total`, `converted_currency` on converted v10 captures | command outcome (D6) | Yes |
-| v10 candidate may carry `FX` and `FXResult` | candidate envelope, `GET /api/v1/charge-candidates[/{id}]` already exposes `converted_total`, `converted_currency`, `fx_snapshot` | Yes; existing v10 bytes and digests unchanged (D4) |
-| `layers[].fx` object | `GET /api/v1/bill-runs/{period}/customers/{id}` and its `x-layers` rule (D8) | Yes; optional member, `schema` stays 1 |
-| A v10 scope's pricing target currency follows its linked source currency | `pricing_policy.propose`, `.approve`, `.capture` behaviour (D1) | Behaviour change for scopes whose source and billing currencies differ; see Q2 |
-| Declared reasons of `pricing_policy.capture` | `captureReasons` (`candidatecapture.go:29-32`), pinned in `capturereasons_test.go:17-23` | Unchanged. The existing FX reasons now also come from the v10 path. `fx_with_v10` stays declared; see Q3 |
-| New commands, rights or reasons | none | — |
+| v10 candidate may carry `FX` and `FXResult` | candidate envelope; `GET /api/v1/charge-candidates[/{id}]` already exposes `converted_total`, `converted_currency`, `fx_snapshot` | Yes; existing v10 bytes and digests unchanged (D4) |
+| `layers[].fx` object, for v9 and v10 converted candidates | `GET /api/v1/bill-runs/{period}/customers/{id}` and its `x-layers` rule (D8) | Yes; optional member, `schema` stays 1 |
+| Preview description sentence on the currencies of a converted v10 charge | `GET /financial-charges/{id}/preview` description (D7) | Yes; text only |
+| A v10 scope's pricing target currency follows its effective linked runs' source currency | `pricing_policy.propose`, `.approve`, `.capture` behaviour (D1) | No: behaviour change for scopes whose source and billing currencies differ; see Q2 |
+| New reason `source_currency_mixed` with `prerequisite_failed` | `pricing_policy.propose`, `.approve`, `.capture`; declared on `.capture` and pinned in `capturereasons_test.go:17-23` (D1) | Yes for the reason list. The condition used to answer `invalid_request`, so the code it answers changes |
+| Size refusal of a converted candidate | `prerequisite_failed` through `errCandidateLimit` (D9) | Unchanged mapping |
+| `fx_with_v10` | `captureReasons` (`candidatecapture.go:29-32`) | Stays declared, now unreachable; see Q3 |
+| New commands or rights | none | — |
 
 ## 8. Tenant boundaries and journal replay
 
@@ -214,7 +269,7 @@ Capture uses only a snapshot in state `released` (`fxcapture.go:101-103`, `:126`
 - The workspace comes from the session, as today.
   - The FX registry serves only the boot workspace; any other workspace refuses `fx_unavailable` (`fxcapture.go:85-91`, `fxrecheck.go:67-68`). This bound exists today and is unchanged.
   - Snapshot lookup, candidate keys and the explanation read are keyed by workspace (`approvalproducer.go:210`, `billrunexplain.go:162-185`).
-- The D1 index is keyed by the full pricing scope, including the workspace, and is read only for that scope.
+- The D1 index is keyed by the full pricing scope, including the workspace. Normalized runs are read through `p.normal.Run(ws, run)` with the scope's own workspace.
 - A foreign or missing policy, binding or review keeps its existing indistinguishable refusals (`candidatecapture.go:243-266`).
 
 **Journal replay.**
@@ -223,13 +278,17 @@ Capture uses only a snapshot in state `released` (`fxcapture.go:101-103`, `:126`
   - the seal checks of D7;
   - the evidence re-rater (`evidencerestrict.go:136`);
   - the financial evidence check (`financialsubject.go:234`).
-- **D1 index.** It is derived and is rebuilt from `Links` after the pricing journal replays (D1). During replay the pricing registry takes targets from the journal (`journal.go:194-200`), so replay does not depend on the index.
+- **D1 inputs after restart.** D1 reads only journaled state:
+  - links, through the index rebuilt from the pricing journal;
+  - run specification, standing and expected totals, from the normalize journal.
+  - It never reads `p.sources` or the input-review document, so the result is the same before and after a restart.
+  - During replay the pricing registry takes targets from the journal (`journal.go:194-200`), so replay does not depend on the index.
 
 ## 9. Test plan
 
 Server tests use synthetic data: a USD source, a KRW profile and an installation quanta table holding USD 0.01 and KRW 1.
 
-1. **Happy path (A1).** A v10 scope with a USD source and a KRW profile is captured with one released billing snapshot.
+1. **Happy path (A1).** A v10 scope with a USD source and a KRW profile: link, then propose, approve and capture with one released billing snapshot.
    - The receipt carries the D6 fields.
    - The candidate is labelled v10 with `FX` and `FXResult`.
    - `use.snapshot` is set.
@@ -245,34 +304,45 @@ Server tests use synthetic data: a USD source, a KRW profile and an installation
    - A v10 scope with equal source and billing currencies captures with no FX and the same digest as on `main`.
    - Legacy v9 capture is unchanged.
    - `TestV10IsOnlyUsedWithItsMembersAndNeverMistaken` is updated: v10 with a billing FX binding is accepted; v10 with `Corrects` and v10 with FX on a non-converting input are refused.
-4. **D1 currency.**
-   - `Current` returns the linked run's source currency.
-   - Several source currencies refuse.
-   - With no link, the result falls back to the billing currency.
-   - No deadlock: a test proposes and approves a policy after a link exists.
-   - The index survives a restart (rebuilt after pricing replay).
+4. **D1 currency (F1, F2, F3, F7).**
+   - **Currency source:** `Current` returns the currency of the effective counted run's `Expected` cost field.
+   - **Restart (F1):** after a restart with empty `p.sources` and no input-review document typed in, `Current` returns the same currency, and an approved policy still resolves.
+   - **Re-link and recount (F2):** link run A (USD), then recount the account so that run B (EUR) becomes the effective counted run, and link B. `Current` follows B only, and A's surviving link no longer counts. A run whose standing is not counted never counts.
+   - **Mixed (F7):** two effective runs of the scope in different currencies refuse `prerequisite_failed` with `source_currency_mixed`, on propose, approve and capture.
+   - **Fallback:** with no qualifying run, `Current` falls back to the billing currency.
+   - **Approve after link (F3):** propose before the link, link, then approve. The approval refuses `evidence_stale` because the target changed, and no deadlock occurs. Then propose and approve after the link, which succeeds; both run under the race detector.
+   - **Index lifecycle:** the index is rebuilt after pricing replay, and is empty but present in a server built without a pricing journal.
 5. **Separation (A2, A5).**
    - Bill-run `charge` and `margin` stay in USD from `rating_total` and `candidate_input_cost`.
    - The row candidate repeats `converted_*` and the snapshot.
    - The charge approval subject is the KRW total.
-6. **Rounding.** A property test over many lines, against the existing fx property tests (`modules/fx/charges_property_test.go`):
+6. **Rounding.** A property test over many lines, including negative lines, credits and `passed_at_cost` lines, against the existing fx property tests (`modules/fx/charges_property_test.go`):
    - each line total equals amount plus fee;
    - the group totals equal the line sums;
-   - `|amount_difference|` and `|fee_difference|` are at most lines × quantum.
-7. **Lifecycle (A3, A6).**
-   - Withdraw the snapshot after capture: the candidate leaves the bill run, approval evidence refuses it, and R23 admits a recapture.
-   - Mark the snapshot stale: the same three outcomes.
-   - Snapshot release by its preparer: `self_approval_denied`.
-8. **Seal and document.**
+   - `|amount_difference|` and `|fee_difference|` are at most lines × quantum;
+   - signs are preserved per line.
+7. **Lifecycle (A3, A6, F6).**
+   - **Withdrawn snapshot:** withdraw it after capture. The candidate leaves the bill run, and the row shows `changed_after_calculation`. The pending charge request cannot be approved (`evidence_stale`, `fx_snapshot`). R23 admits a recapture.
+   - **Stale snapshot:** the same outcomes.
+   - **Approved, then withdrawn:** approve the charge, then withdraw the snapshot. The candidate is no longer current, and the approved request no longer passes its evidence check.
+   - **Second released snapshot (F6):** after capture and approval, release a second snapshot holding the same need. The row shows `approval_stale`; the seal and a recapture both refuse. Withdrawing either snapshot unblocks a recapture.
+   - **Self-release:** snapshot release by its preparer refuses `self_approval_denied`.
+8. **Seal, document and preview (F9).**
    - `sealable` accepts the converted v10 envelope and refuses it if any of these changed: a converted total, the snapshot digest, a missing `FXResult`, or a withdrawn snapshot.
    - `documentBilled` returns the KRW lines.
-   - The financial preview shows the FX header for a v10 charge.
-9. **Explanation (A4).**
-   - `layers[].fx` is present with the D8 members for a converted candidate and absent otherwise.
+   - The financial preview of a converted v10 charge has `currency` KRW, `source_currency` USD, line `amount` in KRW with `source_amount`, `converted_amount` and `fee`, the `fx` header, and a `billing` block without amounts.
+   - The preview description states the currency of each block.
+9. **Explanation (A4, F8).**
+   - `layers[].fx` is present with the D8 members for a converted v10 candidate and for a converted v9 candidate, and absent otherwise.
+   - `layers[].currency` is USD and `fx.currency` is KRW.
    - `traces` are byte-identical to the candidate read.
    - The layer stays visible with lines withheld.
    - The OpenAPI document lists `fx` in `x-layers`.
-10. **Pins.** `capturereasons_test.go` is unchanged. Note: it already fails on `main` for unrelated declared reasons (`s6-1a.md`, residual R5).
+10. **`corrects` on v10 (F4).** A versioned capture with `corrects` refuses `fx_correction_unknown` on a converting scope and `fx_correction_unconverted` otherwise. No candidate is stored in either case.
+11. **Size (F5).** A converted v10 candidate at 1,000 lines, with long exact fractions:
+    - either it is stored and its envelope size is asserted under 1 MiB and recorded in the verification note,
+    - or it refuses `prerequisite_failed` with no candidate, no record and no snapshot use stored.
+12. **Pins.** `capturereasons_test.go` gains `source_currency_mixed`. Note: the test already fails on `main` for unrelated declared reasons (`s6-1a.md`, residual R5).
 
 ## 10. Files
 
@@ -280,50 +350,56 @@ Server tests use synthetic data: a USD source, a KRW profile and an installation
 
 | File | Change |
 |---|---|
-| `apps/api/server/fxcapture.go` | D1 `scopeSourceCurrency` reads the link index |
+| `apps/api/server/fxcapture.go` | D1 `scopeSourceCurrency` reads the index and the normalized runs; the mixed-currency sentinel |
 | `apps/api/server/fxseal.go` | D7 shared helper that re-derives `FXResult` for a v10 envelope |
 | `apps/api/server/fxdocument.go` | D7 `documentBilled` accepts v10; D8 the `fx` member builder (header plus `currency`) |
-| `apps/api/server/candidatecapture.go` | D5 refusal mapping; D6 receipt fields |
-| `apps/api/server/fx*_test.go`, `candidatecapture*_test.go` | tests 1-8 |
+| `apps/api/server/candidatecapture.go` | D5 refusal mapping and the `corrects` refusal; D6 receipt fields; D1 reason in `captureReasons` |
+| `apps/api/server/fx*_test.go`, `candidatecapture*_test.go` | tests 1-8, 10, 11 |
 | `apps/api/server/openapi.go` | no change expected; the capture command document comes from the catalogue |
 
-**Outside the allowed files (flagged for root).** The step cannot meet A1 and A4 without these.
+**Outside the allowed files (flagged for root).** The step cannot meet A1, A4 and the review findings without these.
 
 | File | Change | Why |
 |---|---|---|
-| `apps/api/server/candidatepricing.go` | D2: bind FX on the v10 branch instead of refusing | the refusal lives here (`candidatepricing.go:154-161`) |
+| `apps/api/server/candidatepricing.go` | D2: bind FX on the v10 branch instead of refusing; D1: rebuild the index in `newPricingPolicies` | the refusal lives here (`candidatepricing.go:154-161`) |
 | `apps/api/server/approvalproducer.go` | D3: the `billingUse` FX term | backstop refusal (`approvalproducer.go:411`) |
+| `apps/api/server/approvalnormalized.go` | D1: the index field and its mutex, created in the constructor | every constructor must create the index (F3) |
 | `apps/api/server/financialsubject.go` | D7: one call in `billingEnvelope` | the v10 seal drops `FXResult` (`financialsubject.go:112`) |
-| `apps/api/server/chargebindingcommands.go`, `pricingjournal.go` | D1 link index write and rebuild | `Current` cannot call the registry under its lock |
+| `apps/api/server/chargebindingcommands.go`, `pricingjournal.go` | D1: index append after `RecordLink`; rebuild after replay | `Current` cannot call the registry under its lock |
+| `apps/api/server/pricingpolicycommands.go` | D1: map the mixed-currency sentinel to `source_currency_mixed` | the command error mapping lives here (`pricingpolicycommands.go:31-47`) |
 | `apps/api/server/billrunexplain.go`, `billrunexplainopenapi.go` | D8 `layers[].fx` and the `x-layers` sentence | the explanation read and its contract live here |
-| `apps/api/server/candidatebillinguse_test.go`, `candidatebilling_test.go`, `billrunexplain_test.go`, `financialsubject_test.go` | tests 3, 8, 9 | existing pins of the v10 FX refusal and the explanation |
+| `apps/api/server/financialpreview.go` | D7: one description sentence | preview currency labels (F9) |
+| `apps/api/server/capturereasons_test.go`, `candidatebillinguse_test.go`, `candidatebilling_test.go`, `billrunexplain_test.go`, `financialsubject_test.go`, `financialpreview_test.go` | tests 3, 4, 8, 9, 12 | existing pins of the v10 FX refusal, the reasons, the explanation and the preview |
 
-No module changes are needed: `modules/fx` and `modules/pricingpolicy` stay as they are. Each file stays under 1,500 lines.
+No module changes are needed: `modules/fx`, `modules/pricingpolicy` and `modules/normalize` stay as they are. Each file stays under 1,500 lines.
 
 ## 11. Open questions
 
-| ID | For | Question | Proposal |
-|---|---|---|---|
-| Q1 | owner (HYB-501 money rules) | Which recorded components make up "the FX difference" reported beside cost and charge? Choices: (a) sales-rate spread `amount − at_quoted`; (b) the FX fee; (c) the rounding difference; or a combination. | Record all three as recorded now; let S9.3 define the reported decomposition. S6.4a computes no new money figure. |
-| Q2 | owner (HYB-501) and root | D1 makes a v10 scope with differing currencies price in its source currency. An approved billing-currency policy of such a scope then stops resolving and needs a new four-eyes approval. Is a source-currency pricing policy the intended contract stage (SP-03 rule 1)? | Yes, matching the legacy v9 rule; no such scope exists in the demo today. |
-| Q3 | root | `fx_with_v10` becomes unreachable. Keep it declared, which is additive, or retire it, which is a contract removal that the console maps (`HYB-481/step5b-design.md:311`)? | Keep it declared in S6.4a; retire it in a later contract cleanup. |
-| Q4 | root | Keep the v10 label for converted v10 charges (D4), or add v11? | Keep v10; existing bytes are unchanged and no consumer needs the label to tell. |
-| Q5 | root | Widen the step's allowed files to the section 10 list, or split D1 and D8 into their own steps? | Widen; each listed file changes by a few lines. |
-| Q6 | root | Correct the section 4.4 example order to "Base, Markup, Rounding (policy quantum), FX (target quantum)"? | Yes, in the HYB-492 design addendum. |
-| Q7 | root | `captureVersioned` ignores a supplied `corrects` field (`candidatecapture.go:275`). Refuse it on v10? | Out of scope; keep as residual R2. |
-| Q8 | owner | Bill-run `charge` stays the rated total in the source currency, while the approval and the invoice use the billing currency. Show the billed total as the row's charge? | Keep the current read rule (`billrunopenapi.go:19-22`); S6.4b and S9.3 present the billed total. |
+| ID | For | Question | Recommended default | State |
+|---|---|---|---|---|
+| Q1 | owner (HYB-501 money rules) | What does "the FX difference" reported beside cost and charge consist of? | S6.4a only records: per-line `AtQuoted`, `Amount`, `Fee`, and the group rounding differences. S9.3 reports the sales-rate spread, the FX fee and the target-side rounding difference as three separate signed components, never netted into one figure. S6.4a computes no new money figure. | awaiting owner |
+| Q2 | owner (HYB-501) and root | Should a v10 scope whose source and billing currencies differ price in its source currency (SP-03 rule 1)? An approved billing-currency policy of such a scope then stops resolving and needs a new four-eyes approval. | Price in the source currency, as legacy v9 does, under three conditions: (1) the currency comes from the journaled normalized run (D1, F1); (2) only the effective counted run counts (D1, F2); (3) mixed currencies refuse with `source_currency_mixed` (F7). The demo walkthrough gains a "link before proposing the policy" step. No demo scope is affected today. | awaiting owner |
+| Q3 | root | `fx_with_v10` becomes unreachable. Keep it declared (additive), or retire it (a contract removal the console maps, `HYB-481/step5b-design.md:311`)? | Keep it declared in S6.4a; retire it in a later contract cleanup. | open |
+| Q4 | root | Keep the v10 label for converted v10 charges (D4), or add v11? | Keep v10; existing bytes are unchanged and no consumer needs the label to tell. | open |
+| Q5 | root | Widen the step's allowed files to the section 10 list, or split D1 and D8 into their own steps? | Widen; each listed file changes by a few lines. | open |
+| Q6 | root | Correct the section 4.4 example order to "Base, Markup, Rounding (policy quantum), FX (target quantum)"? | Yes, in the HYB-492 design addendum. | open |
+| Q7 | root | Refuse `corrects` on v10 (D5)? | Resolved by review F4: refuse, as in D5. | resolved |
+| Q8 | owner | Bill-run `charge` is the rated total in the source currency, while the approval and the invoice use the billing currency. | Keep `charge` as the rated total (`billrunopenapi.go:19-22`). S6.4b shows the billed total as its own labelled figure with its currency, beside the charge and never summed with it. | awaiting owner |
 
 ## 12. Residuals
 
 - **R1 issuance.** Issuing a converted v10 charge (`financialissuancesource.go:66` and the issuance packet) is not verified here; S7.1 must cover it.
-- **R2 v10 corrections.** Corrections of converted v10 charges are not available; S7.2 and S7.3 own corrections.
+- **R2 v10 corrections.** Corrections of converted v10 charges are not available; D5 refuses `corrects` on v10. S7.2 and S7.3 own corrections.
 - **R3 single FX workspace.** FX serves only the boot workspace (unchanged).
-- **R4 candidate persistence.** Candidates are still in memory (F4).
+- **R4 candidate persistence.** Candidates are still in memory (F4 of HYB-205).
+- **R5 two released snapshots.** No automatic preference between snapshots; recovery is a withdrawal (section 6).
+- **R6 size.** A maximal converted candidate may exceed 1 MiB and refuses without a dedicated reason (D9).
 
 ## 13. Review record
 
 | Round | Reviewer | Scope | Outcome |
 |---|---|---|---|
-| 1 | pending (independent financial and public-contract design review) | this note at its commit | — |
+| 1 | independent financial and public-contract design reviewer (via root) | `b3fb7c8b` | PASS-WITH-CHANGES. Majors F1 (D1 currency not replay-safe) and F2 (accumulating links). Mediums F3 (locks and index construction), F4 (`corrects` on v10 is a contract change), F5 (`FXResult` size). Minors F6 to F10. |
+| 1 fold-in | author | this revision | F1, F2, F3, F7: D1 and tests 4 and 12. F4: D5, section 7 and test 10. F5: D9 and test 11. F6: section 6 and test 7. F8: D8 and test 9. F9: D7 and test 8. F10: section 5. Q1, Q2 and Q8 reframed with recommended defaults, awaiting owner. Bounded re-review of these corrections pending. |
 
-Verification: UNVERIFIED. No code was changed or run for this note. The line references were read at `0efb8004`.
+Verification: UNVERIFIED. No code was changed or run for this note. The line references were read at `0efb8004`. The size estimate in D9 comes from encoding one synthetic line, not from the server.

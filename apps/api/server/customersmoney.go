@@ -18,6 +18,8 @@ const (
 	absentNoPreviousRun  = "no_previous_run"
 	absentNotInPrevious  = "not_in_previous_run"
 	absentPreviousNoCalc = "previous_not_calculated"
+	absentNotInPrevPer   = "not_in_previous_period"
+	absentNotInCurPer    = "not_in_current_period"
 
 	nextCalculate      = "calculate_charge"
 	nextRequest        = "request_approval"
@@ -45,10 +47,11 @@ type customerPeriodRows struct {
 }
 
 type customerMoney struct {
-	Currency string `json:"currency"`
-	Amount   string `json:"amount"`
-	Previous string `json:"previous,omitzero"`
-	Change   string `json:"change,omitzero"`
+	Currency     string `json:"currency"`
+	Amount       string `json:"amount,omitzero"`
+	Previous     string `json:"previous,omitzero"`
+	Change       string `json:"change,omitzero"`
+	ChangeAbsent string `json:"change_absent,omitzero"`
 }
 
 type customerMargin struct {
@@ -59,6 +62,7 @@ type customerMargin struct {
 	ChargeChange   string `json:"charge_change,omitzero"`
 	CostChange     string `json:"cost_change,omitzero"`
 	MarginChange   string `json:"margin_change,omitzero"`
+	ChangeAbsent   string `json:"change_absent,omitzero"`
 }
 
 type customerNextTarget struct {
@@ -73,10 +77,21 @@ type customerNextRead struct {
 }
 
 type customerFigures struct {
-	charge       *[]customerMoney
-	margin       *[]customerMargin
-	chargeAbsent string
-	changeAbsent string
+	charge          *[]customerMoney
+	margin          *[]customerMargin
+	waived          *[]billRunMoney
+	partial         []string
+	previousPartial []string
+	chargeAbsent    string
+	changeAbsent    string
+}
+
+type customerTotals struct {
+	money      []billRunMoney
+	margins    []billRunMargin
+	waived     []billRunMoney
+	partial    []string
+	calculated bool
 }
 
 func (s *Server) customerPeriodOf(workspace, period string, now time.Time, only map[string]bool) (customerPeriodRows, error) {
@@ -126,14 +141,20 @@ func customerStatusOf(p customerPeriodRows, rows []customerRunRow) string {
 	return best
 }
 
-func customerFiguresOf(rows []customerRunRow) ([]billRunMoney, []billRunMargin, bool, error) {
-	all, calculated := []billRunFigure{}, false
+func customerFiguresOf(rows []customerRunRow) (customerTotals, error) {
+	out := customerTotals{partial: []string{}}
+	statuses, figures := []string{}, [][]billRunFigure{}
 	for _, r := range rows {
-		all = append(all, r.figures...)
-		calculated = calculated || len(r.figures) > 0
+		statuses, figures = append(statuses, r.row.Status), append(figures, r.figures)
+		out.calculated = out.calculated || len(r.figures) > 0
+		if (r.row.Status == billRunNotCalculated || r.row.Status == billRunHeld) && !slices.Contains(out.partial, r.row.Status) {
+			out.partial = append(out.partial, r.row.Status)
+		}
 	}
-	money, margins, err := billRunFigures(all)
-	return money, margins, calculated, err
+	sort.Strings(out.partial)
+	var err error
+	out.money, out.margins, out.waived, err = billRunTotals(statuses, figures)
+	return out, err
 }
 
 func customerDifference(current, previous string) (string, error) {
@@ -158,58 +179,71 @@ func customerMoneyOf(current, previous customerPeriodRows, customer string) (cus
 		out.chargeAbsent = absentNotInRun
 		return out, nil
 	}
-	money, margins, calculated, err := customerFiguresOf(current.rows[customer])
+	now, err := customerFiguresOf(current.rows[customer])
 	if err != nil {
 		return out, err
 	}
-	if !calculated {
+	if !now.calculated {
 		out.chargeAbsent = absentNotCalculated
 		return out, nil
 	}
-	charge, margin := []customerMoney{}, []customerMargin{}
-	for _, m := range money {
+	charge, margin, waived := []customerMoney{}, []customerMargin{}, append([]billRunMoney{}, now.waived...)
+	for _, m := range now.money {
 		charge = append(charge, customerMoney{Currency: m.Currency, Amount: m.Amount})
 	}
-	for _, m := range margins {
+	for _, m := range now.margins {
 		margin = append(margin, customerMargin{billRunMargin: m})
 	}
-	out.charge, out.margin = &charge, &margin
-	var priorMoney []billRunMoney
-	var priorMargins []billRunMargin
+	out.charge, out.margin, out.waived = &charge, &margin, &waived
+	if len(now.partial) > 0 {
+		out.partial = now.partial
+	}
+	var prior customerTotals
 	switch {
 	case !previous.exists:
 		out.changeAbsent = absentNoPreviousRun
 	case len(previous.rows[customer]) == 0:
 		out.changeAbsent = absentNotInPrevious
 	default:
-		var calculated bool
-		if priorMoney, priorMargins, calculated, err = customerFiguresOf(previous.rows[customer]); err != nil {
+		if prior, err = customerFiguresOf(previous.rows[customer]); err != nil {
 			return out, err
 		}
-		if !calculated {
+		if !prior.calculated {
 			out.changeAbsent = absentPreviousNoCalc
 		}
 	}
 	if out.changeAbsent != "" {
 		return out, nil
 	}
+	if len(prior.partial) > 0 {
+		out.previousPartial = prior.partial
+	}
 	for index := range charge {
-		for _, p := range priorMoney {
+		charge[index].ChangeAbsent = absentNotInPrevPer
+		for _, p := range prior.money {
 			if p.Currency == charge[index].Currency {
-				charge[index].Previous = p.Amount
+				charge[index].Previous, charge[index].ChangeAbsent = p.Amount, ""
 				if charge[index].Change, err = customerDifference(charge[index].Amount, p.Amount); err != nil {
 					return out, err
 				}
 			}
 		}
 	}
+	for _, p := range prior.money {
+		if !slices.ContainsFunc(charge, func(m customerMoney) bool { return m.Currency == p.Currency }) {
+			charge = append(charge, customerMoney{Currency: p.Currency, Previous: p.Amount, ChangeAbsent: absentNotInCurPer})
+		}
+	}
+	sort.Slice(charge, func(a, b int) bool { return charge[a].Currency < charge[b].Currency })
+	out.charge = &charge
 	for index := range margin {
-		for _, p := range priorMargins {
-			if p.Currency != margin[index].Currency || p.CostBasis != margin[index].CostBasis {
+		m := &margin[index]
+		m.ChangeAbsent = absentNotInPrevPer
+		for _, p := range prior.margins {
+			if p.Currency != m.Currency || p.CostBasis != m.CostBasis {
 				continue
 			}
-			m := &margin[index]
-			m.PreviousCharge = p.Charge
+			m.PreviousCharge, m.ChangeAbsent = p.Charge, ""
 			if m.ChargeChange, err = customerDifference(m.Charge, p.Charge); err != nil {
 				return out, err
 			}

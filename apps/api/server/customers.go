@@ -46,6 +46,8 @@ type customerListRow struct {
 	LegalEntity   string            `json:"legal_entity"`
 	Accounts      *customerAccounts `json:"accounts,omitempty"`
 	Charge        *[]customerMoney  `json:"charge,omitempty"`
+	Waived        *[]billRunMoney   `json:"waived,omitempty"`
+	Partial       []string          `json:"charge_partial,omitempty"`
 	ChargeAbsent  string            `json:"charge_absent,omitzero"`
 	ChangeAbsent  string            `json:"change_absent,omitzero"`
 	Status        string            `json:"status,omitzero"`
@@ -218,7 +220,7 @@ func (s *Server) customerList(workspace string, answer identity.Answer, q custom
 		if err != nil {
 			return customerListBody{}, err
 		}
-		row.Charge, row.ChargeAbsent, row.ChangeAbsent = figures.charge, figures.chargeAbsent, figures.changeAbsent
+		row.Charge, row.Waived, row.Partial, row.ChargeAbsent, row.ChangeAbsent = figures.charge, figures.waived, figures.partial, figures.chargeAbsent, figures.changeAbsent
 		row.Status = customerStatusOf(current, current.rows[row.ID])
 		row.NextAction = customerNextOf(current, row.ID, row.contracts, current.rows[row.ID])
 		body.Customers = append(body.Customers, row)

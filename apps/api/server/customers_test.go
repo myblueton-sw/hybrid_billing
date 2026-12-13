@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -214,7 +215,7 @@ func TestCustomerChangeIsExactAgainstThePreviousPeriod(t *testing.T) {
 	for _, m := range *got.charge {
 		money[m.Currency] = m
 	}
-	if money["USD"] != (customerMoney{Currency: "USD", Amount: "15.1", Previous: "12.6", Change: "2.5"}) || money["EUR"] != (customerMoney{Currency: "EUR", Amount: "3"}) {
+	if money["USD"] != (customerMoney{Currency: "USD", Amount: "15.1", Previous: "12.6", Change: "2.5"}) || money["EUR"] != (customerMoney{Currency: "EUR", Amount: "3", ChangeAbsent: absentNotInPrevPer}) {
 		t.Fatalf("charge change %+v", money)
 	}
 	for _, m := range *got.margin {
@@ -228,6 +229,22 @@ func TestCustomerChangeIsExactAgainstThePreviousPeriod(t *testing.T) {
 				t.Fatalf("eur margin %+v", m)
 			}
 		}
+	}
+	onlyBefore, err := customerMoneyOf(period("2026-10", true, billRunFigure{currency: "USD", basis: "billed", charge: "1", cost: "1", costable: true}),
+		period("2026-09", true, billRunFigure{currency: "USD", basis: "billed", charge: "2", cost: "1", costable: true}, billRunFigure{currency: "JPY", basis: "billed", charge: "7", cost: "7", costable: true}), "c")
+	if err != nil || fmt.Sprint(*onlyBefore.charge) != fmt.Sprint([]customerMoney{{Currency: "JPY", Previous: "7", ChangeAbsent: absentNotInCurPer}, {Currency: "USD", Amount: "1", Previous: "2", Change: "-1"}}) {
+		t.Fatalf("a currency only in the previous period %+v %v", onlyBefore.charge, err)
+	}
+	mixed := customerPeriodRows{period: "2026-10", exists: true, rows: map[string][]customerRunRow{"c": {
+		{row: billRunRowRead{Status: billRunApproved}, figures: []billRunFigure{{currency: "USD", basis: "billed", charge: "100", cost: "60", costable: true}}},
+		{row: billRunRowRead{Status: billRunWaived}, figures: []billRunFigure{{currency: "USD", basis: "billed", charge: "50", cost: "30", costable: true}}},
+		{row: billRunRowRead{Status: billRunHeld}, figures: []billRunFigure{{currency: "USD", basis: "billed", charge: "5", cost: "5", costable: true}}},
+		{row: billRunRowRead{Status: billRunNotCalculated}},
+	}}}
+	got, err = customerMoneyOf(mixed, prior, "c")
+	if err != nil || fmt.Sprint(*got.charge) != fmt.Sprint([]customerMoney{{Currency: "USD", Amount: "105", Previous: "12.6", Change: "92.4"}}) || fmt.Sprint(*got.waived) != "[{USD 50}]" ||
+		fmt.Sprint(got.partial) != "[held not_calculated]" || (*got.margin)[0].Cost != "65" {
+		t.Fatalf("waived rows leave the charge, partial rows are named %+v %+v %v", got, got.charge, err)
 	}
 	cases := map[string]struct {
 		current, prior customerPeriodRows
@@ -451,4 +468,79 @@ func TestCustomerListDefaultsSearchPagingAndRefusals(t *testing.T) {
 	}
 	f.s.fault = func(step string) bool { return step == "organizations" }
 	f.code(t, "organizations unavailable", customersGet(f, a, ""), 503, string(commands.DependencyUnavailable))
+}
+
+func cloneCandidate(t *testing.T, f world, from, id, contract, total string) {
+	t.Helper()
+	store := &f.s.chargeProducer.candidates
+	f.s.domain.Lock()
+	defer f.s.domain.Unlock()
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	record := store.records[[2]string{SampleWorkspace, from}]
+	v, err := decodeCandidate(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.Envelope.Result.Total = total
+	for index := range v.Envelope.Input.Lines {
+		v.Envelope.Input.Lines[index].Cost = "0"
+	}
+	envelope, err := json.Marshal(v.Envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record.envelope, record.use.contract, record.digest = envelope, contract, strings.Repeat("c", 64)
+	store.records[[2]string{SampleWorkspace, id}] = record
+}
+
+func TestCustomerChargeLeavesWaivedRowsOutAndNamesPartialSums(t *testing.T) {
+	f, contract, period := approvedChargeWorld(t)
+	second := "sample-contract-02"
+	closingCalendar(t, f)
+	id := closingCycle(t, f, period, contract, second)
+	a := f.as(AdminLogin)
+	partial := customerRow(t, customersGet(f, a, ""), "sample-le-north")
+	if fmt.Sprint(partial["charge"]) != "[map[amount:15 currency:USD]]" || fmt.Sprint(partial["charge_partial"]) != "["+billRunNotCalculated+"]" || partial["status"] != billRunNotCalculated {
+		t.Fatalf("a partial sum is marked %v", partial)
+	}
+	cloneCandidate(t, f, "subject-candidate", "waived-candidate", second, "50")
+	closingWaive(t, f, id, second)
+	run, rows := billRunWant(t, "approved and waived", f, period, billRunApproved, map[string]string{contract: billRunApproved, second: billRunWaived})
+	if fmt.Sprint(rows[second]["charge"]) != "[map[amount:50 currency:USD]]" || fmt.Sprint(run["waived"]) != "[map[amount:50 currency:USD]]" {
+		t.Fatalf("bill run fixture %v %v", run, rows[second])
+	}
+	row := customerRow(t, customersGet(f, a, ""), "sample-le-north")
+	if fmt.Sprint(row["charge"]) != fmt.Sprint(run["charge"]) || fmt.Sprint(row["waived"]) != fmt.Sprint(run["waived"]) || row["charge_partial"] != nil || fmt.Sprint(row["charge"]) != "[map[amount:15 currency:USD]]" {
+		t.Fatalf("list charge %v waived %v, bill run %v %v", row["charge"], row["waived"], run["charge"], run["waived"])
+	}
+	detail := customersGet(f, a, "/sample-le-north")
+	summary := readObject(t, detail.body["summary"])
+	month := readObject(t, readObject(t, detail.body["charges"])["rows"].([]any)[0])
+	if fmt.Sprint(summary["charge"]) != fmt.Sprint(run["charge"]) || fmt.Sprint(summary["waived"]) != fmt.Sprint(run["waived"]) || fmt.Sprint(month["charge"]) != fmt.Sprint(run["charge"]) ||
+		fmt.Sprint(month["margin"]) != fmt.Sprint(run["margin"]) || fmt.Sprint(month["waived"]) != fmt.Sprint(run["waived"]) || len(summary["contracts"].([]any)) != 2 {
+		t.Fatalf("detail %v %v, bill run %v", summary, month, run)
+	}
+}
+
+func TestCustomerAccountDataAndApprovalsAreOmittedWithoutTheirRight(t *testing.T) {
+	f, contract, period := approvedChargeWorld(t)
+	closingCalendar(t, f)
+	closingCycle(t, f, period, contract)
+	full := customersGet(f, f.as(AdminLogin), "/sample-le-north")
+	if full.body["approvals"] == nil || !strings.Contains(full.raw, `"data":[`) {
+		t.Fatalf("full view %s", full.raw)
+	}
+	noData := customersGet(f, f.as(Admin3Login), "/sample-le-north")
+	if noData.status != 200 || strings.Contains(noData.raw, `"data":`) || !strings.Contains(fmt.Sprint(noData.body["omitted_sections"]), sectionData) || noData.body["accounts"] == nil || noData.body["approvals"] == nil {
+		t.Fatalf("no normalization right %s", noData.raw)
+	}
+	f.must(f.s.admin.RevokeGrant("approval-"+SampleAdmin3, 1))
+	noApprovals := customersGet(f, f.as(Admin3Login), "/sample-le-north")
+	if _, present := noApprovals.body["approvals"]; present || fmt.Sprint(noApprovals.body["omitted_sections"]) != fmt.Sprint([]string{sectionData, sectionPricing, sectionApprovals}) {
+		t.Fatalf("no approval view %s", noApprovals.raw)
+	}
+	if list := customersGet(f, f.as(Admin3Login), ""); list.status != 200 || fmt.Sprint(list.body["omitted_sections"]) != fmt.Sprint([]string{sectionData, sectionPricing, sectionApprovals}) {
+		t.Fatalf("list %s", list.raw)
+	}
 }

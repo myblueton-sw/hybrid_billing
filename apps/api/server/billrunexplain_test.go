@@ -237,9 +237,8 @@ func TestBillRunExplainConcatenatesAccountsGroupsExclusionsAndPagesWithStableTot
 	f.code(t, "a cursor for another candidate set", explainGet(f, a, period, contract, "?after="+next), 422, string(commands.InvalidRequest))
 	explainTopMatchesRow(t, f, a, period, contract, explainOK(t, explainGet(f, a, period, contract, "")))
 
-	explainLineMax = 100
-	defer func() { explainLineMax = 2000 }()
-	cut := explainOK(t, explainGet(f, a, period, contract, ""))
+	var cut map[string]any
+	explainWithCap(&explainLineMax, 100, func() { cut = explainOK(t, explainGet(f, a, period, contract, "")) })
 	cutTotals := readObject(t, readObject(t, cut["lines"])["totals"])
 	bounds := readObject(t, cut["bounds"])
 	if fmt.Sprint(bounds["lines_truncated"]) != "[map[candidate:added-candidate listed:100 total:150]]" || whole(bounds["lines_max_per_candidate"]) != 100 || cutTotals["complete"] != false ||
@@ -290,6 +289,7 @@ func TestBillRunExplainIsSessionBoundAndMapsOutages(t *testing.T) {
 		t.Fatalf("withheld %v", withheld)
 	}
 	explainTopMatchesRow(t, f, admin3, period, contract, withheld)
+	f.code(t, "a malformed cursor while withheld", explainGet(f, admin3, period, contract, "?after=nope"), 422, string(commands.InvalidRequest))
 	if f.candidateRead(admin3, "/subject-candidate").status != 403 {
 		t.Fatal("the candidate read and the explanation disagree on the cost right")
 	}

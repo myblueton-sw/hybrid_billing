@@ -10,6 +10,13 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/pricingpolicy"
 )
 
+func explainWithCap(cap *int, value int, run func()) {
+	prior := *cap
+	*cap = value
+	defer func() { *cap = prior }()
+	run()
+}
+
 func explainAccounts(t *testing.T, body map[string]any) map[string]map[string]any {
 	t.Helper()
 	out := map[string]map[string]any{}
@@ -86,16 +93,17 @@ func TestBillRunExplainListsAccountsNotChargedWithReasonsAndRights(t *testing.T)
 		t.Fatalf("accounts %v", fmt.Sprint(accounts))
 	}
 
-	explainRunMax = 0
-	accounts = explainAccounts(t, explainOK(t, explainGet(f, f.as(AdminLogin), "2026-12", "sample-contract-01", "")))
-	explainRunMax = 10000
+	explainWithCap(&explainRunMax, 0, func() {
+		accounts = explainAccounts(t, explainOK(t, explainGet(f, f.as(AdminLogin), "2026-12", "sample-contract-01", "")))
+	})
 	explainWantAccount(t, accounts, "acct-b", explainFromBinding, explainUnknown, explainDataUnknown, "")
 	explainWantAccount(t, accounts, "acct-c", explainFromBinding, explainUnknown, explainDataUnknown, "")
 	explainWantAccount(t, accounts, "acct-a", explainFromBinding, explainNotCalculated, explainDataReceived, "")
 
-	explainAccountMax = 2
-	trimmed := explainOK(t, explainGet(f, f.as(AdminLogin), "2026-12", "sample-contract-01", ""))
-	explainAccountMax = 200
+	var trimmed map[string]any
+	explainWithCap(&explainAccountMax, 2, func() {
+		trimmed = explainOK(t, explainGet(f, f.as(AdminLogin), "2026-12", "sample-contract-01", ""))
+	})
 	if len(explainList(t, trimmed["accounts_not_charged"])) != 2 || readObject(t, trimmed["bounds"])["accounts_truncated"] != true {
 		t.Fatalf("account trim %v", trimmed["bounds"])
 	}
@@ -151,5 +159,63 @@ func TestBillRunExplainEvaluatesTheApprovedBindingBeforeASupersededOne(t *testin
 	}
 	if entries[0].account.Account != "acct-a" || entries[0].account.Reason != explainNoPricing || entries[1].account.Reason != explainNoData {
 		t.Fatalf("reasons %+v", entries)
+	}
+}
+
+func TestBillRunExplainBoundsCandidatesAndNamesStaleAccounts(t *testing.T) {
+	f, contract, period := approvedChargeWorld(t)
+	closingCalendar(t, f)
+	closingCycle(t, f, period, contract)
+	base, v := explainCandidate(t, f, "subject-candidate")
+	for index := range explainCandidateMax {
+		explainPut(t, f, fmt.Sprintf("c%02d-candidate", index), fmt.Sprintf("acct-%02d", index), base, 1)
+	}
+	a := f.as(AdminLogin)
+	body := explainOK(t, explainGet(f, a, period, contract, ""))
+	explainTopMatchesRow(t, f, a, period, contract, body)
+	bounds := readObject(t, body["bounds"])
+	if bounds["truncated"] != true || whole(bounds["candidates"]) != explainCandidateMax+1 || whole(bounds["candidates_listed"]) != explainCandidateMax ||
+		len(explainList(t, body["layers"])) != explainCandidateMax || readObject(t, readObject(t, body["lines"])["totals"])["complete"] != false {
+		t.Fatalf("bounds %v", bounds)
+	}
+	if got := len(readObject(t, body["top"])["candidates"].([]any)); got != explainCandidateMax+1 {
+		t.Fatalf("top covers %d candidates", got)
+	}
+	store := &f.s.chargeProducer.candidates
+	store.mu.Lock()
+	for index := range explainCandidateMax {
+		delete(store.records, [2]string{SampleWorkspace, fmt.Sprintf("c%02d-candidate", index)})
+	}
+	store.mu.Unlock()
+	f.ok(t, "policy revoked", policyMutate(f, f.as(Admin3Login), "revoke", base.use.policy, map[string]string{"digest": v.Envelope.Input.Normalized.Pricing.Digest}), pricingpolicy.Revoked, "")
+	a = f.as(AdminLogin)
+	body = explainOK(t, explainGet(f, a, period, contract, ""))
+	explainTopMatchesRow(t, f, a, period, contract, body)
+	accounts := explainAccounts(t, body)
+	explainWantAccount(t, accounts, v.Envelope.Input.Normalized.Binding.Scope, explainFromStale, explainChangedCalc, explainDataReceived, "")
+	if readObject(t, body["top"])["status"] != billRunNotCalculated || len(explainList(t, body["layers"])) != 0 {
+		t.Fatalf("stale %v", body["top"])
+	}
+}
+
+func TestBillRunExplainNamesAccountsBoundToAnotherCustomerWithoutNamingIt(t *testing.T) {
+	f := setup(t, SeedSample).ready()
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	binding := func(id, customer, contract string, accounts ...string) pricingpolicy.Record {
+		scope := pricingpolicy.Scope{Workspace: SampleWorkspace, Customer: customer, Entity: "sample-le-seller", Contract: contract, BillingProfile: "profile-" + customer}
+		return pricingpolicy.Record{State: pricingpolicy.Approved, Proposal: pricingpolicy.Proposal{ID: id, Kind: pricingpolicy.KindBinding,
+			Spec: pricingpolicy.Spec{Scope: scope, From: day, To: day.AddDate(0, 1, 0)}, Binding: &pricingpolicy.BindingMapping{Provider: "p", Accounts: accounts}}}
+	}
+	scan := &explainAccountScan{s: f.s, viewer: explainViewer{workspace: SampleWorkspace}, period: explainPeriod{from: day, to: day.AddDate(0, 1, 0)},
+		records: []pricingpolicy.Record{binding("same", "sample-le-north", "north-other-contract", "acct-s"), binding("other", "sample-le-south", "south-contract", "acct-o")}}
+	entries := scan.attributionEntries([]string{"acct-n", "acct-named", "acct-o", "acct-s"}, "sample-le-north", map[string]bool{"acct-named": true})
+	if len(entries) != 2 || entries[0].Account != "acct-n" || entries[0].Reason != explainNoLink || entries[1].Account != "acct-o" || entries[1].Reason != explainOtherCustomer {
+		t.Fatalf("entries %+v", entries)
+	}
+	if entries[1].Binding != "" || entries[1].Provider != "" || entries[1].Action != nil || fmt.Sprint(entries[1]) != fmt.Sprint(explainAccount{Account: "acct-o", Source: explainFromAttribution, Reason: explainOtherCustomer, Data: explainDataUnknown}) {
+		t.Fatalf("the other customer leaks %+v", entries[1])
+	}
+	if _, offered := explainActions[explainOtherCustomer]; offered {
+		t.Fatal("an action is offered for another customer's account")
 	}
 }

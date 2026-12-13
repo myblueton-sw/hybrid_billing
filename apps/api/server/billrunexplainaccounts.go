@@ -21,6 +21,7 @@ const (
 	explainNotCalculated = "not_calculated"
 	explainChangedCalc   = "changed_after_calculation"
 	explainUnknown       = "unknown"
+	explainOtherCustomer = "bound_to_other_customer"
 
 	explainDataReceived = "received"
 	explainDataNone     = "not_received"
@@ -241,6 +242,35 @@ func (a *explainAccountScan) bindingEntries(staled map[[2]string]bool, named map
 	return out
 }
 
+func (a *explainAccountScan) attributionEntries(attributed []string, customer string, named map[string]bool) []explainAccount {
+	same, other := map[string]bool{}, map[string]bool{}
+	for _, record := range a.records {
+		pr := record.Proposal
+		if pr.Kind != pricingpolicy.KindBinding || pr.Binding == nil || !explainInForce(record) || pr.Spec.Scope.Workspace != a.viewer.workspace || !a.period.overlaps(pr.Spec.From, explainBindingEnd(record)) {
+			continue
+		}
+		for _, account := range pr.Binding.Accounts {
+			if pr.Spec.Scope.Customer == customer {
+				same[account] = true
+			} else {
+				other[account] = true
+			}
+		}
+	}
+	out := []explainAccount{}
+	for _, member := range attributed {
+		if named[member] || same[member] {
+			continue
+		}
+		reason := explainNoLink
+		if other[member] {
+			reason = explainOtherCustomer
+		}
+		out = append(out, explainAccount{Account: member, Source: explainFromAttribution, Reason: reason, Data: explainDataUnknown})
+	}
+	return out
+}
+
 func (s *Server) explainAttributed(workspace, customer string, period explainPeriod) ([]string, error) {
 	if s.rels == nil || customer == "" {
 		return nil, nil
@@ -334,23 +364,12 @@ func (s *Server) explainNotCharged(viewer explainViewer, row billRunRowRead, lab
 	for _, ref := range current {
 		named[ref.view.Envelope.Input.Normalized.Binding.Scope] = true
 	}
-	for _, record := range scan.records {
-		pr := record.Proposal
-		if pr.Kind == pricingpolicy.KindBinding && pr.Binding != nil && explainInForce(record) && pr.Spec.Scope.Workspace == viewer.workspace && scan.period.overlaps(pr.Spec.From, explainBindingEnd(record)) {
-			for _, account := range pr.Binding.Accounts {
-				named[account] = true
-			}
-		}
-	}
 	attributed, err := s.explainAttributed(viewer.workspace, row.Customer, scan.period)
 	if err != nil {
 		return nil, false, errExplainUnavailable
 	}
-	for _, member := range attributed {
-		if named[member] {
-			continue
-		}
-		if err := add(explainAccount{Account: member, Source: explainFromAttribution, Reason: explainNoLink, Data: explainDataUnknown}, ""); err != nil {
+	for _, entry := range scan.attributionEntries(attributed, row.Customer, named) {
+		if err := add(entry, ""); err != nil {
 			return nil, false, err
 		}
 	}

@@ -217,6 +217,13 @@ func (s *Server) billRunExplain(viewer explainViewer, period, target, after stri
 		}
 		out.Lines, out.Excluded, out.Unattached, out.Evidence = &lines, &joined.excluded, &joined.unattached, &evidence
 	} else {
+		total := 0
+		for _, ref := range listed {
+			total += min(len(ref.view.Envelope.Input.Lines), explainLineMax)
+		}
+		if _, err := explainOffset(explainFingerprint(workspace, target, period, listed), after, total); err != nil {
+			return explainBody{}, err
+		}
 		out.Withheld = explainWithheld
 	}
 	if out.NotCharged, out.Bounds.AccountsTrimmed, err = s.explainNotCharged(viewer, row, period, current, stale); err != nil {

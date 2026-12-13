@@ -164,6 +164,7 @@ type Server struct {
 	claims           *claimsHost
 	closing          *closingHost
 	costPools        *costPoolHost
+	sharedPools      *sharedPoolHost
 	contracts        *contractStore
 	lifecycleLimits  contracts.Limits
 	installer        *installer.Registry

@@ -126,6 +126,9 @@ func (s *Server) Close() error {
 	if s.costPools != nil {
 		errs = append(errs, s.costPools.journal.Close())
 	}
+	if s.sharedPools != nil {
+		errs = append(errs, s.sharedPools.journal.Close())
+	}
 	if s.energyUse != nil {
 		errs = append(errs, s.energyUse.journal.Close())
 	}

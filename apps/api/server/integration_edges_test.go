@@ -436,6 +436,9 @@ func sourceIntakePublication(filename string, fn *ast.FuncDecl, sel *ast.Selecto
 	if filename == "reconcileseed.go" {
 		return reconcileSeedPublication(fn, sel)
 	}
+	if registry, ok := sel.X.(*ast.Ident); ok && filename == "sharedpoolcommands.go" && fn.Name.Name == "sharedPoolPublishRun" && sel.Sel.Name == "Publish" && fn.Recv == nil && registry.Name == "r" {
+		return true
+	}
 	if filename != "candidatesourceflow.go" || fn.Name.Name != "assembleSourceLocked" || sel.Sel.Name != "Publish" || fn.Recv == nil || len(fn.Recv.List) != 1 || len(fn.Recv.List[0].Names) != 1 {
 		return false
 	}

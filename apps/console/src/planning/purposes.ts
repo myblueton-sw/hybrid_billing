@@ -1,4 +1,5 @@
 import type { Locale } from "../shared/types";
+import type { OperatingProfile } from "../service/api";
 import { local, type Tr } from "./copy";
 
 const purposes: Record<string, Tr> = {
@@ -54,7 +55,15 @@ const purposes: Record<string, Tr> = {
   C03: ["청구 관련 문의를 남기고 답변과 처리 결과를 확인합니다.", "Ask a billing question, follow the replies and see how it was resolved.", "اطرح سؤالاً عن الفوترة وتابع الردود واطّلع على كيفية حلّه."],
 };
 
-export function purposeOf(l: Locale, id: string): string | undefined {
-  const found = purposes[id];
+const modePurposes: Partial<Record<OperatingProfile, Record<string, Tr>>> = {
+  single_enterprise: {
+    O04: ["부서별 계정, 계약, 요금, 월별 청구와 승인을 한곳에서 조회하고, 변경은 각 담당 화면에서 합니다.", "See each department's accounts, contract, pricing, monthly charges and approvals in one place; each change opens on its own screen.", "اطّلع في مكان واحد على حسابات كل قسم وعقده وتسعيره ورسومه الشهرية وموافقاته؛ يُفتح كل تغيير في شاشته الخاصة."],
+  },
+  group: {
+    O04: ["계열사별 계정, 계약, 요금, 월별 청구와 승인을 한곳에서 조회하고, 변경은 각 담당 화면에서 합니다.", "See each group company's accounts, contract, pricing, monthly charges and approvals in one place; each change opens on its own screen.", "اطّلع في مكان واحد على حسابات كل شركة في المجموعة وعقدها وتسعيرها ورسومها الشهرية وموافقاتها؛ يُفتح كل تغيير في شاشته الخاصة."],
+  },
+};
+export function purposeOf(l: Locale, id: string, mode: OperatingProfile = "msp"): string | undefined {
+  const found = modePurposes[mode]?.[id] ?? purposes[id];
   return found ? local(l, found) : undefined;
 }

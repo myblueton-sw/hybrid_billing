@@ -7,7 +7,7 @@ import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import { problemOf, type Problem } from "../../../calculation/pages/billing-runs/runs-read";
 import { loadDetail, type Detail, type Reader } from "./hub-api";
 import { detailHref, landingOf, listHref, listScope, tabs, type Tab } from "./hub-model";
-import { t, tabLabel, typeLabel } from "./hub-copy";
+import { typeLabel, useHubCopy } from "./hub-copy";
 import { CustomerHeader, HeaderFacts, SummaryBody } from "./Summary";
 import { NextLink, Status } from "./Parts";
 import { PageHeader } from "../../../../shared/page-header/PageHeader";
@@ -34,6 +34,7 @@ export function useDetail(reader: Reader, id: string, period: string, turn: numb
 }
 
 export function DetailProblem({ l, problem, query, onRetry }: { l: Locale; problem: Problem; query: URLSearchParams; onRetry: () => void }) {
+  const { t } = useHubCopy();
   if (problem.kind === "signed-out") return <SignedOut l={l} />;
   if (problem.kind === "denied") return <Denied l={l} id="o04-denied" target={t(l, "pageLabel")} error={problem.error} onRecheck={onRetry} />;
   if (problem.kind === "missing") {
@@ -56,6 +57,7 @@ export function DetailProblem({ l, problem, query, onRetry }: { l: Locale; probl
 }
 
 function TabNav({ l, id, query, current }: { l: Locale; id: string; query: URLSearchParams; current: Tab }) {
+  const { t, tabLabel } = useHubCopy();
   const ref = useRef<HTMLElement>(null);
   useSelectedTabInView(ref, current);
   return (
@@ -68,6 +70,7 @@ function TabNav({ l, id, query, current }: { l: Locale; id: string; query: URLSe
 }
 
 export function DetailHead({ l, id, query, detail }: { l: Locale; id: string; query: URLSearchParams; detail: Detail | null }) {
+  const { t } = useHubCopy();
   const name = detail ? detail.header.name || detail.header.id : id;
   const s = detail?.summary ?? null;
   return (
@@ -84,6 +87,7 @@ export function DetailHead({ l, id, query, detail }: { l: Locale; id: string; qu
 export function DetailPage({ l, reader, id, query, narrow, onPhase }: {
   l: Locale; reader: Reader; id: string; query: URLSearchParams; narrow: boolean; onPhase: (p: DetailPhase, tab: Tab) => void;
 }) {
+  const { t, tabLabel } = useHubCopy();
   const [turn, setTurn] = useState(0);
   const period = listScope(query).period;
   const phase = useDetail(reader, id, period, turn);
@@ -125,6 +129,7 @@ export function DetailPage({ l, reader, id, query, narrow, onPhase }: {
 }
 
 export function SummaryPane({ l, reader, id, query, onClose }: { l: Locale; reader: Reader; id: string; query: URLSearchParams; onClose: () => void }) {
+  const { t } = useHubCopy();
   const [turn, setTurn] = useState(0);
   const phase = useDetail(reader, id, listScope(query).period, turn);
   return (

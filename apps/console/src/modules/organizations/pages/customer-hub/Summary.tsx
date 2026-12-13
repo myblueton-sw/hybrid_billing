@@ -6,9 +6,7 @@ import { percentText } from "../../../calculation/pages/billing-runs/runs-model"
 import type { RunStatus } from "../../../calculation/pages/billing-runs/runs-api";
 import type { ChargeFigure, ContractPanel, Detail, Header, MarginFigure, Pricing, Summary } from "./hub-api";
 import { contractHref, monthHref, pricingHref, screenHref } from "./hub-model";
-import {
-  changeAbsentText, chargeAbsentText, contractStateLabel, cycleLabel, partialText, pathLabel, raw, roundingLabel, t, typeLabel, unavailableReason,
-} from "./hub-copy";
+import { contractStateLabel, cycleLabel, partialText, pathLabel, roundingLabel, typeLabel, unavailableReason, t, useHubCopy } from "./hub-copy";
 import { Amount, Change, Ltr, NextLink, Status } from "./Parts";
 
 const runStatuses = ["no_bill_run", "open", "calculated", "in_review", "approved", "closed"];
@@ -27,6 +25,7 @@ export function CustomerHeader({ l, header, level = 2, titleId }: { l: Locale; h
 }
 
 export function HeaderFacts({ l, header }: { l: Locale; header: Header }) {
+  const { t } = useHubCopy();
   return (
       <dl className="o04-facts">
         <div>
@@ -76,12 +75,13 @@ function Tile({ label, value, note }: { label: ReactNode; value: ReactNode; note
 }
 
 function Versus({ l, change, previous, currency }: { l: Locale; change: string; previous: string; currency: string }) {
+  const { raw } = useHubCopy();
   return <Fill text={raw(l, "versus")} values={{ change: <Change amount={change} currency={currency} />, previous: previous ? <Amount amount={previous} currency={currency} /> : "—" }} />;
 }
 
-function chargeNote(l: Locale, c: ChargeFigure, quiet: boolean) {
+function chargeNote(l: Locale, c: ChargeFigure, quiet: boolean, absentText: (l: Locale, code: string) => string) {
   if (c.change) return <Versus l={l} change={c.change} previous={c.previous} currency={c.currency} />;
-  if (c.changeAbsent && !quiet) return changeAbsentText(l, c.changeAbsent);
+  if (c.changeAbsent && !quiet) return absentText(l, c.changeAbsent);
   return null;
 }
 
@@ -105,6 +105,7 @@ function marginTiles(l: Locale, m: MarginFigure) {
 }
 
 export function MoneyBlock({ l, summary, withheld }: { l: Locale; summary: Summary | null; withheld: boolean }) {
+  const { t, raw, chargeAbsentText, changeAbsentText } = useHubCopy();
   if (!summary) return <p className="o04-unknown">{withheld ? t(l, "moneyWithheld") : chargeAbsentText(l, "")}</p>;
   const charge = (summary.charge ?? []).filter((c) => c.amount);
   const margins = summary.margin ?? [];
@@ -117,7 +118,7 @@ export function MoneyBlock({ l, summary, withheld }: { l: Locale; summary: Summa
         <div key={c.currency} className="o04-currency">
           <h4 className="o04-currency-head"><Ltr v={c.currency} /></h4>
           <dl className="o04-tiles">
-            <Tile label={t(l, "charge")} value={<Amount amount={c.amount} currency={c.currency} />} note={chargeNote(l, c, quiet)} />
+            <Tile label={t(l, "charge")} value={<Amount amount={c.amount} currency={c.currency} />} note={chargeNote(l, c, quiet, changeAbsentText)} />
             {margins.filter((m) => m.currency === c.currency).map((m) => marginTiles(l, m))}
           </dl>
         </div>
@@ -135,6 +136,7 @@ export function MoneyBlock({ l, summary, withheld }: { l: Locale; summary: Summa
 }
 
 function RunBlock({ l, summary, period, query, pane }: { l: Locale; summary: Summary; period: string; query: URLSearchParams; pane: boolean }) {
+  const { t } = useHubCopy();
   const runStatus = summary.run?.status ?? "no_bill_run";
   const detailed = summary.contracts.length > 1 || summary.contracts.some((c) => c.blockers.length > 0);
   return (
@@ -177,6 +179,7 @@ function RunBlock({ l, summary, period, query, pane }: { l: Locale; summary: Sum
 }
 
 function ContractBlock({ l, contracts, customer, query }: { l: Locale; contracts: ContractPanel[]; customer: string; query: URLSearchParams }) {
+  const { t } = useHubCopy();
   if (contracts.length === 0) {
     return <p>{t(l, "noContract")} <a href={screenHref("/contracts", query, { buyer: customer })}>{t(l, "startContract")}</a></p>;
   }
@@ -210,6 +213,7 @@ function ContractBlock({ l, contracts, customer, query }: { l: Locale; contracts
 }
 
 function PricingBlock({ l, pricing, omitted, query }: { l: Locale; pricing: Pricing[] | null; omitted: boolean; query: URLSearchParams }) {
+  const { t, raw } = useHubCopy();
   if (omitted || !pricing) return <p className="o04-unknown">{t(l, "pricingOmitted")}</p>;
   return (
     <>
@@ -239,6 +243,7 @@ function PricingBlock({ l, pricing, omitted, query }: { l: Locale; pricing: Pric
 }
 
 export function SummaryBody({ l, detail, query, pane = false }: { l: Locale; detail: Detail; query: URLSearchParams; pane?: boolean }) {
+  const { t } = useHubCopy();
   const s = detail.summary;
   const moneyOmitted = detail.omitted.includes("money");
   const run = (

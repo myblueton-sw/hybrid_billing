@@ -1,10 +1,22 @@
+export const operatingProfiles = ["msp", "single_enterprise", "group"] as const;
+export type OperatingProfile = (typeof operatingProfiles)[number];
+export type OperatingMode = { profile: OperatingProfile; known: boolean };
 export type Session = {
   user: string;
   workspace: string;
   role: string;
   login: string;
   csrf: string;
+  profile?: OperatingProfile | null;
 };
+export function profileOf(raw: unknown): OperatingProfile | null {
+  return (operatingProfiles as readonly unknown[]).includes(raw) ? (raw as OperatingProfile) : null;
+}
+export function operatingModeOf(session: Session | null | undefined): OperatingMode {
+  if (!session) return { profile: "msp", known: true };
+  const profile = profileOf(session.profile);
+  return profile ? { profile, known: true } : { profile: "msp", known: false };
+}
 export type LinkInfo =
   | { purpose: "set" | "reset"; login: string }
   | { purpose: "activate" };
@@ -102,7 +114,16 @@ export function serviceClient(f: Fetch = fetch.bind(globalThis)) {
     role: String(j.role),
     login: typeof j.login === "string" ? j.login : "",
     csrf: String(j.csrf_token),
+    ...("workspace_profile" in j ? { profile: profileOf(j.workspace_profile) } : {}),
   });
+  const withProfile = async (s: Session): Promise<Session> => {
+    try {
+      const now = session(await (await send(f, "/session", { headers: client })).json());
+      return now.user === s.user && now.workspace === s.workspace && "profile" in now ? { ...s, profile: now.profile } : s;
+    } catch {
+      return s;
+    }
+  };
   return {
     async current(): Promise<Session | null> {
       try {
@@ -116,7 +137,7 @@ export function serviceClient(f: Fetch = fetch.bind(globalThis)) {
     },
     async login(workspace: string, login: string, password: string) {
       const r = await post("/auth/login", { workspace, login, password });
-      return session(await r.json());
+      return withProfile(session(await r.json()));
     },
     async logout(s: Session) {
       await send(f, "/auth/logout", {

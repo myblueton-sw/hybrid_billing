@@ -2,6 +2,8 @@ import type { Locale } from "../../../../shared/types";
 import type { InterimEntry } from "../../../../app/interim-panels";
 import { rowStatusLabel } from "../../../calculation/pages/billing-runs/runs-copy";
 import type { Tab } from "./hub-model";
+import type { OperatingProfile } from "../../../../service/api";
+import { useOperatingMode } from "../../../../service/context";
 
 type Tr = [string, string, string];
 export const pick = (l: Locale, v: Tr) => (l === "ko" ? v[1] : l === "ar" ? v[2] : v[0]);
@@ -245,7 +247,7 @@ export const approvalKindLabel = known({
 
 export const pathLabel = known({
   external_invoice: ["Invoice", "청구서", "فاتورة"],
-  internal_chargeback: ["Internal chargeback", "내부 비용 배부", "تحميل داخلي للتكاليف"],
+  internal_chargeback: ["Internal chargeback", "내부 비용 청구", "تحميل داخلي للتكاليف"],
 }, ["Recorded path", "기록된 경로", "المسار المسجّل"]);
 
 export const roundingLabel = known({
@@ -305,3 +307,143 @@ export const interimTabs: Record<"invoices" | "inquiries", InterimEntry> = {
     ],
   },
 };
+
+type Mode = Exclude<OperatingProfile, "msp">;
+type Tables = "status" | "chargeAbsent" | "changeAbsent" | "next" | "charged" | "tab";
+const nounText: Record<Mode, Partial<Record<Key, Tr>>> = {
+  single_enterprise: {
+    pageLabel: ["Departments", "부서", "الأقسام"],
+    addCustomer: ["Add department", "부서 추가", "إضافة قسم"],
+    scopeLabel: ["Department list scope", "부서 목록 범위", "نطاق قائمة الأقسام"],
+    search: ["Search departments", "부서 검색", "البحث في الأقسام"],
+    tableLabel: ["Departments", "부서 목록", "قائمة الأقسام"],
+    colStatus: ["Status in the chargeback run", "내부 비용 청구 실행 상태", "الحالة في تشغيل التحميل الداخلي للتكاليف"],
+    moneyWithheld: ["Not shown: needs the chargeback-run read right", "표시 안 함: 내부 비용 청구 실행 조회 권한 필요", "غير معروض: يتطلب صلاحية قراءة تشغيل التحميل الداخلي للتكاليف"],
+    moreRows: ["Show more departments", "부서 더 보기", "عرض مزيد من الأقسام"],
+    moreFailed: ["More departments could not be loaded. Try again.", "부서를 더 불러오지 못했습니다. 다시 시도하세요.", "تعذّر تحميل مزيد من الأقسام. حاول مجددًا."],
+    noRows: ["No departments are in this list.", "이 목록에 부서가 없습니다.", "لا توجد أقسام في هذه القائمة."],
+    noMatch: ["No departments match “{q}”.", "“{q}”와 일치하는 부서가 없습니다.", "لا توجد أقسام تطابق “{q}”."],
+    loading: ["Loading departments…", "부서를 불러오는 중…", "جارٍ تحميل الأقسام…"],
+    loadingOne: ["Loading the department…", "부서 정보를 불러오는 중…", "جارٍ تحميل بيانات القسم…"],
+    failedTitle: ["Departments could not be loaded", "부서 정보를 불러오지 못했습니다", "تعذّر تحميل الأقسام"],
+    missingTitle: ["This department was not found", "이 부서를 찾을 수 없습니다", "لم يُعثر على هذا القسم"],
+    missingText: ["It may not exist in this workspace. Go back to the department list.", "이 작업 공간에 없는 부서일 수 있습니다. 부서 목록으로 돌아가세요.", "قد لا يكون موجودًا في مساحة العمل هذه. ارجع إلى قائمة الأقسام."],
+    back: ["Back to departments", "부서 목록으로", "العودة إلى الأقسام"],
+    openFull: ["Open the department page", "부서 화면 열기", "فتح صفحة القسم"],
+    closePaneLabel: ["Close the department summary", "부서 요약 닫기", "إغلاق ملخص القسم"],
+    tabsLabel: ["Department sections", "부서 정보 구분", "أجزاء صفحة القسم"],
+    runHeading: ["Chargeback run", "내부 비용 청구 실행", "تشغيل التحميل الداخلي للتكاليف"],
+    runLine: ["Status in the {period} chargeback run", "{period} 내부 비용 청구 실행 상태", "الحالة في تشغيل التحميل الداخلي للتكاليف لشهر {period}"],
+    customerStatus: ["This department", "이 부서", "هذا القسم"],
+    runOpen: ["Open the {period} chargeback run", "{period} 내부 비용 청구 실행 열기", "فتح تشغيل التحميل الداخلي للتكاليف لشهر {period}"],
+    nothingNext: ["Nothing to do for this department in this month.", "이번 달 이 부서에 할 일이 없습니다.", "لا شيء مطلوب لهذا القسم في هذا الشهر."],
+    noAccountRows: ["No accounts are assigned to this department.", "이 부서에 귀속된 계정이 없습니다.", "لا توجد حسابات مُسندة إلى هذا القسم."],
+    accountsWithheld: ["Accounts are not shown: they need the chargeback-run read right.", "계정은 표시하지 않습니다. 내부 비용 청구 실행 조회 권한이 필요합니다.", "لا تُعرض الحسابات: تتطلب صلاحية قراءة تشغيل التحميل الداخلي للتكاليف."],
+    noCharges: ["No chargeback runs include this department yet.", "이 부서가 포함된 내부 비용 청구 실행이 아직 없습니다.", "لا يوجد تشغيل تحميل داخلي للتكاليف يشمل هذا القسم بعد."],
+    chargesWithheld: ["Monthly charges are not shown: they need the chargeback-run read right.", "월별 청구는 표시하지 않습니다. 내부 비용 청구 실행 조회 권한이 필요합니다.", "لا تُعرض الرسوم الشهرية: تتطلب صلاحية قراءة تشغيل التحميل الداخلي للتكاليف."],
+    noApprovals: ["No approval requests for this department.", "이 부서의 승인 요청이 없습니다.", "لا توجد طلبات اعتماد لهذا القسم."],
+    approvalsScope: ["Charge approvals of this department's contracts. Other approval kinds are in Approvals.", "이 부서 계약의 청구 승인입니다. 다른 종류의 승인은 승인 화면에 있습니다.", "اعتمادات الرسوم لعقود هذا القسم. أنواع الاعتماد الأخرى في الاعتمادات."],
+    withheldNote: ["Not shown: charge and account figures need the chargeback-run read right.", "표시 안 함: 청구 금액과 계정 수치는 내부 비용 청구 실행 조회 권한이 필요합니다.", "غير معروض: تتطلب أرقام الرسوم والحسابات صلاحية قراءة تشغيل التحميل الداخلي للتكاليف."],
+    sortedNote: ["Departments that need action come first, then by name.", "처리가 필요한 부서를 먼저, 그다음 이름순으로 표시합니다.", "تظهر الأقسام التي تحتاج إلى إجراء أولًا، ثم حسب الاسم."],
+    sortedPartial: ["The order covers the {n} departments loaded so far; show more to include the rest.", "지금까지 불러온 부서 {n}곳 안에서 정렬했습니다. 나머지를 포함하려면 더 보기를 누르세요.", "يشمل الترتيب {n} من الأقسام المحمّلة حتى الآن؛ اعرض المزيد لتضمين البقية."],
+  },
+  group: {
+    pageLabel: ["Group companies", "계열사", "شركات المجموعة"],
+    addCustomer: ["Add group company", "계열사 추가", "إضافة شركة إلى المجموعة"],
+    scopeLabel: ["Group company list scope", "계열사 목록 범위", "نطاق قائمة شركات المجموعة"],
+    search: ["Search group companies", "계열사 검색", "البحث في شركات المجموعة"],
+    tableLabel: ["Group companies", "계열사 목록", "قائمة شركات المجموعة"],
+    moreRows: ["Show more group companies", "계열사 더 보기", "عرض مزيد من شركات المجموعة"],
+    moreFailed: ["More group companies could not be loaded. Try again.", "계열사를 더 불러오지 못했습니다. 다시 시도하세요.", "تعذّر تحميل مزيد من شركات المجموعة. حاول مجددًا."],
+    noRows: ["No group companies are in this list.", "이 목록에 계열사가 없습니다.", "لا توجد شركات مجموعة في هذه القائمة."],
+    noMatch: ["No group companies match “{q}”.", "“{q}”와 일치하는 계열사가 없습니다.", "لا توجد شركات مجموعة تطابق “{q}”."],
+    loading: ["Loading group companies…", "계열사를 불러오는 중…", "جارٍ تحميل شركات المجموعة…"],
+    loadingOne: ["Loading the group company…", "계열사 정보를 불러오는 중…", "جارٍ تحميل بيانات الشركة…"],
+    failedTitle: ["Group companies could not be loaded", "계열사 정보를 불러오지 못했습니다", "تعذّر تحميل شركات المجموعة"],
+    missingTitle: ["This group company was not found", "이 계열사를 찾을 수 없습니다", "لم يُعثر على هذه الشركة"],
+    missingText: ["It may not exist in this workspace. Go back to the group company list.", "이 작업 공간에 없는 계열사일 수 있습니다. 계열사 목록으로 돌아가세요.", "قد لا تكون موجودة في مساحة العمل هذه. ارجع إلى قائمة شركات المجموعة."],
+    back: ["Back to group companies", "계열사 목록으로", "العودة إلى شركات المجموعة"],
+    openFull: ["Open the group company page", "계열사 화면 열기", "فتح صفحة الشركة"],
+    closePaneLabel: ["Close the group company summary", "계열사 요약 닫기", "إغلاق ملخص الشركة"],
+    tabsLabel: ["Group company sections", "계열사 정보 구분", "أجزاء صفحة الشركة"],
+    customerStatus: ["This group company", "이 계열사", "هذه الشركة"],
+    nothingNext: ["Nothing to do for this group company in this month.", "이번 달 이 계열사에 할 일이 없습니다.", "لا شيء مطلوب لهذه الشركة في هذا الشهر."],
+    noAccountRows: ["No accounts are assigned to this group company.", "이 계열사에 귀속된 계정이 없습니다.", "لا توجد حسابات مُسندة إلى هذه الشركة."],
+    noCharges: ["No bill runs include this group company yet.", "이 계열사가 포함된 청구 실행이 아직 없습니다.", "لا يوجد تشغيل فوترة يشمل هذه الشركة بعد."],
+    noApprovals: ["No approval requests for this group company.", "이 계열사의 승인 요청이 없습니다.", "لا توجد طلبات اعتماد لهذه الشركة."],
+    approvalsScope: ["Charge approvals of this group company's contracts. Other approval kinds are in Approvals.", "이 계열사 계약의 청구 승인입니다. 다른 종류의 승인은 승인 화면에 있습니다.", "اعتمادات الرسوم لعقود هذه الشركة. أنواع الاعتماد الأخرى في الاعتمادات."],
+    sortedNote: ["Group companies that need action come first, then by name.", "처리가 필요한 계열사를 먼저, 그다음 이름순으로 표시합니다.", "تظهر شركات المجموعة التي تحتاج إلى إجراء أولًا، ثم حسب الاسم."],
+    sortedPartial: ["The order covers the {n} group companies loaded so far; show more to include the rest.", "지금까지 불러온 계열사 {n}곳 안에서 정렬했습니다. 나머지를 포함하려면 더 보기를 누르세요.", "يشمل الترتيب {n} من شركات المجموعة المحمّلة حتى الآن؛ اعرض المزيد لتضمين البقية."],
+  },
+};
+const tableText: Record<Mode, Partial<Record<Tables, Record<string, Tr>>>> = {
+  single_enterprise: {
+    status: {
+      not_in_run: ["Not in the chargeback run", "내부 비용 청구 실행에 없음", "ليس في تشغيل التحميل الداخلي للتكاليف"],
+      no_bill_run: ["No chargeback run", "내부 비용 청구 실행 없음", "لا يوجد تشغيل تحميل داخلي للتكاليف"],
+    },
+    chargeAbsent: {
+      no_bill_run: ["No chargeback run for this month", "이번 달 내부 비용 청구 실행 없음", "لا يوجد تشغيل تحميل داخلي للتكاليف لهذا الشهر"],
+      not_in_run: ["Not in this month's chargeback run", "이번 달 내부 비용 청구 실행에 없음", "ليس في تشغيل التحميل الداخلي للتكاليف لهذا الشهر"],
+    },
+    changeAbsent: {
+      no_previous_run: ["No previous chargeback run to compare", "비교할 이전 내부 비용 청구 실행 없음", "لا يوجد تشغيل تحميل داخلي سابق للمقارنة"],
+      not_in_previous_run: ["Not in last month's chargeback run", "전월 내부 비용 청구 실행에 없음", "ليس في تشغيل التحميل الداخلي للشهر السابق"],
+    },
+    next: {
+      add_to_bill_run: ["Add to the {period} chargeback run", "{period} 내부 비용 청구 실행에 추가", "إضافة إلى تشغيل التحميل الداخلي للتكاليف لشهر {period}"],
+    },
+    charged: {
+      not_attributed_in_period: ["Not assigned to this department during the month", "이번 달에는 이 부서에 귀속되지 않음", "غير مُسند إلى هذا القسم خلال الشهر"],
+    },
+    tab: {
+      invoices: ["Chargeback statements", "내부 비용 청구 명세서", "كشوف التحميل الداخلي للتكاليف"],
+    },
+  },
+  group: {
+    charged: {
+      not_attributed_in_period: ["Not assigned to this group company during the month", "이번 달에는 이 계열사에 귀속되지 않음", "غير مُسند إلى هذه الشركة خلال الشهر"],
+    },
+  },
+};
+const interimText: Record<Mode, Record<"invoices" | "inquiries", { purpose: Tr; meanwhileText?: Tr }>> = {
+  single_enterprise: {
+    invoices: { purpose: ["This tab will show this department's chargeback statements and corrections.", "이 탭에서는 이 부서의 내부 비용 청구 명세서와 정정 내역을 보여 줄 예정입니다.", "سيعرض هذا التبويب كشوف التحميل الداخلي لهذا القسم وتصحيحاتها."] },
+    inquiries: {
+      purpose: ["This tab will show this department's inquiries and credits.", "이 탭에서는 이 부서의 문의와 크레딧을 보여 줄 예정입니다.", "سيعرض هذا التبويب استفسارات هذا القسم وأرصدته الدائنة."],
+      meanwhileText: ["Meanwhile, check this department's approval requests in {link}.", "그동안 {link}에서 이 부서의 승인 요청을 확인하세요.", "في الأثناء، تحقّق من طلبات اعتماد هذا القسم في {link}."],
+    },
+  },
+  group: {
+    invoices: { purpose: ["This tab will show this group company's invoices, internal statements and corrections.", "이 탭에서는 이 계열사의 청구서·내부 명세서와 정정 내역을 보여 줄 예정입니다.", "سيعرض هذا التبويب فواتير هذه الشركة وكشوفها الداخلية وتصحيحاتها."] },
+    inquiries: {
+      purpose: ["This tab will show this group company's inquiries and credits.", "이 탭에서는 이 계열사의 문의와 크레딧을 보여 줄 예정입니다.", "سيعرض هذا التبويب استفسارات هذه الشركة وأرصدتها الدائنة."],
+      meanwhileText: ["Meanwhile, check this group company's approval requests in {link}.", "그동안 {link}에서 이 계열사의 승인 요청을 확인하세요.", "في الأثناء، تحقّق من طلبات اعتماد هذه الشركة في {link}."],
+    },
+  },
+};
+const ko = ([en, k, ar]: Tr): Tr => [k, en, ar];
+
+export function hubCopy(mode: OperatingProfile) {
+  if (mode === "msp") return { t, raw, statusLabel, chargeAbsentText, changeAbsentText, nextLabel, chargedReason, tabLabel, interimTabs };
+  const nouns = nounText[mode];
+  const table = (name: Tables, code: string) => tableText[mode][name]?.[code];
+  const word = (l: Locale, key: Key) => pick(l, nouns[key] ?? text[key]);
+  const interim = (which: "invoices" | "inquiries"): InterimEntry => ({
+    ...interimTabs[which],
+    purpose: ko(interimText[mode][which].purpose),
+    meanwhileText: interimText[mode][which].meanwhileText ? ko(interimText[mode][which].meanwhileText!) : interimTabs[which].meanwhileText,
+  });
+  return {
+    t: (l: Locale, key: Key, values?: Record<string, string | number>) => (values ? fill(word(l, key), values) : word(l, key)),
+    raw: word,
+    statusLabel: (l: Locale, s: string) => { const v = table("status", s); return v ? pick(l, v) : statusLabel(l, s); },
+    chargeAbsentText: (l: Locale, code: string) => { const v = table("chargeAbsent", code); return v ? pick(l, v) : chargeAbsentText(l, code); },
+    changeAbsentText: (l: Locale, code: string) => { const v = table("changeAbsent", code); return v ? pick(l, v) : changeAbsentText(l, code); },
+    nextLabel: (l: Locale, code: string, period: string) => { const v = table("next", code); return v ? fill(pick(l, v), { period }) : nextLabel(l, code, period); },
+    chargedReason: (l: Locale, code: string) => { const v = table("charged", code); return v ? pick(l, v) : chargedReason(l, code); },
+    tabLabel: (l: Locale, tab: Tab) => { const v = table("tab", tab); return v ? pick(l, v) : tabLabel(l, tab); },
+    interimTabs: { invoices: interim("invoices"), inquiries: interim("inquiries") },
+  };
+}
+export const useHubCopy = () => hubCopy(useOperatingMode().profile);

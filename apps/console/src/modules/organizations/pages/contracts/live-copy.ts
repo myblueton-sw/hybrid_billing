@@ -22,7 +22,7 @@ const settlementWords: Record<string, [string, string, string]> = {
 };
 const pathWords: Record<string, [string, string, string]> = {
   external_invoice: ["External invoice", "외부 청구서", "فاتورة خارجية"],
-  internal_chargeback: ["Internal chargeback", "내부 비용 배부", "تحميل داخلي"],
+  internal_chargeback: ["Internal chargeback", "내부 비용 청구", "تحميل داخلي"],
   direct: ["Direct", "직접 계약", "مباشر"],
   resale: ["Resale", "재판매", "إعادة بيع"],
 };

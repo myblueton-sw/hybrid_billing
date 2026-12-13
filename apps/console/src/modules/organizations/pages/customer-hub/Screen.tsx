@@ -5,7 +5,7 @@ import { useWide } from "../../../issuance/pages/approval-inbox/use-wide";
 import type { Reader } from "./hub-api";
 import { validId } from "./hub-api";
 import { addCustomerHref, listHref } from "./hub-model";
-import { t } from "./hub-copy";
+import { useHubCopy } from "./hub-copy";
 import { DetailPage, DetailProblem, type DetailPhase } from "./Detail";
 import { ListView, type ListPhase } from "./List";
 import type { Tab } from "./hub-model";
@@ -36,6 +36,7 @@ function useNarrow(): boolean {
 export default function Screen({ locale: l, params, objectId, onState, onDirty }: {
   locale: Locale; params: URLSearchParams; objectId?: string; onState: (s: string, i: string[]) => void; onDirty: (d: boolean) => void;
 }) {
+  const { t } = useHubCopy();
   const api = useAdminClient();
   const reader = useMemo<Reader>(() => ({ read: (path) => api.read(path) }), [api]);
   const wide = useWide();

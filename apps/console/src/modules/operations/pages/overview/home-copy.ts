@@ -1,4 +1,8 @@
 import type { Locale } from "../../../../shared/types";
+import type { OperatingProfile } from "../../../../service/api";
+import { useOperatingMode } from "../../../../service/context";
+import { blockerText, refusalText, runStatusLabel, c as runCopy } from "../../../calculation/pages/billing-runs/runs-copy";
+import { actionLabel } from "../../../history/pages/activity-history/copy";
 import type { ActionKind, PeriodSource } from "./summary-api";
 import type { Anchor } from "./home-model";
 
@@ -78,9 +82,47 @@ const actionText: Record<ActionKind, ActionWords> = {
     none: ["Data has been received for every account.", "모든 계정의 데이터를 받았습니다.", "وصلت بيانات كل الحسابات."],
   },
 };
-export const actionCount = (l: Locale, k: ActionKind, n: number) => fill(l === "en" && n === 1 ? actionText[k].one : pick(l, actionText[k].count), { n });
-export const actionNoun = (l: Locale, k: ActionKind) => pick(l, actionText[k].noun);
-export const actionNone = (l: Locale, k: ActionKind) => pick(l, actionText[k].none);
+const modeActionText: Partial<Record<OperatingProfile, Partial<Record<ActionKind, ActionWords>>>> = {
+  single_enterprise: {
+    customers_not_calculated: {
+      one: "1 department not calculated",
+      count: ["{n} departments not calculated", "계산되지 않은 부서 {n}곳", "أقسام لم تُحتسب: {n}"],
+      noun: ["Departments not calculated", "계산되지 않은 부서", "أقسام لم تُحتسب"],
+      none: ["Every department is calculated.", "모든 부서가 계산되었습니다.", "كل الأقسام محتسبة."],
+    },
+  },
+  group: {
+    customers_not_calculated: {
+      one: "1 group company not calculated",
+      count: ["{n} group companies not calculated", "계산되지 않은 계열사 {n}곳", "شركات مجموعة لم تُحتسب: {n}"],
+      noun: ["Group companies not calculated", "계산되지 않은 계열사", "شركات مجموعة لم تُحتسب"],
+      none: ["Every group company is calculated.", "모든 계열사가 계산되었습니다.", "كل شركات المجموعة محتسبة."],
+    },
+  },
+};
+const wordsOf = (k: ActionKind, mode: OperatingProfile) => modeActionText[mode]?.[k] ?? actionText[k];
+export const actionCount = (l: Locale, k: ActionKind, n: number, mode: OperatingProfile = "msp") => fill(l === "en" && n === 1 ? wordsOf(k, mode).one : pick(l, wordsOf(k, mode).count), { n });
+export const actionNoun = (l: Locale, k: ActionKind, mode: OperatingProfile = "msp") => pick(l, wordsOf(k, mode).noun);
+export const actionNone = (l: Locale, k: ActionKind, mode: OperatingProfile = "msp") => pick(l, wordsOf(k, mode).none);
+
+const scopeNoteText: Record<OperatingProfile, Tr> = {
+  msp: [
+    "All customers in this workspace. Each currency is shown separately and never added together.",
+    "이 작업 공간의 모든 고객입니다. 통화별로 따로 표시하며 서로 더하지 않습니다.",
+    "كل العملاء في مساحة العمل هذه. تُعرض كل عملة على حدة ولا تُجمع العملات.",
+  ],
+  single_enterprise: [
+    "All departments in this workspace. Each currency is shown separately and never added together.",
+    "이 작업 공간의 모든 부서입니다. 통화별로 따로 표시하며 서로 더하지 않습니다.",
+    "كل الأقسام في مساحة العمل هذه. تُعرض كل عملة على حدة ولا تُجمع العملات.",
+  ],
+  group: [
+    "All group companies in this workspace. Each currency is shown separately and never added together.",
+    "이 작업 공간의 모든 계열사입니다. 통화별로 따로 표시하며 서로 더하지 않습니다.",
+    "كل شركات المجموعة في مساحة العمل هذه. تُعرض كل عملة على حدة ولا تُجمع العملات.",
+  ],
+};
+export const scopeNote = (l: Locale, mode: OperatingProfile = "msp") => pick(l, scopeNoteText[mode]);
 
 const reasonText: Record<string, Tr> = {
   source_not_wired: ["This count is not built yet.", "이 집계는 아직 만들어지지 않았습니다.", "هذا العدد غير مُنشأ بعد."],
@@ -140,11 +182,6 @@ export const h = {
   month: said(["Month", "월", "الشهر"]),
   defaultMonth: filled(["Default: {period}", "기본값: {period}", "الافتراضي: {period}"]),
   shownBecause: filled(["Showing {period}: {source}", "{period} 표시: {source}", "يُعرض {period}: {source}"]),
-  scopeNote: said([
-    "All customers in this workspace. Each currency is shown separately and never added together.",
-    "이 작업 공간의 모든 고객입니다. 통화별로 따로 표시하며 서로 더하지 않습니다.",
-    "كل العملاء في مساحة العمل هذه. تُعرض كل عملة على حدة ولا تُجمع العملات.",
-  ]),
   costExplorer: said(["Source costs by month, provider and account are in {link}.", "월·공급사·계정별 원천 비용은 {link}에서 봅니다.", "التكاليف المصدرية حسب الشهر والمزوّد والحساب في {link}."]),
   costExplorerLink: said(["Cost explorer", "비용 탐색기", "مستكشف التكاليف"]),
   cost: filled(["Cost ({basis})", "비용({basis})", "التكلفة ({basis})"]),
@@ -230,3 +267,121 @@ export const h = {
   notCounted: said(["Not counted yet", "아직 집계하지 않음", "لم تُحصَ بعد"]),
   unknownPerson: said(["a person no longer listed", "목록에 없는 사용자", "شخص لم يعد مدرجًا"]),
 };
+
+type Mode = Exclude<OperatingProfile, "msp">;
+type Words = {
+  h: Partial<typeof h>;
+  anchor?: Partial<Record<Anchor, Tr>>;
+  source?: Partial<Record<PeriodSource, Tr>>;
+  notApplicable?: Record<string, Tr>;
+  changeAbsent?: Record<string, Tr>;
+  refusal: Record<string, Tr>;
+  blocker: Record<string, Tr>;
+  runStatus?: Record<string, Tr>;
+  noRunTitle?: Tr;
+  flowLabel?: Tr;
+  history: Record<string, Tr>;
+};
+const modeWords: Record<Mode, Words> = {
+  single_enterprise: {
+    h: {
+      basisNote: said([
+        "Charge is the calculated charge of each department. Cost is the cost that went into those calculations, on the basis named beside it.",
+        "청구 금액은 부서별로 계산된 금액입니다. 비용은 그 계산에 들어간 비용이며, 옆에 적힌 기준을 따릅니다.",
+        "الرسوم هي المبالغ المحتسبة لكل قسم. التكلفة هي ما دخل في تلك الحسابات، على الأساس المذكور بجانبها.",
+      ]),
+      noRun: filled([
+        "No chargeback run for {period}. Amounts are not calculated; this is not a zero.",
+        "{period} 내부 비용 청구 실행이 없습니다. 금액을 계산하지 않았으며 0이 아닙니다.",
+        "لا يوجد تشغيل تحميل داخلي للتكاليف لشهر {period}. لم تُحتسب المبالغ؛ وهذا ليس صفرًا.",
+      ]),
+      customers: counted("1 department in this chargeback run", ["{n} departments in this chargeback run", "이 내부 비용 청구 실행의 부서 {n}곳", "الأقسام في هذا التشغيل: {n}"]),
+      notCalculated: counted("1 department not calculated", ["{n} departments not calculated", "계산되지 않은 부서 {n}곳", "أقسام لم تُحتسب: {n}"]),
+      held: counted("1 department on hold", ["{n} departments on hold", "보류된 부서 {n}곳", "أقسام محتجَزة: {n}"]),
+      waived: counted("1 department waived", ["{n} departments waived", "면제된 부서 {n}곳", "أقسام مُعفاة: {n}"]),
+      allCalculated: said(["Every department in this chargeback run is calculated.", "이 내부 비용 청구 실행의 모든 부서가 계산되었습니다.", "كل الأقسام في هذا التشغيل محتسبة."]),
+      notCalculatedNote: said([
+        "Departments not calculated add nothing to the charge; their charge is unknown, not zero.",
+        "계산되지 않은 부서는 청구 금액에 더해지지 않습니다. 0이 아니라 알 수 없는 금액입니다.",
+        "لا تُضاف الأقسام غير المحتسبة إلى الرسوم؛ رسومها غير معروفة وليست صفرًا.",
+      ]),
+      openRun: filled(["Open the {period} chargeback run", "{period} 내부 비용 청구 실행 열기", "فتح تشغيل التحميل الداخلي للتكاليف لشهر {period}"]),
+      noRunOpen: said(["Chargeback runs are opened in {link}.", "내부 비용 청구 실행은 {link}에서 엽니다.", "تُفتح تشغيلات التحميل الداخلي للتكاليف في {link}."]),
+    },
+    anchor: { "bill-run": ["Chargeback run", "내부 비용 청구 실행", "تشغيل التحميل الداخلي للتكاليف"] },
+    source: {
+      newest_run: ["Newest chargeback run; every month is closed", "가장 최근 내부 비용 청구 실행 월(모든 월 마감)", "أحدث تشغيل تحميل داخلي للتكاليف؛ كل الأشهر مُقفَلة"],
+      server_clock: ["Current month; no chargeback run exists yet", "이번 달(내부 비용 청구 실행 없음)", "الشهر الحالي؛ لا يوجد تشغيل تحميل داخلي للتكاليف بعد"],
+    },
+    notApplicable: {
+      no_bill_run: ["Does not apply: {period} has no chargeback run.", "해당 없음: {period} 내부 비용 청구 실행이 없습니다.", "لا ينطبق: لا يوجد تشغيل تحميل داخلي للتكاليف لشهر {period}."],
+    },
+    changeAbsent: {
+      no_previous_bill_run: ["No change shown: {period} has no chargeback run.", "{period} 내부 비용 청구 실행이 없어 변동을 표시하지 않습니다.", "لا تغيير معروض: لا يوجد تشغيل تحميل داخلي للتكاليف لشهر {period}."],
+    },
+    refusal: {
+      no_customers: ["The month cannot close: no departments are in this chargeback run. Add departments in Closing first.", "부서가 없어 마감할 수 없습니다. 먼저 마감 관리에서 부서를 추가하세요.", "لا يمكن الإقفال: لا توجد أقسام في هذا التشغيل. أضف الأقسام أولًا في إدارة الإقفال."],
+      customer_held: ["The month cannot close: a department is on hold. Release or waive that department in Closing first.", "보류된 부서가 있어 마감할 수 없습니다. 먼저 마감 관리에서 그 부서를 보류 해제하거나 면제하세요.", "لا يمكن الإقفال: يوجد قسم محتجَز. أفرِج عنه أو أعفِه أولًا في إدارة الإقفال."],
+      not_ready: ["The month cannot close yet: every department needs an approved charge recorded in closing, or a waiver.", "아직 마감할 수 없습니다. 모든 부서의 청구 승인이 마감에 기록되었거나 면제되어야 합니다.", "لا يمكن الإقفال بعد: يجب أن يكون لكل قسم اعتماد رسوم مسجّل في الإقفال أو إعفاء."],
+    },
+    blocker: {
+      no_customers_in_scope: ["No departments are in this chargeback run.", "이 내부 비용 청구 실행에 포함된 부서가 없습니다.", "لا توجد أقسام في هذا التشغيل."],
+    },
+    runStatus: { no_bill_run: ["No chargeback run", "내부 비용 청구 실행 없음", "لا يوجد تشغيل تحميل داخلي للتكاليف"] },
+    noRunTitle: ["No chargeback run for {period}", "{period} 내부 비용 청구 실행이 없습니다", "لا يوجد تشغيل تحميل داخلي للتكاليف لشهر {period}"],
+    flowLabel: ["Chargeback run steps", "내부 비용 청구 실행 단계", "خطوات تشغيل التحميل الداخلي للتكاليف"],
+    history: { "closing.targets_add": ["Added departments to closing", "마감에 부서 추가", "أضاف أقسامًا إلى الإقفال"] },
+  },
+  group: {
+    h: {
+      basisNote: said([
+        "Charge is the calculated charge of each group company. Cost is the cost that went into those calculations, on the basis named beside it.",
+        "청구 금액은 계열사별로 계산된 금액입니다. 비용은 그 계산에 들어간 비용이며, 옆에 적힌 기준을 따릅니다.",
+        "الرسوم هي المبالغ المحتسبة لكل شركة في المجموعة. التكلفة هي ما دخل في تلك الحسابات، على الأساس المذكور بجانبها.",
+      ]),
+      customers: counted("1 group company in this bill run", ["{n} group companies in this bill run", "이 청구 실행의 계열사 {n}곳", "شركات المجموعة في هذا التشغيل: {n}"]),
+      notCalculated: counted("1 group company not calculated", ["{n} group companies not calculated", "계산되지 않은 계열사 {n}곳", "شركات مجموعة لم تُحتسب: {n}"]),
+      held: counted("1 group company on hold", ["{n} group companies on hold", "보류된 계열사 {n}곳", "شركات مجموعة محتجَزة: {n}"]),
+      waived: counted("1 group company waived", ["{n} group companies waived", "면제된 계열사 {n}곳", "شركات مجموعة مُعفاة: {n}"]),
+      allCalculated: said(["Every group company in this bill run is calculated.", "이 청구 실행의 모든 계열사가 계산되었습니다.", "كل شركات المجموعة في هذا التشغيل محتسبة."]),
+      notCalculatedNote: said([
+        "Group companies not calculated add nothing to the charge; their charge is unknown, not zero.",
+        "계산되지 않은 계열사는 청구 금액에 더해지지 않습니다. 0이 아니라 알 수 없는 금액입니다.",
+        "لا تُضاف شركات المجموعة غير المحتسبة إلى الرسوم؛ رسومها غير معروفة وليست صفرًا.",
+      ]),
+    },
+    refusal: {
+      no_customers: ["The month cannot close: no group companies are in this bill run. Add group companies in Closing first.", "계열사가 없어 마감할 수 없습니다. 먼저 마감 관리에서 계열사를 추가하세요.", "لا يمكن الإقفال: لا توجد شركات مجموعة في هذا التشغيل. أضف شركات المجموعة أولًا في إدارة الإقفال."],
+      customer_held: ["The month cannot close: a group company is on hold. Release or waive that group company in Closing first.", "보류된 계열사가 있어 마감할 수 없습니다. 먼저 마감 관리에서 그 계열사를 보류 해제하거나 면제하세요.", "لا يمكن الإقفال: توجد شركة محتجَزة. أفرِج عنها أو أعفِها أولًا في إدارة الإقفال."],
+      not_ready: ["The month cannot close yet: every group company needs an approved charge recorded in closing, or a waiver.", "아직 마감할 수 없습니다. 모든 계열사의 청구 승인이 마감에 기록되었거나 면제되어야 합니다.", "لا يمكن الإقفال بعد: يجب أن يكون لكل شركة في المجموعة اعتماد رسوم مسجّل في الإقفال أو إعفاء."],
+    },
+    blocker: {
+      no_customers_in_scope: ["No group companies are in this bill run.", "이 청구 실행에 포함된 계열사가 없습니다.", "لا توجد شركات مجموعة في تشغيل الفوترة هذا."],
+    },
+    history: { "closing.targets_add": ["Added group companies to closing", "마감에 계열사 추가", "أضاف شركات مجموعة إلى الإقفال"] },
+  },
+};
+
+export function homeCopy(mode: OperatingProfile) {
+  const w = mode === "msp" ? undefined : modeWords[mode];
+  const own = (v: Tr | undefined, l: Locale) => (v ? pick(l, v) : undefined);
+  return {
+    h: w ? { ...h, ...w.h } : h,
+    anchorLabel: (l: Locale, a: Anchor) => own(w?.anchor?.[a], l) ?? anchorLabel(l, a),
+    sourceLabel: (l: Locale, s: PeriodSource) => own(w?.source?.[s], l) ?? sourceLabel(l, s),
+    notApplicableLabel: (l: Locale, code: string, period: string) => (w?.notApplicable?.[code] ? fill(pick(l, w.notApplicable[code]), { period }) : notApplicableLabel(l, code, period)),
+    changeAbsent: (l: Locale, code: string, values: Record<string, string>) => (w?.changeAbsent?.[code] ? fill(pick(l, w.changeAbsent[code]), values) : changeAbsent(l, code, values)),
+    actionCount: (l: Locale, k: ActionKind, n: number) => actionCount(l, k, n, mode),
+    actionNoun: (l: Locale, k: ActionKind) => actionNoun(l, k, mode),
+    actionNone: (l: Locale, k: ActionKind) => actionNone(l, k, mode),
+    scopeNote: (l: Locale) => scopeNote(l, mode),
+    refusalText: (l: Locale, code: string) => own(w?.refusal[code], l) ?? refusalText(l, code),
+    blockerText: (l: Locale, code: string) => own(w?.blocker[code], l) ?? blockerText(l, code),
+    runStatusLabel: (l: Locale, s: string) => own(w?.runStatus?.[s], l) ?? runStatusLabel(l, s),
+    noRunTitle: (l: Locale) => own(w?.noRunTitle, l) ?? runCopy.noRunTitle(l),
+    flowLabel: (l: Locale) => own(w?.flowLabel, l) ?? runCopy.flowLabel(l),
+    actionLabel: (l: Locale, command: string) => own(w?.history[command], l) ?? actionLabel(l, command),
+  };
+}
+export type HomeCopy = ReturnType<typeof homeCopy>;
+export const useHomeCopy = () => homeCopy(useOperatingMode().profile);

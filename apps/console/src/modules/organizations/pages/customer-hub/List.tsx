@@ -12,7 +12,7 @@ import { sourceLabel } from "../../../operations/pages/overview/home-copy";
 import type { PeriodSource } from "../../../operations/pages/overview/summary-api";
 import { loadList, type ListPage, type ListRow, type Reader } from "./hub-api";
 import { detailHref, listColumns, listMinRem, listHref, listScope, mergeRows, needsActionOrder, periodOptions, showType, typeFilters, type ListWidth } from "./hub-model";
-import { raw, t, typeLabel } from "./hub-copy";
+import { typeLabel, useHubCopy } from "./hub-copy";
 import { AccountsCell, ChangeCell, ChargeCell, Ltr, NextLink, Status } from "./Parts";
 import { returnFocus, SummaryPane } from "./Detail";
 
@@ -21,6 +21,7 @@ export type ListPhase = { kind: "loading" } | { kind: "loaded"; page: ListPage; 
 const go = (href: string) => { location.hash = href; };
 
 export function ScopeBar({ l, query, page, periods, busy, onRefresh }: { l: Locale; query: URLSearchParams; page: ListPage | null; periods: string[]; busy: boolean; onRefresh: () => void }) {
+  const { t, raw } = useHubCopy();
   const scope = listScope(query);
   const [q, setQ] = useState(scope.q);
   useEffect(() => setQ(scope.q), [scope.q]);
@@ -67,6 +68,7 @@ export function ScopeBar({ l, query, page, periods, busy, onRefresh }: { l: Loca
 }
 
 function Stacked({ l, rows, page, query, withheld }: { l: Locale; rows: ListRow[]; page: ListPage; query: URLSearchParams; withheld: boolean }) {
+  const { t } = useHubCopy();
   return (
     <ul className="o04-stack" aria-label={t(l, "tableLabel")}>
       {rows.map((r) => (
@@ -87,6 +89,7 @@ function Stacked({ l, rows, page, query, withheld }: { l: Locale; rows: ListRow[
 export function ListTable({ l, page, rows, next, query, width, selected, more, onMore }: {
   l: Locale; page: ListPage; rows: ListRow[]; next: string; query: URLSearchParams; width: ListWidth; selected: string; more: "idle" | "busy" | "failed"; onMore: () => void;
 }) {
+  const { t } = useHubCopy();
   const scope = listScope(query);
   const withheld = page.omitted.includes("money");
   const ordered = needsActionOrder(rows);
@@ -126,6 +129,7 @@ export function ListTable({ l, page, rows, next, query, width, selected, more, o
 export function ListView({ l, reader, query, width, onPhase }: {
   l: Locale; reader: Reader; query: URLSearchParams; width: ListWidth; onPhase: (p: ListPhase) => void;
 }) {
+  const { t } = useHubCopy();
   const wide = width === "wide";
   const scope = listScope(query);
   const [phase, setPhase] = useState<ListPhase>({ kind: "loading" });

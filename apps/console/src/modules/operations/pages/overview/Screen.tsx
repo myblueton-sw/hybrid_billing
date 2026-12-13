@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { ScreenProps, Locale } from "../../../../shared/types";
 import { useLocation } from "../../../../shared/navigation";
-import { useAdminClient } from "../../../../service/context";
+import { useAdminClient, useOperatingMode } from "../../../../service/context";
+import { shellCopy } from "../../../../app/shell-copy";
 import { Button } from "../../../../shared/controls/Button";
 import { Denied, SignedOut } from "../../../../shared/state-view/SignedOut";
 import { StateView } from "../../../../shared/state-view/StateView";
@@ -13,7 +14,7 @@ import { problemOf, type Problem } from "../../../calculation/pages/billing-runs
 import { pageOf } from "../../../history/pages/activity-history/api";
 import { loadSummary, type Reader, type Summary } from "./summary-api";
 import { anchorHref, anchorId, anchorOfView, askedPeriod, carried, homeQuery, periodHref, periodOptions, screenHref, type Anchor } from "./home-model";
-import { anchorLabel, h, sourceLabel } from "./home-copy";
+import { useHomeCopy } from "./home-copy";
 import { asOfText, BillRunBody, MoneyBody } from "./MoneyRun";
 import { ActionList, DuesBody, RecentBody, type Recent } from "./WorkLists";
 import "./focus.css";
@@ -48,6 +49,7 @@ export function sectionOrder(narrow: boolean, dues: boolean): Anchor[] {
 }
 
 export function Section({ l, anchor, children }: { l: Locale; anchor: Anchor; children: ReactNode }) {
+  const { anchorLabel } = useHomeCopy();
   return (
     <section id={anchorId(anchor)} className="u01-section" aria-labelledby={anchorId(anchor) + "-title"} data-u01-section={anchor}>
       <h2 id={anchorId(anchor) + "-title"} tabIndex={-1}>{anchorLabel(l, anchor)}</h2>
@@ -59,6 +61,7 @@ export function Section({ l, anchor, children }: { l: Locale; anchor: Anchor; ch
 export function HomeBody({ l, summary, query, recent, narrow, onJump }: {
   l: Locale; summary: Summary; query: URLSearchParams; recent: Recent; narrow: boolean; onJump?: (a: Anchor) => void;
 }) {
+  const { h, anchorLabel } = useHomeCopy();
   const keep = carried(query);
   const order = sectionOrder(narrow, !!summary.dues);
   const body: Record<Anchor, ReactNode> = {
@@ -104,6 +107,8 @@ export function HomeBody({ l, summary, query, recent, narrow, onJump }: {
 }
 
 export function ScopeBar({ l, summary, periods, query, refresh }: { l: Locale; summary: Summary | null; periods: readonly string[]; query: URLSearchParams; refresh?: ReactNode }) {
+  const { h, sourceLabel, scopeNote } = useHomeCopy();
+  const mode = useOperatingMode();
   const asked = askedPeriod(query);
   const options = periodOptions(summary, periods);
   return (
@@ -123,13 +128,15 @@ export function ScopeBar({ l, summary, periods, query, refresh }: { l: Locale; s
           <Fill text={h.shownBecause(l, { period: "{period}", source: "{source}" })} values={{ period: <bdi dir="ltr">{summary.period}</bdi>, source: <strong>{sourceLabel(l, summary.source)}</strong> }} />
         </p>
       )}
-      <p className="u01-muted u01-scope-note">{h.scopeNote(l)}</p>
+      <p className="u01-muted u01-scope-note">{scopeNote(l)}</p>
+      {!mode.known && <p className="u01-muted u01-scope-note" role="note" data-u01-mode-notice="">{shellCopy.profileUnset(l)}</p>}
       {refresh && <div className="u01-refresh">{refresh}</div>}
     </div>
   );
 }
 
 export default function Screen({ locale: l, onState }: ScreenProps & { view?: string }) {
+  const { h } = useHomeCopy();
   const hash = useLocation();
   const query = useMemo(() => homeQuery(hash), [hash]);
   const asked = askedPeriod(query);

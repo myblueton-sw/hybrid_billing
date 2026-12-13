@@ -1,15 +1,16 @@
 import type { Locale } from "../../../../shared/types";
 import { Amount, Fill, when } from "../../../calculation/pages/billing-runs/RunParts";
-import { actionLabel, groupLabel } from "../../../history/pages/activity-history/copy";
+import { groupLabel } from "../../../history/pages/activity-history/copy";
 import type { Entry } from "../../../history/pages/activity-history/api";
 import type { Action, Bucket, Dues } from "./summary-api";
 import { dueBucketNames } from "./summary-api";
 import { lineOf, rankActions, targetHref } from "./home-model";
-import { actionCount, actionNoun, actionNone, h, notApplicableLabel, reasonLabel, rightLabel } from "./home-copy";
+import { reasonLabel, rightLabel, useHomeCopy } from "./home-copy";
 
 const Ltr = ({ v }: { v: string | number }) => <bdi dir="ltr">{v}</bdi>;
 
 function Who({ l, action }: { l: Locale; action: Action }) {
+  const { h } = useHomeCopy();
   if (action.kind === "approvals_waiting") return null;
   if (action.act.length === 0) return <span className="u01-who">{h.nobodyYet(l)}</span>;
   const names = action.act.map((a) => rightLabel(l, a.right, a.kind) || a.right);
@@ -17,6 +18,7 @@ function Who({ l, action }: { l: Locale; action: Action }) {
 }
 
 export function ActionItem({ l, action, period, query }: { l: Locale; action: Action; period: string; query: URLSearchParams }) {
+  const { h, notApplicableLabel, actionCount, actionNoun, actionNone } = useHomeCopy();
   const line = lineOf(action);
   const href = targetHref(action.target, query);
   const link = (text: string) => (href ? <a href={href}>{text}</a> : <span>{text}</span>);
@@ -62,6 +64,7 @@ export function ActionItem({ l, action, period, query }: { l: Locale; action: Ac
 }
 
 export function ActionList({ l, actions, period, query, seeAll }: { l: Locale; actions: readonly Action[]; period: string; query: URLSearchParams; seeAll: string }) {
+  const { h } = useHomeCopy();
   const { counted, uncounted } = rankActions(actions);
   const item = (a: Action) => <ActionItem key={a.kind} l={l} action={a} period={period} query={query} />;
   return (
@@ -78,6 +81,7 @@ export function ActionList({ l, actions, period, query, seeAll }: { l: Locale; a
   );
 }
 function BucketCell({ l, b, currency }: { l: Locale; b: Bucket; currency: string }) {
+  const { h } = useHomeCopy();
   if (b.count === 0) return <span className="u01-muted">{h.none(l)}</span>;
   return (
     <span className="u01-lines">
@@ -91,6 +95,7 @@ function BucketCell({ l, b, currency }: { l: Locale; b: Bucket; currency: string
 const rangeOf: Record<string, string> = { "1_30": "1–30", "31_60": "31–60", "61_90": "61–90", "91_plus": "91+" };
 
 export function DuesBody({ l, dues }: { l: Locale; dues: Dues }) {
+  const { h } = useHomeCopy();
   if (dues.state === "unavailable") {
     return (
       <p>
@@ -149,6 +154,7 @@ export function DuesBody({ l, dues }: { l: Locale; dues: Dues }) {
 export type Recent = { kind: "loading" } | { kind: "loaded"; entries: Entry[] } | { kind: "denied" } | { kind: "failed" };
 
 export function RecentBody({ l, recent, entryHref, allHref }: { l: Locale; recent: Recent; entryHref: (id: string) => string; allHref: string }) {
+  const { h, actionLabel } = useHomeCopy();
   if (recent.kind === "loading") return <p className="u01-muted" role="status">{h.changesLoading(l)}</p>;
   if (recent.kind === "denied") return <p>{h.changesDenied(l)}</p>;
   if (recent.kind === "failed") return <p role="alert">{h.changesFailed(l)}</p>;

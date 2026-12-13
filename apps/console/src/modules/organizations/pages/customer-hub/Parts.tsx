@@ -4,7 +4,7 @@ import { moneyText } from "../../../calculation/pages/billing-runs/runs-model";
 import { Fill } from "../../../calculation/pages/billing-runs/RunParts";
 import type { ChargeFigure, ListRow, Money, NextAction } from "./hub-api";
 import { accountsLine, nextHref, positive, statusShown } from "./hub-model";
-import { approvalStatusLabel, changeAbsentText, chargeAbsentText, nextLabel, partialText, raw, statusLabel, t } from "./hub-copy";
+import { approvalStatusLabel, partialText, useHubCopy } from "./hub-copy";
 
 type Tone = "success" | "warning" | "danger" | "info" | "neutral";
 const tones: Record<string, Tone> = {
@@ -23,6 +23,7 @@ export function Change({ amount, currency }: { amount: string; currency: string 
 }
 
 export function Status({ l, status }: { l: Locale; status: string }) {
+  const { statusLabel } = useHubCopy();
   if (!status) return <span className="o04-muted">—</span>;
   return <StatusBadge tone={tones[status] ?? "neutral"}>{statusLabel(l, status)}</StatusBadge>;
 }
@@ -34,6 +35,7 @@ export function MoneyList({ money }: { money: readonly Money[] }) {
 type ChargeLike = { charge: ChargeFigure[] | null; waived: Money[]; partial: string[]; chargeAbsent: string };
 
 export function ChargeCell({ l, row, withheld, quiet = false }: { l: Locale; row: ChargeLike; withheld: boolean; quiet?: boolean }) {
+  const { raw, chargeAbsentText } = useHubCopy();
   if (withheld && !row.charge && !row.chargeAbsent) return <NotShown l={l} />;
   return (
     <span className="o04-lines">
@@ -50,6 +52,7 @@ export function ChargeCell({ l, row, withheld, quiet = false }: { l: Locale; row
 }
 
 export function ChangeCell({ l, row }: { l: Locale; row: { charge: ChargeFigure[] | null; changeAbsent: string } }) {
+  const { changeAbsentText } = useHubCopy();
   const lines = (row.charge ?? []).filter((c) => c.change || c.changeAbsent);
   if (lines.length === 0) return <span className="o04-muted">{row.changeAbsent ? changeAbsentText(l, row.changeAbsent) : "—"}</span>;
   return (
@@ -62,6 +65,7 @@ export function ChangeCell({ l, row }: { l: Locale; row: { charge: ChargeFigure[
 }
 
 export function AccountsCell({ l, row }: { l: Locale; row: ListRow }) {
+  const { t } = useHubCopy();
   const line = accountsLine(row.accounts);
   if (line.kind === "withheld") return <NotShown l={l} />;
   if (line.kind === "none") return <span className="o04-muted">{t(l, "noAccounts")}</span>;
@@ -75,6 +79,7 @@ export function AccountsCell({ l, row }: { l: Locale; row: ListRow }) {
 }
 
 export function NextLink({ l, next, customer, query, period, button = false }: { l: Locale; next: NextAction | null; customer: string; query: URLSearchParams; period: string; button?: boolean }) {
+  const { t, nextLabel } = useHubCopy();
   if (!next) return <span className="o04-muted">{t(l, "noNext")}</span>;
   const href = nextHref(next, customer, query);
   const label = nextLabel(l, next.code, next.period || period);
@@ -89,5 +94,6 @@ export function ApprovalBadge({ l, status }: { l: Locale; status: string }) {
 }
 
 export function NotShown({ l }: { l: Locale }) {
+  const { t } = useHubCopy();
   return <span className="o04-unknown" title={t(l, "moneyWithheld")}><span aria-hidden="true">{t(l, "notShown")}</span><span className="sr-only">{t(l, "moneyWithheld")}</span></span>;
 }

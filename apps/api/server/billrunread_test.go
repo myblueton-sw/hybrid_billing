@@ -122,8 +122,9 @@ func TestBillRunReadFollowsTheStatusRuleThroughCloseAndLateData(t *testing.T) {
 	}
 	f.ok(t, "release", closingRun(f, f.as(AdminLogin), closingOpItemRelease, id, item(other, closing.StageIssue)), closing.ItemOpen, "")
 
+	issued := coveredDraftFixture(t, f, "issued-document-1", "subject-candidate")
 	closingDirect(t, f, func(c *closingHost) error {
-		_, err := c.registry.Complete(SampleWorkspace, id, contract, closing.StageIssue, closing.Evidence{Kind: closing.EvidenceInternal, Reference: "issued-document-1"}, closing.Actor{ID: SampleAdmin, Kind: closing.KindHuman})
+		_, err := c.registry.Complete(SampleWorkspace, id, contract, closing.StageIssue, closing.Evidence{Kind: closing.EvidenceInternal, Reference: issued}, closing.Actor{ID: SampleAdmin, Kind: closing.KindHuman})
 		return err
 	})
 	billRunWant(t, "invoiced and waived", f, period, billRunApproved, map[string]string{contract: billRunInvoiced, other: billRunWaived})

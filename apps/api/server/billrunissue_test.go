@@ -334,3 +334,21 @@ func TestBillRunIssueReplacementRefusesFullHistoryAndDoneLaterStages(t *testing.
 	}
 	f.ok(t, "a healthy host still answers", closingRun(f, admin, closingOpItemHold, w.cycle, map[string]string{"contract": "sample-contract-03", "stage": closing.StageIssue, "reason": "dispute"}), closing.ItemHeld, "")
 }
+
+func coveredDraftFixture(t *testing.T, f world, id, candidate string) string {
+	t.Helper()
+	record := f.s.chargeProducer.candidates.records[[2]string{SampleWorkspace, candidate}]
+	profile := financialIssuanceProfile{Spec: financialIssuanceProfileSpec{ID: id + "-profile"}, Source: financialIssuanceSourceView{Basis: financialIssuanceSource{Workspace: SampleWorkspace, Candidate: candidate, CandidateDigest: record.digest}}}
+	digest, err := financialEvidenceDigest("issuance_source", profile.Source.Basis)
+	f.must(err)
+	profile.Source.Digest = digest
+	digest, err = financialEvidenceDigest("issuance_profile", profile)
+	f.must(err)
+	profile.Digest, profile.State = digest, "confirmed"
+	p := financialDraftRecord{Workspace: SampleWorkspace, Spec: financialDraftSpec{ID: id, Profile: profile.Spec.ID, ProfileDigest: digest}, Profile: profile}
+	f.s.financialIssuance.drafts[id] = p
+	if !f.s.documentCovered(SampleWorkspace, id, []billRunCandidate{{Candidate: candidate, CandidateDigest: record.digest}}) {
+		t.Fatal("the draft fixture is not a covered document")
+	}
+	return id
+}

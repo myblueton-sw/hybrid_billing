@@ -84,6 +84,8 @@ test("progress is announced live and failed rows keep their reason", () => {
   assert.match(text, /Finished: 1 approved, 1 not approved, 1 outcome unknown, 0 not sent\./);
   assert.match(text, /no longer valid for this row/);
   assert.match(text, /Check History before approving this row again/);
+  const padded = visible(renderToStaticMarkup(<BulkProgress l="en" bulk={binding({ phase: "done", ready: [charge("p", {}, "8904.2", "USD")], update: { stage: "done", rows: [{ id: "p", phase: "approved", error: "" }] } })} refresh={() => {}} />));
+  assert.match(padded, /8,904\.20 USD/);
   const running = renderToStaticMarkup(<BulkProgress l="en" bulk={binding({ phase: "running", ready: [a, b], update: { stage: "running", rows: [{ id: "a", phase: "approved", error: "" }, { id: "b", phase: "checking", error: "" }] } })} refresh={() => {}} />);
   assert.match(visible(running), /Approving 2 of 2/);
 });

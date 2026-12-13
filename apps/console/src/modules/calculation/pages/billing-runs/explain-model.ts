@@ -1,4 +1,5 @@
 import type { Layer, Line } from "./explain-api";
+import { padMinor } from "./runs-model";
 
 const decimal = /^(-?)(\d+)(?:\.(\d+))?$/;
 const rational = /^(-?\d+)\/(\d+)$/;
@@ -56,7 +57,11 @@ export type StepValue = { text: string; exact: boolean; raw: string };
 export function stepValue(v: string, step: string, currency: string): StepValue {
   const n = numberText(v);
   const money = !nonMoneySteps.has(step) && currency;
-  return { text: groupDigits(n.text) + (money ? " " + currency : ""), exact: n.exact, raw: v };
+  return { text: money ? `${groupDigits(padMinor(n.text, currency))} ${currency}` : groupDigits(n.text), exact: n.exact, raw: v };
+}
+
+export function recordedMoney(v: string, currency: string): string {
+  return `${groupDigits(padMinor(v, currency))} ${currency}`;
 }
 
 export type ParamKind = "rate" | "unit" | "value";

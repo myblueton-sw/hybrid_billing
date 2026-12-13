@@ -2,7 +2,7 @@ import type { Locale } from "../../../../shared/types";
 import { Button } from "../../../../shared/controls/Button";
 import { DataTable, type Column } from "../../../../shared/table/DataTable";
 import type { Explanation, Layer, Line, Lines, Step } from "./explain-api";
-import { groupDigits, paramOf, percentOf, rateOf, sourceHref, stepValue, unitCostOf, type ParamKind } from "./explain-model";
+import { groupDigits, paramOf, percentOf, rateOf, recordedMoney, sourceHref, stepValue, unitCostOf, type ParamKind } from "./explain-model";
 import { chargeKind, excludedReason, stepLabel, x, xRaw, type ExplainKey } from "./explain-copy";
 import { approvalLabel, basisLabel, c } from "./runs-copy";
 import { percentText } from "./runs-model";
@@ -69,7 +69,7 @@ function LayerBlock({ l, layer }: { l: Locale; layer: Layer }) {
       {layer.held && <p className="b08x-held" role="note">{x(l, "heldRule")}</p>}
       {layer.traces.map((t, i) => (
         <div key={t.rule + i} className="b08x-trace">
-          <p className="b08x-rule"><Fill text={xRaw(l, "ruleTotal")} values={{ rule: <Id v={t.rule} />, total: <Ltr v={t.total ? `${groupDigits(t.total)} ${layer.currency}` : "—"} /> }} /></p>
+          <p className="b08x-rule"><Fill text={xRaw(l, "ruleTotal")} values={{ rule: <Id v={t.rule} />, total: <Ltr v={t.total ? recordedMoney(t.total, layer.currency) : "—"} /> }} /></p>
           <ol className="b08x-steps">{t.steps.map((s, j) => <StepItem key={s.name + j} l={l} step={s} currency={layer.currency} />)}</ol>
         </div>
       ))}

@@ -366,7 +366,7 @@
   flex-basis: 100%;
 }
 #content .b09-requests .dt-table col.b09-c-customer {
-  inline-size: 180px;
+  inline-size: 160px;
 }
 #content .b09-requests .dt-table col.b09-c-change {
   inline-size: 170px;
@@ -395,7 +395,8 @@
   text-align: start;
 }
 .b09-customer .b09-name {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 .b09-customer .selected .b09-name {
   font-weight: var(--weight-strong);
@@ -633,7 +634,13 @@
   inline-size: 140px;
 }
 @container dt (min-width: 480px) {
-  #content .b09-requests .dt-table td.cell-date,
+  #content .b09-requests .dt-table tbody th .b09-customer {
+    min-inline-size: calc(160px - 2 * var(--space-12));
+  }
+  #content .b09-requests .dt-table td.cell-date {
+    white-space: normal;
+  }
+  #content .b09-requests .dt-table td.cell-date bdi,
   #content .b09-requests .dt-table td.cell-num,
   #content .b09-requests .dt-table td.cell-num bdi {
     white-space: nowrap;

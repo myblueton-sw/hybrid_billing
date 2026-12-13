@@ -193,10 +193,10 @@
   inline-size: 90px;
 }
 .b08x-lines-table .dt-table col.b08x-c-sku {
-  inline-size: 150px;
+  inline-size: 130px;
 }
 .b08x-lines-table .dt-table col.b08x-c-quantity {
-  inline-size: 70px;
+  inline-size: 90px;
 }
 .b08x-lines-table .dt-table col.b08x-c-unit {
   inline-size: 100px;
@@ -212,6 +212,11 @@
 }
 .b08x-lines-table .dt-table col.b08x-c-source {
   inline-size: 130px;
+}
+@container dt (min-width: 480px) {
+  #content .b08x-lines-table .dt-table tbody td.cell-num bdi[dir="ltr"] {
+    white-space: nowrap;
+  }
 }
 .b08x-page .b08r-month-head h2 {
   overflow-wrap: anywhere;

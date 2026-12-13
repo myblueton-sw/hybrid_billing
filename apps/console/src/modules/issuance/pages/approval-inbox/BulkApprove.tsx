@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Locale } from "../../../../shared/types";
 import { Button } from "../../../../shared/controls/Button";
-import { moneyText } from "../../../calculation/pages/billing-runs/runs-model";
+import { moneyText, padMinor } from "../../../calculation/pages/billing-runs/runs-model";
 import type { ApprovalRecord } from "./contract";
 import { customerOf, totalsByCurrency } from "./inbox-model";
 import { tally, type RowOutcome } from "./bulk";
@@ -10,7 +10,7 @@ import { ix, refusalText, type InboxKey } from "./inbox-copy";
 import { dc, decisionMessage } from "./decision-copy";
 import { unknown as notProvided } from "./copy";
 
-export const Exact = ({ amount, currency }: { amount: string; currency: string }) => <bdi dir="ltr" className="b09-amount">{moneyText(amount, currency, true)}</bdi>;
+export const Exact = ({ amount, currency }: { amount: string; currency: string }) => <bdi dir="ltr" className="b09-amount">{moneyText(padMinor(amount, currency), currency, true)}</bdi>;
 
 export function customerText(l: Locale, r: ApprovalRecord): string {
   const c = customerOf(r);

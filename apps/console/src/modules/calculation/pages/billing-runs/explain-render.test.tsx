@@ -88,7 +88,10 @@ test("layer steps read as grouped amounts in the layer currency with step-specif
   assert.match(text, /Source cost of the lines above zero 8,244\.628084 USD/);
   assert.match(text, /≈ 8,904\.198331 USD from 8,244\.628084 USD · rate 8%/);
   assert.match(text, /rounding unit 0\.01/);
-  assert.match(text, /total 8,904\.2 USD/);
+  assert.match(text, /total 8,904\.20 USD/);
+  assert.match(text, /Rounded to the rule's unit 8,904\.20 USD/);
+  assert.match(text, /Credits passed through at cost 0\.00 USD/);
+  assert.match(text, /Total for this rule 8,904\.20 USD/);
   assert.doesNotMatch(text, /parameter/);
   assert.match(render(parsed()), /title="55651239567\/6250000"/);
 });

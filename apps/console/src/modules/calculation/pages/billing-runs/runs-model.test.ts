@@ -3,7 +3,7 @@ import test from "node:test";
 import { AdminError } from "../../../../service/admin";
 import { loadRun, loadRuns, Malformed, runDetailOf, runOf, runPageOf, type Row } from "./runs-api";
 import {
-  blockerAction, carriedQuery, rowReady, standingOf, closeControls, currencyDigits, grouped, landingOf, mergeRows, monthHref, moneyIsRounded, moneyText, nextAction, percentText, readyCount, roundHalfEven, stepOf,
+  blockerAction, carriedQuery, rowReady, standingOf, closeControls, currencyDigits, grouped, landingOf, mergeRows, monthHref, moneyIsRounded, moneyText, nextAction, padMinor, percentText, readyCount, roundHalfEven, stepOf,
 } from "./runs-model";
 import { problemOf, refusalCode } from "./runs-read";
 import { closedRun, envelope, fakeReader, rows, run } from "./runs-fixtures";
@@ -96,6 +96,11 @@ test("money displays at currency precision with half-even rounding on exact deci
   assert.equal(currencyDigits("JPY"), 0);
   assert.equal(moneyText("55491.89447", "USD", false), "55,491.89 USD");
   assert.equal(moneyText("55491.89447", "USD", true), "55,491.89447 USD");
+  assert.equal(padMinor("8904.2", "USD"), "8904.20");
+  assert.equal(padMinor("-3", "USD"), "-3.00");
+  assert.equal(padMinor("55491.89447", "USD"), "55491.89447");
+  assert.equal(padMinor("1500", "JPY"), "1500");
+  assert.equal(padMinor("n/a", "USD"), "n/a");
   assert.equal(moneyText("1200", "JPY", false), "1,200 JPY");
   assert.equal(moneyIsRounded("8904.20", "USD"), false);
   assert.equal(moneyIsRounded("0.200000000000000001", "USD"), true);

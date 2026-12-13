@@ -153,6 +153,15 @@ export function currencyDigits(currency: string): number {
   }
 }
 
+export function padMinor(amount: string, currency: string): string {
+  const m = decimal.exec(amount);
+  if (!m) return amount;
+  const digits = currencyDigits(currency);
+  const fraction = m[3] ?? "";
+  if (fraction.length >= digits) return amount;
+  return `${m[1]}${m[2]}.${fraction.padEnd(digits, "0")}`;
+}
+
 export function moneyText(amount: string, currency: string, exact: boolean): string {
   const shown = exact ? amount : roundHalfEven(amount, currencyDigits(currency));
   return `${grouped(shown)} ${currency}`;

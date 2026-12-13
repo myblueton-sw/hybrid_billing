@@ -968,6 +968,7 @@ export default function App() {
                   chromeHidden ||
                   interimScreen(screen.id) ||
                   liveBilling ||
+                  liveOverview ||
                   (liveService &&
                   !(
                     liveOverview ||

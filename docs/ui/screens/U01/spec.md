@@ -77,7 +77,7 @@ Sensitive fields: Cost, Sales amount, Allocation amount, Customer-specific block
 
 ## Tabs, filters and columns
 
-Tabs: Due dates and overdue / Current settlement / My work / Recent changes.
+Tabs: Due dates and overdue / Current settlement / My work / Recent changes. HYB-512 (HYB-492 step S3.2) replaces the tab strip with one scrolling page and in-page anchors: Money, Bill run, Actions needed, Due dates and overdue, Recent changes. The tab keys stay routable and scroll to their anchors (`settlement` → Money, `tasks` → Actions needed, `payment-terms` → Due dates and overdue, `changes` → Recent changes); see the [implementation record](README.md) for the item IDs.
 
 Filters: Payment due date, Overdue or unknown, Assigned customer or organization, Contract, Legal entity, Settlement period, Currency, Operating profile.
 
@@ -156,6 +156,10 @@ Read order is title, scope, tabs, filters, list, detail and actions. Use meaning
 
 All scenarios are **NOT_RUN**: unauthorized rows/fields/counts remain hidden; filter changes invalidate selection; stale revisions and expired snapshots require recovery; revocation during work stops protected actions; details and dialogs preserve keyboard round-trip focus; mobile preserves confirmation and evidence; idempotent replay still checks current access. Static parsing, structure, reference and source comparisons do not establish running UI, server permissions, downloading, sending, large-volume processing, rendering, accessibility or integration success. Product implementation requires the owner's separate planning-complete declaration.
 
+
+## Implemented subset (HYB-512)
+
+The live page implements the scope (period only; customer and currency are stated, not filtered, because the summary read has neither), the amount-meaning summary as Cost, Charge and Margin per currency, closing progress with fixed denominators, the ranked work list with who can act, due dates and overdue with unknown kept apart, and recent changes. Sales versus allocation cards, favorites, ERP outcomes, the refresh interval and display conversion remain open. Items and residuals are in the [implementation record](README.md).
 
 ## Linked screens
 

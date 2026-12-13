@@ -2,7 +2,7 @@ import type { Locale } from "../shared/types";
 import { local, type Tr } from "./copy";
 
 const purposes: Record<string, Tr> = {
-  U01: ["선택한 범위의 수집된 클라우드 비용을 월·공급사·계정별로 확인합니다.", "See collected cloud costs by month, provider and account for the selected scope.", "اطّلع على تكاليف السحابة المجمّعة حسب الشهر والمزوّد والحساب للنطاق المحدد."],
+  U01: ["이 달의 통화별 금액과 처리할 일을 확인하고, 작업할 화면을 엽니다.", "See this month's money per currency and what needs action, and open the screen where the work is done.", "اطّلع على مبالغ هذا الشهر لكل عملة وما يتطلّب إجراءً، وافتح الشاشة التي يُنجز فيها العمل."],
   U02: ["월별 마감 단계와 기한, 고객별 진행 상황을 읽기 전용으로 보여 주고 청구 실행의 해당 월로 연결합니다.", "See each month's closing steps, due dates and progress per customer, read-only, with links to the month in Bill runs.", "اعرض خطوات الإقفال لكل شهر ومواعيد استحقاقها وتقدّم كل عميل للقراءة فقط، مع روابط إلى الشهر في تشغيلات الفوترة."],
   S01: ["조회 권한이 있는 등록된 원천 연결과 지원 범위를 확인합니다.", "See the registered source connections you may view and what each supports.", "اطّلع على اتصالات المصادر المسجلة المسموح لك بعرضها وما يدعمه كل منها."],
   S02: ["새 클라우드 청구 원천을 단계별로 설정하고 개통을 위해 인계합니다.", "Set up a new cloud billing source step by step and hand it over for activation.", "اضبط مصدر فوترة سحابياً جديداً خطوة بخطوة وسلّمه للتفعيل."],

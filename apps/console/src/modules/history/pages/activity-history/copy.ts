@@ -111,6 +111,10 @@ const actions: Record<string, Tr3> = {
   "normalization.mapping_adopt_propose": ["Proposed adopting a column mapping", "열 매핑 채택 제안", "اقترح اعتماد ربط الأعمدة"],
   "normalization.mapping_adopt_approve": ["Approved a column mapping", "열 매핑 채택 승인", "اعتمد ربط الأعمدة"],
   "normalization.normalization_run": ["Ran normalization", "정규화 실행", "شغّل التوحيد"],
+  "closing.calendar_propose": ["Proposed the closing calendar", "마감 일정 제안", "اقترح تقويم الإقفال"],
+  "closing.calendar_approve": ["Approved the closing calendar", "마감 일정 승인", "اعتمد تقويم الإقفال"],
+  "closing.cycle_open": ["Opened the closing cycle", "마감 주기 열기", "فتح دورة الإقفال"],
+  "closing.targets_add": ["Added customers to closing", "마감에 고객 추가", "أضاف عملاء إلى الإقفال"],
 };
 export const actionLabel = (l: Locale, command: string) => (actions[command] ? pick(l, actions[command]) : "");
 

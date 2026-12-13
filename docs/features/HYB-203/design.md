@@ -114,7 +114,7 @@ The marks follow [the HYB-199 design](../HYB-199/design.md) and [the HYB-215 des
   - Organisation maps tie a VM key to an organisation over time (`orgmap.go:15-22`).
 - **rating and billing.** HYB-199 R9 adds the basis-only class `pool_share`, a `pool_share_billing` profile that is `off` by default, two-person pool bindings and `charge_basis` uses. Shares are never charged as their own lines (`docs/features/HYB-199/design.md:175`; 4.9).
 - **Rights.** `view_cost` exists (`modules/auth/types.go:44`). The costpool rights are designed but not yet built (HYB-199 step 9a).
-- **Screens.** B03 "Allocation policies" is a live admin screen with a local preview store and no server data (`apps/console/src/app/live-screens.ts:59`; `apps/console/src/app/service-ia.ts:18`, `:116`; `apps/console/src/modules/pricing/pages/allocation-policies/store.ts`). Glossary rows 34 to 39 define its terms. Row 997 defines idle as borne by the service provider (`docs/ui/terminology/product-glossary.md:34-39`, `:997`).
+- **Screens.** B03 "Allocation policies" was a live admin screen with a local preview store and no server data (`apps/console/src/app/live-screens.ts:59`; `apps/console/src/app/service-ia.ts:18`, `:116`). HYB-526 replaced the store with the live shared-pool reads ([B03 specification](../../ui/screens/B03/spec.md)). Glossary rows 34 to 39 define its terms. Row 997 defines idle as borne by the service provider (`docs/ui/terminology/product-glossary.md:34-39`, `:997`).
 
 ## 2.4 Assumptions and unknowns
 

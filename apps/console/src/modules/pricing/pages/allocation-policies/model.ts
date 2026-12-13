@@ -1,151 +1,184 @@
-import type { OverviewData } from "../../../sources/collected-focus/api";
-import { digest } from "../../../../shared/review-store";
-export const profile = "source-precision-review-v1";
-export type Target = { id: string; label: string; timezone: string };
-export type Weight = { target: string; percentage: string };
-export type Draft = { name: string; weights: Weight[] };
-export type Prepared = {
-  data: OverviewData;
-  targets: Target[];
-  currency: string;
-  context: string;
-};
-export type Result = {
-  context: string;
-  profile: string;
-  currency: string;
-  source: string;
-  assigned: string;
-  unassigned: string;
-  remainder: string;
-  rows: { target: string; percentage: string; amount: string }[];
-  name: string;
-};
-export const denominator = 1000000n;
-export function percentage(value: string): bigint | null {
-  if (!/^(?:0|[1-9]\d?|100)(?:\.\d{1,4})?$/.test(value)) return null;
-  const [whole, fraction = ""] = value.split(".");
-  const n = BigInt(whole) * 10000n + BigInt(fraction.padEnd(4, "0"));
-  return n <= denominator ? n : null;
+import { AdminError } from "../../../../service/admin";
+import { decimalForm, idForm, Malformed, type Conservation, type Run, type Version } from "./api";
+
+export const tabs = ["policies", "pools", "simulation", "comparison"] as const;
+export type Tab = (typeof tabs)[number];
+export const tabOf = (view: string): Tab => ((tabs as readonly string[]).includes(view) ? (view as Tab) : "policies");
+
+export type Landing = { kind: "list" } | { kind: "pool"; id: string; version: number; run: string } | { kind: "unknown" };
+
+export function landingOf(params: URLSearchParams): Landing {
+  const id = params.get("pool");
+  if (id === null) return { kind: "list" };
+  if (!idForm.test(id)) return { kind: "unknown" };
+  const text = params.get("version");
+  if (text !== null && !/^[1-9]\d{0,5}$/.test(text)) return { kind: "unknown" };
+  const run = params.get("run") ?? "";
+  if (run && (!idForm.test(run) || text === null)) return { kind: "unknown" };
+  return { kind: "pool", id, version: text === null ? 0 : Number(text), run };
 }
-export async function prepare(
-  data: OverviewData,
-  requestedCurrency: string,
-): Promise<Prepared> {
-  if (
-    data.selection.account ||
-    data.selection.q ||
-    data.after !== 0 ||
-    data.account_after !== 0
-  )
-    throw Error("restricted_source");
-  const tenants = [...data.tenants].sort((a, b) =>
-    a.key < b.key ? -1 : a.key > b.key ? 1 : 0,
-  );
-  if (tenants.length > 100) throw Error("target_limit");
-  if (new Set(tenants.map((t) => t.key)).size !== tenants.length)
-    throw Error("target_duplicate");
-  const targets = await Promise.all(
-    tenants.map(async (t) => ({
-      id: await digest(t.key),
-      label: t.key,
-      timezone: t.timezone,
-    })),
-  );
-  if (new Set(targets.map((t) => t.id)).size !== targets.length)
-    throw Error("target_duplicate");
-  const currency = requestedCurrency;
-  const context = await digest(
-    JSON.stringify({
-      profile,
-      company: data.company,
-      source: data.source_snapshot,
-      selection: data.snapshot,
-      scope: data.selection,
-      currency,
-      targets: targets.map((t) => t.id),
-    }),
-  );
-  return { data, targets, currency, context };
+
+export function carriedQuery(params: URLSearchParams): URLSearchParams {
+  const next = new URLSearchParams();
+  for (const k of ["lang", "service", "review", "view"]) {
+    const v = params.get(k);
+    if (v !== null) next.set(k, v);
+  }
+  return next;
 }
-export const emptyDraft = (source: Prepared): Draft => ({
-  name: "",
-  weights: source.targets.map((t) => ({ target: t.id, percentage: "" })),
-});
-export function issues(
-  draft: Draft,
-  source: Prepared,
-  saving = false,
-): string[] {
-  const errors = new Set<string>();
-  if (saving && !draft.name.trim()) errors.add("name_required");
-  if (draft.name.length > 120) errors.add("name_bound");
-  const ids = draft.weights.map((w) => w.target),
-    expected = source.targets.map((t) => t.id);
-  if (!expected.length) errors.add("targets_required");
-  if (expected.length > 100 || draft.weights.length > 100)
-    errors.add("target_limit");
-  if (
-    new Set(ids).size !== ids.length ||
-    ids.length !== expected.length ||
-    ids.some((id) => !expected.includes(id))
-  )
-    errors.add("target_manifest");
-  const values = draft.weights.map((w) => percentage(w.percentage));
-  if (values.some((v) => v === null)) errors.add("percentage_invalid");
-  const sum = values.reduce<bigint>((n, v) => n + (v ?? 0n), 0n);
-  if (sum === 0n) errors.add("percentage_required");
-  if (sum > denominator) errors.add("percentage_exceeded");
-  if (source.data.selection.period === "all") errors.add("month_required");
-  const amount = source.data.amounts.find(
-    (a) => a.currency === source.currency,
-  )?.[source.data.selection.basis];
-  if (!amount || amount.coefficient === null || !amount.present)
-    errors.add("amount_unavailable");
-  else if (amount.missing) errors.add("amount_partial");
-  return [...errors];
+
+export function poolHref(query: URLSearchParams, id = "", version = 0, run = ""): string {
+  const next = new URLSearchParams(query);
+  for (const k of ["pool", "version", "run"]) next.delete(k);
+  if (id) next.set("pool", id);
+  if (id && version > 0) next.set("version", String(version));
+  if (id && version > 0 && run) next.set("run", run);
+  const q = next.toString();
+  return `#/allocations${q ? "?" + q : ""}`;
 }
-export function simulate(draft: Draft, source: Prepared): Result {
-  if (issues(draft, source).length) throw Error("preview_invalid");
-  const coefficient = source.data.amounts.find(
-    (a) => a.currency === source.currency,
-  )![source.data.selection.basis].coefficient!;
-  const amount = BigInt(coefficient),
-    rows = draft.weights.map((w) => ({
-      target: w.target,
-      percentage: w.percentage,
-      amount: ((amount * percentage(w.percentage)!) / denominator).toString(),
-    }));
-  const sum = rows.reduce((n, r) => n + BigInt(r.amount), 0n),
-    weight = draft.weights.reduce((n, w) => n + percentage(w.percentage)!, 0n),
-    intended = (amount * weight) / denominator;
-  return {
-    context: source.context,
-    profile,
-    currency: source.currency,
-    source: coefficient,
-    assigned: sum.toString(),
-    unassigned: (amount - intended).toString(),
-    remainder: (intended - sum).toString(),
-    rows,
-    name: draft.name,
-  };
+
+const whole = /^(\d{4})-(\d{2})-01T00:00:00Z$/;
+
+export function periodText(start: string, end: string): { month: string } | { from: string; to: string } {
+  const a = whole.exec(start), b = whole.exec(end);
+  if (a && b) {
+    const year = Number(a[1]), month = Number(a[2]);
+    const nextYear = month === 12 ? year + 1 : year, nextMonth = month === 12 ? 1 : month + 1;
+    if (Number(b[1]) === nextYear && Number(b[2]) === nextMonth) return { month: `${a[1]}-${a[2]}` };
+  }
+  return { from: stamp(start), to: stamp(end) };
 }
-export function comparable(a: Result, b: Result): boolean {
-  return (
-    a.context === b.context &&
-    a.profile === b.profile &&
-    a.currency === b.currency &&
-    a.source === b.source &&
-    a.rows.length === b.rows.length &&
-    new Set(a.rows.map((r) => r.target)).size === a.rows.length &&
-    a.rows.every((r) => b.rows.some((v) => v.target === r.target))
-  );
+
+export function stamp(iso: string): string {
+  if (!iso) return "—";
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(:\d{2})?(\.\d+)?Z$/.exec(iso);
+  if (!m) return iso;
+  return m[2] === "00:00" ? m[1] : `${m[1]} ${m[2]} UTC`;
 }
-export const restricted = (params: URLSearchParams) =>
-  !!(
-    params.get("focus-account") ||
-    params.get("focus-q")?.trim() ||
-    Number(params.get("focus-after") ?? 0) !== 0 ||
-    Number(params.get("focus-account_after") ?? 0) !== 0
-  );
+
+const scaleOf = (v: string) => (v.split(".")[1] ?? "").length;
+
+function scaled(v: string, scale: number): bigint {
+  const negative = v.startsWith("-");
+  const [int, fraction = ""] = v.replace(/^-/, "").split(".");
+  const n = BigInt(int + fraction.padEnd(scale, "0"));
+  return negative ? -n : n;
+}
+
+function unscaled(n: bigint, scale: number): string {
+  const negative = n < 0n;
+  const digits = (negative ? -n : n).toString().padStart(scale + 1, "0");
+  const out = scale ? digits.slice(0, -scale) + "." + digits.slice(-scale) : digits;
+  return (negative ? "-" : "") + out;
+}
+
+export function decimalSum(values: string[]): string {
+  const scale = Math.max(0, ...values.map(scaleOf));
+  return unscaled(values.reduce((sum, v) => sum + scaled(v, scale), 0n), scale);
+}
+
+export function decimalEqual(a: string, b: string): boolean {
+  if (!decimalForm.test(a) || !decimalForm.test(b)) return false;
+  const scale = Math.max(scaleOf(a), scaleOf(b));
+  return scaled(a, scale) === scaled(b, scale);
+}
+
+export type Cause = { kind: "parts"; gap: string } | { kind: "bearers"; sum: string } | { kind: "flag"; agree: boolean };
+
+export type Balance = { kind: "balanced" } | { kind: "unbalanced"; causes: Cause[]; serverSaid: boolean };
+
+export function balanceOf(c: Conservation): Balance {
+  const parts = decimalSum([c.allocated, c.unallocated]);
+  const bearers = decimalSum(Object.values(c.byBearer));
+  const causes: Cause[] = [];
+  if (!decimalEqual(parts, c.total)) causes.push({ kind: "parts", gap: decimalDiff(parts, c.total) });
+  if (!decimalEqual(bearers, c.total)) causes.push({ kind: "bearers", sum: bearers });
+  if (!c.balanced) causes.push({ kind: "flag", agree: causes.length === 0 });
+  return causes.length === 0 ? { kind: "balanced" } : { kind: "unbalanced", causes, serverSaid: c.balanced };
+}
+
+export function decimalDiff(a: string, b: string): string {
+  const scale = Math.max(scaleOf(a), scaleOf(b));
+  return unscaled(scaled(a, scale) - scaled(b, scale), scale);
+}
+
+export function bearerOrder(keys: string[]): string[] {
+  const order = ["organization", "msp", "unattributed"];
+  return [...keys].sort((a, b) => (order.indexOf(a) < 0 ? 99 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 99 : order.indexOf(b)) || a.localeCompare(b));
+}
+
+export type Gate = { allowed: true } | { allowed: false; reason: string };
+
+export type Role = "opener" | "starter" | "proposer";
+
+export function rolesOf(version: Version, run: Run | null, viewer: string): Role[] {
+  if (!viewer) return [];
+  const roles: Role[] = [];
+  if (version.opener === viewer) roles.push("opener");
+  if (run && run.starter === viewer) roles.push("starter");
+  if (run && run.settled.some((s) => s.proposer === viewer)) roles.push("proposer");
+  return roles;
+}
+
+const roleReason: Record<Role, string> = { opener: "you_opened", starter: "you_started", proposer: "you_proposed" };
+
+export function proposers(run: Run): string[] {
+  return [...new Set(run.settled.map((s) => s.proposer))];
+}
+
+export const reviewed = (run: Run) => !!run.review && run.review.reviewer !== "";
+
+export type Controls = { approve: Gate | null; review: Gate | null; publish: Gate | null; settle: Gate | null; withdraw: Gate | null };
+
+export function controlsOf(version: Version, run: Run | null, viewer: string): Controls {
+  const out: Controls = { approve: null, review: null, publish: null, settle: null, withdraw: null };
+  if (version.approval === "awaiting_approval") {
+    out.approve = !viewer ? { allowed: false, reason: "viewer_unknown" } : version.opener === viewer ? { allowed: false, reason: "you_opened" } : { allowed: true };
+  }
+  if (!run) return out;
+  const roles = rolesOf(version, run, viewer);
+  const separated = (): Gate => (!viewer ? { allowed: false, reason: "viewer_unknown" } : roles.length ? { allowed: false, reason: roleReason[roles[0]] } : { allowed: true });
+  const charged = run.purpose === "chargeback";
+  if (run.state === "sealed" && charged && !reviewed(run)) out.review = separated();
+  if (run.state === "sealed") {
+    if (charged) {
+      const gate = separated();
+      out.publish = !gate.allowed ? gate : !reviewed(run) ? { allowed: false, reason: "not_reviewed" } : { allowed: true };
+    } else {
+      out.publish = !viewer ? { allowed: false, reason: "viewer_unknown" } : run.purpose === "showback" && version.approval !== "approved" ? { allowed: false, reason: "purpose_not_served" } : { allowed: true };
+    }
+  }
+  if (run.pending) out.settle = !viewer ? { allowed: false, reason: "viewer_unknown" } : run.pending.proposer === viewer ? { allowed: false, reason: "you_proposed_pending" } : { allowed: true };
+  if (run.state !== "withdrawn") out.withdraw = run.uses.length > 0 ? { allowed: false, reason: "share_in_use" } : { allowed: true };
+  return out;
+}
+
+export function publishFields(version: Version, run: Run): Record<string, string> {
+  const out: Record<string, string> = { version: String(version.version), run: run.id };
+  if (run.purpose !== "chargeback" || !run.review) return out;
+  out.digest = run.review.digest;
+  if (run.review.current) {
+    out.supersedes_version = String(run.review.current.version);
+    out.supersedes_run = run.review.current.run;
+  }
+  return out;
+}
+
+export type Problem = { kind: "signed-out" } | { kind: "denied"; error: unknown } | { kind: "missing" } | { kind: "failed"; code: string };
+
+export function problemOf(error: unknown): Problem {
+  if (error instanceof AdminError) {
+    if (error.failure === "unauthenticated") return { kind: "signed-out" };
+    if (error.code === "permission_denied" || error.code === "scope_denied" || error.failure === "denied") return { kind: "denied", error };
+    if (error.code === "unsupported_command") return { kind: "missing" };
+    return { kind: "failed", code: [error.code || error.failure, error.request].filter(Boolean).join(" ") };
+  }
+  if (error instanceof Malformed) return { kind: "failed", code: error.message };
+  return { kind: "failed", code: "unavailable" };
+}
+
+export function refusalCode(error: unknown): string {
+  if (!(error instanceof AdminError)) return "";
+  if (error.code === "prerequisite_failed") return error.fields[0] ?? error.code;
+  return error.code;
+}

@@ -4,14 +4,15 @@ import { actionLabel, groupLabel } from "../../../history/pages/activity-history
 import type { Entry } from "../../../history/pages/activity-history/api";
 import type { Action, Bucket, Dues } from "./summary-api";
 import { dueBucketNames } from "./summary-api";
-import { lineOf, targetHref } from "./home-model";
+import { lineOf, rankActions, targetHref } from "./home-model";
 import { actionCount, actionNoun, actionNone, h, notApplicableLabel, reasonLabel, rightLabel } from "./home-copy";
 
 const Ltr = ({ v }: { v: string | number }) => <bdi dir="ltr">{v}</bdi>;
 
-function Who({ l, act }: { l: Locale; act: Action["act"] }) {
-  if (act.length === 0) return <span className="u01-who">{h.nobodyYet(l)}</span>;
-  const names = act.map((a) => rightLabel(l, a.right, a.kind) || a.right);
+function Who({ l, action }: { l: Locale; action: Action }) {
+  if (action.kind === "approvals_waiting") return null;
+  if (action.act.length === 0) return <span className="u01-who">{h.nobodyYet(l)}</span>;
+  const names = action.act.map((a) => rightLabel(l, a.right, a.kind) || a.right);
   return <span className="u01-who">{h.whoCanAct(l, { list: names.join(l === "ar" ? "، " : ", ") })}</span>;
 }
 
@@ -21,18 +22,16 @@ export function ActionItem({ l, action, period, query }: { l: Locale; action: Ac
   const link = (text: string) => (href ? <a href={href}>{text}</a> : <span>{text}</span>);
   if (line.kind === "unavailable") {
     return (
-      <li className="u01-action" data-state="unavailable" data-kind={action.kind}>
-        <span className="u01-action-title">{actionNoun(l, action.kind)}</span>
-        <span className="u01-action-state">{h.notYet(l)}</span>
-        <span className="u01-reason">{reasonLabel(l, line.reason)}</span>
-        <Who l={l} act={action.act} />
+      <li className="u01-action u01-action-compact" data-state="unavailable" data-kind={action.kind}>
+        <span className="u01-action-title">{link(actionNoun(l, action.kind))} <span className="u01-reason-inline">{reasonLabel(l, line.reason)}</span></span>
+        <Who l={l} action={action} />
       </li>
     );
   }
   if (line.kind === "not_applicable") {
     return (
       <li className="u01-action" data-state="not_applicable" data-kind={action.kind}>
-        <span className="u01-action-title u01-muted">{actionNoun(l, action.kind)}</span>
+        <span className="u01-action-title">{link(actionNoun(l, action.kind))}</span>
         <span className="u01-reason">{notApplicableLabel(l, line.reason, period)}</span>
       </li>
     );
@@ -43,40 +42,41 @@ export function ActionItem({ l, action, period, query }: { l: Locale; action: Ac
       <li className="u01-action" data-state="ok" data-kind={action.kind} data-urgent={line.past ? "true" : undefined}>
         <strong className="u01-action-title">{link(title)}</strong>
         {!line.past && <span className="u01-reason">{h.dueOn(l, { date: when(line.at) })}</span>}
-        <Who l={l} act={action.act} />
+        <Who l={l} action={action} />
       </li>
     );
   }
   if (line.kind === "none") {
     return (
       <li className="u01-action" data-state="ok" data-kind={action.kind} data-count="0">
-        <span className="u01-action-title u01-muted">{actionNone(l, action.kind)}</span>
+        <span className="u01-action-title">{link(actionNone(l, action.kind))}</span>
       </li>
     );
   }
   return (
     <li className="u01-action" data-state="ok" data-kind={action.kind}>
       <strong className="u01-action-title">{link(actionCount(l, action.kind, line.n))}</strong>
-      <Who l={l} act={action.act} />
+      <Who l={l} action={action} />
     </li>
   );
 }
 
 export function ActionList({ l, actions, period, query, seeAll }: { l: Locale; actions: readonly Action[]; period: string; query: URLSearchParams; seeAll: string }) {
+  const { counted, uncounted } = rankActions(actions);
+  const item = (a: Action) => <ActionItem key={a.kind} l={l} action={a} period={period} query={query} />;
   return (
     <>
-      {actions.length === 0 ? (
-        <p>{h.noActions(l)}</p>
-      ) : (
-        <ol className="u01-actions">
-          {actions.map((a) => <ActionItem key={a.kind} l={l} action={a} period={period} query={query} />)}
-        </ol>
+      {actions.length === 0 ? <p>{h.noActions(l)}</p> : counted.length > 0 && <ol className="u01-actions">{counted.map(item)}</ol>}
+      {uncounted.length > 0 && (
+        <div className="u01-uncounted">
+          <h3>{h.notCounted(l)}</h3>
+          <ul className="u01-actions">{uncounted.map(item)}</ul>
+        </div>
       )}
       <p><a href={seeAll}>{h.seeAll(l)}</a></p>
     </>
   );
 }
-
 function BucketCell({ l, b, currency }: { l: Locale; b: Bucket; currency: string }) {
   if (b.count === 0) return <span className="u01-muted">{h.none(l)}</span>;
   return (
@@ -160,7 +160,7 @@ export function RecentBody({ l, recent, entryHref, allHref }: { l: Locale; recen
         <ol className="u01-changes">
           {recent.entries.map((e) => (
             <li key={e.id}>
-              <a href={entryHref(e.id)}>{actionLabel(l, e.command) || <Ltr v={e.command} />}</a>
+              <a href={entryHref(e.id)}>{actionLabel(l, e.command) || h.changeIn(l, { group: groupLabel(l, e.group) })}</a>
               <span className="u01-muted">
                 {groupLabel(l, e.group)}
                 {e.targetName ? <> · <bdi>{e.targetName}</bdi></> : null}

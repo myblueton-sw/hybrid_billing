@@ -4,7 +4,7 @@ import type { Anchor } from "./home-model";
 
 type Tr = [string, string, string];
 export const pick = (l: Locale, v: Tr) => (l === "ko" ? v[1] : l === "ar" ? v[2] : v[0]);
-const isolated = (v: string) => (/\d[-:]\d/.test(v) && /^[0-9A-Za-z:.+ %–-]+$/.test(v) ? "\u2066" + v + "\u2069" : v);
+const isolated = (v: string) => (/\d[-:]\d/.test(v) && /^[0-9A-Za-z:.+ %–-]+$/.test(v) ? "\u2066" + v.replace(/-/g, "\u2011") + "\u2069" : v);
 export const fill = (s: string, values: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => isolated(String(values[k] ?? "")));
 const said = (v: Tr) => (l: Locale) => pick(l, v);
 const filled = (v: Tr) => (l: Locale, values: Record<string, string | number>) => fill(pick(l, v), values);
@@ -67,7 +67,7 @@ const actionText: Record<ActionKind, ActionWords> = {
   },
   close_deadline: {
     one: "Close deadline in 1 day",
-    count: ["Close deadline in {n} days", "마감 기한까지 {n}일", "موعد الإقفال بعد {n} يوم"],
+    count: ["Close deadline in {n} days", "마감 기한까지 {n}일", "الأيام المتبقية حتى موعد الإقفال: {n}"],
     noun: ["Close deadline", "마감 기한", "موعد الإقفال"],
     none: ["Close deadline passed", "마감 기한 지남", "انقضى موعد الإقفال"],
   },
@@ -122,16 +122,11 @@ export const changeAbsent = (l: Locale, code: string, values: Record<string, str
   fill(pick(l, changeAbsentText[code] ?? ["No change shown.", "변동을 표시하지 않습니다.", "لا تغيير معروض."]), values);
 
 export const h = {
-  rights: said([
-    "Read-only summary of the month. Each action names who can act and opens the screen where the work is done.",
-    "이 달의 조회 전용 요약입니다. 각 항목은 처리할 수 있는 사람을 밝히고, 작업할 화면으로 연결합니다.",
-    "ملخص للقراءة فقط لهذا الشهر. يذكر كل إجراء من يمكنه التصرف ويفتح الشاشة التي يُنجز فيها العمل.",
-  ]),
   pageLabel: said(["Home", "홈", "الرئيسية"]),
   summaryLabel: said(["Settlement summary", "정산 요약", "ملخص التسوية"]),
   onThisPage: said(["On this page", "이 페이지", "في هذه الصفحة"]),
   heading: filled(["Settlement for {month}", "{month} 정산", "التسوية لشهر {month}"]),
-  asOf: filled(["As of {time}", "기준 시각 {time}", "حتى {time}"]),
+  asOf: filled(["As of {time}", "기준 시각 {time}", "كما في {time}"]),
   loading: said(["Reading this month's settlement…", "이 달의 정산을 읽는 중입니다…", "جارٍ قراءة تسوية هذا الشهر…"]),
   failedTitle: said(["The settlement summary could not be read", "정산 요약을 읽지 못했습니다", "تعذّرت قراءة ملخص التسوية"]),
   failedText: said([
@@ -193,11 +188,11 @@ export const h = {
   noRunOpen: said(["Bill runs are opened in {link}.", "청구 실행은 {link}에서 엽니다.", "تُفتح تشغيلات الفوترة في {link}."]),
   closing: said(["Closing", "마감 관리", "إدارة الإقفال"]),
   whoCanAct: filled(["Who can act: {list}", "처리할 수 있는 사람: {list}", "من يمكنه التصرف: {list}"]),
-  nobodyYet: said(["No acting right is defined yet.", "처리 권한이 아직 정해지지 않았습니다.", "لم تُحدَّد صلاحية التصرف بعد."]),
+  nobodyYet: said(["Who can act: not defined yet", "처리할 수 있는 사람: 아직 정해지지 않음", "من يمكنه التصرف: لم يُحدَّد بعد"]),
   notYet: said(["Not available yet", "아직 확인할 수 없음", "غير متاح بعد"]),
   dueOn: filled(["Due {date}", "기한 {date}", "الموعد {date}"]),
   deadlinePassed: filled(["Close deadline passed on {date}", "마감 기한 지남({date})", "انقضى موعد الإقفال في {date}"]),
-  deadlineOneDay: said(["Close deadline in 1 day", "마감 기한까지 1일", "موعد الإقفال بعد يوم واحد"]),
+  deadlineOneDay: said(["Close deadline in 1 day", "마감 기한까지 1일", "الأيام المتبقية حتى موعد الإقفال: 1"]),
   seeAll: said(["See all actions needed", "처리 필요 항목 전체 보기", "عرض جميع الإجراءات المطلوبة"]),
   noActions: said(["No action items are visible with your rights.", "내 권한으로 볼 수 있는 처리 필요 항목이 없습니다.", "لا توجد إجراءات مطلوبة مرئية بصلاحياتك."]),
   dueScope: said(["All receivables of the workspace, not only this month.", "이 달만이 아니라 작업 공간의 전체 채권입니다.", "كل مستحقات مساحة العمل، وليس هذا الشهر فقط."]),
@@ -230,6 +225,8 @@ export const h = {
   ]),
   changesFailed: said(["Recent changes could not be read.", "최근 변경을 읽지 못했습니다.", "تعذّرت قراءة التغييرات الأخيرة."]),
   changesLoading: said(["Reading recent changes…", "최근 변경을 읽는 중입니다…", "جارٍ قراءة التغييرات الأخيرة…"]),
-  by: filled(["by {name}", "{name}", "بواسطة {name}"]),
+  by: filled(["by {name}", "작업자 {name}", "بواسطة {name}"]),
+  changeIn: filled(["Change in {group}", "{group} 변경", "تغيير في {group}"]),
+  notCounted: said(["Not counted yet", "아직 집계하지 않음", "لم تُحصَ بعد"]),
   unknownPerson: said(["a person no longer listed", "목록에 없는 사용자", "شخص لم يعد مدرجًا"]),
 };

@@ -70,22 +70,32 @@ export function HomeBody({ l, summary, query, recent, narrow, onJump }: {
       <RecentBody l={l} recent={recent} allHref={screenHref("R02", query)} entryHref={(id) => screenHref("R02", query, { view: "detail", "hist-entry": id })} />
     ),
   };
+  const section = (a: Anchor) => <Section key={a} l={l} anchor={a}>{body[a]}</Section>;
+  const work: Anchor[] = ["bill-run", "actions", "due-dates"];
   return (
     <>
-      <header className="u01-heading">
-        <h2>{h.heading(l, { month: summary.period })}</h2>
-        <p className="u01-muted">{asOfText(l, summary.asOf)}</p>
-      </header>
-      <nav className="u01-anchors" aria-label={h.onThisPage(l)}>
-        <ul>
-          {order.map((a) => (
-            <li key={a}>
-              <a href={anchorHref(a, query)} onClick={(e) => { if (onJump) { e.preventDefault(); onJump(a); } }}>{anchorLabel(l, a)}</a>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      {order.map((a) => <Section key={a} l={l} anchor={a}>{body[a]}</Section>)}
+      <div className="u01-headline">
+        <header className="u01-heading">
+          <h2>{h.heading(l, { month: summary.period })}</h2>
+          <p className="u01-muted">{asOfText(l, summary.asOf)}</p>
+        </header>
+        <nav className="u01-anchors" aria-label={h.onThisPage(l)}>
+          <ul>
+            {order.map((a) => (
+              <li key={a}>
+                <a href={anchorHref(a, query)} onClick={(e) => { if (onJump) { e.preventDefault(); onJump(a); } }}>{anchorLabel(l, a)}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+      {narrow ? order.map(section) : (
+        <>
+          {section("money")}
+          <div className="u01-work" data-dues={summary.dues ? "true" : "false"}>{order.filter((a) => work.includes(a)).map(section)}</div>
+          {section("changes")}
+        </>
+      )}
       <p className="u01-explorer">
         <Fill text={h.costExplorer(l)} values={{ link: <a href={screenHref("S04", query, { view: "overview" })}>{h.costExplorerLink(l)}</a> }} />
       </p>
@@ -93,7 +103,7 @@ export function HomeBody({ l, summary, query, recent, narrow, onJump }: {
   );
 }
 
-export function ScopeBar({ l, summary, periods, query }: { l: Locale; summary: Summary | null; periods: readonly string[]; query: URLSearchParams }) {
+export function ScopeBar({ l, summary, periods, query, refresh }: { l: Locale; summary: Summary | null; periods: readonly string[]; query: URLSearchParams; refresh?: ReactNode }) {
   const asked = askedPeriod(query);
   const options = periodOptions(summary, periods);
   return (
@@ -114,6 +124,7 @@ export function ScopeBar({ l, summary, periods, query }: { l: Locale; summary: S
         </p>
       )}
       <p className="u01-muted u01-scope-note">{h.scopeNote(l)}</p>
+      {refresh && <div className="u01-refresh">{refresh}</div>}
     </div>
   );
 }
@@ -191,9 +202,7 @@ export default function Screen({ locale: l, onState }: ScreenProps & { view?: st
   return (
     <section className="u01-home" data-layout="containers" data-u01-state={phase.kind} aria-label={h.pageLabel(l)}>
       <div className="u01-top">
-        <p className="u01-rights">{h.rights(l)}</p>
-        <ScopeBar l={l} summary={summary} periods={periods} query={query} />
-        <Button onClick={() => setTurn((n) => n + 1)} busy={phase.kind === "loading"}>{h.refresh(l)}</Button>
+        <ScopeBar l={l} summary={summary} periods={periods} query={query} refresh={<Button onClick={() => setTurn((n) => n + 1)} busy={phase.kind === "loading"}>{h.refresh(l)}</Button>} />
       </div>
       {phase.kind === "loading" && <StateView l={l} evidence={{ kind: "loading" }} note={h.loading(l)} />}
       {problem?.kind === "signed-out" && <SignedOut l={l} />}

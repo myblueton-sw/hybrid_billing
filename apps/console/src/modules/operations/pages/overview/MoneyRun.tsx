@@ -41,8 +41,8 @@ function Versus({ l, change, percent, currency, period }: { l: Locale; change: s
   );
 }
 
-function chargeNote(l: Locale, row: ChargeRow | undefined, period: string): ReactNode {
-  if (!row) return null;
+function chargeNote(l: Locale, row: ChargeRow | undefined, period: string, quiet: boolean): ReactNode {
+  if (!row || quiet) return null;
   if (row.change) {
     return (
       <>
@@ -54,9 +54,9 @@ function chargeNote(l: Locale, row: ChargeRow | undefined, period: string): Reac
   return changeAbsent(l, row.changeAbsent, { period, currency: row.currency });
 }
 
-function marginTiles(l: Locale, row: MarginRow, period: string) {
+function marginTiles(l: Locale, row: MarginRow, period: string, quiet: boolean) {
   const now: MarginFigure | null = row.current;
-  const reason = row.changeAbsent ? changeAbsent(l, row.changeAbsent, { period, currency: row.currency }) : null;
+  const reason = row.changeAbsent && !quiet ? changeAbsent(l, row.changeAbsent, { period, currency: row.currency }) : null;
   const notNow = <span className="u01-unknown">{h.notCharged(l)}</span>;
   const absent = <span className="u01-unknown">{h.notAvailable(l)}</span>;
   return (
@@ -95,16 +95,19 @@ export function MoneyBody({ l, money, period }: { l: Locale; money: Money; perio
         currencies.map((currency) => {
           const charge = money.charge.find((r) => r.currency === currency);
           const margins = money.margin.filter((r) => r.currency === currency);
+          const reasons = [charge?.changeAbsent ?? "", ...margins.map((m) => m.changeAbsent)];
+          const shared = reasons.every((r) => r && r === reasons[0]) ? reasons[0] : "";
           return (
             <section key={currency} className="u01-currency" aria-label={h.currencyGroup(l, { currency })}>
               <h3><bdi dir="ltr">{currency}</bdi></h3>
+              {shared && <p className="u01-muted">{changeAbsent(l, shared, { period: previous, currency })}</p>}
               <dl className="u01-tiles">
                 <Tile
                   label={h.charge(l)}
                   value={charge?.charge ? <Amount amount={charge.charge} currency={currency} exact={false} /> : <span className="u01-unknown">{h.notCharged(l)}</span>}
-                  note={chargeNote(l, charge, previous)}
+                  note={chargeNote(l, charge, previous, !!shared)}
                 />
-                {margins.length ? margins.map((m) => marginTiles(l, m, previous)) : (
+                {margins.length ? margins.map((m) => marginTiles(l, m, previous, !!shared)) : (
                   <Tile label={h.margin(l)} value={<span className="u01-unknown">{h.notAvailable(l)}</span>} />
                 )}
               </dl>
@@ -147,7 +150,7 @@ export function BillRunBody({ l, run, monthLink, closingLink }: { l: Locale; run
   if (run.status === "no_bill_run") {
     return (
       <>
-        <p className="u01-unknown-line">{c.noRunTitle(l).replace("{period}", "\u2066" + run.period + "\u2069")}</p>
+        <p className="u01-unknown-line">{c.noRunTitle(l).replace("{period}", "\u2066" + run.period.replace("-", "\u2011") + "\u2069")}</p>
         <p><Fill text={h.noRunOpen(l)} values={{ link: <a href={closingLink}>{h.closing(l)}</a> }} /></p>
         {previousLine(l, run)}
       </>
@@ -164,7 +167,7 @@ export function BillRunBody({ l, run, monthLink, closingLink }: { l: Locale; run
       {run.status !== "closed" && <p>{run.closeReady ? h.readyToClose(l) : refusalText(l, run.closeRefusal)}</p>}
       {run.blockers.length > 0 && (
         <ul className="u01-blockers">
-          {run.blockers.map((b, i) => <li key={b.code + i}>{blockerText(l, b.code).replace("{period}", "\u2066" + b.period + "\u2069")}</li>)}
+          {run.blockers.map((b, i) => <li key={b.code + i}>{blockerText(l, b.code).replace("{period}", "\u2066" + b.period.replace("-", "\u2011") + "\u2069")}</li>)}
         </ul>
       )}
       {previousLine(l, run)}

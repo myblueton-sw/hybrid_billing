@@ -120,3 +120,12 @@ export function periodOptions(summary: Summary | null, listed: readonly string[]
   if (summary) all.add(summary.period);
   return [...all].sort().reverse();
 }
+
+export function rankActions(actions: readonly Action[]): { counted: Action[]; uncounted: Action[] } {
+  const rank = (a: Action) => {
+    const line = lineOf(a);
+    return line.kind === "count" ? 0 : line.kind === "deadline" ? 1 : line.kind === "none" || line.kind === "not_applicable" ? 2 : 3;
+  };
+  const ordered = actions.map((a, i) => ({ a, i, r: rank(a) })).sort((x, y) => x.r - y.r || x.i - y.i);
+  return { counted: ordered.filter((x) => x.r < 3).map((x) => x.a), uncounted: ordered.filter((x) => x.r === 3).map((x) => x.a) };
+}

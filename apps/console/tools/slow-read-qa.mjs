@@ -20,7 +20,7 @@ const screens = [
   ["U01", "/home", "data-focus-state"],
   ["S04", "/source-data", "data-source-state"],
   ["B01", "/cost-pools", "data-infra-state"],
-  ["B03", "/allocations", "data-allocation-state"],
+  ["B03", "/allocations", "data-b03-state"],
   ["B04", "/rates", "data-pricing-state"],
   ["B05", "/exchange-rates", "data-fx-state"],
   ["B06", "/commitments", "data-b06-state"],

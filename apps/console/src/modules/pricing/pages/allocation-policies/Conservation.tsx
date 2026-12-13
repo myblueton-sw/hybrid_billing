@@ -28,9 +28,15 @@ export function Equation({ l, value }: { l: Locale; value: Read }) {
 function Unbalanced({ l, value }: { l: Locale; value: Read }) {
   const balance = balanceOf(value);
   if (balance.kind === "balanced") return <p className="b03-text" data-b03-conservation="balanced"><strong>{c.balanced(l)}</strong></p>;
+  const money = (amount: string) => <Money amount={amount} currency={value.currency} exact />;
   return (
     <div className="b03-alert" role="alert" data-b03-conservation="unbalanced">
-      <p><strong>{c.unbalanced(l, <Money amount={balance.gap} currency={value.currency} exact />)}</strong></p>
+      <p><strong>{c.unbalancedTitle(l)}</strong></p>
+      {balance.causes.map((cause) => (
+        <p key={cause.kind} data-b03-cause={cause.kind}>
+          {cause.kind === "parts" ? c.unbalancedParts(l, money(cause.gap)) : cause.kind === "bearers" ? c.unbalancedBearers(l, money(cause.sum), money(value.total)) : cause.agree ? c.unbalancedFlag(l) : c.unbalancedFlagAlso(l)}
+        </p>
+      ))}
       {balance.serverSaid && <p>{c.serverDisagrees(l)}</p>}
     </div>
   );

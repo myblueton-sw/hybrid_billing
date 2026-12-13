@@ -7,12 +7,13 @@ import { c, purposeLabel } from "./copy";
 import { ApprovalBadge, CalcBadge, Id, Money, Period, Person, StateBadge } from "./Parts";
 import { Equation } from "./Conservation";
 
-function PoolCell({ l, p, query }: { l: Locale; p: PoolSummary; query: URLSearchParams }) {
+function PoolCell({ l, p, query, viewer, fold = false }: { l: Locale; p: PoolSummary; query: URLSearchParams; viewer: string; fold?: boolean }) {
   return (
     <span className="b03-lines">
       <a href={poolHref(query, p.id)}><Id v={p.id} /></a>
       <span className="b03-muted">{c.versionOf(l, p.latest.version, p.versions)} · <Period l={l} start={p.latest.start} end={p.latest.end} /></span>
       <span><span className="b03-muted">{c.facts.total(l)}</span> <Money amount={p.latest.total} currency={p.latest.currency} /></span>
+      {fold && <span className="b03-at-fold" data-b03-folded="approval"><ApprovalCell l={l} p={p} viewer={viewer} /></span>}
     </span>
   );
 }
@@ -47,7 +48,7 @@ function Chargebacks({ l, p, query }: { l: Locale; p: PoolSummary; query: URLSea
     <ul className="b03-plain">
       {p.chargebacks.map((cb) => (
         <li key={cb.version + "|" + cb.run} className="b03-lines" data-b03-chargeback={cb.run}>
-          <span><a href={poolHref(query, p.id, cb.version, cb.run)}>{c.refLine(l, cb.version, cb.run)}</a> · <Period l={l} start={cb.start} end={cb.end} /></span>
+          <span><a href={poolHref(query, p.id, cb.version, cb.run)}>{c.refLine(l, cb.version, cb.run)}</a> · <Period l={l} start={cb.start} end={cb.end} />{cb.version < p.latest.version && <span className="b03-muted"> {c.earlierVersion(l)}</span>}</span>
           <Equation l={l} value={cb.conservation} />
         </li>
       ))}
@@ -67,8 +68,8 @@ export function PoolList({ l, pools, next, query, viewer, more, moreFailed, onMo
     );
   }
   const columns: Column<PoolSummary>[] = [
-    { key: "pool", header: c.colPool(l), label: c.colPool(l), rowHeader: true, cell: (p) => <PoolCell l={l} p={p} query={query} /> },
-    { key: "approval", header: c.colApproval(l), label: c.colApproval(l), cell: (p) => <ApprovalCell l={l} p={p} viewer={viewer} /> },
+    { key: "pool", header: c.colPool(l), label: c.colPool(l), rowHeader: true, cell: (p) => <PoolCell l={l} p={p} query={query} viewer={viewer} fold /> },
+    { key: "approval", header: c.colApproval(l), label: c.colApproval(l), headerClass: "b03-at-wide", cellClass: () => "b03-at-wide", cell: (p) => <ApprovalCell l={l} p={p} viewer={viewer} /> },
     { key: "runs", header: c.colRuns(l), label: c.colRuns(l), cell: (p) => <Runs l={l} p={p} query={query} /> },
     { key: "chargebacks", header: c.colChargebacks(l), label: c.colChargebacks(l), cell: (p) => <Chargebacks l={l} p={p} query={query} /> },
   ];
@@ -83,7 +84,7 @@ export function PoolList({ l, pools, next, query, viewer, more, moreFailed, onMo
       <ul className="b03-stack" aria-label={c.listTitle(l)}>
         {pools.map((p) => (
           <li key={p.id} className="b03-card" data-b03-pool={p.id}>
-            <PoolCell l={l} p={p} query={query} />
+            <PoolCell l={l} p={p} query={query} viewer={viewer} />
             <div><p className="b03-muted">{c.colApproval(l)}</p><ApprovalCell l={l} p={p} viewer={viewer} /></div>
             <div><p className="b03-muted">{c.colRuns(l)}</p><Runs l={l} p={p} query={query} /></div>
             <div><p className="b03-muted">{c.colChargebacks(l)}</p><Chargebacks l={l} p={p} query={query} /></div>

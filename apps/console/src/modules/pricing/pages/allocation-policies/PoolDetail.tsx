@@ -26,9 +26,13 @@ function Header({ l, detail, viewer }: { l: Locale; detail: Detail; viewer: stri
     <header className="b03-panel b03-detail-head" data-b03-section="header">
       <div className="b03-title-row">
         <h2><span className="b03-muted">{c.poolLabel(l)}</span> <Id v={detail.id} /></h2>
-        <ApprovalBadge l={l} approval={v.approval} />
-        {run && <StateBadge l={l} state={run.state} />}
-        {run && run.state !== "withdrawn" && <CalcBadge l={l} state={run.calculation.state} />}
+        <span className="b03-badge-scope" data-b03-scope="version"><span className="b03-muted">{c.scoped(l, c.facts.version(l))}</span> <ApprovalBadge l={l} approval={v.approval} /></span>
+        {run && (
+          <span className="b03-badge-scope" data-b03-scope="run">
+            <span className="b03-muted">{c.scoped(l, c.runLabel(l))}</span> <StateBadge l={l} state={run.state} />
+            {run.state !== "withdrawn" && run.state !== "published" && <><span className="b03-muted" aria-hidden="true">·</span><CalcBadge l={l} state={run.calculation.state} /></>}
+          </span>
+        )}
       </div>
       <Facts items={items} />
     </header>

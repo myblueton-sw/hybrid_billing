@@ -83,14 +83,18 @@ export function decimalEqual(a: string, b: string): boolean {
   return scaled(a, scale) === scaled(b, scale);
 }
 
-export type Balance = { kind: "balanced" } | { kind: "unbalanced"; gap: string; serverSaid: boolean };
+export type Cause = { kind: "parts"; gap: string } | { kind: "bearers"; sum: string } | { kind: "flag"; agree: boolean };
+
+export type Balance = { kind: "balanced" } | { kind: "unbalanced"; causes: Cause[]; serverSaid: boolean };
 
 export function balanceOf(c: Conservation): Balance {
   const parts = decimalSum([c.allocated, c.unallocated]);
   const bearers = decimalSum(Object.values(c.byBearer));
-  const agree = decimalEqual(parts, c.total) && decimalEqual(bearers, c.total);
-  if (c.balanced && agree) return { kind: "balanced" };
-  return { kind: "unbalanced", gap: decimalDiff(parts, c.total), serverSaid: c.balanced };
+  const causes: Cause[] = [];
+  if (!decimalEqual(parts, c.total)) causes.push({ kind: "parts", gap: decimalDiff(parts, c.total) });
+  if (!decimalEqual(bearers, c.total)) causes.push({ kind: "bearers", sum: bearers });
+  if (!c.balanced) causes.push({ kind: "flag", agree: causes.length === 0 });
+  return causes.length === 0 ? { kind: "balanced" } : { kind: "unbalanced", causes, serverSaid: c.balanced };
 }
 
 export function decimalDiff(a: string, b: string): string {

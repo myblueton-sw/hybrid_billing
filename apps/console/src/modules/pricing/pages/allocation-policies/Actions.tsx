@@ -7,11 +7,11 @@ import "../../../identity/pages/users/live.css";
 import "../../../../shared/preservation/preservation.css";
 import type { PoolDetail } from "./api";
 import { controlsOf, proposers, publishFields, refusalCode, rolesOf, type Gate } from "./model";
-import { bearerLabel, c, gateText, isolate, purposeLabel, refusalText, withdrawReasonLabel } from "./copy";
+import { bearerLabel, c, gateText, purposeLabel, refusalText, withdrawReasonLabel } from "./copy";
 import { Id, Ltr, Money } from "./Parts";
 
 type Kind = "approve" | "review" | "publish" | "settle_approve" | "withdraw";
-const commandOf = (k: Kind) => `shared_pool.${k}` as CommandId;
+const commandOf = (k: Kind): CommandId => `shared_pool.${k}`;
 
 export const readRevision = (api: AdminClient) => async () => (await api.retention()).revision;
 
@@ -82,18 +82,18 @@ export function PoolActions({ l, api, detail, revision, viewer, onChanged, onRel
     <section className="b03-panel b03-actions" aria-labelledby="b03-actions-title" data-b03-section="actions">
       <h3 id="b03-actions-title">{c.actionsTitle(l)}</h3>
       <div className="b03-action-group" data-b03-actions="version">
-        {v.approval === "awaiting_approval" && <p className="b03-text" data-b03-four-eyes="version"><strong>{c.versionRule(l, isolate(v.opener))}</strong></p>}
+        {v.approval === "awaiting_approval" && <p className="b03-text" data-b03-four-eyes="version"><strong>{c.versionRule(l, c.person(l, v.opener, viewer))}</strong></p>}
         {v.approval === "awaiting_approval" && viewer && gates.approve?.allowed && <p className="b03-text" data-b03-viewer="eligible">{c.youMayVersion(l)}</p>}
-        {v.approval === "approved" && <p className="b03-text">{c.approvedState(l, isolate(v.approver))}</p>}
+        {v.approval === "approved" && <p className="b03-text">{c.approvedState(l, c.person(l, v.approver, viewer))}</p>}
         {v.approval === "simulation_only" && <p className="b03-text">{c.simulationOnly(l)}</p>}
         {open === "approve" ? panel("approve", c.approve(l), c.approveNote(l), () => c.approvedDone(l), { approving: true }) : <Gated l={l} buttons={versionButtons} onOpen={setOpen} />}
       </div>
       {run && (
         <div className="b03-action-group" data-b03-actions="run">
-          {charged && <p className="b03-text" data-b03-four-eyes="run"><strong>{c.runRule(l, isolate(v.opener), isolate(run.starter), proposers(run).length ? proposers(run).map(isolate).join(", ") : c.none(l))}</strong></p>}
+          {charged && <p className="b03-text" data-b03-four-eyes="run"><strong>{c.runRule(l, c.person(l, v.opener, viewer), c.person(l, run.starter, viewer), proposers(run).map((p) => c.person(l, p, viewer)).join(", "))}</strong></p>}
           {charged && <p className="b03-muted b03-text">{c.stagersUnseen(l)}</p>}
           {charged && run.state === "sealed" && viewer && roles.length === 0 && <p className="b03-text" data-b03-viewer="eligible">{c.youMayRun(l)}</p>}
-          {run.pending && <p className="b03-text" data-b03-four-eyes="settlement"><strong>{c.settleRule(l, isolate(run.pending.proposer))}</strong></p>}
+          {run.pending && <p className="b03-text" data-b03-four-eyes="settlement"><strong>{c.settleRule(l, c.person(l, run.pending.proposer, viewer), !!viewer && run.pending.proposer === viewer)}</strong></p>}
           {run.state === "withdrawn" && <p className="b03-text">{c.runWithdrawnState(l)}</p>}
           {run.state === "published" && <p className="b03-text">{c.runPublishedState(l)}</p>}
           {(run.state === "staging" || (run.state === "held" && !run.pending)) && <p className="b03-muted b03-text">{c.runAuthoring(l)}</p>}

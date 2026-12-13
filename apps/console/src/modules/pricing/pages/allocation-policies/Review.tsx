@@ -10,22 +10,23 @@ function Differences({ l, detail, run, query }: { l: Locale; detail: PoolDetail;
   return (
     <>
       <p className="b03-text" data-b03-compared={review.current ? "current" : "none"}>
-        {review.current ? <a href={poolHref(query, detail.id, review.current.version, review.current.run)}>{c.comparedWith(l, c.refLine(l, review.current.version, review.current.run))}</a> : c.comparedNone(l)}
+        {review.current ? c.comparedWith(l, <a href={poolHref(query, detail.id, review.current.version, review.current.run)}>{c.refLine(l, review.current.version, review.current.run)}</a>) : c.comparedNone(l)}
       </p>
       {review.differences.length > 0 && (
         <div className="b03-table-wrap">
           <table className="b03-table" id="b03-difference-table">
             <caption>{c.differencesTitle(l)}</caption>
             <thead>
-              <tr><th scope="col">{c.colTarget(l)}</th><th scope="col" className="b03-num">{c.colThisRun(l)}</th><th scope="col" className="b03-num">{c.colPublished(l)}</th><th scope="col" className="b03-num">{c.colDifference(l)}</th></tr>
+              <tr><th scope="col">{c.colTarget(l)}</th><th scope="col" className="b03-num b03-at-narrow">{c.colDifference(l)}</th><th scope="col" className="b03-num">{c.colThisRun(l)}</th><th scope="col" className="b03-num">{c.colPublished(l)}</th><th scope="col" className="b03-num b03-at-roomy">{c.colDifference(l)}</th></tr>
             </thead>
             <tbody>
               {review.differences.map((d) => (
                 <tr key={d.target}>
                   <th scope="row">{d.target.startsWith(":") ? <strong>{c.remainderRow(l, run.residualReason ? residualReasonLabel(l, run.residualReason) : "")}</strong> : <Id v={d.target} />}</th>
+                  <td className="b03-num b03-at-narrow"><strong><Money amount={d.difference} currency={cur} /></strong></td>
                   <td className="b03-num">{d.amount ? <Money amount={d.amount} currency={cur} /> : <span className="b03-muted">{c.notInRun(l)}</span>}</td>
                   <td className="b03-num">{d.current ? <Money amount={d.current} currency={cur} /> : <span className="b03-muted">{review.current ? c.notInPublished(l) : "—"}</span>}</td>
-                  <td className="b03-num"><strong><Money amount={d.difference} currency={cur} /></strong></td>
+                  <td className="b03-num b03-at-roomy"><strong><Money amount={d.difference} currency={cur} /></strong></td>
                 </tr>
               ))}
             </tbody>

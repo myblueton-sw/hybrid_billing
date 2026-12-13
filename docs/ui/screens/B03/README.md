@@ -30,7 +30,7 @@ Code: `apps/console/src/modules/pricing/pages/allocation-policies/`. Route `#/al
 | B03:detail:header | Version, period, pool total, opener, the shown run and its starter, with "(you)" |
 | B03:detail:chosen-run | When no run was named, which run is shown and why |
 | B03:detail:conservation | Allocated, Unallocated and Total as three figures in the version's currency; "Not calculated, this is not zero" before shares are readable |
-| B03:detail:unbalanced | A plain error with the exact gap when the amounts do not add up, or the server says unbalanced |
+| B03:detail:unbalanced | A plain error naming every cause with exact amounts: the parts gap, the bearer sum against the total, or the server's not-balanced flag; never a zero gap |
 | B03:detail:by-bearer | Organizations, service provider and unattributed amounts. Non-organization bearers are marked "Not billed" |
 | B03:detail:status | Each calculation reason with its next step and, where the screen cannot act, the `shared_pool.*` command |
 | B03:detail:version | Version facts: purpose, approval, denominator, capacity, residual bearer, quantum |

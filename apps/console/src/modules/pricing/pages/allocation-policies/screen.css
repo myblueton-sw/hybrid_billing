@@ -178,9 +178,6 @@
 .b03-table tbody th {
   font-weight: var(--weight-regular);
 }
-.b03-table tr[aria-current="true"] {
-  background: var(--surface-muted);
-}
 .b03-table .b03-num {
   text-align: end;
 }
@@ -342,4 +339,66 @@
 }
 .b03-action-group:empty {
   display: none;
+}
+.b03-table tbody th,
+.b03-table tbody td {
+  background: transparent;
+}
+.b03-wrap {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.b03-badge-scope {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+.b03-at-narrow {
+  display: none;
+}
+@media (min-width: 1280px) {
+  .b03-at-fold {
+    display: none;
+  }
+}
+@media (max-width: 1279px) {
+  .b03-at-wide {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .b03-table .b03-at-narrow {
+    display: table-cell;
+  }
+  .b03-table .b03-at-roomy {
+    display: none;
+  }
+  .b03-table-stack thead {
+    display: none;
+  }
+  .b03-table-stack,
+  .b03-table-stack tbody,
+  .b03-table-stack tr,
+  .b03-table-stack tbody :is(th, td) {
+    display: block;
+  }
+  .b03-table-stack tr {
+    padding: var(--space-8) var(--space-12);
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-sm);
+  }
+  .b03-table-stack tr + tr {
+    margin-block-start: var(--space-8);
+  }
+  .b03-table-stack tbody :is(th, td) {
+    padding: var(--space-4) 0;
+    border: 0;
+  }
+  .b03-table-stack tbody [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--text-muted);
+    font-weight: var(--weight-regular);
+  }
 }

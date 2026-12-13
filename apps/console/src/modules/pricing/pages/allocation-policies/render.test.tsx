@@ -32,7 +32,10 @@ test("the list shows each pool's latest version, approval and runs, and every pu
   assert.match(text, /Awaiting approval/);
   assert.match(text, /Approved Approved by sample-admin-2/);
   assert.match(text, /chargeback-2026-10-r2 Chargeback Sealed In review/);
-  assert.match(text, /v1 · chargeback-2026-10 · 2026-10 Allocated 3,802.50 USD \+ Unallocated 697.50 USD = Total 4,500.00 USD Balanced/);
+  assert.match(text, /v1 · chargeback-2026-10 · 2026-10 \(earlier version\) Allocated 3,802.50 USD \+ Unallocated 697.50 USD = Total 4,500.00 USD Balanced/);
+  assert.match(html, /<a href="#\/allocations\?lang=en&amp;pool=shared-platform&amp;version=1&amp;run=chargeback-2026-10">v1 · [^<]*chargeback-2026-10[^<]*<\/a> · /);
+  assert.match(html, /data-b03-folded="approval"/);
+  assert.match(html, /class="[^"]*b03-at-wide[^"]*"/);
   assert.match(html, /href="#\/allocations\?lang=en&amp;pool=shared-platform&amp;version=1&amp;run=chargeback-2026-10"/);
   assert.equal(text.match(/No chargeback is published/g)?.length, 6);
   assert.match(text, /4 shown; end of list/);
@@ -72,7 +75,9 @@ test("conservation that does not add up is shown plainly as an error, even when 
   const text = visible(html);
   assert.match(html, /data-b03-conservation="unbalanced"/);
   assert.match(html, /role="alert"/);
-  assert.match(text, /Not balanced: allocated plus unallocated differs from the total by -0.10 USD ?\. Do not use these shares/);
+  assert.match(text, /Not balanced\. Do not use these shares; give the pool and run to your administrator\. Allocated plus unallocated differs from the total by -0\.10 USD ?\./);
+  assert.match(html, /data-b03-cause="parts"/);
+  assert.doesNotMatch(html, /data-b03-cause="(bearers|flag)"/);
   assert.match(text, /The server reported this run as balanced, but the amounts it sent do not add up\./);
   const flagged = clone(platformPublished);
   (flagged.pool.run.conservation as Record<string, unknown>).balanced = false;
@@ -80,10 +85,53 @@ test("conservation that does not add up is shown plainly as an error, even when 
   assert.match(detail(flagged, "shared-platform"), /data-b03-conservation="unbalanced"/);
 });
 
+test("bearer amounts that do not add up to the total name both amounts and no zero gap", () => {
+  const broken = clone(platformPublished);
+  ((broken.pool.run.conservation as Record<string, unknown>).by_bearer as Record<string, unknown>).unattributed = "170";
+  const html = detail(broken, "shared-platform", "pools");
+  assert.match(html, /data-b03-cause="bearers"/);
+  assert.doesNotMatch(html, /data-b03-cause="(parts|flag)"/);
+  assert.match(visible(html), /Bearer amounts add up to 4,490.0 USD ?; the total is 4,500.00 USD ?\./);
+  assert.doesNotMatch(visible(html), /by 0\.00|by -?0 USD/);
+  assert.match(visible(html), /The server reported this run as balanced, but the amounts it sent do not add up\./);
+});
+
+test("amounts that agree on a run the server marked not balanced say so and never show a gap", () => {
+  const flagged = clone(platformPublished);
+  (flagged.pool.run.conservation as Record<string, unknown>).balanced = false;
+  const html = detail(flagged, "shared-platform", "pools");
+  const text = visible(html);
+  assert.match(html, /data-b03-cause="flag"/);
+  assert.doesNotMatch(html, /data-b03-cause="(parts|bearers)"/);
+  assert.match(text, /The amounts add up, but the server marked this run as not balanced\. Do not use these shares\./);
+  assert.doesNotMatch(text, /differs from the total by/);
+  assert.doesNotMatch(text, /The server reported this run as balanced/);
+  const both = clone(flagged);
+  (both.pool.run.conservation as Record<string, unknown>).unallocated = "697.4";
+  const all = detail(both, "shared-platform", "pools");
+  assert.match(all, /data-b03-cause="parts"/);
+  assert.match(visible(all), /The server also marked this run as not balanced\./);
+});
+
+test("a published run scopes its badges, drops Calculated, and checks the recorded unallocated against conservation", () => {
+  const text = visible(detail(platformPublished, "shared-platform", "pools", "sample-admin-2"));
+  assert.match(text, /Version: Approved Run: Published Version/);
+  assert.doesNotMatch(text, /Published · Calculated/);
+  assert.match(visible(detail(platformPublished, "shared-platform", "simulation")), /Unallocated recorded at publication 697.50 USD · Unused capacity/);
+  const off = clone(platformPublished);
+  off.pool.run.residual = "690";
+  assert.match(detail(off, "shared-platform", "simulation"), /data-b03-residual="differs"/);
+  assert.match(visible(detail(platformPublished, "shared-platform", "pools", "sample-admin-2")), /Version approved by sample-admin-2 \(you\)\./);
+  assert.match(visible(detail(platformPublished, "shared-platform", "pools", "x", "ko")), /버전 승인자: sample-admin-2\./);
+});
+
 test("a sealed chargeback names who may not review it; its opener and starter see review blocked, another administrator may review, and publication waits for the review", () => {
   const own = detail(platformReview, "shared-platform", "comparison", "sample-admin-3");
   const text = visible(own);
-  assert.match(text, /Four-eyes rule for the chargeback, so that no one releases shares they prepared: review and publication are done by an administrator who did not open the version \(sample-admin-3\), start the run \(sample-admin-3\), stage a weight chunk or propose a settlement \(None\)\./);
+  assert.match(text, /Four-eyes rule for the chargeback, so that no one releases shares they prepared: review and publication are done by an administrator who did not open the version \(sample-admin-3 \(you\)\), start the run \(sample-admin-3 \(you\)\) or stage a weight chunk\./);
+  assert.doesNotMatch(text, /\(None\)/);
+  assert.match(text, /Version approved by sample-admin\./);
+  assert.match(text, /Version: Approved Run: Sealed · In review/);
   assert.match(text, /This screen cannot see who staged weight chunks; the server checks that as well and refuses a stager\./);
   assert.match(own, /id="b03-review"[^>]*aria-disabled="true"/);
   assert.match(text, /You opened this version, so another administrator must do this\./);
@@ -100,12 +148,12 @@ test("the comparison lists each target's difference against the same-period publ
   const text = visible(detail(platformReview, "shared-platform", "comparison"));
   assert.match(text, /Not reviewed yet\./);
   assert.match(text, /Compared with the published chargeback v1 · chargeback-2026-10 for the same period\. Publishing replaces it\./);
-  assert.match(text, /demo-media Not in this run 697.50 USD -697.50 USD/);
-  assert.match(text, /demo-north 480.00 USD Not in the published chargeback 480.00 USD/);
-  assert.match(text, /Unallocated remainder 960.00 USD 697.50 USD 262.50 USD/);
+  assert.match(text, /demo-media -697.50 USD Not in this run 697.50 USD -697.50 USD/);
+  assert.match(text, /demo-north 480.00 USD 480.00 USD Not in the published chargeback 480.00 USD/);
+  assert.match(text, /Unallocated remainder 262.50 USD 960.00 USD 697.50 USD 262.50 USD/);
   const fresh = visible(detail(networkReview, "shared-network", "comparison"));
   assert.match(fresh, /No chargeback is published for this period, so each target's amount is new\./);
-  assert.match(fresh, /demo-retail 480,000 KRW — 480,000 KRW/);
+  assert.match(fresh, /demo-retail 480,000 KRW 480,000 KRW — 480,000 KRW/);
 });
 
 test("a run without readable shares says Not calculated, this is not zero, with each reason, its next step and the API command", () => {
@@ -115,8 +163,8 @@ test("a run without readable shares says Not calculated, this is not zero, with 
   assert.match(text, /Allocated Not calculated .* Unallocated Not calculated .* Total 300,000 KRW/);
   assert.match(text, /Not calculated, this is not zero\. Shares are readable once a chargeback is sealed or any run is published\./);
   assert.match(text, /1 of 2 weight chunks are staged\. Next step: Stage the remaining chunks\. Do this through the shared pool API \(shared_pool\.stage\) until this screen supports it\./);
-  assert.match(text, /simulation-a \(Shown\) Simulation Staging Not calculated Not calculated/);
-  assert.match(text, /simulation-old Simulation Withdrawn — Not calculated/);
+  assert.match(text, /simulation-a \(Shown\) Staging Not calculated Simulation Not calculated/);
+  assert.match(text, /simulation-old Withdrawn — Simulation Not calculated/);
   assert.match(text, /Four-eyes rule for the version: its approval is recorded by an administrator other than the opener \(sample-admin-3\)\./);
   assert.match(text, /You did not open this version, so you may record its approval\./);
   assert.match(html, /id="b03-approve"/);
@@ -130,13 +178,16 @@ test("a held run with a pending settlement names the proposer, blocks them and l
   assert.match(text, /The weights add up to zero, so the amount cannot be divided\. The run is held\. Next step: Propose a settlement/);
   assert.doesNotMatch(text, /shared_pool\.settle_propose/);
   assert.match(text, /A settlement is proposed and waits for another administrator's approval\./);
-  assert.match(text, /The settlement proposed by sample-admin is approved by another administrator\./);
-  assert.match(text, /memo-2026-10-licences — Service provider No sample-admin \(you\) Waiting for approval/);
+  assert.match(text, /Settlement proposed by sample-admin \(you\)\. It needs approval by another administrator; you cannot approve it\./);
+  assert.match(text, /memo-2026-10-licences Waiting for approval Service provider sample-admin \(you\) No —/);
   assert.match(own, /id="b03-settle_approve"[^>]*aria-disabled="true"/);
   assert.match(text, /You proposed this settlement, so another administrator must approve it\./);
   const other = detail(licencesHeld, "shared-licences", "simulation", "sample-admin-2");
   assert.match(other, /id="b03-settle_approve"/);
   assert.doesNotMatch(other, /id="b03-settle_approve"[^>]*aria-disabled="true"/);
+  assert.match(visible(other), /Settlement proposed by sample-admin\. It needs approval by an administrator other than the proposer\./);
+  assert.match(visible(detail(licencesHeld, "shared-licences", "simulation", "sample-admin", "ko")), /정산 제안자: sample-admin \(나\)\. 다른 관리자의 승인이 필요하며, 내가 승인할 수 없습니다\./);
+  assert.match(other, /id="b03-settlement-table"[^>]*>[\s\S]*?<th scope="col">Reference<\/th><th scope="col">Approved by<\/th><th scope="col">Bearer<\/th><th scope="col">Proposed by<\/th>/);
 });
 
 test("a withdrawn run says so, keeps its reason and offers no run action", () => {
@@ -145,7 +196,7 @@ test("a withdrawn run says so, keeps its reason and offers no run action", () =>
   assert.match(text, /This run was withdrawn as entered in error\. It is not used\./);
   assert.match(text, /Withdrawal reason Entered in error/);
   assert.match(text, /This run is withdrawn\. No action is available for it\./);
-  assert.match(text, /withdrawn before its shares were readable\. Nothing was calculated; this is not zero\./);
+  assert.match(text, /Not calculated, this is not zero\. This run was withdrawn before its shares were readable\./);
   assert.doesNotMatch(html, /id="b03-(withdraw|publish|review)"/);
 });
 
@@ -165,6 +216,7 @@ test("every locale renders the list and each detail tab without missing text", (
     const htmls = [list(l), ...(["policies", "pools", "simulation", "comparison"] as const).map((tab) => detail(platformReview, "shared-platform", tab, "sample-admin", l)), detail(licencesHeld, "shared-licences", "simulation", "sample-admin", l), detail(platformPublished, "shared-platform", "pools", "x", l)];
     for (const html of htmls) {
       assert.doesNotMatch(html, /undefined|\{\w+\}/, l);
+      assert.doesNotMatch(html, /\(None\)|이\(가\)|을\(를\)|과\(와\)/, l);
       assert.match(html, /USD|EUR|KRW/);
     }
   }

@@ -31,12 +31,13 @@ test("exact decimals add and compare across scales without floating point", () =
   assert.equal(decimalDiff("100", "-5"), "105");
 });
 
-test("balance needs the server flag and the amounts to agree: allocated plus unallocated and the bearer amounts each equal the total", () => {
+test("balance needs the server flag and the amounts to agree, and names every cause with its exact amount", () => {
   const ok = { currency: "USD", total: "4500.00", allocated: "3802.5", unallocated: "697.5", balanced: true, byBearer: { msp: "697.5", organization: "3622.5", unattributed: "180" } };
   assert.deepEqual(balanceOf(ok), { kind: "balanced" });
-  assert.deepEqual(balanceOf({ ...ok, balanced: false }), { kind: "unbalanced", gap: "0.00", serverSaid: false });
-  assert.deepEqual(balanceOf({ ...ok, unallocated: "697.4" }), { kind: "unbalanced", gap: "-0.10", serverSaid: true });
-  assert.deepEqual(balanceOf({ ...ok, byBearer: { msp: "697.5", organization: "3622.5" } }), { kind: "unbalanced", gap: "0.00", serverSaid: true });
+  assert.deepEqual(balanceOf({ ...ok, balanced: false }), { kind: "unbalanced", causes: [{ kind: "flag", agree: true }], serverSaid: false });
+  assert.deepEqual(balanceOf({ ...ok, unallocated: "697.4" }), { kind: "unbalanced", causes: [{ kind: "parts", gap: "-0.10" }], serverSaid: true });
+  assert.deepEqual(balanceOf({ ...ok, byBearer: { msp: "697.5", organization: "3622.5" } }), { kind: "unbalanced", causes: [{ kind: "bearers", sum: "4320.0" }], serverSaid: true });
+  assert.deepEqual(balanceOf({ ...ok, unallocated: "697.4", byBearer: { msp: "697.5" }, balanced: false }), { kind: "unbalanced", causes: [{ kind: "parts", gap: "-0.10" }, { kind: "bearers", sum: "697.5" }, { kind: "flag", agree: false }], serverSaid: false });
 });
 
 test("version approval is refused to its opener and absent once approved", () => {

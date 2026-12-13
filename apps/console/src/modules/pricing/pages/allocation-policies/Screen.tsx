@@ -80,7 +80,7 @@ function ListPage({ l, reader, query, tab, viewer, unknown, onReview }: { l: Loc
   return (
     <>
       {unknown && <p className="b03-notice" role="status">{c.unknownLink(l)}</p>}
-      {phase.kind === "loading" ? <StateView l={l} evidence={{ kind: "loading" }} note={c.loading(l)} /> : phase.kind === "problem" ? (
+      {phase.kind === "loading" ? <div data-b03-state="loading"><StateView l={l} evidence={{ kind: "loading" }} note={c.loading(l)} /></div> : phase.kind === "problem" ? (
         <ProblemView l={l} id="b03-list" problem={phase.problem} onRetry={() => setTurn((n) => n + 1)} />
       ) : (
         <PoolList l={l} pools={phase.data.pools} next={phase.data.next} query={query} viewer={viewer} more={more === "busy"} moreFailed={more === "failed"} onMore={loadMore} chooseFor={tab === "policies" ? "" : tabText(l, tab)} />
@@ -115,7 +115,7 @@ function DetailPage({ l, api, reader, id, version, run, query, tab, viewer, onRe
       <p className="b03-back"><a href={poolHref(query)}>{c.back(l)}</a></p>
       <p className="sr-only" role="status" aria-live="polite">{notice}</p>
       {notice && <p className="b03-notice" aria-hidden="true">{notice}</p>}
-      {phase.kind === "loading" ? <StateView l={l} evidence={{ kind: "loading" }} note={c.loadingPool(l)} /> : phase.kind === "problem" ? (
+      {phase.kind === "loading" ? <div data-b03-state="loading"><StateView l={l} evidence={{ kind: "loading" }} note={c.loadingPool(l)} /></div> : phase.kind === "problem" ? (
         <ProblemView l={l} id="b03-detail" problem={phase.problem} onRetry={() => setTurn((n) => n + 1)} />
       ) : (
         <PoolDetail key={phase.data.revision} l={l} api={api} detail={phase.data.detail} revision={phase.data.revision} chosen={phase.data.chosen} query={query} tab={tab} viewer={viewer} onChanged={changed} onReload={reload} />

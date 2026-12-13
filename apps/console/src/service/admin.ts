@@ -665,6 +665,7 @@ export type FxCommandId = `fx.${"observation_record" | "observation_approve" | "
 
 export type CommandId =
   | FxCommandId
+  | `shared_pool.${"approve" | "review" | "publish" | "settle_approve" | "withdraw"}`
   | "bill_run.close_propose"
   | "bill_run.close_approve"
   | "bill_run.close_withdraw"

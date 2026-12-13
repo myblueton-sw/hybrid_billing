@@ -97,7 +97,15 @@ Allocated + Unallocated = Total is shown as three peer figures in the version's 
 - an exact decimal check that allocated plus unallocated equals the total;
 - an exact check that the bearer amounts add up to the total.
 
-**Unbalanced.** Otherwise the screen shows a plain error (`role="alert"`) with the exact gap, tells the reader not to use the shares, and says when the server's flag disagrees with its amounts.
+**Unbalanced.** Otherwise the screen shows a plain error (`role="alert"`) that tells the reader not to use the shares and names every cause that applies, with exact amounts:
+
+- the gap between allocated plus unallocated and the total;
+- the bearer sum against the total;
+- a server flag of not balanced, worded as "the amounts add up, but the server marked this run as not balanced" when no amount cause applies.
+
+A zero gap is never shown. When the server's flag says balanced but the amounts disagree, the screen says so.
+
+**Recorded unallocated.** A published run's recorded residual is shown as "Unallocated recorded at publication" and checked against conservation's unallocated; a difference is an error.
 
 **Not readable yet.** When shares are not readable yet, Allocated and Unallocated read "Not calculated". The total is still shown, and the screen says this is not zero.
 
@@ -109,7 +117,10 @@ Decimal strings only. Display rounds half-even to the currency's digits with gro
 
 - Full content width and neutral borders. Text blocks are limited to 72 characters.
 - Conservation figures sit in three columns, one column below 768 px.
-- The list becomes cards below 768 px.
+- The list folds version approval into the Pool cell below 1280 px, so the conservation equation fits, and becomes cards below 768 px.
+- Runs: State and Calculation come before Purpose. Settlements: Reference, Approved by, Bearer, Proposed by, Differs, Step; stacked cards below 768 px.
+- Differences below 768 px: Target, Difference, This run, Published.
+- Header badges are scoped: "Version: …" and "Run: … · …"; a published run shows no calculation badge.
 - Tables scroll sideways inside their wrapper.
 - RTL for Arabic. Identifiers and amounts are isolated as LTR.
 

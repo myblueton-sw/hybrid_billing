@@ -98,6 +98,7 @@ test("object tabs and interim wizard steps resolve deterministically", () => {
   assert.equal(charge.subjectId, "demo-contract-retail");
   assert.equal(charge.tab, undefined);
   assert.equal(resolveRoute("#/billing-runs/RUN-0001/not-a-tab", context("admin")).screen?.id, "U01");
+  for (const dots of ["...", "...."]) assert.equal(resolveRoute(`#/billing-runs/2027-01/${dots}`, context("admin")).subjectId, undefined);
   for (const [old, stage] of [["start", "path"], ["profile", "path"], ["attribution", "path"], ["connection", "permissions"], ["diagnostics", "permissions"], ["schedule", "permissions"], ["first-receipt", "first-data"], ["readiness", "activation"]])
     assert.equal(resolveRoute("#/onboarding/" + old, context("admin")).step, stage, old);
   assert.equal(resolveRoute("#/onboarding/first-data", context("admin")).step, "first-data");

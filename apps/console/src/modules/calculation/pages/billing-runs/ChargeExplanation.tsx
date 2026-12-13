@@ -10,25 +10,57 @@ import { appendLines } from "./explain-model";
 import { problemOf, type Problem } from "./runs-read";
 import { x } from "./explain-copy";
 import { c } from "./runs-copy";
-import { ExplainLayers, ExplainLines, ExplainTop } from "./ExplainParts";
+import { ExplainLayers, ExplainLines, ExplainTop, ExplainTotals, linesStep } from "./ExplainParts";
 import { ExplainBounds, ExplainEvidence, ExplainExcluded, ExplainFees, ExplainNotCharged } from "./ExplainMore";
 import "./explain.css";
 
 type Phase = { kind: "loading" } | { kind: "loaded"; data: Explanation; items: Line[]; next: string } | { kind: "problem"; problem: Problem };
 
-export function ExplanationBody({ l, data, items, next, exact, lang, more, moreFailed, onMore }: {
-  l: Locale; data: Explanation; items: readonly Line[]; next: string; exact: boolean; lang: string; more: boolean; moreFailed: boolean; onMore: () => void;
+function jump(id: string) {
+  const target = document.getElementById(id);
+  if (!target) return;
+  if (target instanceof HTMLDetailsElement) target.open = true;
+  target.scrollIntoView({ block: "start" });
+  (target instanceof HTMLDetailsElement ? target.querySelector("summary") : target)?.focus();
+}
+
+function JumpLinks({ l, data }: { l: Locale; data: Explanation }) {
+  const links: [string, string][] = [
+    ...(data.withheld ? [] : [["b08x-excluded", x(l, "excludedHead")], ["b08x-fees", x(l, "feesHead")]] as [string, string][]),
+    ["b08x-nc", x(l, "notChargedHead")],
+    ...(data.withheld ? [] : [["b08x-evidence", x(l, "evidenceHead")]] as [string, string][]),
+  ];
+  return (
+    <nav className="b08x-jump" aria-label={x(l, "jumpLabel")}>
+      <ul>{links.map(([id, label]) => <li key={id}><a href={`#${id}`} onClick={(e) => { e.preventDefault(); jump(id); }}>{label}</a></li>)}</ul>
+    </nav>
+  );
+}
+
+export function ExplanationBody({ l, data, items, shown = linesStep, next, exact, lang, more, moreFailed, onMore, variant = "page" }: {
+  l: Locale; data: Explanation; items: readonly Line[]; shown?: number; next: string; exact: boolean; lang: string; more: boolean; moreFailed: boolean; onMore: () => void; variant?: "page" | "pane";
 }) {
+  if (variant === "pane") {
+    return (
+      <div className="b08x-body b08x-pane">
+        <ExplainTop l={l} data={data} exact={exact} />
+        <ExplainBounds l={l} data={data} />
+        <ExplainLayers l={l} data={data} />
+        {data.withheld || !data.lines ? <p className="b08x-withheld" role="note">{x(l, "withheld")}</p> : <ExplainTotals l={l} data={data} lines={data.lines} exact={exact} />}
+      </div>
+    );
+  }
   return (
     <div className="b08x-body">
       <ExplainTop l={l} data={data} exact={exact} />
       <ExplainBounds l={l} data={data} />
+      <JumpLinks l={l} data={data} />
       <ExplainLayers l={l} data={data} />
       {data.withheld || !data.lines ? (
         <p className="b08x-withheld" role="note">{x(l, "withheld")}</p>
       ) : (
         <>
-          <ExplainLines l={l} data={data} lines={data.lines} items={items} next={next} exact={exact} lang={lang} more={more} moreFailed={moreFailed} onMore={onMore} />
+          <ExplainLines l={l} data={data} lines={data.lines} items={items} shown={shown} next={next} exact={exact} lang={lang} more={more} moreFailed={moreFailed} onMore={onMore} />
           <ExplainExcluded l={l} data={data} />
           <ExplainFees l={l} data={data} exact={exact} />
         </>
@@ -39,10 +71,11 @@ export function ExplanationBody({ l, data, items, next, exact, lang, more, moreF
   );
 }
 
-export function ChargeExplanation({ l, reader, period, contract, exact, lang, onLoaded }: {
-  l: Locale; reader: Reader; period: string; contract: string; exact: boolean; lang: string; onLoaded?: (data: Explanation | null) => void;
+export function ChargeExplanation({ l, reader, period, contract, exact, lang, onLoaded, variant = "page" }: {
+  l: Locale; reader: Reader; period: string; contract: string; exact: boolean; lang: string; onLoaded?: (data: Explanation | null) => void; variant?: "page" | "pane";
 }) {
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
+  const [shown, setShown] = useState(linesStep);
   const [turn, setTurn] = useState(0);
   const [more, setMore] = useState<"idle" | "busy" | "failed">("idle");
   const seq = useRef(0);
@@ -52,6 +85,7 @@ export function ChargeExplanation({ l, reader, period, contract, exact, lang, on
     const mine = ++seq.current;
     setPhase({ kind: "loading" });
     setMore("idle");
+    setShown(linesStep);
     loadExplanation(reader, period, contract).then(
       (data) => { if (mine === seq.current) { setPhase({ kind: "loaded", data, items: data.lines?.items ?? [], next: data.lines?.next ?? "" }); loaded.current?.(data); } },
       (error) => { if (mine === seq.current) { setPhase({ kind: "problem", problem: problemOf(error) }); loaded.current?.(null); } },
@@ -79,6 +113,10 @@ export function ChargeExplanation({ l, reader, period, contract, exact, lang, on
     );
   }
   const onMore = () => {
+    if (shown < phase.items.length) {
+      setShown(shown + linesStep);
+      return;
+    }
     if (!phase.next || more === "busy") return;
     setMore("busy");
     const mine = seq.current;
@@ -86,10 +124,11 @@ export function ChargeExplanation({ l, reader, period, contract, exact, lang, on
       (page) => {
         if (mine !== seq.current) return;
         setPhase({ kind: "loaded", data: phase.data, items: appendLines(phase.items, page.lines?.items ?? []), next: page.lines?.next ?? "" });
+        setShown(shown + linesStep);
         setMore("idle");
       },
       () => { if (mine === seq.current) setMore("failed"); },
     );
   };
-  return <ExplanationBody l={l} data={phase.data} items={phase.items} next={phase.next} exact={exact} lang={lang} more={more === "busy"} moreFailed={more === "failed"} onMore={onMore} />;
+  return <ExplanationBody l={l} data={phase.data} items={phase.items} shown={shown} next={phase.next} exact={exact} lang={lang} more={more === "busy"} moreFailed={more === "failed"} onMore={onMore} variant={variant} />;
 }

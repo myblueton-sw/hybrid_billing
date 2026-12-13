@@ -36,7 +36,7 @@ export async function runBulk(records: readonly ApprovalRecord[], rationale: str
   const emit = () => onUpdate(Object.freeze({ stage, rows: Object.freeze([...rows]) }));
   const set = (i: number, phase: RowPhase, error = "") => { rows[i] = Object.freeze({ id: rows[i].id, phase, error }); emit(); };
   const finish = (error: string) => {
-    for (let i = 0; i < rows.length; i++) if (rows[i].phase === "waiting") rows[i] = Object.freeze({ id: rows[i].id, phase: "not_sent", error });
+    for (let i = 0; i < rows.length; i++) if (["waiting", "checking", "sending"].includes(rows[i].phase)) rows[i] = Object.freeze({ id: rows[i].id, phase: "not_sent", error });
     stage = "done";
     emit();
     return Object.freeze({ stage, rows: Object.freeze([...rows]) });
@@ -56,6 +56,7 @@ export async function runBulk(records: readonly ApprovalRecord[], rationale: str
     let preparation: Preparation;
     try {
       await pace();
+      if (deps.signal?.aborted) return finish("stopped");
       preparation = await deps.client.prepare(records[i]);
     } catch (error) {
       set(i, "failed", codeOf(error));
@@ -76,6 +77,7 @@ export async function runBulk(records: readonly ApprovalRecord[], rationale: str
     set(i, "sending");
     try {
       await pace();
+      if (deps.signal?.aborted) return finish("stopped");
       await deps.client.submit(submission);
       set(i, "approved");
     } catch (error) {

@@ -32,7 +32,7 @@ test("rows show customer, period, kind, amount, change, people, waiting since an
   assert.match(text, /Sample/);
   assert.match(text, /\+1\.00 USD/);
   assert.match(text, /vs previous approved month 9\.00 USD/);
-  assert.match(text, /No previous approved month/);
+  assert.match(html, /title="No previous approved month">No prior approval</);
   assert.match(text, /another currency; no change shown/);
   assert.match(text, /Author A/);
   assert.match(text, /Requester B/);

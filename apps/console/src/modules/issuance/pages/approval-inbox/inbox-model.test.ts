@@ -43,6 +43,9 @@ test("bulk split excludes rows the viewer authored or requested and states why",
   assert.deepEqual(split.ready.map((r) => r.id), ["a"]);
   assert.deepEqual(split.excluded.map((e) => [e.record.id, e.reason]), [["b", "author"], ["c", "requester"]]);
   assert.deepEqual(ownRows(rows, "me").map((r) => r.id), ["b", "c"]);
+  const noAmount = charge("e");
+  noAmount.amounts = [{ ...noAmount.amounts[0], candidate: null }];
+  assert.deepEqual(bulkSplit([noAmount, charge("f", { amounts: [] })], new Set(["e", "f"]), "me", true).excluded.map((e) => e.reason), ["no_amount", "no_amount"]);
 });
 
 test("totals are exact per currency and never cross currencies", () => {

@@ -127,19 +127,24 @@ export default function Screen({ locale: l, params, view, objectId, onState, onD
     );
     return () => { live = false; };
   }, [api]);
+  const exactToggle = (
+    <label className="b08r-exact">
+      <input type="checkbox" checked={exact} onChange={(e) => setExact(e.target.checked)} aria-describedby={charge ? undefined : "b08r-exact-note"} />
+      {c.exact(l)}
+    </label>
+  );
   const review = useCallback((r: string) => onState(JSON.stringify({ screen: "B08", exact, review: JSON.parse(r) }), items), [onState, exact]);
   return (
     <section className="b08r-screen" data-layout="containers" data-b08-route={landing.kind} aria-label={c.listLabel(l)}>
-      <div className="b08r-head">
-        <p className="b08r-rights">{c.rights(l)}</p>
-        <label className="b08r-exact">
-          <input type="checkbox" checked={exact} onChange={(e) => setExact(e.target.checked)} aria-describedby="b08r-exact-note" />
-          {c.exact(l)}
-        </label>
-        <p id="b08r-exact-note" className="b08r-muted">{c.exactNote(l)}</p>
-      </div>
+      {!(landing.kind === "month" && charge) && (
+        <div className="b08r-head">
+          <p className="b08r-rights">{c.rights(l)}</p>
+          {exactToggle}
+          <p id="b08r-exact-note" className="b08r-muted">{c.exactNote(l)}</p>
+        </div>
+      )}
       {landing.kind === "month" && charge ? (
-        <ChargeDetail key={`${landing.period}|${charge}`} l={l} reader={reader} period={landing.period} contract={charge} query={query} exact={exact} names={names} onReview={review} />
+        <ChargeDetail key={`${landing.period}|${charge}`} l={l} reader={reader} period={landing.period} contract={charge} query={query} exact={exact} names={names} onReview={review} tools={exactToggle} />
       ) : landing.kind === "month" ? (
         <MonthPage key={landing.period} l={l} api={api} reader={reader} period={landing.period} params={params} query={query} section={landing.section} viewer={viewer} exact={exact} names={names} onReview={review} />
       ) : (

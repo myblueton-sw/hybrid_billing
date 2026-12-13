@@ -149,6 +149,7 @@ export default function App() {
   );
   const route = resolveRoute(hash || "#/home", context),
     screen = route.screen;
+  const chargePage = screen?.id === "B08" && /^\d{4}-(0[1-9]|1[0-2])$/.test(route.objectId ?? "") && (!!route.subjectId || /^[A-Za-z0-9._:-]{1,128}$/.test(params.get("charge") ?? ""));
   const scope = params.get("scope") === "sample-b" ? "sample-b" : "sample-a";
   const live = liveScreens(screen, audience, params, !!serviceSession, route);
   const {
@@ -876,7 +877,7 @@ export default function App() {
             </>
           ) : screen ? (
             <>
-              <PageHeader
+              {!chargePage && <PageHeader
                 l={l}
                 crumbs={[
                   { label: local(l, sectionFor(screen.id)?.label ?? menuNames[screen.menu]) },
@@ -947,7 +948,7 @@ export default function App() {
                     }
                   />
                 )}
-              />
+              />}
               {!["U01", "U02"].includes(screen.id) && !liveCollectedSource && !liveService && (
                 <ScopeBar
                   l={l}
@@ -1065,7 +1066,7 @@ export default function App() {
                 }
               >
                 <PageChrome.Provider value={holdChrome}>
-                  <ScreenBody live={live} screen={screen} l={l} params={route.subjectId ? new URLSearchParams([...params, ["charge", route.subjectId]]) : params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
+                  <ScreenBody live={live} screen={screen} l={l} params={route.subjectId ? new URLSearchParams([...[...params].filter(([k]) => k !== "charge"), ["charge", route.subjectId]]) : params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
                     objectId={route.objectId} cloud={route.cloud} serviceSession={serviceSession} onState={onState} setDirty={setDirty} canLeave={canLeave} />
                 </PageChrome.Provider>
               </div>

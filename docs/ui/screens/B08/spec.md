@@ -82,15 +82,18 @@ Implements HYB-492 step S4.7, design section 4.4, on `GET /api/v1/bill-runs/{per
 
 Reading order:
 
-1. Back link to the month, title "Charge explanation for <customer>", status, period and contract.
-2. Cost, charge and margin, then status, approval and as-of.
-3. Limits, stated only when `bounds` reports truncation: calculations listed of the total, lines cut per calculation, accounts capped.
-4. Pricing layer order: per calculation, the account, provider and currency, then each rule's recorded steps as a numbered list read from `layers[].traces[].steps`. Rational outcomes show as decimals, with "approximately" when inexact and the recorded fraction in the tooltip. A held rule is stated in words. Nothing is recalculated.
-5. Lines: server totals first (count, listed, excluded, not sold; cost, line charge and unattached fees per currency), then the table Account, Service, SKU, Quantity, Unit cost, Cost, Rule and rate, Charge, Source. Unit cost is cost divided by quantity, display only, and blank when the quantity is absent or zero. Rate is the `base` step's parameter shown as a percentage. Source links to Cost explorer rows filtered by period, provider and account, labelled "Row <position> of <document>". "Show more lines" pages with `after`; totals never change between pages.
-6. Excluded lines grouped by reason, with the line references.
-7. Fees not tied to a line, from `unattached_charges`.
-8. Accounts not charged: the reason in plain words, data presence and where the account was found. A link appears only when the server sends `action` and the command maps to a screen (Pricing rules, Charge capture or Cost explorer); it is labelled as the server's suggestion that is checked again when run.
-9. Evidence in a closed disclosure.
+1. Its own header: breadcrumb Billing › Bill runs › <month> › <customer>, H1 "Charge explanation for <customer> · <month>", then status, month, contract and "Show exact amounts". The shell header and the bill-run intro are not shown on this page.
+2. Charge, Cost (<basis>) and Margin (amount · percentage) as three peer figures, then status, approval, as-of and contract.
+3. Links to the later sections (excluded lines, fees, accounts not charged, evidence).
+4. Limits, stated only when `bounds` reports truncation: calculations listed of the total, lines cut per calculation, accounts capped.
+5. Pricing layer order: per calculation, the account, provider and currency, then each rule's recorded steps as a numbered list read from `layers[].traces[].steps`. Outcomes and bases show with digit grouping and the layer currency, keeping the recorded digits; "≈" marks an inexact decimal of a recorded fraction, which is the tooltip. Parameters are labelled by step: "rate 8%" for the rule step, "rounding unit 0.01" for rounding steps. The rule total is grouped the same way. A held rule is stated in words. Nothing is recalculated.
+6. Lines: server totals first (count, listed, excluded, not sold; cost, line charge and unattached fees per currency), then the table Account, Service, SKU, Quantity, Unit cost, Cost, Rule and rate, Charge, Source. With one account, the account is stated once in the totals and the Account column is hidden; with several, each account gets a subheading. The first 50 lines show; "Show more lines" reveals 50 more, reading the next server page with `after` when needed. Unit cost is cost divided by quantity, display only, "≈" when rounded, and blank when the quantity is absent or zero. Rate is the `base` step's parameter shown as a percentage. Source links to Cost explorer rows filtered by period, provider and account, labelled "Row <position> of <document>". "Show more lines" pages with `after`; totals never change between pages.
+7. Excluded lines grouped by reason, with the line references.
+8. Fees not tied to a line, from `unattached_charges`.
+9. Accounts not charged: the reason in plain words, data presence and where the account was found. A link appears only when the server sends `action` and the command maps to a screen (Pricing rules, Charge capture or Cost explorer); it is labelled as the server's suggestion that is checked again when run.
+10. Evidence in a closed disclosure.
+
+B09 uses a compact form in its pane (`variant="pane"`): the figures, limits, layer order and line totals (or the withheld note) only, followed by "Open the charge explanation".
 
 When the read returns `withheld: "permission"`, the page states that line detail needs the cost-view permission; the top, the layer order and the accounts not charged stay, and the lines, excluded, fees and evidence sections are absent.
 
@@ -123,6 +126,7 @@ AWS Billing and Cost Management bills page (month list with status, then per-ser
 
 ## Residuals and read-contract gaps
 
+- The read carries no rounding mode and no rule revision, so the layer order shows the rounding unit without a mode and no revision.
 - Cost explorer has no single-row link, so Source opens the filtered rows. The explanation read has no run status, so the full page shows no next-step block.
 - Deferred: the Accounts and Change columns of design section 4.1 (until the read provides accounts charged and the previous month's approved charge); "Open next month's run" (Closing opens runs today); "Calculate missing charges"; "Request approval for calculated customers"; a resizable pane.
 - The read has no viewer rights (the rights line is generic), no revision for `expected_revision` (borrowed from the normalization read), no accounts-charged count and no previous-month change (hence the deferred columns), no per-row blockers in the list read (the list counts Approved or waived, not ready to close), no customer display name and no as-of time (the client read time is shown).

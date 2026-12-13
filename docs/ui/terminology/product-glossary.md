@@ -1147,6 +1147,8 @@ Terms of the B09 live inbox and the B08 charge explanation (`GET /api/v1/bill-ru
 | sample request / `origin=sample` | 샘플 | Sample | تجريبي | A request from the server's sample data, tagged on its row. Not a live customer request. | B09 |
 | live-only filter / `origin=live` | 실제 요청만 보기 | Show live requests only | عرض الطلبات الفعلية فقط | Hides sample requests. Unchecked, sample rows stay visible with their tag. | B09 toolbar |
 | no previous approved month / `previous_approved: null` | 이전 승인 월 없음 | No previous approved month | لا يوجد شهر سابق معتمد | The Change column when no earlier month of this customer has an approved charge. Never a zero change. | B09 |
+| no prior approval (Change cell) | 이전 승인 없음 | No prior approval | لا اعتماد سابق | Short form of "No previous approved month" in the Change cell; the full phrase is the tooltip. | B09 list |
+| line / charge line | 청구 항목 | Line | البند | One rated source line of a calculation. KO avoids "줄", which reads as a text line. | B08 |
 | prepared-by / requested-by | 작성자 / 요청자 | Prepared by / Requested by | أعدّه / طلبه | The request's author and requester. Neither may approve it. | B09 |
 | four-eyes line | {author}님이 작성하고 {requester}님이 요청했습니다. 승인할 수 있습니다. | Prepared by {author}, requested by {requester}. You can approve. | أعدّه {author} وطلبه {requester}. يمكنك الاعتماد. | States who prepared and requested, then whether the viewer may approve or why not. The server checks again when approving. | B09 detail |
 | bulk approval | 일괄 승인 | Bulk approval | الاعتماد الجماعي | One separate approval per selected row, at most one request per second, after one identity confirmation. Not a single combined approval and never one total across currencies. | B09 |
@@ -1156,7 +1158,7 @@ Terms of the B09 live inbox and the B08 charge explanation (`GET /api/v1/bill-ru
 | pricing layer order | 요금 적용 순서 | Pricing layer order | ترتيب طبقات التسعير | The recorded calculation steps per rule, in recorded order. | B08 |
 | unit cost | 단가 | Unit cost | تكلفة الوحدة | Cost divided by quantity, for display only; blank when quantity is absent or zero. Not a price list rate. | B08 lines |
 | accounts not charged | 청구되지 않은 계정 | Accounts not charged | الحسابات غير المفروض عليها رسوم | Accounts found for the customer and month without a current calculation, with the reason in words. A link is the server's suggestion, checked again when run. | B08 |
-| fees not tied to a line / `unattached_charges` | 줄에 묶이지 않은 수수료 | Fees not tied to a line | رسوم غير مرتبطة ببند | Charges of a calculation that belong to no single line. | B08 |
-| excluded lines | 제외된 줄 | Excluded lines | البنود المستبعدة | Lines left out of the charge, grouped by the recorded reason. | B08 |
-| line detail withheld / `withheld: "permission"` | 줄 상세는 비용 조회 권한이 있어야 볼 수 있습니다 | Line detail needs the cost-view permission | تتطلب تفاصيل البنود صلاحية عرض التكلفة | Lines, exclusions, fees and evidence are not sent without cost-view; figures, layers and accounts stay. | B08 |
+| fees not tied to a line / `unattached_charges` | 청구 항목에 묶이지 않은 수수료 | Fees not tied to a line | رسوم غير مرتبطة ببند | Charges of a calculation that belong to no single line. | B08 |
+| excluded lines | 제외된 청구 항목 | Excluded lines | البنود المستبعدة | Lines left out of the charge, grouped by the recorded reason. | B08 |
+| line detail withheld / `withheld: "permission"` | 청구 항목 상세는 비용 조회 권한이 있어야 볼 수 있습니다 | Line detail needs the cost-view permission | تتطلب تفاصيل البنود صلاحية عرض التكلفة | Lines, exclusions, fees and evidence are not sent without cost-view; figures, layers and accounts stay. | B08 |
 | short kind labels | 청구 금액 / 요금 규칙 / 조정 / 최종 ERP 금액 / 인식 | Charge / Pricing rule / Adjustment / Final ERP amount / Recognition | الرسوم / قاعدة التسعير / التسوية / مبلغ ERP النهائي / الإثبات | The Kind column of B09 for billing_result, policy, adjustment, final_erp_amount and monthly_recognition. | B09 |

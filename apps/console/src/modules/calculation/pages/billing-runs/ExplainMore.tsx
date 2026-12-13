@@ -6,7 +6,7 @@ import { Amount, Fill, Id, Ltr } from "./RunParts";
 
 export function ExplainExcluded({ l, data }: { l: Locale; data: Explanation }) {
   return (
-    <section className="b08x-section" aria-labelledby="b08x-excluded-title">
+    <section className="b08x-section" id="b08x-excluded" tabIndex={-1} aria-labelledby="b08x-excluded-title">
       <h3 id="b08x-excluded-title">{x(l, "excludedHead")}</h3>
       {data.excluded.length === 0 ? <p className="b08r-muted">{x(l, "noneExcluded")}</p> : (
         <ul className="b08x-groups">
@@ -26,7 +26,7 @@ export function ExplainExcluded({ l, data }: { l: Locale; data: Explanation }) {
 
 export function ExplainFees({ l, data, exact }: { l: Locale; data: Explanation; exact: boolean }) {
   return (
-    <section className="b08x-section" aria-labelledby="b08x-fees-title">
+    <section className="b08x-section" id="b08x-fees" tabIndex={-1} aria-labelledby="b08x-fees-title">
       <h3 id="b08x-fees-title">{x(l, "feesHead")}</h3>
       {data.unattached.length === 0 ? <p className="b08r-muted">{x(l, "noFees")}</p> : (
         <ul className="b08x-fees">
@@ -44,7 +44,7 @@ export function ExplainFees({ l, data, exact }: { l: Locale; data: Explanation; 
 
 export function ExplainNotCharged({ l, data, lang }: { l: Locale; data: Explanation; lang: string }) {
   return (
-    <section className="b08x-section" aria-labelledby="b08x-nc-title">
+    <section className="b08x-section" id="b08x-nc" tabIndex={-1} aria-labelledby="b08x-nc-title">
       <h3 id="b08x-nc-title">{x(l, "notChargedHead")}</h3>
       {data.notCharged.length === 0 ? <p className="b08r-muted">{x(l, "noneNotCharged")}</p> : (
         <ul className="b08x-accounts">
@@ -95,7 +95,7 @@ function EvidenceItem({ l, ev }: { l: Locale; ev: Evidence }) {
 
 export function ExplainEvidence({ l, data }: { l: Locale; data: Explanation }) {
   return (
-    <details className="b08x-section b08x-evidence">
+    <details className="b08x-section b08x-evidence" id="b08x-evidence">
       <summary><span className="b08r-summary-title">{x(l, "evidenceHead")}</span></summary>
       <p className="b08r-muted">{x(l, "evidenceNote")}</p>
       {data.evidence.map((ev) => <EvidenceItem key={ev.candidate} l={l} ev={ev} />)}

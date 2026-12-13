@@ -104,7 +104,7 @@ export function resolveRoute(
   }
   if (
     parts.some(
-      (p) => !p || p === "." || p === ".." || /[/?#\\\u0000-\u001f]/.test(p),
+      (p) => !p || /^\.+$/.test(p) || /[/?#\\\u0000-\u001f]/.test(p),
     )
   )
     return fallback();

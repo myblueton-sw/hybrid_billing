@@ -18,6 +18,7 @@ const refusals: Record<Refusal, Tr> = {
   not_pending: ["This request is not waiting for a decision.", "결정 대기 중인 요청이 아닙니다.", "لا ينتظر هذا الطلب قرارًا."],
   author: ["You prepared this charge, so a different person must approve it.", "이 청구 금액은 내가 작성했으므로 다른 사람이 승인해야 합니다.", "أنت من أعدّ هذه الرسوم، لذا يجب أن يعتمدها شخص آخر."],
   requester: ["You requested this approval, so a different person must approve it.", "이 승인은 내가 요청했으므로 다른 사람이 승인해야 합니다.", "أنت من طلب هذا الاعتماد، لذا يجب أن يعتمده شخص آخر."],
+  no_amount: ["This request has no amount to approve, so it is left out.", "이 요청에는 승인할 금액이 없어 제외됩니다.", "لا يحمل هذا الطلب مبلغًا للاعتماد، لذا استُبعد."],
   not_supported: ["Approval from this page covers charge requests only.", "이 화면의 승인은 청구 금액 요청만 다룹니다.", "يقتصر الاعتماد من هذه الصفحة على طلبات الرسوم."],
   no_capability: ["Approval is not available to you in this session.", "이 세션에서는 승인할 수 없습니다.", "الاعتماد غير متاح لك في هذه الجلسة."],
 };
@@ -26,6 +27,7 @@ const shortRefusals: Record<Refusal, Tr> = {
   not_pending: ["Not waiting", "대기 아님", "لا ينتظر"],
   author: ["You prepared it", "내가 작성함", "أنت من أعدّه"],
   requester: ["You requested it", "내가 요청함", "أنت من طلبه"],
+  no_amount: ["No amount", "금액 없음", "لا مبلغ"],
   not_supported: ["Not in bulk", "일괄 대상 아님", "ليس ضمن الجماعي"],
   no_capability: ["Not available", "사용할 수 없음", "غير متاح"],
 };
@@ -99,6 +101,8 @@ const w = {
   clearResults: ["Clear results", "결과 지우기", "مسح النتائج"],
   reload: ["Reload the list", "목록 다시 조회", "إعادة تحميل القائمة"],
   resultsHead: ["Results per row", "행별 결과", "النتائج لكل صف"],
+  noBlockers: ["No blockers", "차단 사유 없음", "لا أسباب منع"],
+  noPrior: ["No prior approval", "이전 승인 없음", "لا اعتماد سابق"],
   backToList: ["Back to requests", "요청 목록으로 돌아가기", "العودة إلى الطلبات"],
   notBulkReason: ["Bulk approval covers pending charge requests only.", "일괄 승인은 대기 중인 청구 금액 요청만 다룹니다.", "يقتصر الاعتماد الجماعي على طلبات الرسوم المعلّقة."],
 } satisfies Record<string, Tr>;

@@ -144,3 +144,21 @@ test("an empty rationale fails each row without sending an approval", async () =
   assert.deepEqual(result.rows.map((r) => [r.phase, r.error]), [["failed", "invalid_decision"]]);
   assert.deepEqual(calls.map((c) => c.kind), ["prepare"]);
 });
+
+test("an abort during the pacing wait sends no approval", async () => {
+  const calls: Call[] = [], abort = new AbortController();
+  let t = 0;
+  const now = () => t;
+  const sleep = async (ms: number) => { abort.abort(); t += ms; };
+  const result = await runBulk([charge("a"), charge("b")], "Checked", { client: fakeClient(calls, now), signal: abort.signal, now, sleep });
+  assert.deepEqual(calls.map((c) => c.kind), ["prepare"]);
+  assert.deepEqual(result.rows.map((r) => [r.phase, r.error]), [["not_sent", "stopped"], ["not_sent", "stopped"]]);
+});
+
+test("an abort during the wait before the first prepare sends nothing", async () => {
+  const calls: Call[] = [], abort = new AbortController();
+  let t = 0;
+  const result = await runBulk([charge("a")], "Checked", { client: fakeClient(calls, () => t), signal: abort.signal, now: () => t, gap: 1000, sleep: async (ms) => { t += ms; } , stepUp: async () => { abort.abort(); return true; } });
+  assert.equal(calls.length, 0);
+  assert.deepEqual(result.rows.map((r) => r.phase), ["not_sent"]);
+});

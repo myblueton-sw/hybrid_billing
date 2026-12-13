@@ -36,9 +36,9 @@ Columns:
 
 - Customer: `customer_name`. When the name is null, the ID shows marked "(no name recorded)".
 - Period and Kind.
-- Amount with currency.
+- Amount with currency, at currency precision (the bulk confirmation keeps exact values).
 - Change: taken from `previous_approved`.
-  - Null: "No previous approved month".
+  - Null: "No prior approval", with "No previous approved month" as the tooltip.
   - Different currency: the previous amount with no change.
   - Otherwise: the signed change and the previous amount.
 - Prepared by / Requested by.
@@ -50,14 +50,15 @@ At container widths below 880 px, Prepared by / Requested by and Waiting since a
 Detail:
 
 - At 1280 px and wider, selecting a row opens a sticky, scrollable pane beside the list (3:2).
-- The pane first shows the four-eyes line: "Prepared by A, requested by B. You can approve." Otherwise it gives the reason the viewer cannot approve: they prepared it, they requested it, the request is not pending, it is not a charge request, or approval is unavailable in this session.
+- The pane order is: header; the four-eyes line; a one-line blocker summary (the first blocker and "(+n)", or "No blockers"); the decision panel, which is in the first viewport at 1440; the compact charge explanation; "Open the charge explanation"; then the existing evidence card.
+- The four-eyes line reads "Prepared by A, requested by B. You can approve." Otherwise it gives the reason the viewer cannot approve: they prepared it, they requested it, the request is not pending, it is not a charge request, or approval is unavailable in this session.
 - For a charge row, the pane shows the charge explanation. The contract is found by matching the request ID to `candidates[].approval` in the bill-run read for that period, up to five pages.
 - Below 1280 px, the selected request replaces the list with a "Back to requests" control. The charge explanation is a link to the B08 page at `#/billing-runs/<YYYY-MM>/<contract>`.
 
 Bulk approve (Pending only, for viewers holding the approval capability):
 
 - Check boxes appear only on pending charge requests the viewer may approve.
-  - The viewer's own rows show "You prepared it" or "You requested it" in place of a check box.
+  - The viewer's own rows show "You prepared it" or "You requested it" in place of a check box. Rows without an amount are excluded with "No amount".
   - A count line above the table states how many rows are left out and why.
 - The confirmation lists customer, period and amount for each row.
   - It shows exact totals per currency. Different currencies are never added together.
@@ -66,7 +67,7 @@ Bulk approve (Pending only, for viewers holding the approval capability):
 - Running the approval:
   - The viewer confirms their identity once, through the existing step-up, before the first call. Declining sends nothing; every row reads "Not sent".
   - Each row then runs `financial_charge.prepare` followed by `financial_charge.approve`. This keeps the expected revision current.
-  - Command calls start at least one second apart.
+  - Command calls start at least one second apart. Cancellation is checked again after every wait, so nothing is sent after a stop.
 - A row whose prepare reports that the viewer must confirm identity again fails as "Not approved" with that reason. So does any other refusal.
 - Transport failures with unknown effect read "Outcome unknown" and point to History.
 - Progress and per-row results are announced in polite live regions. Failed rows stay listed until cleared, and the list reloads after any approval.

@@ -372,7 +372,7 @@
   inline-size: 170px;
 }
 #content .b09-compact .dt-table col.b09-c-customer {
-  inline-size: 170px;
+  inline-size: 180px;
 }
 #content .b09-compact .dt-table col.b09-c-change {
   inline-size: 150px;
@@ -625,4 +625,28 @@
   #content .b09-requests .dt-table > tbody > tr > :is(td, th) > :first-child {
     text-align: start;
   }
+}
+#content .b09-requests .dt-table col.b09-c-period {
+  inline-size: 90px;
+}
+#content .b09-requests .dt-table col.b09-c-amount {
+  inline-size: 140px;
+}
+@container dt (min-width: 480px) {
+  #content .b09-requests .dt-table td.cell-date,
+  #content .b09-requests .dt-table td.cell-num,
+  #content .b09-requests .dt-table td.cell-num bdi {
+    white-space: nowrap;
+  }
+}
+#content .b09-requests .dt-table tbody th {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+#content .b09-requests .b09-customer .button,
+#content .b09-requests .b09-customer .button.selected {
+  background: transparent;
+}
+.b09-blocker-line {
+  margin-block: 0 var(--space-12);
 }

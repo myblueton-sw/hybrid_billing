@@ -11,7 +11,7 @@ import { lc } from "../../../../shared/list/list-copy";
 import { FullTable } from "./FullTable";
 import { RequestTable } from "./RequestTable";
 import { BulkBar, BulkConfirm, BulkProgress, customerText } from "./BulkApprove";
-import { ExplainPane, FourEyesLine } from "./ExplainPane";
+import { BlockerLine, ExplainPane, FourEyesLine } from "./ExplainPane";
 import { bulkCandidate, bulkSplit, fourEyesOf, ownRows } from "./inbox-model";
 import { ix } from "./inbox-copy";
 
@@ -115,7 +115,8 @@ export default function Inbox({
                 record={selected}
                 close={() => select(null)}
                 title={customerText(l, selected)}
-                lead={<><FourEyesLine l={l} record={selected} actor={actor} capability={capability} /><ExplainPane l={l} record={selected} wide={wide} lang={lang} /></>}
+                lead={<><FourEyesLine l={l} record={selected} actor={actor} capability={capability} /><BlockerLine l={l} record={selected} /></>}
+                after={<ExplainPane l={l} record={selected} wide={wide} lang={lang} />}
               />
             </aside>
           )}

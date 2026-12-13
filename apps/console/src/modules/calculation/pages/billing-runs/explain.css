@@ -180,7 +180,6 @@
 #content .b08x-lines-table .dt-table {
   table-layout: fixed;
   inline-size: 100%;
-  min-inline-size: 1020px;
 }
 #content .b08x-lines-table .dt-table tbody :is(td, th),
 #content .b08x-lines-table .dt-table tbody :is(td, th) bdi[dir="ltr"] {
@@ -206,7 +205,7 @@
   inline-size: 120px;
 }
 .b08x-lines-table .dt-table col.b08x-c-rule {
-  inline-size: 120px;
+  inline-size: 160px;
 }
 .b08x-lines-table .dt-table col.b08x-c-charge {
   inline-size: 120px;
@@ -216,6 +215,47 @@
 }
 .b08x-page .b08r-month-head h2 {
   overflow-wrap: anywhere;
+}
+.b08x-top .b08r-id,
+.b08x-page-meta .b08r-id {
+  white-space: nowrap;
+}
+.b08x-kpi-sub {
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-weight: var(--weight-regular);
+  color: var(--text-muted);
+}
+.b08x-page-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-16);
+  margin-block: 0 var(--space-16);
+}
+.b08x-page-meta .b08r-exact {
+  margin-inline-start: auto;
+}
+.b08x-title-period {
+  font-weight: var(--weight-regular);
+  color: var(--text-muted);
+}
+.b08x-jump ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-20);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.b08x-account-group + .b08x-account-group {
+  margin-block-start: var(--space-16);
+}
+.b08x-account-group > h4 {
+  margin-block: 0 var(--space-8);
+}
+.b08x-pane .b08x-figures {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
 }
 .b08r-explain-link {
   margin-block: 0 var(--space-12);

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Malformed } from "./runs-api";
 import { explainPath, explanationOf, loadExplanation } from "./explain-api";
-import { appendLines, chargeHref, chargeOf, hintHref, numberText, percentOf, rateOf, sourceHref, unitCost } from "./explain-model";
+import { groupDigits, paramOf, stepValue, unitCostOf, appendLines, chargeHref, chargeOf, hintHref, numberText, percentOf, rateOf, sourceHref, unitCost } from "./explain-model";
 
 const source = JSON.parse(readFileSync(new URL("./explain-fixture.json", import.meta.url), "utf8")) as Record<string, unknown>;
 const body = () => structuredClone(source) as Record<string, any>;
@@ -109,4 +109,17 @@ test("links: detail route, source rows, server hints and paging append", () => {
   assert.equal(hintHref("unknown.command", "en"), "");
   const items = x.lines!.items;
   assert.equal(appendLines(items.slice(0, 2), items.slice(1)).length, 3);
+});
+
+test("unit cost keeps its exactness flag, and step values group digits in the layer currency", () => {
+  assert.deepEqual(unitCostOf("10", "3"), { text: "3.333333", exact: false });
+  assert.deepEqual(unitCostOf("10", "4"), { text: "2.5", exact: true });
+  assert.equal(unitCostOf("10", "0"), null);
+  assert.equal(groupDigits("-1234567.891"), "-1,234,567.891");
+  assert.equal(groupDigits("12"), "12");
+  assert.deepEqual(stepValue("55651239567/6250000", "base", "USD"), { text: "8,904.198331 USD", exact: false, raw: "55651239567/6250000" });
+  assert.equal(stepValue("1200", "quantity", "USD").text, "1,200");
+  assert.deepEqual(paramOf("base", "0.08"), { kind: "rate", text: "8%" });
+  assert.deepEqual(paramOf("base_amount", "0.01"), { kind: "unit", text: "0.01" });
+  assert.equal(paramOf("total", ""), null);
 });

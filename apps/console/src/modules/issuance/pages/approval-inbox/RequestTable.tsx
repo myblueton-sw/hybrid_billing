@@ -7,7 +7,6 @@ import type { ApprovalRecord } from "./contract";
 import { blockerText, unknown as notProvided } from "./copy";
 import { bulkCandidate, changeOf, customerOf, fourEyesOf, waitingSince } from "./inbox-model";
 import { ix, kindShort, refusalShort } from "./inbox-copy";
-import { Exact } from "./BulkApprove";
 import { moneyText } from "../../../calculation/pages/billing-runs/runs-model";
 import type { Picking } from "./Inbox";
 
@@ -33,7 +32,7 @@ function ChangeCell({ l, r }: { l: Locale; r: ApprovalRecord }) {
     case "not_applicable":
       return <span className="b09-meta">{ix(l, "notApplicable")}</span>;
     case "no_previous":
-      return <span className="b09-meta">{ix(l, "noPrevious")}</span>;
+      return <span className="b09-meta" title={ix(l, "noPrevious")}>{ix(l, "noPrior")}</span>;
     case "other_currency":
       return <span className="b09-meta">{ix(l, "otherCurrency", { amount: `${c.amount} ${c.currency}` })}</span>;
     case "change":
@@ -105,11 +104,11 @@ export function RequestTable({ l, records, selected, select, actor, capability, 
 }) {
   const all: Column<ApprovalRecord>[] = [
     { key: "customer", header: ix(l, "colCustomer"), label: ix(l, "colCustomer"), rowHeader: true, col: "b09-c-customer", cell: (r) => <Customer l={l} r={r} selected={selected?.id === r.id} select={select} compact={compact} /> },
-    { key: "period", header: ix(l, "colPeriod"), label: ix(l, "colPeriod"), kind: "date", cell: (r) => (r.target.period ? <bdi dir="ltr">{r.target.period}</bdi> : <span className="b09-meta">{notProvided(l)}</span>) },
+    { key: "period", header: ix(l, "colPeriod"), label: ix(l, "colPeriod"), kind: "date", col: "b09-c-period", cell: (r) => (r.target.period ? <bdi dir="ltr">{r.target.period}</bdi> : <span className="b09-meta">{notProvided(l)}</span>) },
     { key: "kind", header: ix(l, "colKind"), label: ix(l, "colKind"), cell: (r) => kindShort(l, r.kind) },
-    { key: "amount", header: ix(l, "colAmount"), label: ix(l, "colAmount"), kind: "num", cell: (r) => (
+    { key: "amount", header: ix(l, "colAmount"), label: ix(l, "colAmount"), kind: "num", col: "b09-c-amount", cell: (r) => (
       r.amounts.length === 0 ? <span className="b09-meta">{notProvided(l)}</span> : (
-        <span className="b09-lines">{r.amounts.map((a) => <span key={a.currency + a.basis}>{a.candidate === null ? notProvided(l) : <Exact amount={a.candidate} currency={a.currency} />}</span>)}</span>
+        <span className="b09-lines">{r.amounts.map((a) => <span key={a.currency + a.basis}>{a.candidate === null ? notProvided(l) : <bdi dir="ltr" className="b09-amount" title={`${a.candidate} ${a.currency}`}>{moneyText(a.candidate, a.currency, false)}</bdi>}</span>)}</span>
       )
     ) },
     { key: "change", header: ix(l, "colChange"), label: ix(l, "colChange"), col: "b09-c-change", cell: (r) => <ChangeCell l={l} r={r} /> },

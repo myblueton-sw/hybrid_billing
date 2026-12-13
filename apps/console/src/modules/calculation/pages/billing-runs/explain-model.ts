@@ -30,11 +30,42 @@ function divide(num: bigint, den: bigint, digits: number): { text: string; exact
   return { text, exact: rest === 0n };
 }
 
-export function unitCost(cost: string, quantity: string, digits = 6): string {
+export function unitCostOf(cost: string, quantity: string, digits = 6): { text: string; exact: boolean } | null {
   const c = scaled(cost), q = scaled(quantity);
-  if (!c || !q || q.n === 0n) return "";
+  if (!c || !q || q.n === 0n) return null;
   const num = c.n * 10n ** BigInt(q.scale), den = q.n * 10n ** BigInt(c.scale);
-  return divide(num, den, digits).text;
+  return divide(num, den, digits);
+}
+
+export function unitCost(cost: string, quantity: string, digits = 6): string {
+  return unitCostOf(cost, quantity, digits)?.text ?? "";
+}
+
+export function groupDigits(v: string): string {
+  const m = decimal.exec(v);
+  if (!m) return v;
+  return m[1] + m[2].replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (m[3] !== undefined ? "." + m[3] : "");
+}
+
+const nonMoneySteps = new Set(["quantity", "included", "above_included"]);
+const rateSteps = new Set(["base", "discount"]);
+const unitSteps = new Set(["base_amount", "passed_amount"]);
+
+export type StepValue = { text: string; exact: boolean; raw: string };
+
+export function stepValue(v: string, step: string, currency: string): StepValue {
+  const n = numberText(v);
+  const money = !nonMoneySteps.has(step) && currency;
+  return { text: groupDigits(n.text) + (money ? " " + currency : ""), exact: n.exact, raw: v };
+}
+
+export type ParamKind = "rate" | "unit" | "value";
+
+export function paramOf(step: string, parameter: string): { kind: ParamKind; text: string } | null {
+  if (!parameter) return null;
+  if (rateSteps.has(step)) return { kind: "rate", text: percentOf(parameter) };
+  if (unitSteps.has(step)) return { kind: "unit", text: groupDigits(parameter) };
+  return { kind: "value", text: groupDigits(numberText(parameter).text) };
 }
 
 export function numberText(v: string, digits = 6): { text: string; exact: boolean } {

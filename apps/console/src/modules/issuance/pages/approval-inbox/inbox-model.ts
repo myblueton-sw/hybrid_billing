@@ -37,13 +37,14 @@ export function changeOf(r: ApprovalRecord): Change {
   return { kind: "change", change: p.change, amount: p.amount, currency: p.currency };
 }
 
-export type Refusal = "not_pending" | "author" | "requester" | "not_supported" | "no_capability";
+export type Refusal = "not_pending" | "author" | "requester" | "no_amount" | "not_supported" | "no_capability";
 export type FourEyes = { can: true } | { can: false; reason: Refusal };
 
 export function fourEyesOf(r: ApprovalRecord, actor: string, capability: boolean): FourEyes {
   if (r.status !== "pending") return { can: false, reason: "not_pending" };
   if (r.author?.id === actor) return { can: false, reason: "author" };
   if (r.requester?.id === actor) return { can: false, reason: "requester" };
+  if (r.amounts.length === 0 || r.amounts.some((x) => x.candidate === null)) return { can: false, reason: "no_amount" };
   if (decisionFamily(r) !== "financial_charge") return { can: false, reason: "not_supported" };
   if (!capability) return { can: false, reason: "no_capability" };
   return { can: true };

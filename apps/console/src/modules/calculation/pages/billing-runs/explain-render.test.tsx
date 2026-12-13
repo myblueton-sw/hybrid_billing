@@ -24,7 +24,10 @@ test("the charge explanation shows top, layer order, lines, excluded groups, fee
   const order = ["Cost, charge and margin", "Pricing layer order", "Lines", "Excluded lines", "Fees not tied to a line", "Accounts not charged", "Evidence"].map((h) => html.search(new RegExp(`<(h3|span class="b08r-summary-title")[^>]*>${h}</(h3|span)>`)));
   assert.ok(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1])), String(order));
   assert.match(html, /<ol class="b08x-steps">/);
-  for (const h of ["Account", "Service", "SKU", "Quantity", "Unit cost", "Cost", "Rule and rate", "Charge", "Source"]) assert.match(html, new RegExp(`data-label="${h}"`));
+  for (const h of ["Service", "SKU", "Quantity", "Unit cost", "Cost", "Rule and rate", "Charge", "Source"]) assert.match(html, new RegExp(`data-label="${h}"`));
+  assert.doesNotMatch(html, /data-label="Account"/);
+  assert.match(text, /Account 0SYNTH-RETAIL-000001 · sample-provider-03/);
+  assert.match(html, /<nav class="b08x-jump"/);
   assert.match(text, /Unit cost is cost divided by quantity/);
   assert.match(text, /Totals come from the server/);
   assert.match(text, /3 of 117 lines shown/);
@@ -78,4 +81,43 @@ test("every locale renders its own headings with no English fallthrough", () => 
       assert.ok(!text.includes(h), `${l} ${h}`);
     }
   }
+});
+
+test("layer steps read as grouped amounts in the layer currency with step-specific parameters", () => {
+  const text = visible(render(parsed()));
+  assert.match(text, /Source cost of the lines above zero 8,244\.628084 USD/);
+  assert.match(text, /≈ 8,904\.198331 USD from 8,244\.628084 USD · rate 8%/);
+  assert.match(text, /rounding unit 0\.01/);
+  assert.match(text, /total 8,904\.2 USD/);
+  assert.doesNotMatch(text, /parameter/);
+  assert.match(render(parsed()), /title="55651239567\/6250000"/);
+});
+
+test("the three figures are peers: charge, cost with its basis, margin with its percentage", () => {
+  const text = visible(render(parsed()));
+  assert.match(text, /Charge 8,904\.20 USD Cost \(billed cost\) 8,244\.63 USD Margin 659\.57 USD · 7\.41%/);
+});
+
+test("several accounts get subheadings and keep the Account column", () => {
+  const b = body();
+  b.lines.items[1].account = "0SYNTH-RETAIL-000002";
+  const html = render(parsed(b));
+  assert.match(html, /data-label="Account"/);
+  assert.match(visible(html), /Account 0SYNTH-RETAIL-000001 .*Account 0SYNTH-RETAIL-000002/);
+});
+
+test("the pane variant keeps figures, layers and totals and never renders lines, exclusions, fees or evidence", () => {
+  const data = parsed();
+  const html = renderToStaticMarkup(<ExplanationBody l="en" data={data} items={data.lines!.items} next="" exact={false} lang="en" more={false} moreFailed={false} onMore={() => undefined} variant="pane" />);
+  assert.match(html, /b08x-steps/);
+  assert.match(html, /b08x-totals/);
+  assert.doesNotMatch(html, /b08x-lines-table|b08x-excluded|b08x-fees|b08x-evidence|b08x-nc|b08x-jump/);
+});
+
+test("only the first 50 lines show at first", () => {
+  const b = body();
+  b.lines.items = Array.from({ length: 60 }, (_, i) => ({ ...b.lines.items[0], id: `line-${i}` }));
+  const data = parsed(b);
+  const text = visible(render(data));
+  assert.match(text, /50 of 117 lines shown/);
 });

@@ -7,6 +7,7 @@ import { ChargeExplanation } from "../../../calculation/pages/billing-runs/Charg
 import type { ApprovalRecord } from "./contract";
 import { fourEyesOf } from "./inbox-model";
 import { ix, refusalText } from "./inbox-copy";
+import { blockerText } from "./copy";
 
 const pageLimit = 5;
 
@@ -29,6 +30,21 @@ export function FourEyesLine({ l, record, actor, capability }: { l: Locale; reco
       {ix(l, "fourEyes", { author: record.author?.label ?? ix(l, "nobody"), requester: record.requester?.label ?? ix(l, "nobody") })}{" "}
       <strong>{f.can ? ix(l, "canApprove") : refusalText(l, f.reason)}</strong>
       {f.can && <span className="b09-meta"> {ix(l, "finalCheck")}</span>}
+    </p>
+  );
+}
+
+export function blockerSummary(record: ApprovalRecord) {
+  const list = record.evidence.blockers.filter((b) => b.code !== "current_checks_unverified");
+  return { first: list[0], more: Math.max(0, list.length - 1) };
+}
+
+export function BlockerLine({ l, record }: { l: Locale; record: ApprovalRecord }) {
+  const { first, more } = blockerSummary(record);
+  return (
+    <p className="b09-blocker-line" data-b09-blockers={first ? "some" : "none"}>
+      <span className="b09-meta">{ix(l, "colBlockers")}:</span>{" "}
+      {first ? <>{blockerText(l, first.code, first.text)}{more > 0 && <> <bdi dir="ltr">(+{more})</bdi></>}</> : ix(l, "noBlockers")}
     </p>
   );
 }
@@ -59,11 +75,9 @@ export function ExplainPane({ l, record, wide, lang }: { l: Locale; record: Appr
   if (!wide) return <p className="b09-explain-link"><a href={href}>{ix(l, "explainLink")}</a></p>;
   return (
     <section className="b09-explain" aria-labelledby="b09-explain-head">
-      <div className="b09-explain-head">
-        <h3 id="b09-explain-head">{ix(l, "explainHead")}</h3>
-        <a href={href}>{ix(l, "explainLink")}</a>
-      </div>
-      <ChargeExplanation l={l} reader={reader} period={period} contract={found.contract} exact={false} lang={lang} />
+      <h3 id="b09-explain-head">{ix(l, "explainHead")}</h3>
+      <ChargeExplanation l={l} reader={reader} period={period} contract={found.contract} exact={false} lang={lang} variant="pane" />
+      <p className="b09-explain-link"><a href={href}>{ix(l, "explainLink")}</a></p>
     </section>
   );
 }

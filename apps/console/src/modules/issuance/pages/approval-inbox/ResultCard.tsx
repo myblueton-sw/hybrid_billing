@@ -118,6 +118,7 @@ export default function ResultCard({
   surface,
   title,
   lead,
+  after,
 }: {
   locale: Locale;
   record: ApprovalRecord;
@@ -129,6 +130,7 @@ export default function ResultCard({
   surface: "desktop" | "mobile";
   title?: string;
   lead?: ReactNode;
+  after?: ReactNode;
 }) {
   const sourceStates = [
     [
@@ -260,9 +262,10 @@ export default function ResultCard({
         </Button>
       </header>
       {lead}
+      <DecisionPanel locale={l} record={r} binding={decision} surface={surface} refresh={refresh} />
+      {after}
       <KindBoundary locale={l} kind={r.kind} />
       {r.evidence.blockers.some((b) => b.code === "current_checks_unverified") && <p data-b09-current-check>{blockerText(l, "current_checks_unverified", "")}</p>}
-      <DecisionPanel locale={l} record={r} binding={decision} surface={surface} refresh={refresh} />
       <DocumentPanel locale={l} binding={documents} surface={surface} />
       {decision.capability && serviceDecisionRecord(r) && <h3 className="b09-recorded-heading">{dc(l,"facts")}</h3>}
       <dl className="b09-facts">

@@ -330,3 +330,28 @@ func TestCostPoolNotReadyNamesAMissingPowerScope(t *testing.T) {
 	}
 	wantReasons(t, "approve without covers", costPoolRun(f, f.as(Admin2Login), costPoolApprove, "dc-9", costPoolApproval("1")), "power_scope_missing")
 }
+
+func TestCostPoolDraftsAndPendingAssetsAreCountedAsProposals(t *testing.T) {
+	f := setup(t, SeedSample).ready()
+	costPoolDraft(t, f, "dc-1", "vc-1")
+	fields := map[string]string{"external": "ext-srv-9", "pool": "dc-1", "kind": "server", "method": "depreciation", "currency": "KRW", "cap": "10", "evidence": "invoice-9",
+		"entries": `[{"from":"` + costPoolFrom + `","to":"` + costPoolTo + `","amount":"1"}]`}
+	f.ok(t, "a pending asset by the second admin", costPoolRun(f, f.as(Admin2Login), costPoolAssetRegister, "srv-9", fields), string(costpool.Pending), "")
+	f.s.domain.Lock()
+	drafts, errDrafts := costPoolDraftTally(f.s)
+	assets, errAssets := costPoolAssetTally(f.s)
+	f.s.domain.Unlock()
+	if errDrafts != nil || errAssets != nil || fmt.Sprint(drafts) != "map["+SampleAdmin+":1]" || fmt.Sprint(assets) != "map["+SampleAdmin2+":1]" {
+		t.Fatalf("drafts %v %v, assets %v %v", drafts, errDrafts, assets, errAssets)
+	}
+	f.ok(t, "approve the draft", costPoolRun(f, f.as(Admin2Login), costPoolApprove, "dc-1", costPoolApproval("1")), string(costpool.ApprovalRecorded), "")
+	f.s.fault = func(step string) bool { return step == "costpool-impact" }
+	f.s.domain.Lock()
+	drafts, errDrafts = costPoolDraftTally(f.s)
+	f.s.fault = nil
+	after, errAfter := costPoolDraftTally(f.s)
+	f.s.domain.Unlock()
+	if errDrafts == nil || errAfter != nil || len(after) != 0 {
+		t.Fatalf("after approval %v %v %v", drafts, after, errAfter)
+	}
+}

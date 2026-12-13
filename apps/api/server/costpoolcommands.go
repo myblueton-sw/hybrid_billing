@@ -276,3 +276,66 @@ func (h costPoolHandler) register(r *costpool.Registry, ctx commands.Context) (s
 	}
 	return string(view.State), map[string]string{"asset": ctx.Target, "revision": strconv.Itoa(number)}, nil
 }
+
+var costPoolProposalStores = []fallibleProposalStore{{name: "cost_pool_drafts", prefix: "cost_pool", rechecked: false, tally: costPoolDraftTally},
+	{name: "cost_pool_asset_revisions", prefix: "cost_pool", rechecked: false, tally: costPoolAssetTally}}
+
+func costPoolTallyHost(s *Server) (*costPoolHost, error) {
+	if s.costPools == nil {
+		return nil, nil
+	}
+	if !s.costPoolUsable() || s.faulty("costpool-impact") {
+		return nil, gate.ErrUnavailable
+	}
+	return s.costPools, nil
+}
+
+func costPoolDraftTally(s *Server) (map[string]int, error) {
+	out := map[string]int{}
+	h, err := costPoolTallyHost(s)
+	if h == nil {
+		return out, err
+	}
+	ws := s.bootWorkspace
+	for _, id := range costPoolIDs(h, ws) {
+		rows, err := h.registry.Versions(ws, id, 0, costPoolLimits.Page)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			if row.State != costpool.Draft {
+				continue
+			}
+			view, err := h.registry.Version(ws, id, row.Version)
+			if err != nil {
+				return nil, err
+			}
+			out[view.Opener]++
+		}
+	}
+	return out, nil
+}
+
+func costPoolAssetTally(s *Server) (map[string]int, error) {
+	out := map[string]int{}
+	h, err := costPoolTallyHost(s)
+	if h == nil {
+		return out, err
+	}
+	ws := s.bootWorkspace
+	for id := range h.assets[ws] {
+		held, err := h.registry.Registered(ws, id)
+		if err != nil {
+			return nil, err
+		}
+		if held.Pending == 0 {
+			continue
+		}
+		revision, err := h.registry.Revision(ws, id, held.Pending)
+		if err != nil {
+			return nil, err
+		}
+		out[revision.Author]++
+	}
+	return out, nil
+}

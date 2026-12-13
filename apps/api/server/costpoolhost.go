@@ -10,7 +10,6 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/modules/appendjournal"
 	"github.com/myblueton-sw/hybrid_billing/modules/costpool"
-	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
 )
 
 const (
@@ -28,10 +27,6 @@ var errCostPoolFailed = errors.New("the cost pool journal failed")
 
 var costPoolLimits = costpool.Limits{Pools: 200, Versions: 100, Assets: 100, Components: 200, Targets: 100, Page: 100, Listed: 20, MaxPeriod: 31 * 24 * time.Hour,
 	Intermediate: 80, Registered: 2000, Revisions: 50, Entries: 120, Provenance: 50, Covers: 50, Hosts: 1000}
-
-func costPoolProfile() decimal.ProfileSpec {
-	return decimal.ProfileSpec{ID: "costpool", Revision: "1", InputIntegerDigits: 14, InputScale: 8, ResultIntegerDigits: 16, ResultScale: 8, IntermediateDigits: 80}
-}
 
 type costPoolProfileRecord struct {
 	ID                  string `json:"id"`
@@ -87,7 +82,7 @@ type costPoolHost struct {
 }
 
 func newCostPoolHost(journal *appendjournal.Journal, clock func() time.Time, fault func(string) bool) (*costPoolHost, error) {
-	profile, err := decimal.NewProfile(costPoolProfile())
+	profile, err := costPoolDecimalProfile()
 	if err != nil {
 		return nil, err
 	}

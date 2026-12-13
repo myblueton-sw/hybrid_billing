@@ -1,4 +1,5 @@
 import type { Locale } from "../../../../shared/types";
+import { useOperatingMode } from "../../../../service/context";
 import { Amount, Fill, when } from "../../../calculation/pages/billing-runs/RunParts";
 import { actionLabel, groupLabel } from "../../../history/pages/activity-history/copy";
 import type { Entry } from "../../../history/pages/activity-history/api";
@@ -18,12 +19,13 @@ function Who({ l, action }: { l: Locale; action: Action }) {
 
 export function ActionItem({ l, action, period, query }: { l: Locale; action: Action; period: string; query: URLSearchParams }) {
   const line = lineOf(action);
+  const mode = useOperatingMode().profile;
   const href = targetHref(action.target, query);
   const link = (text: string) => (href ? <a href={href}>{text}</a> : <span>{text}</span>);
   if (line.kind === "unavailable") {
     return (
       <li className="u01-action u01-action-compact" data-state="unavailable" data-kind={action.kind}>
-        <span className="u01-action-title">{link(actionNoun(l, action.kind))}{" — "}<span className="u01-reason-inline">{reasonLabel(l, line.reason)}</span></span>
+        <span className="u01-action-title">{link(actionNoun(l, action.kind, mode))}{" — "}<span className="u01-reason-inline">{reasonLabel(l, line.reason)}</span></span>
         <Who l={l} action={action} />
       </li>
     );
@@ -31,13 +33,13 @@ export function ActionItem({ l, action, period, query }: { l: Locale; action: Ac
   if (line.kind === "not_applicable") {
     return (
       <li className="u01-action" data-state="not_applicable" data-kind={action.kind}>
-        <span className="u01-action-title">{link(actionNoun(l, action.kind))}</span>
+        <span className="u01-action-title">{link(actionNoun(l, action.kind, mode))}</span>
         <span className="u01-reason">{notApplicableLabel(l, line.reason, period)}</span>
       </li>
     );
   }
   if (line.kind === "deadline") {
-    const title = line.past ? h.deadlinePassed(l, { date: when(line.at) }) : line.days === 1 ? h.deadlineOneDay(l) : actionCount(l, action.kind, line.days);
+    const title = line.past ? h.deadlinePassed(l, { date: when(line.at) }) : line.days === 1 ? h.deadlineOneDay(l) : actionCount(l, action.kind, line.days, mode);
     return (
       <li className="u01-action" data-state="ok" data-kind={action.kind} data-urgent={line.past ? "true" : undefined}>
         <strong className="u01-action-title">{link(title)}</strong>
@@ -49,13 +51,13 @@ export function ActionItem({ l, action, period, query }: { l: Locale; action: Ac
   if (line.kind === "none") {
     return (
       <li className="u01-action" data-state="ok" data-kind={action.kind} data-count="0">
-        <span className="u01-action-title">{link(actionNone(l, action.kind))}</span>
+        <span className="u01-action-title">{link(actionNone(l, action.kind, mode))}</span>
       </li>
     );
   }
   return (
     <li className="u01-action" data-state="ok" data-kind={action.kind}>
-      <strong className="u01-action-title">{link(actionCount(l, action.kind, line.n))}</strong>
+      <strong className="u01-action-title">{link(actionCount(l, action.kind, line.n, mode))}</strong>
       <Who l={l} action={action} />
     </li>
   );

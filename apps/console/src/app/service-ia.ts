@@ -1,42 +1,58 @@
 import { titles, type Tr } from "../planning/copy";
+import type { OperatingProfile } from "../service/api";
+export type ByMode<T> = { msp: T } & Partial<Record<OperatingProfile, T>>;
 export type ServiceSection = {
   key: string;
-  label: Tr;
-  screens: readonly string[];
+  label: ByMode<Tr>;
+  screens: ByMode<readonly string[]>;
   direct?: boolean;
 };
+export function inMode<T>(value: ByMode<T>, mode: OperatingProfile): T {
+  return value[mode] ?? value.msp;
+}
 export const serviceSections: readonly ServiceSection[] = [
-  { key: "home", label: ["홈", "Home", "الرئيسية"], screens: ["U01"], direct: true },
+  { key: "home", label: { msp: ["홈", "Home", "الرئيسية"] }, screens: { msp: ["U01"] }, direct: true },
   {
     key: "billing",
-    label: ["청구", "Billing", "الفوترة"],
-    screens: ["B08", "B09", "I01", "B11", "I02"],
+    label: { msp: ["청구", "Billing", "الفوترة"] },
+    screens: { msp: ["B08", "B09", "I01", "B11", "I02"] },
   },
   {
     key: "customers",
-    label: ["고객", "Customers", "العملاء"],
-    screens: ["O04", "O03", "O01"],
+    label: {
+      msp: ["고객", "Customers", "العملاء"],
+      single_enterprise: ["부서", "Departments", "الأقسام"],
+      group: ["계열사", "Group companies", "شركات المجموعة"],
+    },
+    screens: {
+      msp: ["O04", "O03", "O01"],
+      single_enterprise: ["O04", "O01", "O03"],
+      group: ["O01", "O04", "O03"],
+    },
   },
   {
     key: "pricing",
-    label: ["요금", "Pricing", "التسعير"],
-    screens: ["B04", "B05"],
+    label: { msp: ["요금", "Pricing", "التسعير"] },
+    screens: { msp: ["B04", "B05"] },
   },
   {
     key: "costs",
-    label: ["비용", "Costs", "التكاليف"],
-    screens: ["S04", "B01", "B03", "B06", "B07"],
+    label: { msp: ["비용", "Costs", "التكاليف"] },
+    screens: {
+      msp: ["S04", "B01", "B03", "B06", "B07"],
+      single_enterprise: ["B03", "S04", "B01", "B06", "B07"],
+    },
   },
   {
     key: "data",
-    label: ["데이터 수집", "Data collection", "جمع البيانات"],
-    screens: ["S01", "S03"],
+    label: { msp: ["데이터 수집", "Data collection", "جمع البيانات"] },
+    screens: { msp: ["S01", "S03"] },
   },
-  { key: "reports", label: ["리포트", "Reports", "التقارير"], screens: ["R01"], direct: true },
+  { key: "reports", label: { msp: ["리포트", "Reports", "التقارير"] }, screens: { msp: ["R01"] }, direct: true },
   {
     key: "administration",
-    label: ["관리 설정", "Administration", "الإدارة"],
-    screens: ["M01", "P02", "P01"],
+    label: { msp: ["관리 설정", "Administration", "الإدارة"] },
+    screens: { msp: ["M01", "P02", "P01"] },
   },
 ];
 export const contextualGroups = [
@@ -110,8 +126,19 @@ export const screenLabels: Record<string, Tr> = {
   P06: ["데모 데이터", "Demo data", "البيانات التجريبية"],
   P07: ["라이선스", "Licenses", "التراخيص"],
 };
-export function screenLabel(id: string): Tr {
-  return screenLabels[id] ?? titles[id] ?? [id, id, id];
+export const modeScreenLabels: Record<Exclude<OperatingProfile, "msp">, Record<string, Tr>> = {
+  single_enterprise: {
+    O04: ["부서", "Departments", "الأقسام"],
+    B08: ["내부 비용 청구 실행", "Chargeback runs", "تشغيلات التحميل الداخلي للتكاليف"],
+    I01: ["내부 비용 청구 명세서", "Chargeback statements", "كشوف التحميل الداخلي للتكاليف"],
+  },
+  group: {
+    O04: ["계열사", "Group companies", "شركات المجموعة"],
+    I01: ["청구서·내부 명세서", "Invoices and internal statements", "الفواتير والكشوف الداخلية"],
+  },
+};
+export function screenLabel(id: string, mode: OperatingProfile = "msp"): Tr {
+  return (mode === "msp" ? undefined : modeScreenLabels[mode][id]) ?? screenLabels[id] ?? titles[id] ?? [id, id, id];
 }
 export function parentFor(screen: string): string {
   return (
@@ -122,7 +149,11 @@ export function parentFor(screen: string): string {
 }
 export function sectionFor(screen: string) {
   const parent = parentFor(screen);
-  return serviceSections.find((s) => s.screens.includes(parent));
+  return serviceSections.find((s) => s.screens.msp.includes(parent));
+}
+export function sectionLabelFor(screen: string, mode: OperatingProfile): Tr | undefined {
+  const section = sectionFor(screen);
+  return section && inMode(section.label, mode);
 }
 export function relatedScreens(screen: string): readonly string[] {
   const group = contextualGroups.find((g) => g.parent === parentFor(screen));
@@ -133,8 +164,9 @@ export function relatedScreens(screen: string): readonly string[] {
 export function navigationScreenIds(
   section: ServiceSection,
   allowed: ReadonlySet<string>,
+  mode: OperatingProfile = "msp",
 ): string[] {
-  return section.screens.flatMap((id) =>
+  return inMode(section.screens, mode).flatMap((id) =>
     allowed.has(id)
       ? [id]
       : contextualGroups

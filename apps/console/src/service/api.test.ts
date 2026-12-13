@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { serviceClient, ServiceError, fragmentToken } from "./api";
+import { serviceClient, ServiceError, fragmentToken, operatingModeOf } from "./api";
 type Call = { url: string; init: RequestInit };
 function fake(responses: Array<[number, unknown, Record<string, string>?]>) {
   const calls: Call[] = [];
@@ -18,17 +18,49 @@ test("login fetches a pre-session token once and sends it", async () => {
   const { f, calls } = fake([
     [200, { csrf_token: "pre" }],
     [200, { user: "u", workspace: "w", role: "administrator", login: "a@b.c", csrf_token: "s" }],
+    [200, { user: "u", workspace: "w", role: "administrator", login: "a@b.c", csrf_token: "s", workspace_profile: "group" }],
     [401, { code: "unauthenticated" }],
   ]);
   const c = serviceClient(f);
   const s = await c.login("w", "a@b.c", "pw");
-  assert.deepEqual(s, { user: "u", workspace: "w", role: "administrator", login: "a@b.c", csrf: "s" });
+  assert.deepEqual(s, { user: "u", workspace: "w", role: "administrator", login: "a@b.c", csrf: "s", profile: "group" });
+  assert.equal(calls[2].url, "/api/v1/session");
   assert.equal(calls[0].url, "/api/v1/auth/csrf");
   assert.equal((calls[0].init.headers as Record<string, string>)["X-HB-Client"], "console");
   assert.equal((calls[1].init.headers as Record<string, string>)["X-CSRF-Token"], "pre");
   assert.equal(calls[1].init.body, JSON.stringify({ workspace: "w", login: "a@b.c", password: "pw" }));
   await assert.rejects(c.login("w", "x", "y"), (e: ServiceError) => e.failure === "unauthenticated");
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
+});
+test("login keeps the signed-in session when the profile read fails or answers for someone else", async () => {
+  const signed = { user: "u", workspace: "w", role: "member", login: "a@b.c", csrf_token: "s" };
+  const failed = fake([[200, { csrf_token: "pre" }], [200, signed], [503, { code: "dependency_unavailable" }]]);
+  assert.deepEqual(await serviceClient(failed.f).login("w", "a@b.c", "pw"), { user: "u", workspace: "w", role: "member", login: "a@b.c", csrf: "s" });
+  const other = fake([[200, { csrf_token: "pre" }], [200, signed], [200, { ...signed, workspace: "x", workspace_profile: "msp" }]]);
+  assert.equal("profile" in (await serviceClient(other.f).login("w", "a@b.c", "pw")), false);
+  const unset = fake([[200, { csrf_token: "pre" }], [200, signed], [200, { ...signed, workspace_profile: null }]]);
+  assert.equal((await serviceClient(unset.f).login("w", "a@b.c", "pw")).profile, null);
+});
+test("the session profile is one of the three operating profiles or null, and only a signed-in session can be unknown", async () => {
+  const base = { user: "u", workspace: "w", role: "member", csrf_token: "c" };
+  const { f } = fake([
+    [200, { ...base, workspace_profile: "single_enterprise" }],
+    [200, { ...base, workspace_profile: "reseller" }],
+    [200, { ...base, workspace_profile: null }],
+    [200, base],
+  ]);
+  const c = serviceClient(f);
+  const enterprise = await c.current();
+  assert.equal(enterprise?.profile, "single_enterprise");
+  assert.deepEqual(operatingModeOf(enterprise), { profile: "single_enterprise", known: true });
+  const odd = await c.current();
+  assert.equal(odd?.profile, null);
+  assert.deepEqual(operatingModeOf(odd), { profile: "msp", known: false });
+  assert.deepEqual(operatingModeOf(await c.current()), { profile: "msp", known: false });
+  const absent = await c.current();
+  assert.equal(absent && "profile" in absent, false);
+  assert.deepEqual(operatingModeOf(absent), { profile: "msp", known: false });
+  assert.deepEqual(operatingModeOf(null), { profile: "msp", known: true });
 });
 test("failures map to stable kinds", async () => {
   const cases: Array<[number, string, string]> = [

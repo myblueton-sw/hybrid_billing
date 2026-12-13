@@ -2,6 +2,7 @@ import type { Locale } from "../../../../shared/types";
 import type { InterimEntry } from "../../../../app/interim-panels";
 import { rowStatusLabel } from "../../../calculation/pages/billing-runs/runs-copy";
 import type { Tab } from "./hub-model";
+import type { OperatingProfile } from "../../../../service/api";
 
 type Tr = [string, string, string];
 export const pick = (l: Locale, v: Tr) => (l === "ko" ? v[1] : l === "ar" ? v[2] : v[0]);
@@ -149,6 +150,23 @@ const text = {
 
 export type Key = keyof typeof text;
 export const t = (l: Locale, key: Key, values?: Record<string, string | number>) => (values ? fill(pick(l, text[key]), values) : pick(l, text[key]));
+const modeText: Record<Exclude<OperatingProfile, "msp">, Partial<Record<Key, Tr>>> = {
+  single_enterprise: {
+    pageLabel: ["Departments", "부서", "الأقسام"],
+    addCustomer: ["Add department", "부서 추가", "إضافة قسم"],
+    search: ["Search departments", "부서 검색", "البحث في الأقسام"],
+    tableLabel: ["Departments", "부서 목록", "قائمة الأقسام"],
+    back: ["Back to departments", "부서 목록으로", "العودة إلى الأقسام"],
+  },
+  group: {
+    pageLabel: ["Group companies", "계열사", "شركات المجموعة"],
+    addCustomer: ["Add group company", "계열사 추가", "إضافة شركة إلى المجموعة"],
+    search: ["Search group companies", "계열사 검색", "البحث في شركات المجموعة"],
+    tableLabel: ["Group companies", "계열사 목록", "قائمة شركات المجموعة"],
+    back: ["Back to group companies", "계열사 목록으로", "العودة إلى شركات المجموعة"],
+  },
+};
+export const tm = (l: Locale, key: Key, mode: OperatingProfile) => pick(l, (mode === "msp" ? undefined : modeText[mode][key]) ?? text[key]);
 export const raw = (l: Locale, key: Key) => pick(l, text[key]);
 
 export const typeLabel = known({

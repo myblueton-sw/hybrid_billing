@@ -40,7 +40,7 @@ test("the billing-centered sections come in one fixed order with the design's en
     ["home", "billing", "customers", "pricing", "costs", "data", "reports", "administration"],
   );
   assert.deepEqual(
-    Object.fromEntries(serviceSections.map((s) => [s.key, s.screens])),
+    Object.fromEntries(serviceSections.map((s) => [s.key, s.screens.msp])),
     {
       home: ["U01"],
       billing: ["B08", "B09", "I01", "B11", "I02"],
@@ -56,7 +56,7 @@ test("the billing-centered sections come in one fixed order with the design's en
 
 test("every registered screen has exactly one place: a section entry, a contextual child or outside the side navigation", () => {
   const ids = [
-    ...serviceSections.flatMap((s) => s.screens),
+    ...serviceSections.flatMap((s) => s.screens.msp),
     ...contextualGroups.flatMap((g) => g.screens),
     ...outsideServiceNavigation,
   ];
@@ -147,9 +147,10 @@ test("menu entries carry the design's billing-centered names", () => {
 
 test("the page header, the document title and the menu search read the same label source as the menu", () => {
   const app = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
-  assert.match(app, /const pageTitle = screen \? pageTitleOf\(l, screen\.id\) : "";/);
-  assert.match(app, /document\.title = `\$\{screen \? local\(l, screenLabel\(screen\.id\)\) : "Hybrid Billing"\} · Hybrid Billing`;/);
-  assert.match(app, /`\$\{local\(l, screenLabel\(s\.id\)\)\} \$\{s\.id\}`/);
+  assert.match(app, /const pageTitle = screen \? pageTitleOf\(l, screen\.id, operating\.profile\) : "";/);
+  assert.match(app, /document\.title = `\$\{screen \? local\(l, screenLabel\(screen\.id, operating\.profile\)\) : "Hybrid Billing"\} · Hybrid Billing`;/);
+  assert.match(app, /`\$\{local\(l, screenLabel\(s\.id, operating\.profile\)\)\} \$\{s\.id\}`/);
+  assert.match(app, /mode=\{operating\}/);
   assert.match(app, /title=\{pageTitle\}/);
   assert.equal(app.includes("navigationLabels"), false);
 });

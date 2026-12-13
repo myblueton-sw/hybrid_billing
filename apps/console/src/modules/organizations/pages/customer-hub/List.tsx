@@ -12,7 +12,8 @@ import { sourceLabel } from "../../../operations/pages/overview/home-copy";
 import type { PeriodSource } from "../../../operations/pages/overview/summary-api";
 import { loadList, type ListPage, type ListRow, type Reader } from "./hub-api";
 import { detailHref, listColumns, listMinRem, listHref, listScope, mergeRows, needsActionOrder, periodOptions, showType, typeFilters, type ListWidth } from "./hub-model";
-import { raw, t, typeLabel } from "./hub-copy";
+import { raw, t, tm, typeLabel } from "./hub-copy";
+import { useOperatingMode } from "../../../../service/context";
 import { AccountsCell, ChangeCell, ChargeCell, Ltr, NextLink, Status } from "./Parts";
 import { returnFocus, SummaryPane } from "./Detail";
 
@@ -21,6 +22,7 @@ export type ListPhase = { kind: "loading" } | { kind: "loaded"; page: ListPage; 
 const go = (href: string) => { location.hash = href; };
 
 export function ScopeBar({ l, query, page, periods, busy, onRefresh }: { l: Locale; query: URLSearchParams; page: ListPage | null; periods: string[]; busy: boolean; onRefresh: () => void }) {
+  const mode = useOperatingMode().profile;
   const scope = listScope(query);
   const [q, setQ] = useState(scope.q);
   useEffect(() => setQ(scope.q), [scope.q]);
@@ -40,7 +42,7 @@ export function ScopeBar({ l, query, page, periods, busy, onRefresh }: { l: Loca
       </label>
       <form className="o04-search" role="search" onSubmit={submit}>
         <label className="o04-field">
-          <span>{t(l, "search")}</span>
+          <span>{tm(l, "search", mode)}</span>
           <input type="search" value={q} maxLength={128} placeholder={t(l, "searchHint")} onChange={(e) => setQ(e.target.value)} />
         </label>
         <Button type="submit">{t(l, "searchButton")}</Button>
@@ -67,8 +69,9 @@ export function ScopeBar({ l, query, page, periods, busy, onRefresh }: { l: Loca
 }
 
 function Stacked({ l, rows, page, query, withheld }: { l: Locale; rows: ListRow[]; page: ListPage; query: URLSearchParams; withheld: boolean }) {
+  const mode = useOperatingMode().profile;
   return (
-    <ul className="o04-stack" aria-label={t(l, "tableLabel")}>
+    <ul className="o04-stack" aria-label={tm(l, "tableLabel", mode)}>
       {rows.map((r) => (
         <li key={r.id} className="o04-stack-item">
           <a id={`o04-row-${r.id}`} className="o04-name" href={detailHref(r.id, query)} dir="auto">{r.name || r.id}</a>
@@ -87,6 +90,7 @@ function Stacked({ l, rows, page, query, withheld }: { l: Locale; rows: ListRow[
 export function ListTable({ l, page, rows, next, query, width, selected, more, onMore }: {
   l: Locale; page: ListPage; rows: ListRow[]; next: string; query: URLSearchParams; width: ListWidth; selected: string; more: "idle" | "busy" | "failed"; onMore: () => void;
 }) {
+  const mode = useOperatingMode().profile;
   const scope = listScope(query);
   const withheld = page.omitted.includes("money");
   const ordered = needsActionOrder(rows);
@@ -106,12 +110,12 @@ export function ListTable({ l, page, rows, next, query, width, selected, more, o
   const columns = keys.map((k) => all[k]);
   return (
     <section className="o04-block o04-table-area" aria-labelledby="o04-table-title" style={{ "--o04-table-min": `${listMinRem(keys)}rem` } as CSSProperties}>
-      <h2 id="o04-table-title">{t(l, "tableLabel")}</h2>
+      <h2 id="o04-table-title">{tm(l, "tableLabel", mode)}</h2>
       <p className="o04-muted o04-text">{t(l, "sortedNote")} {t(l, "inquiriesNote")}</p>
       {rows.length === 0 ? <p>{scope.q ? t(l, "noMatch", { q: scope.q }) : t(l, "noRows")}</p> : width === "narrow" ? (
         <Stacked l={l} rows={ordered} page={page} query={query} withheld={withheld} />
       ) : (
-        <DataTable id="o04-customers" l={l} label={t(l, "tableLabel")} columns={columns} rows={ordered} rowKey={(r) => r.id} isSelected={(r) => r.id === selected} className="o04-table" />
+        <DataTable id="o04-customers" l={l} label={tm(l, "tableLabel", mode)} columns={columns} rows={ordered} rowKey={(r) => r.id} isSelected={(r) => r.id === selected} className="o04-table" />
       )}
       {rows.length > 0 && <p className="o04-count" role="status">{next ? t(l, "shownOf", { n: rows.length, matched: page.matched }) : t(l, "shownEnd", { n: rows.length })}</p>}
       {next && rows.length > 0 && <p className="o04-muted">{t(l, "sortedPartial", { n: rows.length })}</p>}
@@ -126,6 +130,7 @@ export function ListTable({ l, page, rows, next, query, width, selected, more, o
 export function ListView({ l, reader, query, width, onPhase }: {
   l: Locale; reader: Reader; query: URLSearchParams; width: ListWidth; onPhase: (p: ListPhase) => void;
 }) {
+  const mode = useOperatingMode().profile;
   const wide = width === "wide";
   const scope = listScope(query);
   const [phase, setPhase] = useState<ListPhase>({ kind: "loading" });
@@ -181,7 +186,7 @@ export function ListView({ l, reader, query, width, onPhase }: {
     return (
       <>
         {head}
-        {p.kind === "signed-out" ? <SignedOut l={l} /> : p.kind === "denied" ? <Denied l={l} id="o04-denied" target={t(l, "pageLabel")} error={p.error} onRecheck={() => setTurn((n) => n + 1)} /> : (
+        {p.kind === "signed-out" ? <SignedOut l={l} /> : p.kind === "denied" ? <Denied l={l} id="o04-denied" target={tm(l, "pageLabel", mode)} error={p.error} onRecheck={() => setTurn((n) => n + 1)} /> : (
           <section className="o04-block" role="alert" aria-labelledby="o04-failed-title">
             <h2 id="o04-failed-title">{t(l, "failedTitle")}</h2>
             <p>{t(l, "failedText")}</p>

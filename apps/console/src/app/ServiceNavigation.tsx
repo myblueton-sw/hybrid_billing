@@ -3,6 +3,7 @@ import type { Locale } from "../shared/types";
 import type { PlanningScreen } from "../planning/registry";
 import { local } from "../planning/copy";
 import { planningUrl } from "../planning/routing";
+import type { OperatingMode } from "../service/api";
 import {
   serviceSections,
   sectionFor,
@@ -10,8 +11,10 @@ import {
   navigationScreenIds,
   screenLabel,
   contextualGroups,
+  inMode,
   type ServiceSection,
 } from "./service-ia";
+import { shellCopy } from "./shell-copy";
 import { interimScreen } from "./interim-panels";
 import { NotYetAvailable } from "./InterimPanel";
 
@@ -26,6 +29,7 @@ export default function ServiceNavigation({
   query,
   onNavigate,
   developer,
+  mode = { profile: "msp", known: true },
 }: {
   locale: Locale;
   entries: PlanningScreen[];
@@ -33,7 +37,9 @@ export default function ServiceNavigation({
   query: URLSearchParams;
   onNavigate: (path: string, changes?: Record<string, string>) => void;
   developer: boolean;
+  mode?: OperatingMode;
 }) {
+  const profile = mode.profile;
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   useEffect(() => {
     const group = sectionFor(active ?? "");
@@ -45,7 +51,7 @@ export default function ServiceNavigation({
   const current = active ? parentFor(active) : undefined;
   const allowed = new Set(entries.map((s) => s.id));
   const currentShown = serviceSections.some((g) =>
-    navigationScreenIds(g, allowed).includes(current ?? ""),
+    navigationScreenIds(g, allowed, profile).includes(current ?? ""),
   )
     ? current
     : active;
@@ -59,14 +65,14 @@ export default function ServiceNavigation({
         onNavigate(s.path);
       }}
     >
-      <span>{local(locale, screenLabel(s.id))}</span>
+      <span>{local(locale, screenLabel(s.id, profile))}</span>
       {entryUnavailable(s.id) && " "}
       {entryUnavailable(s.id) && <NotYetAvailable l={locale} />}
       {developer && <small>{s.id}</small>}
     </a>
   );
   const section = (group: ServiceSection) => {
-    const pages = navigationScreenIds(group, allowed).flatMap((id) => {
+    const pages = navigationScreenIds(group, allowed, profile).flatMap((id) => {
       const found = entries.find((s) => s.id === id);
       return found ? [found] : [];
     });
@@ -93,7 +99,7 @@ export default function ServiceNavigation({
             setExpanded((old) => ({ ...old, [group.key]: !node.open }));
           }}
         >
-          {local(locale, group.label)}
+          {local(locale, inMode(group.label, profile))}
         </summary>
         {pages.map(render)}
       </details>
@@ -108,6 +114,11 @@ export default function ServiceNavigation({
         "تنقل الخدمة",
       ])}
     >
+      {!mode.known && (
+        <p className="service-mode-notice" role="note">
+          {shellCopy.profileUnset(locale)}
+        </p>
+      )}
       <div className="service-business">{serviceSections.map(section)}</div>
     </nav>
   );

@@ -1,4 +1,5 @@
 import type { Locale } from "../../../../shared/types";
+import type { OperatingProfile } from "../../../../service/api";
 import type { ActionKind, PeriodSource } from "./summary-api";
 import type { Anchor } from "./home-model";
 
@@ -78,9 +79,47 @@ const actionText: Record<ActionKind, ActionWords> = {
     none: ["Data has been received for every account.", "모든 계정의 데이터를 받았습니다.", "وصلت بيانات كل الحسابات."],
   },
 };
-export const actionCount = (l: Locale, k: ActionKind, n: number) => fill(l === "en" && n === 1 ? actionText[k].one : pick(l, actionText[k].count), { n });
-export const actionNoun = (l: Locale, k: ActionKind) => pick(l, actionText[k].noun);
-export const actionNone = (l: Locale, k: ActionKind) => pick(l, actionText[k].none);
+const modeActionText: Partial<Record<OperatingProfile, Partial<Record<ActionKind, ActionWords>>>> = {
+  single_enterprise: {
+    customers_not_calculated: {
+      one: "1 department not calculated",
+      count: ["{n} departments not calculated", "계산되지 않은 부서 {n}곳", "أقسام لم تُحتسب: {n}"],
+      noun: ["Departments not calculated", "계산되지 않은 부서", "أقسام لم تُحتسب"],
+      none: ["Every department is calculated.", "모든 부서가 계산되었습니다.", "كل الأقسام محتسبة."],
+    },
+  },
+  group: {
+    customers_not_calculated: {
+      one: "1 group company not calculated",
+      count: ["{n} group companies not calculated", "계산되지 않은 계열사 {n}곳", "شركات مجموعة لم تُحتسب: {n}"],
+      noun: ["Group companies not calculated", "계산되지 않은 계열사", "شركات مجموعة لم تُحتسب"],
+      none: ["Every group company is calculated.", "모든 계열사가 계산되었습니다.", "كل شركات المجموعة محتسبة."],
+    },
+  },
+};
+const wordsOf = (k: ActionKind, mode: OperatingProfile) => modeActionText[mode]?.[k] ?? actionText[k];
+export const actionCount = (l: Locale, k: ActionKind, n: number, mode: OperatingProfile = "msp") => fill(l === "en" && n === 1 ? wordsOf(k, mode).one : pick(l, wordsOf(k, mode).count), { n });
+export const actionNoun = (l: Locale, k: ActionKind, mode: OperatingProfile = "msp") => pick(l, wordsOf(k, mode).noun);
+export const actionNone = (l: Locale, k: ActionKind, mode: OperatingProfile = "msp") => pick(l, wordsOf(k, mode).none);
+
+const scopeNoteText: Record<OperatingProfile, Tr> = {
+  msp: [
+    "All customers in this workspace. Each currency is shown separately and never added together.",
+    "이 작업 공간의 모든 고객입니다. 통화별로 따로 표시하며 서로 더하지 않습니다.",
+    "كل العملاء في مساحة العمل هذه. تُعرض كل عملة على حدة ولا تُجمع العملات.",
+  ],
+  single_enterprise: [
+    "All departments in this workspace. Each currency is shown separately and never added together.",
+    "이 작업 공간의 모든 부서입니다. 통화별로 따로 표시하며 서로 더하지 않습니다.",
+    "كل الأقسام في مساحة العمل هذه. تُعرض كل عملة على حدة ولا تُجمع العملات.",
+  ],
+  group: [
+    "All group companies in this workspace. Each currency is shown separately and never added together.",
+    "이 작업 공간의 모든 계열사입니다. 통화별로 따로 표시하며 서로 더하지 않습니다.",
+    "كل شركات المجموعة في مساحة العمل هذه. تُعرض كل عملة على حدة ولا تُجمع العملات.",
+  ],
+};
+export const scopeNote = (l: Locale, mode: OperatingProfile = "msp") => pick(l, scopeNoteText[mode]);
 
 const reasonText: Record<string, Tr> = {
   source_not_wired: ["This count is not built yet.", "이 집계는 아직 만들어지지 않았습니다.", "هذا العدد غير مُنشأ بعد."],
@@ -140,11 +179,6 @@ export const h = {
   month: said(["Month", "월", "الشهر"]),
   defaultMonth: filled(["Default: {period}", "기본값: {period}", "الافتراضي: {period}"]),
   shownBecause: filled(["Showing {period}: {source}", "{period} 표시: {source}", "يُعرض {period}: {source}"]),
-  scopeNote: said([
-    "All customers in this workspace. Each currency is shown separately and never added together.",
-    "이 작업 공간의 모든 고객입니다. 통화별로 따로 표시하며 서로 더하지 않습니다.",
-    "كل العملاء في مساحة العمل هذه. تُعرض كل عملة على حدة ولا تُجمع العملات.",
-  ]),
   costExplorer: said(["Source costs by month, provider and account are in {link}.", "월·공급사·계정별 원천 비용은 {link}에서 봅니다.", "التكاليف المصدرية حسب الشهر والمزوّد والحساب في {link}."]),
   costExplorerLink: said(["Cost explorer", "비용 탐색기", "مستكشف التكاليف"]),
   cost: filled(["Cost ({basis})", "비용({basis})", "التكلفة ({basis})"]),

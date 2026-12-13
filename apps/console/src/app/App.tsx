@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale, Mode } from "../shared/types";
 import { serviceQuery } from "./service-navigation";
 import ServiceNavigation from "./ServiceNavigation";
-import { parentFor, sectionFor, relatedScreens, screenLabel } from "./service-ia";
+import { parentFor, sectionLabelFor, relatedScreens, screenLabel } from "./service-ia";
 import { interimScreen, interimTab } from "./interim-panels";
 import { NotYetAvailable } from "./InterimPanel";
 import ScopeBar from "./ScopeBar";
@@ -54,7 +54,7 @@ import {
 } from "../planning/routing";
 import { titles, menuNames, local } from "../planning/copy";
 import ScreenBody from "./ScreenBody";
-import { useService } from "../service/context";
+import { useOperatingMode, useService } from "../service/context";
 import ReviewPanel from "../shared/ReviewPanel";
 import { PreviewLabel } from "../shared/state-view/SignedOut";
 import HeaderSelect from "./HeaderSelect";
@@ -74,6 +74,7 @@ import { PageChrome } from "../shared/page-chrome";
 const personas = ["all", "OP", "AM", "PR", "BL", "AP", "CP", "AU", "CU", "IA"];
 export default function App() {
   const serviceSession = useService();
+  const operating = useOperatingMode();
   const [mobile, setMobile] = useState(() => window.innerWidth < 768);
   const [wide, setWide] = useState(() => window.innerWidth >= 1024);
   const [navOpen, setNavOpen] = useState(false);
@@ -157,7 +158,7 @@ export default function App() {
     liveImports, liveReconcile, liveReconciliation, liveSourceData, liveEvidence, liveConnections, liveOnboarding, liveNormalized, liveRoles, liveCollectedSource, liveCredits, liveClaims, liveInbox, liveBilling, livePricing,
     liveOverview, liveIntake, receiptInspection, connectionInspection, remaining, liveReadWorkbench, liveService,
   } = live;
-  const pageTitle = screen ? pageTitleOf(l, screen.id) : "";
+  const pageTitle = screen ? pageTitleOf(l, screen.id, operating.profile) : "";
   const screenKey = `${liveService}:${screen?.id ?? route.path}:${audience}:${scopeSignature(screen?.id ?? "", screen?.scopeKeys ?? [], params)}:${scope}:${route.objectId ?? ""}:${mode}:${scenario}:${persona}:${liveOverview || liveCollectedSource || liveReadWorkbench || liveSourceData || liveEvidence || liveOnboarding || connectionInspection ? params.toString() : ""}`;
   const tabs = screen?.id === "U02" ? [] : (screen?.tabs ?? []);
   const requestedTab = params.get("view") ?? route.tab ?? route.step;
@@ -232,8 +233,8 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = l;
     document.documentElement.dir = l === "ar" ? "rtl" : "ltr";
-    document.title = `${screen ? local(l, screenLabel(screen.id)) : "Hybrid Billing"} · Hybrid Billing`;
-  }, [l, screen?.id]);
+    document.title = `${screen ? local(l, screenLabel(screen.id, operating.profile)) : "Hybrid Billing"} · Hybrid Billing`;
+  }, [l, screen?.id, operating.profile]);
   useEffect(() => {
     if (!livePricing) setDirty(false);
     document.getElementById("main")?.focus({ preventScroll: true });
@@ -278,7 +279,7 @@ export default function App() {
   }, [dirty, l, screenKey]);
   const allowed = planningScreens.filter((s) => visibleTo(s, context));
   const filtered = allowed.filter((s) =>
-    `${local(l, screenLabel(s.id))} ${s.id}`
+    `${local(l, screenLabel(s.id, operating.profile))} ${s.id}`
       .toLowerCase()
       .includes(search.toLowerCase()),
   );
@@ -314,6 +315,7 @@ export default function App() {
         query={serviceQuery(params, screen?.id ?? "")}
         onNavigate={navigate}
         developer={developer}
+        mode={operating}
       />
     </>
   );
@@ -510,7 +512,7 @@ export default function App() {
           .flatMap((id) => {
             const target = allowed.find((s) => s.id === id);
             return target
-              ? [{ id, label: local(l, screenLabel(id)), href: planningUrl(target.path, serviceQuery(params, screen.id)), onGo: () => navigate(target.path) }]
+              ? [{ id, label: local(l, screenLabel(id, operating.profile)), href: planningUrl(target.path, serviceQuery(params, screen.id)), onGo: () => navigate(target.path) }]
               : [];
           })
       : [];
@@ -881,7 +883,7 @@ export default function App() {
               {!chargePage && !customerPage && <PageHeader
                 l={l}
                 crumbs={[
-                  { label: local(l, sectionFor(screen.id)?.label ?? menuNames[screen.menu]) },
+                  { label: local(l, sectionLabelFor(screen.id, operating.profile) ?? menuNames[screen.menu]) },
                   ...relatedLinks.filter((r) => r.id === parentFor(screen.id)).map((r) => ({ label: r.label, href: r.href })),
                   { label: pageTitle },
                 ]}

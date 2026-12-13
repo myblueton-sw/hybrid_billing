@@ -17,7 +17,7 @@ import {
   providerNames,
   providerOptionText,
 } from "../../collected-focus/provider-label";
-import { focusHref, focusQuery } from "../../collected-focus/query";
+import { explorerHref, focusQuery } from "../../collected-focus/query";
 import { provenanceClass, valueState } from "../../collected-focus/fields";
 import FieldReference from "./FieldReference";
 import FieldsTable from "./FieldsTable";
@@ -33,17 +33,22 @@ import { DataNote } from "../../../../shared/DataNote";
 import "./style.css";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
 import { Button } from "../../../../shared/controls/Button";
-export default function CollectedSource({
-  locale: l,
-  view,
-  onState,
-  objectId,
-}: {
+import CostExplorer from "../cost-explorer/Screen";
+import { explorerTabKey } from "../cost-explorer/copy";
+type CollectedProps = {
   locale: Locale;
   view: string;
   objectId?: string;
   onState: (s: string, items: string[]) => void;
-}) {
+};
+export default function CollectedSource(props: CollectedProps) {
+  return props.view === explorerTabKey && !props.objectId ? (
+    <CostExplorer locale={props.locale} onState={props.onState} />
+  ) : (
+    <Collected {...props} />
+  );
+}
+function Collected({ locale: l, view, onState, objectId }: CollectedProps) {
   const hash = useLocation(),
     params = new URLSearchParams(hash.split("?")[1]),
     query = focusQuery(params),
@@ -299,8 +304,8 @@ export default function CollectedSource({
         <button {...requeryBlock(isSignedOut(error))} onClick={isSignedOut(error) ? undefined : refresh} disabled={!data && !error}>
           {t(l, "Refresh query", "새로 조회", "تحديث الاستعلام")}
         </button>
-        <a href={focusHref("/home", params, data?.snapshot)}>
-          {t(l, "Back to overview", "통합 현황으로", "العودة للنظرة العامة")}
+        <a href={explorerHref(params)}>
+          {t(l, "Back to cost explorer", "비용 탐색기로", "العودة إلى مستكشف التكاليف")}
         </a>
         {data?.selection.account && (
           <Button onClick={() => change({ account: "" })}>

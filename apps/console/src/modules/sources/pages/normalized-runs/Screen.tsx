@@ -23,6 +23,8 @@ import "../../../../shared/preservation/preservation.css";
 import "../imports-service/intake.css";
 import "./normalize.css";
 import { Button } from "../../../../shared/controls/Button";
+import CostExplorer from "../cost-explorer/Screen";
+import { explorerTabKey } from "../cost-explorer/copy";
 
 type Props = { locale: Locale; view: string; params: URLSearchParams; session: Session; onSignOut: () => void; onCollected: () => void };
 
@@ -43,7 +45,11 @@ export function useNormalizeContext(l: Locale, session: Session, onSignOut: () =
   return { l, api, reads, session, onSignOut, onDone, generation, subject, revision: async () => (await reads.runs(null, 0, 1)).revision };
 }
 
-export default function NormalizationService({ locale: l, view, params, session, onSignOut, onCollected }: Props) {
+export default function NormalizationService(props: Props) {
+  return props.view === explorerTabKey ? <CostExplorer locale={props.locale} /> : <Normalization {...props} />;
+}
+
+function Normalization({ locale: l, view, params, session, onSignOut, onCollected }: Props) {
   const [subject, setSubject] = useState<Subject | null>(() => subjectOf(params));
   const [notice, setNotice, clearNotice] = useNotice();
   const ctx = useNormalizeContext(l, session, onSignOut, subject, setNotice);

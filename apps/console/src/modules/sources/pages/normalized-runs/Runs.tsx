@@ -48,7 +48,7 @@ export function Runs({ ctx }: { ctx: NormalizeContext }) {
                 <>
                   <PagedSummary l={l} list={data} summary={list.summary} />
                   <div className="live-table pv-table-wrap">
-                    <table className="pv-table ik-table">
+                    <table className="pv-table ik-table nz-runs-table">
                       <caption className="visually-hidden">{nc.runs(l)}</caption>
                       <thead><tr>
                         <th scope="col">{nc.colRun(l)}</th><th scope="col">{nc.colInput(l)}</th><th scope="col">{nc.colState(l)}</th>

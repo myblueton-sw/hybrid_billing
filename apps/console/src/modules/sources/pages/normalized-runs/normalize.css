@@ -119,3 +119,32 @@
 .nz-live .nz-intro > .nz-subject-form > .live-buttons {
   margin-block-end: 0;
 }
+.nz-live .nz-runs-table :is(th, td) {
+  white-space: normal;
+}
+.nz-live .nz-runs-table .pv-id {
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.nz-live .nz-runs-table .pv-open {
+  display: inline-block;
+  max-inline-size: 100%;
+  white-space: normal;
+  text-align: start;
+}
+.nz-live .nz-runs-table thead th:nth-child(1) {
+  inline-size: 21%;
+}
+.nz-live .nz-runs-table thead th:nth-child(2) {
+  inline-size: 27%;
+}
+.nz-live .nz-runs-table thead th:nth-child(3) {
+  inline-size: 18%;
+}
+.nz-live .nz-runs-table thead th:nth-child(4) {
+  inline-size: 15%;
+}
+.nz-live .nz-runs-table thead th:nth-child(5) {
+  inline-size: 19%;
+}

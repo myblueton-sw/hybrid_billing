@@ -4,9 +4,9 @@ import type {
   Basis,
   Measure,
   OverviewData,
-} from "../../../sources/collected-focus/api";
-export { decimal, money, scale } from "../../../sources/collected-focus/values";
-import { scale } from "../../../sources/collected-focus/values";
+} from "../../collected-focus/api";
+export { decimal, money, scale } from "../../collected-focus/values";
+import { decimal, scale } from "../../collected-focus/values";
 export const amountFor = (
   amounts: Amount[],
   currency: string,
@@ -55,4 +55,29 @@ export function signedScale(values: (string | null | undefined)[]) {
         ? [tick, tick / 2n, 0n]
         : [0n, -tick / 2n, -tick];
   return { y, zero: y(0n), ticks: [...new Set(ticks)] };
+}
+const numberLocale = (l: Locale) => (l === "ar" ? "ar-AE-u-nu-latn" : l === "ko" ? "ko-KR" : "en-US");
+export const count = (n: number, l: Locale) => new Intl.NumberFormat(numberLocale(l)).format(n);
+export function currencyDigits(currency: string): number {
+  try {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  } catch {
+    return 2;
+  }
+}
+export function atPrecision(value: string, currency: string, l: Locale): string {
+  const digits = currencyDigits(currency);
+  const coefficient = BigInt(value),
+    negative = coefficient < 0n,
+    magnitude = negative ? -coefficient : coefficient;
+  const unit = 10n ** BigInt(18 - digits);
+  const rounded = (magnitude + unit / 2n) / unit;
+  const step = 10n ** BigInt(digits);
+  const whole = new Intl.NumberFormat(numberLocale(l)).format(rounded / step);
+  const fraction = digits ? "." + (rounded % step).toString().padStart(digits, "0") : "";
+  return `${negative && rounded ? "-" : ""}${whole}${fraction}`;
+}
+export function axisLabel(value: bigint, l: Locale): string {
+  if (value % scale !== 0n) return decimal(value.toString(), l);
+  return new Intl.NumberFormat(numberLocale(l)).format(value / scale);
 }

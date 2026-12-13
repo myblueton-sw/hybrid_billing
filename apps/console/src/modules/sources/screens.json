@@ -67,6 +67,10 @@
     "reactBodies": [],
     "tabs": [
       {
+        "key": "overview",
+        "labelKo": "개요"
+      },
+      {
         "key": "rows",
         "labelKo": "정규화 명세"
       },

@@ -135,9 +135,9 @@ func (a *explainAccountScan) standings() (map[normalize.CountKey]normalize.Stand
 	return a.runs, true
 }
 
-func (a *explainAccountScan) action(reason string, target string) (*explainAction, error) {
+func (a *explainAccountScan) action(reason, target, author string) (*explainAction, error) {
 	rule, ok := explainActions[reason]
-	if !ok {
+	if !ok || reason == explainLinkPending && author == a.viewer.answer.User() {
 		return nil, nil
 	}
 	decision := a.s.gate.Decide(a.viewer.answer, ConsoleClient, gate.Request{Action: rule.right, Kind: rule.kind, Resource: gate.Resource{WorkspaceID: a.viewer.workspace}})
@@ -165,9 +165,9 @@ func (a *explainAccountScan) priced() bool {
 	return false
 }
 
-func (a *explainAccountScan) linked(account, binding string) bool {
+func (a *explainAccountScan) linked(account string) bool {
 	for _, link := range a.links {
-		if link.Scope.Workspace == a.viewer.workspace && link.Scope.Contract == a.contract && link.Scope.BillingProfile == a.profile && link.Binding.ID == binding && link.Account == account && a.period.overlaps(link.From, link.To) {
+		if link.Scope.Workspace == a.viewer.workspace && link.Scope.Contract == a.contract && link.Scope.BillingProfile == a.profile && link.Account == account && a.period.overlaps(link.From, link.To) {
 			return true
 		}
 	}
@@ -179,7 +179,7 @@ func (a *explainAccountScan) bound(record pricingpolicy.Record, account string, 
 	if stale {
 		return explainChangedCalc, explainDataReceived
 	}
-	if a.linked(account, record.Proposal.ID) {
+	if a.linked(account) {
 		if !a.priced() {
 			return explainNoPricing, explainDataReceived
 		}
@@ -202,6 +202,43 @@ func (a *explainAccountScan) bound(record pricingpolicy.Record, account string, 
 		return explainDataUnusable, explainDataReceived
 	}
 	return explainNotLinked, explainDataReceived
+}
+
+type explainEntry struct {
+	account explainAccount
+	author  string
+}
+
+func (a *explainAccountScan) bindingEntries(staled map[[2]string]bool, named map[string]bool) []explainEntry {
+	records := append([]pricingpolicy.Record(nil), a.records...)
+	sort.Slice(records, func(x, y int) bool {
+		if (records[x].State == pricingpolicy.Approved) != (records[y].State == pricingpolicy.Approved) {
+			return records[x].State == pricingpolicy.Approved
+		}
+		return records[x].Proposal.ID < records[y].Proposal.ID
+	})
+	out := []explainEntry{}
+	for _, pass := range []bool{true, false} {
+		for _, record := range records {
+			pr := record.Proposal
+			if pr.Kind != pricingpolicy.KindBinding || pr.Binding == nil || !a.owned(record) || explainInForce(record) != pass {
+				continue
+			}
+			if pass && !a.period.overlaps(pr.Spec.From, explainBindingEnd(record)) || !pass && (record.State != pricingpolicy.Pending || !a.period.overlaps(pr.Spec.From, pr.Spec.To)) {
+				continue
+			}
+			for _, account := range pr.Binding.Accounts {
+				named[account] = true
+				entry := explainAccount{Provider: pr.Binding.Provider, Account: account, Source: explainFromPending, Binding: pr.ID, Reason: explainLinkPending, Data: explainDataUnknown}
+				if pass {
+					entry.Source = explainFromBinding
+					entry.Reason, entry.Data = a.bound(record, account, staled[explainAccountKey(pr.Binding.Provider, account)])
+				}
+				out = append(out, explainEntry{account: entry, author: pr.Proposer})
+			}
+		}
+	}
+	return out
 }
 
 func (s *Server) explainAttributed(workspace, customer string, period explainPeriod) ([]string, error) {
@@ -264,8 +301,7 @@ func (s *Server) explainNotCharged(viewer explainViewer, row billRunRowRead, lab
 		staled[explainAccountKey(b.Provider, b.Scope)] = true
 	}
 	listed, named := map[[2]string]bool{}, map[string]bool{}
-	sort.Slice(scan.records, func(a, b int) bool { return scan.records[a].Proposal.ID < scan.records[b].Proposal.ID })
-	add := func(entry explainAccount) error {
+	add := func(entry explainAccount, author string) error {
 		key := explainAccountKey(entry.Provider, entry.Account)
 		if listed[key] || charged[key] {
 			return nil
@@ -275,7 +311,7 @@ func (s *Server) explainNotCharged(viewer explainViewer, row billRunRowRead, lab
 		if entry.Reason == explainLinkPending || entry.Reason == explainNotLinked {
 			target = entry.Binding
 		}
-		action, err := scan.action(entry.Reason, target)
+		action, err := scan.action(entry.Reason, target, author)
 		if err != nil {
 			return err
 		}
@@ -283,37 +319,28 @@ func (s *Server) explainNotCharged(viewer explainViewer, row billRunRowRead, lab
 		out = append(out, entry)
 		return nil
 	}
-	for _, pass := range []bool{true, false} {
-		for _, record := range scan.records {
-			pr := record.Proposal
-			if pr.Kind != pricingpolicy.KindBinding || pr.Binding == nil || !scan.owned(record) || explainInForce(record) != pass {
-				continue
-			}
-			if pass && !scan.period.overlaps(pr.Spec.From, explainBindingEnd(record)) || !pass && (record.State != pricingpolicy.Pending || !scan.period.overlaps(pr.Spec.From, pr.Spec.To)) {
-				continue
-			}
-			for _, account := range pr.Binding.Accounts {
-				named[account] = true
-				entry := explainAccount{Provider: pr.Binding.Provider, Account: account, Source: explainFromPending, Binding: pr.ID, Reason: explainLinkPending, Data: explainDataUnknown}
-				if pass {
-					entry.Source = explainFromBinding
-					entry.Reason, entry.Data = scan.bound(record, account, staled[explainAccountKey(pr.Binding.Provider, account)])
-				}
-				if err := add(entry); err != nil {
-					return nil, false, err
-				}
-			}
+	for _, entry := range scan.bindingEntries(staled, named) {
+		if err := add(entry.account, entry.author); err != nil {
+			return nil, false, err
 		}
 	}
 	for _, ref := range stale {
 		b := ref.view.Envelope.Input.Normalized.Binding
 		named[b.Scope] = true
-		if err := add(explainAccount{Provider: b.Provider, Account: b.Scope, Source: explainFromStale, Reason: explainChangedCalc, Data: explainDataReceived}); err != nil {
+		if err := add(explainAccount{Provider: b.Provider, Account: b.Scope, Source: explainFromStale, Reason: explainChangedCalc, Data: explainDataReceived}, ""); err != nil {
 			return nil, false, err
 		}
 	}
 	for _, ref := range current {
 		named[ref.view.Envelope.Input.Normalized.Binding.Scope] = true
+	}
+	for _, record := range scan.records {
+		pr := record.Proposal
+		if pr.Kind == pricingpolicy.KindBinding && pr.Binding != nil && explainInForce(record) && pr.Spec.Scope.Workspace == viewer.workspace && scan.period.overlaps(pr.Spec.From, explainBindingEnd(record)) {
+			for _, account := range pr.Binding.Accounts {
+				named[account] = true
+			}
+		}
 	}
 	attributed, err := s.explainAttributed(viewer.workspace, row.Customer, scan.period)
 	if err != nil {
@@ -323,7 +350,7 @@ func (s *Server) explainNotCharged(viewer explainViewer, row billRunRowRead, lab
 		if named[member] {
 			continue
 		}
-		if err := add(explainAccount{Account: member, Source: explainFromAttribution, Reason: explainNoLink, Data: explainDataUnknown}); err != nil {
+		if err := add(explainAccount{Account: member, Source: explainFromAttribution, Reason: explainNoLink, Data: explainDataUnknown}, ""); err != nil {
 			return nil, false, err
 		}
 	}

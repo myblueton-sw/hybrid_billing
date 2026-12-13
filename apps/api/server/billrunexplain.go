@@ -8,14 +8,19 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/modules/closing"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 )
 
 const (
 	explainCandidateMax = 20
-	explainLineMax      = 2000
 	explainLinePage     = 100
-	explainAccountMax   = 200
-	explainRunMax       = 10000
+	explainWithheld     = "permission"
+)
+
+var (
+	explainLineMax    = 2000
+	explainAccountMax = 200
+	explainRunMax     = 10000
 )
 
 var (
@@ -86,20 +91,21 @@ type explainBounds struct {
 }
 
 type explainBody struct {
-	Schema      int               `json:"schema"`
-	ReadOnly    bool              `json:"read_only"`
-	AmountBasis string            `json:"amount_basis"`
-	CostRule    string            `json:"cost_rule"`
-	Period      string            `json:"period"`
-	Cycle       string            `json:"cycle"`
-	Top         explainTop        `json:"top"`
-	Layers      []explainLayer    `json:"layers"`
-	Lines       explainLines      `json:"lines"`
-	Excluded    []explainExcluded `json:"excluded"`
-	Unattached  []explainCharge   `json:"unattached_charges"`
-	NotCharged  []explainAccount  `json:"accounts_not_charged"`
-	Evidence    []explainEvidence `json:"evidence"`
-	Bounds      explainBounds     `json:"bounds"`
+	Schema      int                `json:"schema"`
+	ReadOnly    bool               `json:"read_only"`
+	AmountBasis string             `json:"amount_basis"`
+	CostRule    string             `json:"cost_rule"`
+	Period      string             `json:"period"`
+	Cycle       string             `json:"cycle"`
+	Top         explainTop         `json:"top"`
+	Layers      []explainLayer     `json:"layers"`
+	Withheld    string             `json:"withheld,omitzero"`
+	Lines       *explainLines      `json:"lines,omitempty"`
+	Excluded    *[]explainExcluded `json:"excluded,omitempty"`
+	Unattached  *[]explainCharge   `json:"unattached_charges,omitempty"`
+	NotCharged  []explainAccount   `json:"accounts_not_charged"`
+	Evidence    *[]explainEvidence `json:"evidence,omitempty"`
+	Bounds      explainBounds      `json:"bounds"`
 }
 
 func (s *Server) billRunExplainRoutes(mux *http.ServeMux) {
@@ -187,26 +193,44 @@ func (s *Server) billRunExplain(viewer explainViewer, period, target, after stri
 	ordered := explainOrdered(current)
 	out := explainBody{Schema: 1, ReadOnly: true, AmountBasis: billRunAmountRule, CostRule: billRunCostRule, Period: period, Cycle: cycle.Cycle.ID,
 		Top:    explainTop{billRunRowRead: row, Approval: explainApproval(row), AsOf: stamp(now)},
-		Layers: []explainLayer{}, Evidence: []explainEvidence{},
+		Layers: []explainLayer{},
 		Bounds: explainBounds{CandidateMax: explainCandidateMax, LineMax: explainLineMax, AccountMax: explainAccountMax, Candidates: len(ordered), LinesTruncated: []explainLineCut{}}}
 	listed := ordered[:min(len(ordered), explainCandidateMax)]
 	out.Bounds.Listed, out.Bounds.Truncated = len(listed), len(listed) < len(ordered)
+	evidence := []explainEvidence{}
 	for _, ref := range listed {
-		layer, evidence := explainSections(ref, explainAccountOf(ref), approvals[ref.id])
-		out.Layers, out.Evidence = append(out.Layers, layer), append(out.Evidence, evidence)
+		layer, proof := explainSections(ref, explainAccountOf(ref), approvals[ref.id])
+		out.Layers, evidence = append(out.Layers, layer), append(evidence, proof)
 	}
-	joined, err := explainJoin(listed, &out.Bounds)
+	seesCost, err := s.explainSeesCost(viewer)
 	if err != nil {
 		return explainBody{}, err
 	}
-	if out.Lines, err = explainPage(joined, explainFingerprint(workspace, target, period, listed), after); err != nil {
-		return explainBody{}, err
+	if seesCost {
+		joined, err := explainJoin(listed, &out.Bounds)
+		if err != nil {
+			return explainBody{}, err
+		}
+		lines, err := explainPage(joined, explainFingerprint(workspace, target, period, listed), after)
+		if err != nil {
+			return explainBody{}, err
+		}
+		out.Lines, out.Excluded, out.Unattached, out.Evidence = &lines, &joined.excluded, &joined.unattached, &evidence
+	} else {
+		out.Withheld = explainWithheld
 	}
-	out.Excluded, out.Unattached = joined.excluded, joined.unattached
 	if out.NotCharged, out.Bounds.AccountsTrimmed, err = s.explainNotCharged(viewer, row, period, current, stale); err != nil {
 		return explainBody{}, err
 	}
 	return out, nil
+}
+
+func (s *Server) explainSeesCost(viewer explainViewer) (bool, error) {
+	decision := s.gate.Decide(viewer.answer, ConsoleClient, gate.Request{Action: gate.ViewCost, Kind: candidateKind, Fields: []string{candidateField}, Resource: gate.Resource{WorkspaceID: viewer.workspace}})
+	if decision.Code == gate.AuthorityUnavailable {
+		return false, errExplainAuthority
+	}
+	return decision.Allowed, nil
 }
 
 func explainFailure(w http.ResponseWriter, err error, request string) {

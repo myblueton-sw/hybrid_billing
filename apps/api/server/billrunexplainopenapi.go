@@ -26,11 +26,11 @@ func explainAccountRule() string {
 		reasons = append(reasons, fmt.Sprintf("%s: %s", reason, rule.command))
 	}
 	sort.Strings(reasons)
-	return "accounts_not_charged lists, for the contract and billing profile of the row, each account without a current candidate: accounts of an approved charge binding overlapping the period (source charge_binding), of a pending binding proposal (charge_binding_proposal), " +
-		"of a non-current candidate of the period (stale_candidate) and members attributed to the customer by a payer relationship on any day of the period (payer_attribution). reason is one of " +
+	return "accounts_not_charged lists, for the contract and billing profile of the row, each account without a current candidate: accounts of an approved or superseded charge binding in force in the month (source charge_binding; approved bindings are evaluated before superseded ones, and a charge link of any binding of the contract and billing profile counts), of a pending binding proposal (charge_binding_proposal), " +
+		"of a non-current candidate of the period (stale_candidate) and members attributed to the customer by a payer relationship on any day of the period and named by no in-force charge binding of the workspace, under any contract (payer_attribution). reason is one of " +
 		strings.Join([]string{explainNoLink, explainLinkPending, explainNoData, explainDataUnusable, explainNotLinked, explainNoPricing, explainNotCalculated, explainChangedCalc, explainUnknown}, ", ") +
 		"; no_link means no charge binding names the attributed member; no_data means no normalization run of the account and period exists, data_not_usable that runs exist but none is counted, not_linked that a counted run exists (its current usability is checked by charge_link.record, not by this read); unknown when the server cannot determine the reason. data is received, not_received or unknown. " +
-		"action names the fixing command (" + strings.Join(reasons, "; ") + ") and, for link_pending and not_linked, the binding as target; it is null when the viewer does not hold the command's right"
+		"action names the fixing command (" + strings.Join(reasons, "; ") + ") and, for link_pending and not_linked, the binding as target; it is null when the viewer does not hold the command's right, and charge_binding.approve is never offered to the proposal's author. action is a hint checked at workspace scope only; trust holds and narrower grants are enforced when the command runs"
 }
 
 func billRunExplainPath() map[string]any {
@@ -38,7 +38,7 @@ func billRunExplainPath() map[string]any {
 	for _, right := range closingReadRights {
 		rights = append(rights, string(right))
 	}
-	responses := map[string]any{"200": map[string]any{"description": "schema, read_only, amount_basis, cost_rule, period, cycle, top, layers, lines (items, next, totals), excluded, unattached_charges, accounts_not_charged, evidence and bounds"},
+	responses := map[string]any{"200": map[string]any{"description": "schema, read_only, amount_basis, cost_rule, period, cycle, top, layers, lines (items, next, totals), excluded, unattached_charges, accounts_not_charged, evidence and bounds; when the viewer lacks view_cost on charge_candidate with the charge_evidence field (the candidate read's rule), lines, excluded, unattached_charges and evidence are omitted and withheld is permission, while top and layers stay"},
 		"401": readCodes(readError(commands.Unauthenticated), string(commands.Unauthenticated)),
 		"403": readCodes(readError(commands.PermissionDenied), CodeCSRF, string(commands.PermissionDenied)),
 		"404": readCodes(readError(commands.UnsupportedCommand), string(commands.UnsupportedCommand)),

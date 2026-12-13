@@ -210,6 +210,10 @@ func TestBillRunExplainConcatenatesAccountsGroupsExclusionsAndPagesWithStableTot
 	if whole(totals["count"]) != total || whole(totals["listed"]) != total || whole(totals["excluded"]) != 30+len(v.Envelope.Result.Excluded) {
 		t.Fatalf("totals %v", totals)
 	}
+	if v.Envelope.Result.Currency != "USD" || fmt.Sprint(totals["cost"]) != "[map[amount:240 currency:USD]]" || fmt.Sprint(totals["line_charge"]) != "[map[amount:225 currency:USD]]" ||
+		fmt.Sprint(totals["unattached_charge"]) != "[map[amount:5 currency:USD]]" {
+		t.Fatalf("money totals: 150 lines cost 225 and charge 210 plus the subject's 15 and 15, and the 5 fee unattached: %v", totals)
+	}
 	groups := explainList(t, first["excluded"])
 	counts := map[string]int{}
 	for _, group := range groups {
@@ -232,6 +236,17 @@ func TestBillRunExplainConcatenatesAccountsGroupsExclusionsAndPagesWithStableTot
 	explainPut(t, f, "third-candidate", "acct-1", base, 3)
 	f.code(t, "a cursor for another candidate set", explainGet(f, a, period, contract, "?after="+next), 422, string(commands.InvalidRequest))
 	explainTopMatchesRow(t, f, a, period, contract, explainOK(t, explainGet(f, a, period, contract, "")))
+
+	explainLineMax = 100
+	defer func() { explainLineMax = 2000 }()
+	cut := explainOK(t, explainGet(f, a, period, contract, ""))
+	cutTotals := readObject(t, readObject(t, cut["lines"])["totals"])
+	bounds := readObject(t, cut["bounds"])
+	if fmt.Sprint(bounds["lines_truncated"]) != "[map[candidate:added-candidate listed:100 total:150]]" || whole(bounds["lines_max_per_candidate"]) != 100 || cutTotals["complete"] != false ||
+		whole(cutTotals["count"]) != total+3 || whole(cutTotals["listed"]) != 100+3+len(v.Envelope.Input.Lines) || fmt.Sprint(cutTotals["cost"]) != "[map[amount:169.5 currency:USD]]" {
+		t.Fatalf("line truncation %v %v", bounds, cutTotals)
+	}
+	explainTopMatchesRow(t, f, a, period, contract, cut)
 }
 
 func TestBillRunExplainIsSessionBoundAndMapsOutages(t *testing.T) {
@@ -263,6 +278,25 @@ func TestBillRunExplainIsSessionBoundAndMapsOutages(t *testing.T) {
 		t.Fatalf("member %s", got.raw)
 	}
 	explainOK(t, explainGet(f, f.as(Admin3Login), period, contract, ""))
+	f.must(f.s.admin.RevokeGrant("candidate-"+SampleAdmin3, 1))
+	admin3 := f.as(Admin3Login)
+	withheld := explainOK(t, explainGet(f, admin3, period, contract, ""))
+	for _, key := range []string{"lines", "excluded", "unattached_charges", "evidence"} {
+		if _, present := withheld[key]; present {
+			t.Fatalf("%s shown without view_cost: %v", key, withheld[key])
+		}
+	}
+	if withheld["withheld"] != explainWithheld || len(explainList(t, withheld["layers"])) != 1 {
+		t.Fatalf("withheld %v", withheld)
+	}
+	explainTopMatchesRow(t, f, admin3, period, contract, withheld)
+	if f.candidateRead(admin3, "/subject-candidate").status != 403 {
+		t.Fatal("the candidate read and the explanation disagree on the cost right")
+	}
+	a1 = f.as(AdminLogin)
+	if full := explainOK(t, explainGet(f, a1, period, contract, "")); full["withheld"] != nil || full["lines"] == nil || full["evidence"] == nil {
+		t.Fatalf("full viewer %v", full["withheld"])
+	}
 	f.s.pricing.failed = true
 	got := explainGet(f, a1, period, contract, "")
 	f.code(t, "a pricing outage", got, 503, string(commands.DependencyUnavailable))

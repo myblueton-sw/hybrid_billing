@@ -70,6 +70,7 @@ func (s *Server) Document() ([]byte, error) {
 	for path, entry := range settlementReadPaths() {
 		reads[path] = entry
 	}
+	costPoolDocument(doc["paths"].(map[string]any), reads)
 	for path, entry := range normalizeReadPaths() {
 		reads[path] = entry
 	}

@@ -163,6 +163,7 @@ type Server struct {
 	pricing          *pricingHost
 	claims           *claimsHost
 	closing          *closingHost
+	costPools        *costPoolHost
 	contracts        *contractStore
 	lifecycleLimits  contracts.Limits
 	installer        *installer.Registry

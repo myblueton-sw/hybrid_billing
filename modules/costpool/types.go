@@ -271,6 +271,8 @@ type Blockers struct {
 	NamedSuperseded        bool
 	Multiple               string
 	Overlapping            Listed
+	PowerScopeMissing      bool
+	Uncited                bool
 }
 
 type Figures struct {

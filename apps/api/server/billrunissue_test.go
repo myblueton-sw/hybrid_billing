@@ -290,3 +290,47 @@ func TestBillRunIssueKeepsCurrentEvidence(t *testing.T) {
 		t.Fatalf("current evidence was replaced: %+v", after)
 	}
 }
+
+func journalComplete(t *testing.T, f world, cycle, contract, stage, reference string) {
+	t.Helper()
+	closingDirect(t, f, func(c *closingHost) error {
+		rec := closingRecord{V: closingRecordVersion, Op: closingOpItemComplete, Workspace: SampleWorkspace, Actor: SampleAdmin, At: c.at.Format(closingTimeFormat),
+			CycleID: cycle, Contract: contract, Stage: stage, Evidence: &closingEvidenceRecord{Kind: closing.EvidenceInternal, Reference: reference}}
+		if _, err := c.apply(&rec, false); err != nil {
+			return err
+		}
+		return c.append(recordClosingCommand, rec)
+	})
+}
+
+func TestBillRunIssueReplacementRefusesFullHistoryAndDoneLaterStages(t *testing.T) {
+	w := submittedIssueWorld(t)
+	f, admin := w.f, w.f.as(AdminLogin)
+	w.j.grant(t, f, "issuance_draft_authority", draftauthority.Inspect, SampleAdmin)
+	w.approveDraft(t)
+	w.completeApprove(t, admin)
+	journalComplete(t, f, w.cycle, w.contract, closing.StageIssue, "issue-draft-retired")
+	fields := issueFields(w.contract, w.draft, f.s.financialIssuance.drafts[w.draft].Digest)
+	unchanged := func(label string, before closing.ItemView) {
+		t.Helper()
+		after := issueItem(t, f, w.cycle, w.contract)
+		if evidence, done := lastCompletion(after); !done || evidence.Reference != "issue-draft-retired" || len(after.History) != len(before.History) || f.s.closing.failed {
+			t.Fatalf("%s changed the item or the host: %+v failed=%v", label, after, f.s.closing.failed)
+		}
+	}
+	before := issueItem(t, f, w.cycle, w.contract)
+	limit := closingLimits.History
+	closingLimits.History = 1
+	got := issueRun(f, admin, w.cycle, fields)
+	closingLimits.History = limit
+	wantReasons(t, "no room for the replacement", got, "limit")
+	unchanged("a full history", before)
+	journalComplete(t, f, w.cycle, w.contract, closing.StageDeliver, "delivery-1")
+	before = issueItem(t, f, w.cycle, w.contract)
+	f.code(t, "a done delivery blocks the replacement", issueRun(f, admin, w.cycle, fields), 422, string(commands.InvalidStage))
+	unchanged("a done delivery", before)
+	if v, err := f.s.closing.registry.Item(SampleWorkspace, w.cycle, w.contract, closing.StageDeliver, time.Time{}); err != nil || v.State != closing.ItemDone {
+		t.Fatalf("the delivery item moved: %+v %v", v, err)
+	}
+	f.ok(t, "a healthy host still answers", closingRun(f, admin, closingOpItemHold, w.cycle, map[string]string{"contract": "sample-contract-03", "stage": closing.StageIssue, "reason": "dispute"}), closing.ItemHeld, "")
+}

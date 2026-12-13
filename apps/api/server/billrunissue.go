@@ -208,6 +208,9 @@ func (h *closingHost) replaceIssue(rec *closingRecord, actor closing.Actor, repl
 	if rec.Evidence == nil || rec.Stage != closing.StageIssue {
 		return closing.ItemView{}, closing.ErrInvalid
 	}
+	if err := h.replaceable(rec.Workspace, rec.CycleID, rec.Contract); err != nil {
+		return closing.ItemView{}, err
+	}
 	if _, err := h.registry.Reopen(rec.Workspace, rec.CycleID, rec.Contract, rec.Stage, rec.Reason, actor); err != nil {
 		return closing.ItemView{}, err
 	}
@@ -216,4 +219,45 @@ func (h *closingHost) replaceIssue(rec *closingRecord, actor closing.Actor, repl
 		h.failed = true
 	}
 	return v, err
+}
+
+func (h *closingHost) replaceable(workspace, cycleID, contract string) error {
+	cycle, err := h.registry.CycleOf(workspace, cycleID)
+	if err != nil {
+		return err
+	}
+	events, later := 0, false
+	for _, st := range cycle.Stages {
+		events += len(st.History)
+		for _, target := range cycle.Targets {
+			v, err := h.registry.Item(workspace, cycleID, target, st.Spec.Stage, time.Time{})
+			if err != nil {
+				return err
+			}
+			events += len(v.History)
+			if target == contract && v.State == closing.ItemDone && closingStageAfter(st.Spec.Stage, closing.StageIssue, cycle.Stages) {
+				later = true
+			}
+		}
+	}
+	if later {
+		return closing.ErrConflict
+	}
+	if events+2 > closingLimits.History {
+		return closing.ErrLimit
+	}
+	return nil
+}
+
+func closingStageAfter(stage, than string, stages []closing.StageView) bool {
+	seen := false
+	for _, st := range stages {
+		if st.Spec.Stage == stage {
+			return seen
+		}
+		if st.Spec.Stage == than {
+			seen = true
+		}
+	}
+	return false
 }

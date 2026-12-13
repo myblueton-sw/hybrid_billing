@@ -6,8 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"go/ast"
+	"go/build"
+	"go/importer"
 	"go/parser"
 	"go/token"
+	gotypes "go/types"
 	"math/rand"
 	"net"
 	"os"
@@ -115,52 +118,67 @@ func TestBillRunCloseIsFourEyesRefusesHeldAndNeverReopens(t *testing.T) {
 	f.ok(t, "issue stage stays writable", closingRun(f, a1, closingOpItemHold, id, hold), closing.ItemHeld, "")
 	empty := closingCycle(t, f, "2026-11")
 	wantReasons(t, "no customers", closingRun(f, a1, billRunOpPropose, empty, nil), reasonNoCustomers)
-	reopens := []string{}
-	for _, name := range []string{"closingcommands.go", "closingjournal.go", "closinghost.go", "billrunclose.go", "billrunissue.go"} {
-		data, err := os.ReadFile(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		reopens = append(reopens, reopenCallers(t, name)...)
-		if text := string(data); strings.Count(text, ".Reopen(") != len(reopenCallers(t, name)) {
-			t.Fatalf("%s reaches Reopen outside a call", name)
-		}
-	}
+	reopens := closingReopenSelectors(t)
 	if fmt.Sprint(reopens) != "[billrunissue.go:*closingHost.replaceIssue]" {
-		t.Fatalf("Reopen callers %v", reopens)
+		t.Fatalf("closing Reopen selectors %v", reopens)
 	}
 }
 
-func reopenCallers(t *testing.T, name string) []string {
+func closingReopenSelectors(t *testing.T) []string {
 	t.Helper()
-	file, err := parser.ParseFile(token.NewFileSet(), name, nil, 0)
+	fset := token.NewFileSet()
+	names, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := []string{}
-	for _, decl := range file.Decls {
-		fn, ok := decl.(*ast.FuncDecl)
-		if !ok {
+	files := []*ast.File{}
+	for _, name := range names {
+		if strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		owner := fn.Name.Name
-		if fn.Recv != nil && len(fn.Recv.List) == 1 {
-			if star, ok := fn.Recv.List[0].Type.(*ast.StarExpr); ok {
-				if ident, ok := star.X.(*ast.Ident); ok {
-					owner = "*" + ident.Name + "." + owner
-				}
-			} else if ident, ok := fn.Recv.List[0].Type.(*ast.Ident); ok {
-				owner = ident.Name + "." + owner
-			}
+		if match, err := build.Default.MatchFile(".", name); err != nil || !match {
+			continue
 		}
-		ast.Inspect(fn, func(n ast.Node) bool {
-			if call, ok := n.(*ast.CallExpr); ok {
-				if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Reopen" {
-					out = append(out, name+":"+owner)
+		file, err := parser.ParseFile(fset, name, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, file)
+	}
+	info := &gotypes.Info{Uses: map[*ast.Ident]gotypes.Object{}}
+	config := gotypes.Config{Importer: importer.ForCompiler(fset, "source", nil)}
+	if _, err := config.Check("github.com/myblueton-sw/hybrid_billing/apps/api/server", fset, files, info); err != nil {
+		t.Fatal(err)
+	}
+	out := []string{}
+	for _, file := range files {
+		name := filepath.Base(fset.Position(file.Pos()).Filename)
+		for _, decl := range file.Decls {
+			owner := name + ":<package>"
+			if fn, ok := decl.(*ast.FuncDecl); ok {
+				owner = name + ":" + fn.Name.Name
+				if fn.Recv != nil && len(fn.Recv.List) == 1 {
+					switch recv := fn.Recv.List[0].Type.(type) {
+					case *ast.StarExpr:
+						if ident, ok := recv.X.(*ast.Ident); ok {
+							owner = name + ":*" + ident.Name + "." + fn.Name.Name
+						}
+					case *ast.Ident:
+						owner = name + ":" + recv.Name + "." + fn.Name.Name
+					}
 				}
 			}
-			return true
-		})
+			ast.Inspect(decl, func(n ast.Node) bool {
+				sel, ok := n.(*ast.SelectorExpr)
+				if !ok || sel.Sel.Name != "Reopen" {
+					return true
+				}
+				if object := info.Uses[sel.Sel]; object != nil && object.Pkg() != nil && object.Pkg().Path() == "github.com/myblueton-sw/hybrid_billing/modules/closing" {
+					out = append(out, owner)
+				}
+				return true
+			})
+		}
 	}
 	return out
 }

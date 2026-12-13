@@ -42,7 +42,7 @@ type CollectedProps = {
   onState: (s: string, items: string[]) => void;
 };
 export default function CollectedSource(props: CollectedProps) {
-  return props.view === explorerTabKey ? (
+  return props.view === explorerTabKey && !props.objectId ? (
     <CostExplorer locale={props.locale} onState={props.onState} />
   ) : (
     <Collected {...props} />

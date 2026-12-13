@@ -8,6 +8,8 @@ import Providers from "./Providers";
 import Accounts from "./Accounts";
 import { explorerTab, explorerTabKey } from "./copy";
 import { chartCurrencyOf, clearedHash, nextHash } from "./scope";
+import { atPrecision, axisLabel, count } from "./focus-values";
+import { collectedRowsHref } from "../../collected-focus/query";
 
 const measure = (coefficient: string | null, missing = 0) => ({ coefficient, present: coefficient === null ? 0 : 1, missing });
 const amount = (currency: string, coefficient: string | null, missing = 0) => ({
@@ -26,16 +28,17 @@ function sample(): OverviewData {
     account_after: 0,
     next_account_after: null,
     accounts: [
+      { id: "c".repeat(64), tenant: "north", provider: "sample-provider-01", billing_account: "111122223333", sub_account: "111122223333", native_ancestry: "unverified", rows: 1200, amounts: [amount("USD", "1000000000000000000")] },
       { id: "b".repeat(64), tenant: "north", provider: "sample-provider-01", billing_account: "vsphere-synthetic-fintech-dc1-very-long-identifier", sub_account: null, native_ancestry: "unverified", rows: 3, amounts: [amount("USD", null)] },
     ],
   } as unknown as OverviewData;
 }
 
-test("the cost explorer tab is registered with its glossary label in every language", () => {
+test("the overview tab is registered with its glossary label in every language", () => {
   assert.equal(explorerTabKey, "overview");
-  assert.equal(explorerTab("en", "overview"), "Cost explorer");
-  assert.equal(explorerTab("ko", "overview"), "비용 탐색기");
-  assert.equal(explorerTab("ar", "overview"), "مستكشف التكاليف");
+  assert.equal(explorerTab("en", "overview"), "Overview");
+  assert.equal(explorerTab("ko", "overview"), "개요");
+  assert.equal(explorerTab("ar", "overview"), "نظرة عامة");
   assert.equal(explorerTab("en", "rows"), undefined);
 });
 
@@ -49,12 +52,29 @@ test("provider composition keeps currency totals apart and names missing values"
   }
 });
 
-test("account mapping wraps long identifiers, shows missing as a phrase and pages by the server cursor", () => {
+test("account mapping keeps identifiers whole, shows missing as a phrase and pages by the server cursor", () => {
   const html = renderToStaticMarkup(<Accounts data={sample()} names={{}} locale="en" search="" onChange={() => {}} />);
-  assert.match(html, /class="cx-link cx-id"/);
+  assert.match(html, /<bdi dir="ltr" class="cx-ident cx-numeric">111122223333<\/bdi>/);
+  assert.match(html, /class="cx-ident" title="vsphere-synthetic-fintech-dc1-very-long-identifier"/);
+  assert.match(html, /aria-label="vsphere-synthetic-fintech-dc1-very-long-identifier"/);
   assert.match(html, /No values present/);
   assert.match(html, /1–2 \/ 2/);
-  assert.match(html, /<th scope="col" class="cx-num">Rows<\/th>/);
+  assert.match(html, /1,200 rows/);
+  assert.match(html, /Internal sample tenant: north/);
+  assert.match(html, /cx-one-tenant/);
+});
+
+test("money shows currency precision with the exact value kept, counts are grouped and the axis uses whole units", () => {
+  assert.equal(atPrecision("486879485176000000000000", "USD", "en"), "486,879.49");
+  assert.equal(atPrecision("-5000000000000000", "USD", "en"), "-0.01");
+  assert.equal(atPrecision("4000000000000000", "USD", "en"), "0.00");
+  assert.equal(atPrecision("1500000000000000000", "KRW", "ko"), "2");
+  assert.equal(atPrecision("1234567890000000000000", "USD", "ar"), "1,234.57");
+  const html = renderToStaticMarkup(<Providers data={sample()} basis="billed_cost" names={{}} locale="en" onProvider={() => {}} />);
+  assert.match(html, /title="USD 1,250.00"/);
+  assert.equal(count(3169, "ko"), "3,169");
+  assert.equal(axisLabel(200000n * 10n ** 18n, "en"), "200,000");
+  assert.equal(axisLabel(5n * 10n ** 17n, "en"), "0.50");
 });
 
 test("scope changes reset continuation, the reset clears every focus key and the chart currency falls back", () => {
@@ -79,4 +99,9 @@ test("the home link opens the cost explorer tab with the same scope", () => {
   assert.equal(q.get("view"), "overview");
   assert.equal(q.get("focus-period"), "2026-12");
   assert.equal(q.has("focus-after"), false);
+  const rows = new URLSearchParams(collectedRowsHref(new URLSearchParams({ lang: "en", "focus-provider": "p" }), "s").split("?")[1]);
+  assert.equal(rows.get("view"), "rows");
+  assert.equal(rows.get("source"), "collected");
+  assert.equal(rows.get("focus-snapshot"), "s");
+  assert.equal(rows.get("focus-provider"), "p");
 });

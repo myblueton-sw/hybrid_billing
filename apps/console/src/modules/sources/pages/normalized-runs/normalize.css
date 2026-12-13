@@ -124,8 +124,8 @@
 }
 .nz-live .nz-runs-table .pv-id {
   white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: break-all;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 .nz-live .nz-runs-table .pv-open {
   display: inline-block;

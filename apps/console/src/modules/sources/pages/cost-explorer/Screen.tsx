@@ -8,11 +8,12 @@ import { KpiGroup, KpiTile } from "../../../../shared/kpi/KpiTile";
 import { Denied, SignedOut, isDenied, requeryBlock } from "../../../../shared/state-view/SignedOut";
 import type { OverviewData, Basis } from "../../collected-focus/api";
 import { providerNames, providerOptionText, type ProviderNames } from "../../collected-focus/provider-label";
-import { focusHref } from "../../collected-focus/query";
+import { collectedRowsHref } from "../../collected-focus/query";
 import FocusChart from "./FocusChart";
 import Providers from "./Providers";
 import Accounts from "./Accounts";
-import Sum, { MissingCount } from "./Sum";
+import { Money, MissingCount } from "./Sum";
+import { count } from "./focus-values";
 import { explorerLabel, xc } from "./copy";
 import { useExplorerScope, type ExplorerScope } from "./scope";
 import "../../containers.css";
@@ -103,7 +104,7 @@ function Filters({ l, scope, names }: { l: Locale; scope: ExplorerScope; names: 
 
 function Loaded({ l, scope, data, names }: { l: Locale; scope: ExplorerScope; data: OverviewData; names: ProviderNames }) {
   const { basis, change, params, currency } = scope;
-  const rowsHref = focusHref("/source-data", params, data.snapshot).replace("?", "?source=collected&view=rows&");
+  const rowsHref = collectedRowsHref(params, data.snapshot);
   return (
     <>
       <DataNote className="cx-muted">
@@ -115,7 +116,9 @@ function Loaded({ l, scope, data, names }: { l: Locale; scope: ExplorerScope; da
         <section className="src-box cx-scope" aria-labelledby="cx-scope-title">
           <h2 id="cx-scope-title">{xc.scope(l)}</h2>
           <p>
-            <strong>{data.row_count}</strong> / {data.authorized_rows} {xc.authorizedRows(l)} · {data.account_count} {xc.accountScopes(l)} · {data.providers.length} {xc.providersLower(l)}
+            <span className="cx-fact">{xc.rowFact(l, count(data.row_count, l), count(data.authorized_rows, l))}</span> ·{" "}
+            <span className="cx-fact">{xc.accountFact(l, count(data.account_count, l))}</span> ·{" "}
+            <span className="cx-fact">{xc.providerFact(l, count(data.providers.length, l))}</span>
           </p>
           <a href={rowsHref}>{xc.openRows(l)}</a>
         </section>
@@ -134,7 +137,7 @@ function Summary({ l, data, basis }: { l: Locale; data: OverviewData; basis: Bas
   return (
     <KpiGroup className="cx-amounts" width="wide" label={xc.summary(l)}>
       {data.amounts.map((a) => {
-        const sum = <Sum value={a[basis].coefficient} currency={a.currency} locale={l} />;
+        const sum = <Money value={a[basis].coefficient} currency={a.currency} locale={l} />;
         return (
           <KpiTile
             key={a.currency}
@@ -143,7 +146,7 @@ function Summary({ l, data, basis }: { l: Locale; data: OverviewData; basis: Bas
             state={a[basis].coefficient === null ? "unavailable" : "ready"}
             value={sum}
             message={sum}
-            note={<>{a.rows} {xc.rowsLower(l)} · {a[basis].missing ? <MissingCount count={a[basis].missing} locale={l} /> : xc.noneMissing(l)}</>}
+            note={<><span className="cx-fact">{xc.rowCount(l, count(a.rows, l))}</span> · {a[basis].missing ? <MissingCount count={a[basis].missing} locale={l} /> : xc.noneMissing(l)}</>}
           />
         );
       })}

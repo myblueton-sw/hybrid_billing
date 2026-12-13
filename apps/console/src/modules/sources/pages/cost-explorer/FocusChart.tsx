@@ -2,7 +2,7 @@ import type { Locale } from "../../../../shared/types";
 import { text as t } from "../../../../shared/copy";
 import type { OverviewData } from "../../collected-focus/api";
 import { missingCount } from "../../collected-focus/labels";
-import { chartSeries, decimal, signedScale } from "./focus-values";
+import { axisLabel, chartSeries, signedScale } from "./focus-values";
 import Sum, { noValues } from "./Sum";
 export default function FocusChart({
   data,
@@ -26,8 +26,8 @@ export default function FocusChart({
           <h2>
             {t(
               l,
-              "Monthly cost flow",
-              "월별 비용 흐름",
+              "Monthly cost trend",
+              "월별 비용 추이",
               "اتجاه التكلفة الشهري",
             )}
           </h2>
@@ -57,7 +57,7 @@ export default function FocusChart({
         <div className="focus-axis">
           {axis.ticks.map((n) => (
             <bdi key={n.toString()} dir="ltr" style={{ top: `${axis.y(n)}%` }}>
-              {decimal(n.toString(), l)}
+              {axisLabel(n, l)}
             </bdi>
           ))}
         </div>
@@ -120,7 +120,7 @@ export default function FocusChart({
                       </small>
                     )}
                   </div>
-                  <bdi>{v.period.slice(2)}</bdi>
+                  <bdi dir="ltr">{v.period}</bdi>
                 </div>
               );
             })}

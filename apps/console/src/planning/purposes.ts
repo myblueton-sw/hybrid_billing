@@ -7,7 +7,7 @@ const purposes: Record<string, Tr> = {
   S01: ["조회 권한이 있는 등록된 원천 연결과 지원 범위를 확인합니다.", "See the registered source connections you may view and what each supports.", "اطّلع على اتصالات المصادر المسجلة المسموح لك بعرضها وما يدعمه كل منها."],
   S02: ["새 클라우드 청구 원천을 단계별로 설정하고 개통을 위해 인계합니다.", "Set up a new cloud billing source step by step and hand it over for activation.", "اضبط مصدر فوترة سحابياً جديداً خطوة بخطوة وسلّمه للتفعيل."],
   S03: ["수신된 원천 파일, 격리된 파일, 기간별 완전성을 확인합니다.", "Check received source files, quarantined files and whether each period is complete.", "تحقّق من ملفات المصدر المستلمة والملفات المعزولة واكتمال كل فترة."],
-  S04: ["정규화된 비용·사용량 행과 이를 만든 실행을 확인합니다.", "Inspect normalized cost and usage rows and the runs that produced them.", "افحص صفوف التكلفة والاستخدام الموحدة والتشغيلات التي أنتجتها."],
+  S04: ["수집된 원천 비용을 월·공급사·계정별로 살펴보고, 그 바탕이 된 행과 실행을 확인합니다.", "Explore collected source costs by month, provider and account, and inspect the rows and runs behind them.", "استكشف تكاليف المصدر المجمعة حسب الشهر والمزود والحساب، وافحص الصفوف والتشغيلات التي تستند إليها."],
   S05: ["수집 데이터의 근거가 되는 원본 파일과 보존된 증빙을 찾습니다.", "Find the original source files and preserved evidence behind collected data.", "اعثر على ملفات المصدر الأصلية والأدلة المحفوظة وراء البيانات المجمّعة."],
   S06: ["원천 입력을 비교하고 차이를 해소한 뒤 계산용 입력으로 확정합니다.", "Compare source inputs, resolve differences and publish inputs for calculation.", "قارن مدخلات المصدر وعالج الفروق وانشر المدخلات للحساب."],
   B01: ["배분 전 인프라 원가가 어떻게 구성되는지 확인합니다.", "See how infrastructure costs are composed before they are allocated.", "اطّلع على مكوّنات تكلفة البنية التحتية قبل توزيعها."],

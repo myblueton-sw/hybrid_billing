@@ -192,7 +192,7 @@ export default function CollectionSummary({
       ? value.slice(0, 10)
       : timestamp(value);
   const sourceLink =
-    "#/source-data?" + new URLSearchParams({ lang: l }).toString();
+    "#/source-data?" + new URLSearchParams({ lang: l, view: "rows" }).toString();
   const table = (
     title: string,
     rows: { label: ReactNode; count: number; key: string }[],

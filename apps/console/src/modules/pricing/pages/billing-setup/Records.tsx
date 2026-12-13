@@ -120,7 +120,7 @@ function LinkPanel({ ctx, d, onClose, onDone }: { ctx: Ctx; d: Detail; onClose: 
   const [run, setRun] = useState("");
   if (runs.status !== "ready") return runs.status === "error" ? <Problem l={l} onRetry={retry} /> : <p className="live-meta" role="status">{b.loading(l)}</p>;
   const rows = linkableRuns(runs.value.rows, d.mapping?.provider ?? "", d.mapping?.sourceVersion ?? "");
-  if (rows.length === 0) return <Problem l={l} text={<><p>{b.noRuns(l)}</p><p><a href={`#/source-data?lang=${l}`}>{b.openRuns(l)}</a></p></>} />;
+  if (rows.length === 0) return <Problem l={l} text={<><p>{b.noRuns(l)}</p><p><a href={`#/source-data?lang=${l}&view=rows`}>{b.openRuns(l)}</a></p></>} />;
   const picked = rows.find((r) => r.run === run) ?? null;
   return (
     <div className="pv-panel bs-link">

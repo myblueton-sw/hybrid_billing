@@ -1,13 +1,14 @@
 import type { Locale } from "../../../../shared/types";
 import type { Amount, Basis, OverviewData } from "../../collected-focus/api";
 import { ProviderLabel, type ProviderNames } from "../../collected-focus/provider-label";
-import Sum, { MissingCount } from "./Sum";
+import { Money, MissingCount } from "./Sum";
+import { count } from "./focus-values";
 import { xc } from "./copy";
 
 function Measure({ a, basis, l }: { a: Amount; basis: Basis; l: Locale }) {
   return (
     <>
-      <Sum value={a[basis].coefficient} currency={a.currency} locale={l} />
+      <Money value={a[basis].coefficient} currency={a.currency} locale={l} />
       {a[basis].missing > 0 && <small className="cx-sub"><MissingCount count={a[basis].missing} locale={l} /></small>}
     </>
   );
@@ -26,14 +27,14 @@ export default function Providers({ data, basis, names, locale: l, onProvider }:
       <div className="cx-table-wrap" role="region" aria-label={xc.compositionTable(l)} tabIndex={0}>
         <table className="cx-table">
           <thead>
-            <tr><th scope="col">{xc.provider(l)}</th><th scope="col" className="cx-num">{label}</th><th scope="col" className="cx-num">{xc.rows(l)}</th></tr>
+            <tr><th scope="col" className="cx-provider-col">{xc.provider(l)}</th><th scope="col" className="cx-num">{label}</th><th scope="col" className="cx-num">{xc.rows(l)}</th></tr>
           </thead>
           <tbody>
             {data.amounts.map((a) => (
               <tr className="cx-subtotal" key={a.currency}>
                 <th scope="row">{xc.total(l, a.currency)}</th>
                 <td className="cx-num" data-label={label}><Measure a={a} basis={basis} l={l} /></td>
-                <td className="cx-num" data-label={xc.rows(l)}>{a.rows}</td>
+                <td className="cx-num" data-label={xc.rows(l)}>{count(a.rows, l)}</td>
               </tr>
             ))}
             {data.providers.flatMap((p) =>
@@ -45,7 +46,7 @@ export default function Providers({ data, basis, names, locale: l, onProvider }:
                     </button>
                   </th>
                   <td className="cx-num" data-label={label}><Measure a={a} basis={basis} l={l} /></td>
-                  <td className="cx-num" data-label={xc.rows(l)}>{a.rows}</td>
+                  <td className="cx-num" data-label={xc.rows(l)}>{count(a.rows, l)}</td>
                 </tr>
               )),
             )}

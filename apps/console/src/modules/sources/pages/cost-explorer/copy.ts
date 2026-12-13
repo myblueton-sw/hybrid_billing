@@ -6,8 +6,10 @@ export const explorerTabKey = "overview";
 
 export const explorerLabel: [string, string, string] = ["비용 탐색기", "Cost explorer", "مستكشف التكاليف"];
 
+export const overviewTabLabel: [string, string, string] = ["개요", "Overview", "نظرة عامة"];
+
 export function explorerTab(l: Locale, key: string): string | undefined {
-  return key === explorerTabKey ? t(l, explorerLabel[1], explorerLabel[0], explorerLabel[2]) : undefined;
+  return key === explorerTabKey ? t(l, overviewTabLabel[1], overviewTabLabel[0], overviewTabLabel[2]) : undefined;
 }
 
 export const xc = {
@@ -18,8 +20,8 @@ export const xc = {
   provider: (l: Locale) => t(l, "Provider", "공급사", "المزود"),
   allProviders: (l: Locale) => t(l, "All providers", "전체 공급사", "كل المزودين"),
   basis: (l: Locale) => t(l, "Cost basis", "비용 기준", "أساس التكلفة"),
-  reset: (l: Locale) => t(l, "Reset scope", "전체 통합 보기", "إعادة النطاق"),
-  refresh: (l: Locale) => t(l, "Refresh query", "새로 조회", "تحديث الاستعلام"),
+  reset: (l: Locale) => t(l, "Reset scope", "범위 초기화", "إعادة النطاق"),
+  refresh: (l: Locale) => t(l, "Refresh", "새로 고침", "تحديث"),
   filters: (l: Locale) => t(l, "Cost scope", "비용 조회 범위", "نطاق التكلفة"),
   reading: (l: Locale) => t(l, "Reading collected FOCUS data", "수집된 FOCUS 데이터 조회 중", "جارٍ قراءة بيانات FOCUS المجمعة"),
   readingNote: (l: Locale) =>
@@ -43,13 +45,16 @@ export const xc = {
     ),
   summary: (l: Locale) => t(l, "Cost summary", "비용 요약", "ملخص التكلفة"),
   rows: (l: Locale) => t(l, "Rows", "행", "صفوف"),
-  rowsLower: (l: Locale) => t(l, "rows", "행", "صفوف"),
   noneMissing: (l: Locale) => t(l, "No values missing", "값 누락 없음", "دون قيم مفقودة"),
   noRows: (l: Locale) => t(l, "No matching rows", "해당 범위 행 없음", "لا صفوف مطابقة"),
   scope: (l: Locale) => t(l, "Selected scope", "선택 범위", "النطاق المحدد"),
-  authorizedRows: (l: Locale) => t(l, "authorized rows", "권한 범위 행", "صفوف مصرح بها"),
-  accountScopes: (l: Locale) => t(l, "account scopes", "계정 범위 수", "نطاقات حسابات"),
-  providersLower: (l: Locale) => t(l, "providers", "공급사", "مزودين"),
+  rowFact: (l: Locale, shown: string, of: string) => t(l, `${shown} / ${of} authorized rows`, `권한 범위 행 ${of}개 중 ${shown}개`, `${shown} / ${of} صفوف مصرح بها`),
+  accountFact: (l: Locale, n: string) => t(l, `${n} account scopes`, `계정 범위 ${n}개`, `${n} نطاقات حسابات`),
+  providerFact: (l: Locale, n: string) => t(l, `${n} providers`, `공급사 ${n}개`, `${n} مزودين`),
+  rowCount: (l: Locale, n: string) => t(l, `${n} rows`, `${n}행`, `${n} صفوف`),
+  billedShort: (l: Locale) => t(l, "Billed", "청구", "المفوترة"),
+  effectiveShort: (l: Locale) => t(l, "Effective", "실효", "الفعلية"),
+  tenantCaption: (l: Locale, v: string) => t(l, `Internal sample tenant: ${v}`, `내부 샘플 테넌트: ${v}`, `مستأجر تجريبي داخلي: ${v}`),
   composition: (l: Locale) => t(l, "Provider composition", "공급사별 구성", "توزيع المزودين"),
   compositionTable: (l: Locale) => t(l, "Provider amounts", "공급사별 금액", "مبالغ المزودين"),
   total: (l: Locale, c: string) => t(l, `${c} total`, `${c} 합계`, `المجموع ${c}`),

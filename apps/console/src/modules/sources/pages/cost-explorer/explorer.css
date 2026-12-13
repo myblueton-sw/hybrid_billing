@@ -83,11 +83,11 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-8);
-  margin-inline-start: auto;
+  align-self: flex-end;
 }
 .cx-summary {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--container-gap);
   margin-block-end: var(--container-gap);
 }
@@ -148,7 +148,11 @@
 }
 .cx-table :is(.cx-link, .provider-label) {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+}
+.cx-provider-col,
+.cx-table .cx-col-provider {
+  min-inline-size: 12rem;
 }
 .cx-table .provider-label .muted {
   display: inline-block;
@@ -160,10 +164,79 @@
 .cx-table .cx-subtotal > * {
   font-weight: var(--weight-strong);
 }
-.cx-table .cx-id bdi,
-.cx-table .cx-id {
-  overflow-wrap: anywhere;
+.cx-ident {
+  display: block;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+  word-break: normal;
 }
+.cx-ident.cx-numeric {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.cx-fact {
+  white-space: nowrap;
+}
+.cx-prefix {
+  color: var(--text-muted);
+  font-size: var(--text-14);
+}
+.cx-narrow-only,
+.cx-col-both,
+.cx-tenant-caption {
+  display: none;
+}
+.cx-tenant-caption {
+  margin: var(--space-12) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-14);
+}
+.cx-account-rows {
+  table-layout: fixed;
+}
+.cx-account-rows .cx-col-tenant {
+  inline-size: 12%;
+}
+.cx-account-rows .cx-col-provider {
+  inline-size: 18%;
+}
+.cx-account-rows :is(.cx-col-account, .cx-col-sub) {
+  inline-size: 18%;
+}
+.cx-account-rows :is(.cx-col-billed, .cx-col-effective) {
+  inline-size: 14%;
+}
+.cx-account-rows .cx-col-rows {
+  inline-size: 6%;
+}
+@media (max-width: 1279px) {
+  .cx-account-rows :is(.cx-col-billed, .cx-col-effective) {
+    display: none;
+  }
+  .cx-account-rows .cx-col-both {
+    display: table-cell;
+    inline-size: 26%;
+  }
+  .cx-account-rows .cx-col-rows {
+    inline-size: 8%;
+  }
+}
+@media (max-width: 1179px) {
+  .cx-account-rows.cx-one-tenant .cx-col-tenant {
+    display: none;
+  }
+  .cx-tenant-caption {
+    display: block;
+  }
+}
+@media (min-width: 768px) and (max-width: 1179px) {
+  .cx-account-rows.cx-one-tenant :is(.cx-col-provider, .cx-col-account, .cx-col-sub) {
+    inline-size: 22%;
+  }
+}
+.cx-table .cx-money,
 .cx-table .focus-exact,
 .cx-table [data-u01-sum="value"] {
   white-space: nowrap;
@@ -333,7 +406,7 @@
     inline-size: 100%;
   }
   .cx-actions {
-    margin-inline-start: 0;
+    align-self: stretch;
   }
   .cx-amounts .kpi-value {
     font-size: var(--text-20);
@@ -388,5 +461,50 @@
   }
   .cx-paging {
     justify-content: flex-start;
+  }
+  .cx-account-rows tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas:
+      "provider provider rows"
+      "account sub sub"
+      "both both both"
+      "tenant tenant tenant";
+    gap: var(--space-4) var(--space-12);
+  }
+  .cx-table.cx-account-rows tr > :is(th, td) {
+    inline-size: auto;
+  }
+  .cx-account-rows .cx-col-tenant {
+    grid-area: tenant;
+  }
+  .cx-account-rows .cx-col-provider {
+    grid-area: provider;
+    min-inline-size: 0;
+  }
+  .cx-account-rows .cx-col-account {
+    grid-area: account;
+  }
+  .cx-account-rows .cx-col-sub {
+    grid-area: sub;
+    color: var(--text-muted);
+  }
+  .cx-account-rows .cx-col-both {
+    display: block;
+    grid-area: both;
+  }
+  .cx-account-rows .cx-col-rows {
+    grid-area: rows;
+    text-align: end;
+    color: var(--text-muted);
+  }
+  .cx-account-rows td[data-label]::before {
+    content: none;
+  }
+  .cx-account-rows .cx-wide-only {
+    display: none;
+  }
+  .cx-account-rows .cx-narrow-only {
+    display: inline;
   }
 }

@@ -67,6 +67,10 @@
     "reactBodies": [],
     "tabs": [
       {
+        "key": "overview",
+        "labelKo": "개요"
+      },
+      {
         "key": "rows",
         "labelKo": "정규화 명세"
       },
@@ -81,10 +85,6 @@
       {
         "key": "history",
         "labelKo": "변환 이력"
-      },
-      {
-        "key": "overview",
-        "labelKo": "비용 탐색기"
       }
     ],
     "scopeKeys": [

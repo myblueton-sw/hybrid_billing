@@ -24,19 +24,31 @@ The U01 source-detail link and S04 return link preserve full selection and the l
 | S04:state:value-missing-zero | Missing and Exact zero shown as distinct text states; missing unit stated |
 | S04:state:evidence-unavailable | List of evidence not carried by the row record; no link or control |
 
-# Cost explorer tab — HYB-507
+# Overview tab — HYB-507
 
-[HYB-492](../../../features/HYB-492/design.md) step S3.3 moves the collected FOCUS cost overview from U01 to the S04 tab `overview`, labelled Cost explorer (glossary `cost-explorer`). It reads the same protected `GET /api/focus-overview` query with the same `focus-*` scope keys, so U01's Cost explorer link and S04's collected rows link carry the selection. The default S04 tab stays `rows`; `overview` is the last tab.
+[HYB-492](../../../features/HYB-492/design.md) step S3.3 moves the collected FOCUS cost overview from U01 to the S04 tab `overview`, labelled Overview (glossary `cost-explorer-overview`); the page title stays Cost explorer. `overview` is the first and default tab. `rows`, `fields`, `usage` and `history` stay routable, and links that meant the runs list (`focusHref` to `/source-data`, the S03 collection summary and the B04 billing setup "open runs" links) now name `view=rows`. A row link with an object ID still opens the row detail. The tab reads the same protected `GET /api/focus-overview` query with the same `focus-*` scope keys, so U01's link and the S04 collected rows link carry the selection.
 
 | Item | Behavior |
 | --- | --- |
 | S04:overview:scope | Charge-start month, provider and cost basis; a change applies at once and resets paging and the pinned selection |
-| S04:overview:summary | Per-currency totals with row and missing-value counts; currencies are never summed |
-| S04:overview:monthly-cost | Monthly cost flow chart with the exact monthly amounts table; a month without rows is not zero |
-| S04:overview:provider-composition | Per-currency totals and per-provider amounts; choosing a provider narrows the scope |
-| S04:overview:account-mapping | Organization and account mapping with list search and server paging; choosing a billing account narrows the scope |
+| S04:overview:summary | Per-currency totals at currency precision with row and missing-value counts; currencies are never summed |
+| S04:overview:monthly-cost | Monthly cost trend chart with `YYYY-MM` months and a whole-unit axis; the exact monthly amounts table keeps source precision; a month without rows is not zero |
+| S04:overview:provider-composition | Per-currency totals and per-provider amounts at currency precision; choosing a provider narrows the scope |
+| S04:overview:account-mapping | Organization and account mapping with list search and server paging; choosing a billing account narrows the scope. Identifiers are never split inside a token; numeric IDs stay on one line, and a token that does not fit ends in an ellipsis with the full value in its title and accessible name. Billed and effective cost are separate columns from 1280 px; below that they share one column with a label on each line. Below 1180 px a single tenant is shown as a caption instead of a column |
 
-The same step fixes the S04 text collisions reported by the HYB-490 review (`report.md:48`): the normalization Runs table used fixed equal columns with unbreakable identifiers, so run IDs, inputs and verdicts overlapped. Its columns now have proportional widths and identifiers wrap inside their cells.
+The same step fixes the S04 text collisions reported by the HYB-490 review (`report.md:48`): the normalization Runs table used fixed equal columns with unbreakable identifiers, so run IDs, inputs and verdicts overlapped. Its columns now have proportional widths and identifiers wrap only at their own break points (`word-break: normal` overrides the shared preservation rule for this table). Below a 720 px container the Runs table still stacks into cards through the shared preservation container query; changing that would touch shared CSS, so it is left as is.
+
+## Cross-step edits and S3.2 handoff
+
+HYB-507 touches files outside the S04 module:
+
+- `operations/pages/overview/Screen.tsx` (U01): the chart, provider composition and organization and account mapping sections and their state items are removed; a link to the S04 overview replaces them, and the collected source details link opens the S04 collected rows with the same scope.
+- `operations/pages/overview/focus.css`: the chart and provider rules moved to `sources/pages/cost-explorer/explorer.css`.
+- `app/ScreenTabLabel.tsx`: one S04 branch reads the tab label from `sources/pages/cost-explorer/copy.ts`.
+- `planning/purposes.ts`: the S04 subtitle.
+- `pricing/pages/billing-setup/Records.tsx` and `Propose.tsx`: the "open runs" links name `view=rows`.
+
+U01 still shows the scope bar, the cost summary, the selected scope facts and the collected source details. These stay until S3.2 rebuilds U01; S3.2 removes them and the now-unused `focus-accounts` rules in `focus.css`.
 
 # Verification and review
 

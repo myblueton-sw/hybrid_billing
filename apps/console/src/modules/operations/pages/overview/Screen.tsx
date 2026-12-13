@@ -39,7 +39,7 @@ import {
   SourceInstant,
   SourceText,
 } from "../../../sources/collected-focus/SourceValues";
-import { explorerHref, focusHref } from "../../../sources/collected-focus/query";
+import { collectedRowsHref, explorerHref } from "../../../sources/collected-focus/query";
 import Sum, { MissingCount } from "../../../sources/pages/cost-explorer/Sum";
 import { KpiGroup, KpiTile } from "../../../../shared/kpi/KpiTile";
 import { RowListMore, useRowListMore } from "../../../../shared/table/RowListMore";
@@ -77,7 +77,6 @@ export default function Overview({
     error?: string;
   }>({ key });
   const [retry, setRetry] = useState(0),
-    [search, setSearch] = useState(query.get("q") ?? ""),
     [opened, setOpened] = useState<{ key: string; id: string | null }>({
       key: "",
       id: null,
@@ -103,7 +102,6 @@ export default function Overview({
       });
     return () => controller.abort();
   }, [key, retry]);
-  useEffect(() => setSearch(query.get("q") ?? ""), [key]);
   useEffect(() => {
     onState(
       JSON.stringify({
@@ -124,14 +122,11 @@ export default function Overview({
         "U01:summary:amount-meanings",
         "overview:field:reporting-month",
         "overview:field:source-selection",
-        "overview:field:organization-selection",
-        "overview:field:organization-search",
         "overview:field:cost-basis",
         "overview:action:page",
         "overview:state:unconnected",
         ...(data
           ? [
-              "overview:data:organization-breakdown",
               "overview:section:detail",
               "U01:state:value-missing-zero",
             ]
@@ -190,24 +185,7 @@ export default function Overview({
     .join(" · ");
   const pageKey = data ? `${data.snapshot}:${data.after}` : "",
     openId = opened.key === pageKey ? opened.id : null;
-  const accountHeads = [
-    t(l, "Internal sample tenant", "내부 샘플 테넌트", "مستأجر تجريبي داخلي"),
-    t(l, "Provider", "공급사", "المزود"),
-    sourceLabel(l, "billing_account"),
-    sourceLabel(l, "sub_account"),
-    t(
-      l,
-      "Billed / effective cost",
-      "청구 비용 / 실효 비용",
-      "التكلفة المفوترة / الفعلية",
-    ),
-    t(l, "Rows", "행", "صفوف"),
-  ];
-  const accountMore = useRowListMore(
-      data ? `${key}|${data.snapshot}:${data.account_after}` : "",
-      data?.accounts.length ?? 0,
-    ),
-    sourceMore = useRowListMore(`${key}|${pageKey}`, data?.rows.length ?? 0);
+  const sourceMore = useRowListMore(`${key}|${pageKey}`, data?.rows.length ?? 0);
   const sourceHeads = [
     sourceLabel(l, "charge_month"),
     `${sourceLabel(l, "provider")} · ${sourceLabel(l, "service")}`,
@@ -617,173 +595,16 @@ export default function Overview({
               </div>
               <p>
                 <a href={explorerHref(params)}>
-                  {t(l, "Cost explorer", "비용 탐색기", "مستكشف التكاليف")}
+                  {t(
+                    l,
+                    "Open cost explorer: monthly trend, providers and accounts",
+                    "비용 탐색기 열기: 월별 추이·공급사·계정",
+                    "فتح مستكشف التكاليف: الاتجاه الشهري والمزودون والحسابات",
+                  )}
                 </a>
               </p>
-              <section className="unified-panel focus-accounts">
-                <header>
-                  <div>
-                    <h2>
-                      {t(
-                        l,
-                        "Organization and account mapping",
-                        "조직·계정 매핑",
-                        "ربط المؤسسة والحسابات",
-                      )}
-                    </h2>
-                    <p>
-                      {t(
-                        l,
-                        "Observed billing and subaccounts · internal sample membership",
-                        "수집된 결제·하위 계정 · 내부 샘플 소속",
-                        "حسابات فوترة وحسابات فرعية مرصودة · عضوية تجريبية داخلية",
-                      )}
-                    </p>
-                  </div>
-                  {data.selection.account && (
-                    <Button onClick={() => change({ account: "" })}>
-                      {t(
-                        l,
-                        "Clear account scope",
-                        "계정 범위 해제",
-                        "مسح نطاق الحساب",
-                      )}
-                    </Button>
-                  )}
-                </header>
-                <form
-                  className="focus-search"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    change({ q: search.trim() });
-                  }}
-                >
-                  <label htmlFor="focus-account-search">
-                    {t(
-                      l,
-                      "Search account mapping only",
-                      "계정 매핑 목록 내 검색",
-                      "البحث في ربط الحسابات فقط",
-                    )}
-                  </label>
-                  <input
-                    id="focus-account-search"
-                    type="search"
-                    maxLength={128}
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                  />
-                  <Button type="submit">{t(l, "Search", "검색", "بحث")}</Button>
-                  <span>
-                    {data.account_matches} / {data.account_count}
-                  </span>
-                </form>
-                {table(
-                  t(l, "Account mapping", "계정 매핑", "ربط الحسابات"),
-                  <table className="row-list focus-account-rows" role="table" {...accountMore.table}>
-                    <thead role="rowgroup">
-                      <tr role="row">
-                        {accountHeads.map((h) => (
-                          <th key={h} role="columnheader">
-                            {h}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody role="rowgroup">
-                      {data.accounts.map((a) => (
-                        <tr key={a.id} role="row">
-                          <td role="cell" data-cell="tenant" data-label={accountHeads[0]}>
-                            <bdi>{a.tenant}</bdi>
-                          </td>
-                          <td role="cell" data-cell="provider" data-label={accountHeads[1]}>
-                            <ProviderLabel id={a.provider} names={names} />
-                          </td>
-                          <th role="rowheader" data-cell="account" data-label={accountHeads[2]}>
-                            <button
-                              onClick={() => change({ account: a.id, q: "" })}
-                            >
-                              <bdi>{a.billing_account}</bdi>
-                            </button>
-                          </th>
-                          <td
-                            role="cell"
-                            data-u01-field="account-sub_account"
-                            data-cell="sub"
-                            data-label={accountHeads[3]}
-                            data-row-wide
-                          >
-                            <SourceText value={a.sub_account} locale={l} />
-                          </td>
-                          <td role="cell" data-cell="money" data-label={accountHeads[4]}>
-                            {a.amounts.map((v) => (
-                              <div
-                                className="focus-account-money"
-                                key={v.currency}
-                              >
-                                <Sum
-                                  value={v.billed_cost.coefficient}
-                                  currency={v.currency}
-                                  locale={l}
-                                />
-                                {v.billed_cost.missing > 0 && (
-                                  <>
-                                    {" "}
-                                    ·{" "}
-                                    <MissingCount
-                                      count={v.billed_cost.missing}
-                                      locale={l}
-                                    />
-                                  </>
-                                )}
-                                <small>
-                                  <Sum
-                                    value={v.effective_cost.coefficient}
-                                    currency={v.currency}
-                                    locale={l}
-                                  />
-                                  {v.effective_cost.missing > 0 && (
-                                    <>
-                                      {" "}
-                                      ·{" "}
-                                      <MissingCount
-                                        count={v.effective_cost.missing}
-                                        locale={l}
-                                      />
-                                    </>
-                                  )}
-                                </small>
-                              </div>
-                            ))}
-                          </td>
-                          <td role="cell" data-cell="count" data-label={accountHeads[5]}>
-                            {a.rows}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>,
-                )}
-                <RowListMore value={accountMore.control} locale={l} />
-                {!data.account_matches && (
-                  <p role="status">
-                    {t(
-                      l,
-                      "No matching account mappings. Cost totals are unchanged by list search.",
-                      "검색된 계정 매핑이 없습니다. 목록 검색은 비용 합계를 변경하지 않습니다.",
-                      "لا روابط حسابات مطابقة. بحث القائمة لا يغير إجماليات التكلفة.",
-                    )}
-                  </p>
-                )}
-                {pager(
-                  "account_after",
-                  data.account_matches,
-                  data.account_after,
-                  data.next_account_after,
-                )}
-              </section>
               <section className="unified-panel focus-source">
-                <a href={focusHref("/source-data", params, data.snapshot)}>
+                <a href={collectedRowsHref(params, data.snapshot)}>
                   {t(
                     l,
                     "Open consolidated cost and usage",

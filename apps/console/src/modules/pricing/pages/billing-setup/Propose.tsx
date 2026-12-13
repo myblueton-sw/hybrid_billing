@@ -22,7 +22,7 @@ export function describe(l: Locale, link = false) {
     if (!key) return "";
     if (!link) return b.refusal(l, key);
     if (key !== "prerequisite") return b.linkRefusal(l, key);
-    return <><p>{b.linkRefusal(l, key)}</p><p><a href={`#/source-data?lang=${l}`}>{b.openRuns(l)}</a></p></>;
+    return <><p>{b.linkRefusal(l, key)}</p><p><a href={`#/source-data?lang=${l}&view=rows`}>{b.openRuns(l)}</a></p></>;
   };
 }
 

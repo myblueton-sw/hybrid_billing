@@ -1,7 +1,7 @@
 ---
 type: Design
 title: HYB-492 S6.4a FX on the charge (server)
-description: Design note for step S6.4a (HYB-528). It records why capture refuses FX on a v10 charge today, the smallest change that converts a v10 charge through a released FX snapshot and records the snapshot, where the FX step appears in the charge explanation, how cost, charge and FX difference stay separate, and the files and owner decisions the change needs. Design review round 1 (F1 to F10) and the bounded re-review finding B1 are folded in, and the owner decided Q1, Q2 and Q8 on 2026-12-13. Design only.
+description: Design note for step S6.4a (HYB-528). It records why capture refuses FX on a v10 charge today, the smallest change that converts a v10 charge through a released FX snapshot and records the snapshot, where the FX step appears in the charge explanation, how cost, charge and FX difference stay separate, and the files and owner decisions the change needs. Design review round 1 (F1 to F10) and the bounded re-review finding B1 are folded in, and the owner decided Q1, Q2 and Q8 on 2026-12-13. Round 3 amends the D1 effectiveness rule after the implementation probe. Design only.
 status: stable
 ticket: HYB-528
 updated: 2026-12-13
@@ -92,7 +92,9 @@ The smallest change keeps the v10 label, adds the existing FX binding to the v10
 `scopeSourceCurrency` (`fxcapture.go:228`) also counts the source currency of the v10 runs that price the scope. Legacy capture bindings are read as today. With no qualifying run, the result falls back to the billing-profile currency, as today.
 
 - **Which runs count (review F2).** Links accumulate in the pricing registry and cannot be removed.
-  - A linked run counts only while it is the effective counted run of its count key. That is the same test `linkRun` uses: `Standing == Counted`, `Usable`, and `Run` is the run (`chargebindingcommands.go:233-253`).
+  - A linked run counts only while it is the effective run of its count key: `Effective().Run` is the run, and `Standing` is `Counted` or `OriginalsUnavailable` (root decision (b), round 3).
+  - `OriginalsUnavailable` is admitted because a restart leaves `p.sources` empty, and normalize then reports the effective run as `originals_unavailable` with `Usable` false. The implementation probe showed this; the earlier rule (`linkRun`'s `Standing == Counted` and `Usable`) made every such scope fall back to the billing currency after a restart.
+  - Every other standing (held, rejected, not counted) still excludes the run, so such a run never prices the scope.
   - Its link window must overlap `[from, to)`.
   - A run that is re-linked, recounted or superseded therefore stops counting without removing its link.
   - Two effective runs of the scope in the window (for example two accounts) both count. One currency gives that currency; more than one refuses (below).
@@ -286,8 +288,8 @@ Capture uses only a snapshot in state `released` (`fxcapture.go:101-103`, `:126`
   - the financial evidence check (`financialsubject.go:234`).
 - **D1 inputs after restart.** D1 reads only journaled state:
   - links, through the index rebuilt from the pricing journal;
-  - run specification, standing and expected totals, from the normalize journal.
-  - It never reads `p.sources` or the input-review document, so the result is the same before and after a restart.
+  - run specification, effective run, standing and expected totals, from the normalize journal.
+  - It never reads `p.sources` or the input-review document. After a restart the effective run's standing becomes `OriginalsUnavailable`, which D1 admits, so the result is the same before and after a restart.
   - During replay the pricing registry takes targets from the journal (`journal.go:194-200`), so replay does not depend on the index.
 
 ## 9. Test plan
@@ -311,9 +313,9 @@ Server tests use synthetic data: a USD source, a KRW profile and an installation
    - Legacy v9 capture is unchanged.
    - `TestV10IsOnlyUsedWithItsMembersAndNeverMistaken` is updated: v10 with a billing FX binding is accepted; v10 with `Corrects` and v10 with FX on a non-converting input are refused.
 4. **D1 currency (F1, F2, F3, F7).**
-   - **Currency source:** `Current` returns the currency of the effective counted run's `Expected` cost field.
-   - **Restart (F1):** after a restart with empty `p.sources` and no input-review document typed in, `Current` returns the same currency, and an approved policy still resolves.
-   - **Re-link and recount (F2):** link run A (USD), then recount the account so that run B (EUR) becomes the effective counted run, and link B. `Current` follows B only, and A's surviving link no longer counts. A run whose standing is not counted never counts.
+   - **Currency source:** `Current` returns the currency of the effective run's `Expected` cost field.
+   - **Restart (F1):** after a restart with empty `p.sources` and no input-review document typed in, the effective run's standing is `OriginalsUnavailable`; `Current` returns the same currency, and an approved policy still resolves.
+   - **Re-link and recount (F2):** link run A (USD), then recount the account so that run B (EUR) becomes the effective run, and link B. `Current` follows B only, and A's surviving link no longer counts. A run whose standing is neither `Counted` nor `OriginalsUnavailable` never counts.
    - **Mixed (F7):** two effective runs of the scope in different currencies refuse `prerequisite_failed` with `source_currency_mixed`, on propose, approve and capture.
    - **Fallback:** with no qualifying run, `Current` falls back to the billing currency.
    - **Approve after link (F3):** propose before the link, link, then approve. The approval refuses `evidence_stale` because the target changed, and no deadlock occurs. Then propose and approve after the link, which succeeds; both run under the race detector.
@@ -348,7 +350,7 @@ Server tests use synthetic data: a USD source, a KRW profile and an installation
 11. **Size (F5).** A converted v10 candidate at 1,000 lines, with long exact fractions:
     - either it is stored and its envelope size is asserted under 1 MiB and recorded in the verification note,
     - or it refuses `prerequisite_failed` with no candidate, no record and no snapshot use stored.
-12. **Pins.** `capturereasons_test.go` gains `source_currency_mixed` for capture, and `pinnedCommandReasons` gains `pricing_policy.propose` and `pricing_policy.approve`, each pinned to exactly `[source_currency_mixed]`. The catalogue and OpenAPI comparison in `TestTheCaptureReasonsArePinnedInTheCatalogueAndDocument` then covers both (re-review B1). A mixed scope's propose and approve replies carry the reason in `fields`; test 4 asserts it. Note: the test already fails on `main` for unrelated declared reasons (`s6-1a.md`, residual R5).
+12. **Pins.** `capturereasons_test.go` gains `source_currency_mixed` for capture, and `pinnedCommandReasons` gains `pricing_policy.propose` and `pricing_policy.approve`, each pinned to exactly `[source_currency_mixed]`. The catalogue and OpenAPI comparison in `TestTheCaptureReasonsArePinnedInTheCatalogueAndDocument` then covers both (re-review B1). A mixed scope's propose and approve replies carry the reason in `fields`; test 4 asserts it. The test passes on `main` at `1c6a4e29`, so this step keeps it green.
 
 ## 10. Files
 
@@ -416,5 +418,7 @@ Decided by the owner on 2026-12-13 (recorded in section 11):
 | 1 fold-in | author | this revision | F1, F2, F3, F7: D1 and tests 4 and 12. F4: D5, section 7 and test 10. F5: D9 and test 11. F6: section 6 and test 7. F8: D8 and test 9. F9: D7 and test 8. F10: section 5. Q1, Q2 and Q8 reframed with recommended defaults, awaiting owner. Bounded re-review of these corrections pending. |
 | 2 | bounded re-review (via root) | `8cfbd14d`, the round 1 corrections | FAIL on B1: `source_currency_mixed` is dropped on propose and approve, which declare no reasons. Non-blocking: test the sentinel before `errCandidateInvalid`. |
 | 2 fold-in | author | this revision | B1: D1 declares the reason on propose and approve, with section 7, section 10 and test 12. The non-blocking point is folded into D1's mapping order. Owner decisions Q1, Q2 and Q8 of 2026-12-13 are recorded in sections 11 and 13. Status set to `stable`. |
+
+| 3 | author, root decision | implementation probe | D1 rule amended after the implementation probe; root decision (b): a linked run counts when it is the effective run and its standing is `Counted` or `OriginalsUnavailable`. D1, "D1 inputs after restart" and test 4 updated. Test 12's note corrected: the pin test passes on `main`. Bounded re-review pending. |
 
 Verification: UNVERIFIED. No code was changed or run for this note. The line references were read at `0efb8004`. The size estimate in D9 comes from encoding one synthetic line, not from the server.

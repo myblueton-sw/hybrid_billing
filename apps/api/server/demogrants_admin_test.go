@@ -8,6 +8,7 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/modules/approvals"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/draftauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/inputauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/inputreview"
 	"github.com/myblueton-sw/hybrid_billing/modules/normalize"
@@ -112,4 +113,52 @@ func TestDemoAdministratorSetsUpPricingAndCapturesWithFourEyes(t *testing.T) {
 	f.code(t, "the capturing administrator approving its own charge", f.run(admin, "financial_charge.approve", "admin-charge", decision), http.StatusForbidden, string(commands.SelfApprovalDenied))
 	f.code(t, "the requester approving", f.run(admin3, "financial_charge.approve", "admin-charge", decision), http.StatusForbidden, string(commands.PermissionDenied))
 	f.ok(t, "the second approver approving the administrator's charge", f.run(admin2, "financial_charge.approve", "admin-charge", decision), approvals.StateApproved, "")
+}
+
+func TestAdministratorWithoutDemoGrantsCannotListIssuanceDrafts(t *testing.T) {
+	f := setup(t, SeedSample).ready()
+	f.code(t, "list without a draft grant", documentRead(f, f.as(AdminLogin), "issuance_draft.list", SampleWorkspace, map[string]string{}), 403, string(commands.PermissionDenied))
+}
+
+func TestDemoAdministratorReadsIssuanceDraftsButCannotSubmitOrApprove(t *testing.T) {
+	f := setupDemo(t, SeedSample, true).demoReady()
+	for _, login := range []string{AdminLogin, Admin2Login, Admin3Login} {
+		a := f.as(login)
+		listed := documentRead(f, a, "issuance_draft.list", SampleWorkspace, map[string]string{})
+		if listed.status != 200 || field(listed, "count") != "0" || field(listed, "mode") != "synthetic" {
+			t.Errorf("%s listing drafts: %d %s", login, listed.status, listed.raw)
+		}
+		inspected := documentRead(f, a, "issuance_draft.inspect", "admin-unknown-draft", map[string]string{})
+		f.code(t, login+" inspecting a draft that is not in the workspace", inspected, 409, string(commands.EvidenceStale))
+		submit := map[string]string{"configuration": "admin-configuration", "configuration_digest": strings.Repeat("0", 64), "final_request": "admin-final", "final_digest": strings.Repeat("0", 64), "language": "en"}
+		f.code(t, login+" submitting", draftRun(f, a, "issuance_draft.submit", "admin-draft", submit), 403, string(commands.PermissionDenied))
+		f.code(t, login+" approving", draftRun(f, a, "issuance_draft.approve", "admin-review", map[string]string{"digest": strings.Repeat("0", 64)}), 403, string(commands.PermissionDenied))
+	}
+}
+
+func TestDemoIssuanceDraftReadGrantsAreRecordedWithTwoPeople(t *testing.T) {
+	f := setupDemo(t, SeedSample, true).demoReady()
+	for _, c := range demoCapabilities {
+		if c.domain != "issuance_draft_authority" {
+			continue
+		}
+		if c.capability != draftauthority.Inspect {
+			t.Fatalf("a demo draft grant other than inspection: %+v", c)
+		}
+		id := "demo-" + c.capability + "-" + c.recipient
+		record, err := f.s.draftAuthority.registry.Record(SampleWorkspace, id)
+		f.must(err)
+		d := record.Decision
+		if record.State != inputauthority.Applied || record.Proposal.Proposer == c.recipient || record.Proposal.Rationale != demoReason || record.Proposal.Spec.Recipient != c.recipient || d == nil || d.Actor == record.Proposal.Proposer || d.Actor == c.recipient || d.At.IsZero() || d.GrantID == "" {
+			t.Fatalf("%s is not recorded as a two-person decision: %+v", id, record)
+		}
+		grant, ok := f.s.grantView(d.GrantID)
+		if !ok || !grant.Active || grant.SubjectID != c.recipient {
+			t.Fatalf("%s grant %s is not active: %+v", id, d.GrantID, grant)
+		}
+	}
+	history := issuanceAuthorityRead(f, f.as(Admin3Login), "issuance_draft_authority", "demo-inspect-"+SampleAdmin)
+	if history.status != 200 || field(history, "state") != inputauthority.Applied || field(history, "recipient") != SampleAdmin {
+		t.Fatalf("the administrator's draft grant is not readable: %s", history.raw)
+	}
 }

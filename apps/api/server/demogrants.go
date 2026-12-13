@@ -9,6 +9,7 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/modules/approvals"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/draftauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/financialrequestauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 	"github.com/myblueton-sw/hybrid_billing/modules/inputauthority"
@@ -46,6 +47,9 @@ var demoCapabilities = []demoCapability{
 	{"pricing_authority", pricingauthority.Inspect, SampleAdmin3, AdminLogin, Admin2Login},
 	{"pricing_authority", pricingauthority.Approve, SampleAdmin3, AdminLogin, Admin2Login},
 	{"financial_request_permission", financialrequestauthority.Request, SampleAdmin3, AdminLogin, Admin2Login},
+	{"issuance_draft_authority", draftauthority.Inspect, SampleAdmin, Admin2Login, Admin3Login},
+	{"issuance_draft_authority", draftauthority.Inspect, SampleAdmin2, AdminLogin, Admin3Login},
+	{"issuance_draft_authority", draftauthority.Inspect, SampleAdmin3, AdminLogin, Admin2Login},
 }
 
 type demoChargeApprover struct {

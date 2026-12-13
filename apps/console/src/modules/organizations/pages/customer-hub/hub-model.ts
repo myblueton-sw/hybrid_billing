@@ -140,3 +140,22 @@ export function mergeRows<R extends { id: string }>(old: readonly R[], more: rea
   const seen = new Set(old.map((r) => r.id));
   return [...old, ...more.filter((r) => !seen.has(r.id))];
 }
+
+const actionRank: Record<string, number> = {
+  release_hold: 0, calculate_charge: 1, decide_approval: 2, request_approval: 3, record_closing_approval: 4, add_to_bill_run: 5, start_contract: 6,
+};
+
+export function needsActionOrder<R extends { id: string; name: string; next: NextAction | null }>(rows: readonly R[]): R[] {
+  const rank = (r: R) => (r.next ? actionRank[r.next.code] ?? 7 : 8);
+  const key = (r: R) => (r.name || r.id).toLowerCase();
+  return [...rows].sort((a, b) => rank(a) - rank(b) || (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+export type ListWidth = "wide" | "mid" | "narrow";
+
+export function listColumns(width: ListWidth, paneOpen: boolean, typed: boolean): string[] {
+  const all = ["name", ...(typed ? ["type"] : []), "status", "next", "charge", "accounts", "change"];
+  return width === "mid" || paneOpen ? all.filter((k) => k !== "change") : all;
+}
+
+export const statusShown = (chargeAbsent: string) => chargeAbsent === "not_in_run" || chargeAbsent === "no_bill_run";

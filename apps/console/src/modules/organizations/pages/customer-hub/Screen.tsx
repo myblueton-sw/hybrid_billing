@@ -12,8 +12,8 @@ import type { Tab } from "./hub-model";
 import "./hub.css";
 
 export const items = [
-  "O04:page:rights", "O04:action:add-customer", "O04:scope:period", "O04:scope:period-source", "O04:scope:search", "O04:scope:type", "O04:scope:refresh",
-  "O04:list:name", "O04:list:type", "O04:list:accounts", "O04:list:charge", "O04:list:change", "O04:list:status", "O04:list:inquiries", "O04:list:next",
+  "O04:action:add-customer", "O04:scope:period", "O04:scope:period-source", "O04:scope:search", "O04:scope:type", "O04:scope:refresh",
+  "O04:list:name", "O04:list:type", "O04:list:accounts", "O04:list:charge", "O04:list:change", "O04:list:status", "O04:list:inquiries-note", "O04:list:order", "O04:list:next",
   "O04:list:paging", "O04:list:split", "O04:list:stacked", "O04:detail:back", "O04:detail:header", "O04:detail:tabs", "O04:summary:money", "O04:summary:next",
   "O04:summary:run", "O04:summary:contract", "O04:summary:pricing", "O04:accounts:table", "O04:charges:table", "O04:approvals:table", "O04:invoices:interim",
   "O04:inquiries:interim", "O04:anchor:panel-keys", "O04:state:loading", "O04:state:empty", "O04:state:missing", "O04:state:failed", "O04:state:denied", "O04:state:withheld",
@@ -53,14 +53,15 @@ export default function Screen({ locale: l, params, objectId, onState, onDirty }
   const detail = objectId !== undefined;
   return (
     <section className="o04-screen" data-layout="containers" data-o04-route={detail ? "detail" : "list"} aria-label={t(l, "pageLabel")}>
-      <div className="o04-top">
-        <p className="o04-rights">{t(l, "rights")}</p>
-        <a className="button o04-add" data-variant="primary" href={addCustomerHref(params)}>{t(l, "addCustomer")}</a>
-      </div>
+      {!detail && (
+        <div className="o04-top">
+          <a className="button o04-add" data-variant="primary" href={addCustomerHref(params)}>{t(l, "addCustomer")}</a>
+        </div>
+      )}
       {!detail ? (
-        <ListView l={l} reader={reader} query={params} wide={wide} narrow={narrow} onPhase={onList} />
+        <ListView l={l} reader={reader} query={params} width={wide ? "wide" : narrow ? "narrow" : "mid"} onPhase={onList} />
       ) : validId(objectId) ? (
-        <DetailPage key={objectId} l={l} reader={reader} id={objectId} query={params} onPhase={onDetail} />
+        <DetailPage key={objectId} l={l} reader={reader} id={objectId} query={params} narrow={narrow} onPhase={onDetail} />
       ) : (
         <>
           <p className="o04-back"><a href={listHref(params, { row: null, view: null })}>{t(l, "back")}</a></p>

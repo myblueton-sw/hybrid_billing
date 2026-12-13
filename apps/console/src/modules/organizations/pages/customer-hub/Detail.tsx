@@ -7,8 +7,10 @@ import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import { problemOf, type Problem } from "../../../calculation/pages/billing-runs/runs-read";
 import { loadDetail, type Detail, type Reader } from "./hub-api";
 import { detailHref, landingOf, listHref, listScope, tabs, type Tab } from "./hub-model";
-import { t, tabLabel } from "./hub-copy";
-import { CustomerHeader, SummaryBody } from "./Summary";
+import { t, tabLabel, typeLabel } from "./hub-copy";
+import { CustomerHeader, HeaderFacts, SummaryBody } from "./Summary";
+import { NextLink, Status } from "./Parts";
+import { PageHeader } from "../../../../shared/page-header/PageHeader";
 import { AccountsTab, ApprovalsTab, ChargesTab, InterimTab } from "./DetailTabs";
 
 export type DetailPhase = { kind: "loading" } | { kind: "loaded"; detail: Detail } | { kind: "problem"; problem: Problem };
@@ -62,13 +64,29 @@ function TabNav({ l, id, query, current }: { l: Locale; id: string; query: URLSe
   );
 }
 
-export function DetailPage({ l, reader, id, query, onPhase }: { l: Locale; reader: Reader; id: string; query: URLSearchParams; onPhase: (p: DetailPhase, tab: Tab) => void }) {
+export function DetailHead({ l, id, query, detail }: { l: Locale; id: string; query: URLSearchParams; detail: Detail | null }) {
+  const name = detail ? detail.header.name || detail.header.id : id;
+  const s = detail?.summary ?? null;
+  return (
+    <PageHeader
+      l={l}
+      crumbs={[{ label: t(l, "pageLabel"), href: listHref(query, { view: null, row: null }) }, { label: name }]}
+      title={<><span dir="auto">{name}</span>{s && s.status ? <> <Status l={l} status={s.status} /></> : null}</>}
+      tags={detail ? [{ label: typeLabel(l, detail.header.type), cue: "plain" }] : []}
+      actions={s?.next ? [<NextLink key="next" l={l} next={s.next} customer={detail!.header.id} query={query} period={detail!.period} button />] : undefined}
+    />
+  );
+}
+
+export function DetailPage({ l, reader, id, query, narrow, onPhase }: {
+  l: Locale; reader: Reader; id: string; query: URLSearchParams; narrow: boolean; onPhase: (p: DetailPhase, tab: Tab) => void;
+}) {
   const [turn, setTurn] = useState(0);
   const period = listScope(query).period;
   const phase = useDetail(reader, id, period, turn);
   const landing = landingOf(query.get("view"));
-  const back = listHref(query, { view: null, row: null });
   const names = useMemo(() => new Map(phase.kind === "loaded" ? phase.detail.contracts.filter((c) => c.name).map((c) => [c.id, c.name] as [string, string]) : []), [phase]);
+  useEffect(() => { returnFocus.id = id; }, [id]);
   useEffect(() => onPhase(phase, landing.tab), [onPhase, phase, landing.tab]);
   useEffect(() => {
     if (phase.kind !== "loaded" || !landing.panel) return;
@@ -77,23 +95,22 @@ export function DetailPage({ l, reader, id, query, onPhase }: { l: Locale; reade
     el.scrollIntoView({ block: "start" });
     el.focus({ preventScroll: true });
   }, [phase.kind, landing.panel]);
-  const backLink = <p className="o04-back"><a href={back} onClick={() => { returnFocus.id = id; }}>{t(l, "back")}</a></p>;
-  if (phase.kind === "loading") return <div className="o04-detail">{backLink}<StateView l={l} evidence={{ kind: "loading" }} note={t(l, "loadingOne")} /></div>;
-  if (phase.kind === "problem") return <div className="o04-detail">{backLink}<DetailProblem l={l} problem={phase.problem} query={query} onRetry={() => setTurn((n) => n + 1)} /></div>;
+  if (phase.kind === "loading") return <div className="o04-detail"><DetailHead l={l} id={id} query={query} detail={null} /><StateView l={l} evidence={{ kind: "loading" }} note={t(l, "loadingOne")} /></div>;
+  if (phase.kind === "problem") return <div className="o04-detail"><DetailHead l={l} id={id} query={query} detail={null} /><DetailProblem l={l} problem={phase.problem} query={query} onRetry={() => setTurn((n) => n + 1)} /></div>;
   const d = phase.detail;
   const body: Record<Tab, ReactNode> = {
     summary: <SummaryBody l={l} detail={d} query={query} />,
-    accounts: <AccountsTab l={l} detail={d} />,
-    charges: <ChargesTab l={l} detail={d} query={query} names={names} />,
-    approvals: <ApprovalsTab l={l} detail={d} query={query} />,
+    accounts: <AccountsTab l={l} detail={d} narrow={narrow} />,
+    charges: <ChargesTab l={l} detail={d} query={query} names={names} narrow={narrow} />,
+    approvals: <ApprovalsTab l={l} detail={d} query={query} narrow={narrow} />,
     invoices: <InterimTab l={l} which="invoices" state={d.invoices} query={query} />,
     inquiries: <InterimTab l={l} which="inquiries" state={d.inquiries} query={query} />,
   };
   return (
     <div className="o04-detail" data-o04-tab={landing.tab}>
-      {backLink}
+      <DetailHead l={l} id={id} query={query} detail={d} />
       <div className="o04-block o04-head-block">
-        <CustomerHeader l={l} header={d.header} titleId="o04-detail-title" />
+        <HeaderFacts l={l} header={d.header} />
       </div>
       <TabNav l={l} id={id} query={query} current={landing.tab} />
       <section className="o04-tab" aria-labelledby={`o04-tab-title-${landing.tab}`}>
@@ -118,7 +135,7 @@ export function SummaryPane({ l, reader, id, query, onClose }: { l: Locale; read
       {phase.kind === "loaded" && (
         <>
           <CustomerHeader l={l} header={phase.detail.header} level={3} titleId="o04-pane-title" />
-          <SummaryBody l={l} detail={phase.detail} query={query} />
+          <SummaryBody l={l} detail={phase.detail} query={query} pane />
         </>
       )}
     </aside>

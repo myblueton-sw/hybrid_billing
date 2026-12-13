@@ -7,9 +7,31 @@ import { percentText } from "../../../calculation/pages/billing-runs/runs-model"
 import type { AccountRow, Approval, ChargeMonth, Detail, StateNote } from "./hub-api";
 import { approvalHref, chargeHref } from "./hub-model";
 import {
-  approvalKindLabel, approvalStatusLabel, chargeAbsentText, chargedLabel, chargedReason, dataLabel, interimTabs, partialText, raw, t, unavailableReason,
+  approvalKindLabel, chargeAbsentText, chargedLabel, chargedReason, dataLabel, interimTabs, partialText, raw, t, unavailableReason,
 } from "./hub-copy";
-import { Amount, Ltr, MoneyList, Status } from "./Parts";
+import { Amount, ApprovalBadge, Ltr, MoneyList, Status } from "./Parts";
+
+function Rows<R>({ id, l, label, columns, rows, rowKey, narrow }: { id: string; l: Locale; label: string; columns: Column<R>[]; rows: readonly R[]; rowKey: (r: R) => string; narrow: boolean }) {
+  if (!narrow) return <DataTable id={id} l={l} label={label} columns={columns} rows={rows} rowKey={rowKey} className="o04-table" />;
+  const [head, ...rest] = columns;
+  return (
+    <ul id={id} className="o04-stack" aria-label={label}>
+      {rows.map((r) => (
+        <li key={rowKey(r)} className="o04-stack-item">
+          <div className="o04-stack-head">{head.cell(r)}</div>
+          <dl className="o04-stack-facts">
+            {rest.map((c) => (
+              <div key={c.key}>
+                <dt>{c.label}</dt>
+                <dd>{c.cell(r)}</dd>
+              </div>
+            ))}
+          </dl>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function Attribution({ l, row, period }: { l: Locale; row: AccountRow; period: string }) {
   return (
@@ -35,17 +57,17 @@ function DataCell({ l, row, withheld }: { l: Locale; row: AccountRow; withheld: 
   );
 }
 
-export function AccountsTab({ l, detail }: { l: Locale; detail: Detail }) {
+export function AccountsTab({ l, detail, narrow = false }: { l: Locale; detail: Detail; narrow?: boolean }) {
   if (!detail.accounts) return <p className="o04-unknown">{t(l, "accountsWithheld")}</p>;
   const withheld = detail.omitted.includes("account_data");
   const columns: Column<AccountRow>[] = [
-    { key: "provider", header: t(l, "colProvider"), label: t(l, "colProvider"), col: "o04-c-provider", cell: (r) => (r.provider ? <Ltr v={r.provider} /> : <span className="o04-muted">—</span>) },
     { key: "account", header: t(l, "colAccount"), label: t(l, "colAccount"), rowHeader: true, col: "o04-c-account", cell: (r) => (
       <span className="o04-lines">
         {r.name && <span dir="auto">{r.name}</span>}
-        <bdi dir="ltr" className={r.name ? "o04-id" : ""}>{r.id}</bdi>
+        <bdi dir="ltr" className={r.name ? "o04-id" : "o04-id-plain"}>{r.id}</bdi>
       </span>
     ) },
+    { key: "provider", header: t(l, "colProvider"), label: t(l, "colProvider"), col: "o04-c-provider", cell: (r) => (r.provider ? <bdi dir="ltr" className="o04-id-plain">{r.provider}</bdi> : <span className="o04-muted">{t(l, "providerNotRecorded")}</span>) },
     { key: "attribution", header: t(l, "colAttribution"), label: t(l, "colAttribution"), col: "o04-c-attribution", cell: (r) => <Attribution l={l} row={r} period={detail.period} /> },
     { key: "data", header: t(l, "colData"), label: t(l, "colData"), col: "o04-c-data", cell: (r) => <DataCell l={l} row={r} withheld={withheld} /> },
     { key: "charged", header: t(l, "colCharged"), label: t(l, "colCharged"), col: "o04-c-charged", cell: (r) => (
@@ -58,7 +80,7 @@ export function AccountsTab({ l, detail }: { l: Locale; detail: Detail }) {
   return (
     <div className="o04-tab-body">
       {detail.accounts.rows.length === 0 ? <p className="o04-muted">{t(l, "noAccountRows")}</p> : (
-        <DataTable id="o04-accounts" l={l} label={t(l, "colAccounts")} columns={columns} rows={detail.accounts.rows} rowKey={(r) => r.id} className="o04-table" />
+        <Rows id="o04-accounts" l={l} label={t(l, "colAccounts")} columns={columns} rows={detail.accounts.rows} rowKey={(r) => r.id} narrow={narrow} />
       )}
       {detail.accounts.truncated && <p className="o04-muted">{t(l, "accountsTruncated")}</p>}
       {detail.scan.stopped && <p className="o04-muted">{t(l, "scanStopped", { n: detail.scan.scanned })}</p>}
@@ -95,7 +117,7 @@ function MonthMargin({ l, m }: { l: Locale; m: ChargeMonth }) {
   );
 }
 
-export function ChargesTab({ l, detail, query, names }: { l: Locale; detail: Detail; query: URLSearchParams; names: ReadonlyMap<string, string> }) {
+export function ChargesTab({ l, detail, query, names, narrow = false }: { l: Locale; detail: Detail; query: URLSearchParams; names: ReadonlyMap<string, string>; narrow?: boolean }) {
   if (!detail.charges) return <p className="o04-unknown">{t(l, "chargesWithheld")}</p>;
   const columns: Column<ChargeMonth>[] = [
     { key: "month", header: t(l, "colMonth"), label: t(l, "colMonth"), rowHeader: true, col: "o04-c-month", cell: (m) => (
@@ -115,26 +137,26 @@ export function ChargesTab({ l, detail, query, names }: { l: Locale; detail: Det
   return (
     <div className="o04-tab-body">
       {detail.charges.rows.length === 0 ? <p className="o04-muted">{t(l, "noCharges")}</p> : (
-        <DataTable id="o04-charges" l={l} label={t(l, "charge")} columns={columns} rows={detail.charges.rows} rowKey={(m) => m.period} className="o04-table" />
+        <Rows id="o04-charges" l={l} label={t(l, "charge")} columns={columns} rows={detail.charges.rows} rowKey={(m) => m.period} narrow={narrow} />
       )}
       {detail.charges.truncated && <p className="o04-muted">{t(l, "chargesTruncated")}</p>}
     </div>
   );
 }
 
-export function ApprovalsTab({ l, detail, query }: { l: Locale; detail: Detail; query: URLSearchParams }) {
+export function ApprovalsTab({ l, detail, query, narrow = false }: { l: Locale; detail: Detail; query: URLSearchParams; narrow?: boolean }) {
   if (!detail.approvals) return <p className="o04-unknown">{t(l, "approvalsWithheld")}</p>;
   const columns: Column<Approval>[] = [
-    { key: "request", header: t(l, "colRequest"), label: t(l, "colRequest"), rowHeader: true, col: "o04-c-request", cell: (a) => <a href={approvalHref(a.id, a.status, query)} title={t(l, "openApproval")}><bdi dir="ltr">{a.id}</bdi></a> },
+    { key: "request", header: t(l, "colRequest"), label: t(l, "colRequest"), rowHeader: true, col: "o04-c-request", cell: (a) => <a href={approvalHref(a.id, a.status, query)} title={t(l, "openApproval")}><bdi dir="ltr" className="o04-id-plain">{a.id}</bdi></a> },
     { key: "kind", header: t(l, "colKind"), label: t(l, "colKind"), col: "o04-c-kind", cell: (a) => approvalKindLabel(l, a.kind) },
-    { key: "status", header: t(l, "colStatus"), label: t(l, "colStatus"), col: "o04-c-status", cell: (a) => <strong>{approvalStatusLabel(l, a.status)}</strong> },
+    { key: "status", header: t(l, "colApprovalStatus"), label: t(l, "colApprovalStatus"), col: "o04-c-status", cell: (a) => <ApprovalBadge l={l} status={a.status} /> },
     { key: "amount", header: t(l, "colAmount"), label: t(l, "colAmount"), kind: "amount", col: "o04-c-money", cell: (a) => (a.amount.length ? <MoneyList money={a.amount} /> : <span className="o04-muted">—</span>) },
   ];
   return (
     <div className="o04-tab-body">
       <p className="o04-muted o04-text">{t(l, "approvalsScope")}</p>
       {detail.approvals.length === 0 ? <p className="o04-muted">{t(l, "noApprovals")}</p> : (
-        <DataTable id="o04-approvals" l={l} label={t(l, "approvalsScope")} columns={columns} rows={detail.approvals} rowKey={(a) => a.id} className="o04-table" />
+        <Rows id="o04-approvals" l={l} label={t(l, "approvalsScope")} columns={columns} rows={detail.approvals} rowKey={(a) => a.id} narrow={narrow} />
       )}
     </div>
   );

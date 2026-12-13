@@ -11,7 +11,6 @@ const known = (table: Record<string, Tr>, fallback: Tr) => (l: Locale, key: stri
 
 const text = {
   pageLabel: ["Customers", "고객", "العملاء"],
-  rights: ["You can see each customer's charges, accounts, contract and approvals here. Changes are made on the linked screens.", "고객별 청구 금액, 계정, 계약, 승인을 여기서 볼 수 있습니다. 변경은 연결된 화면에서 합니다.", "يمكنك هنا رؤية رسوم كل عميل وحساباته وعقده واعتماداته. تُجرى التغييرات في الشاشات المرتبطة."],
   addCustomer: ["Add customer", "고객 추가", "إضافة عميل"],
   scopeLabel: ["Customer list scope", "고객 목록 범위", "نطاق قائمة العملاء"],
   month: ["Month", "월", "الشهر"],
@@ -137,6 +136,12 @@ const text = {
   approvalsWithheld: ["Approvals are not shown: they need the approval view right.", "승인은 표시하지 않습니다. 승인 조회 권한이 필요합니다.", "لا تُعرض الاعتمادات: تتطلب صلاحية عرض الاعتمادات."],
   approvalsScope: ["Charge approvals of this customer's contracts. Other approval kinds are in Approvals.", "이 고객 계약의 청구 승인입니다. 다른 종류의 승인은 승인 화면에 있습니다.", "اعتمادات الرسوم لعقود هذا العميل. أنواع الاعتماد الأخرى في الاعتمادات."],
   reasonLine: ["Reason: {reason}", "사유: {reason}", "السبب: {reason}"],
+  inquiriesNote: ["Open inquiries are not shown yet: inquiries are not connected in this build.", "열린 문의는 아직 표시하지 않습니다. 이 빌드에서는 문의가 연결되지 않았습니다.", "لا تُعرض الاستفسارات المفتوحة بعد: الاستفسارات غير موصولة في هذا الإصدار."],
+  sortedNote: ["Customers that need action come first, then by name.", "처리가 필요한 고객을 먼저, 그다음 이름순으로 표시합니다.", "يظهر العملاء الذين يحتاجون إلى إجراء أولًا، ثم حسب الاسم."],
+  sortedPartial: ["The order covers the {n} customers loaded so far; show more to include the rest.", "지금까지 불러온 고객 {n}곳 안에서 정렬했습니다. 나머지를 포함하려면 더 보기를 누르세요.", "يشمل الترتيب {n} عميلًا محمّلًا حتى الآن؛ اعرض المزيد لتضمين البقية."],
+  colApprovalStatus: ["Approval status", "승인 상태", "حالة الاعتماد"],
+  providerNotRecorded: ["Not recorded", "기록되지 않음", "غير مسجّل"],
+  runStatusShort: ["Status", "상태", "الحالة"],
   readOnly: ["Read only", "조회 전용", "للقراءة فقط"],
 } satisfies Record<string, Tr>;
 

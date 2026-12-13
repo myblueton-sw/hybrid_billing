@@ -21,6 +21,13 @@ export function CustomerHeader({ l, header, level = 2, titleId }: { l: Locale; h
         <Title id={titleId} className="o04-title" dir="auto">{header.name || header.id}</Title>
         <span className="o04-muted">{typeLabel(l, header.type)}</span>
       </div>
+      <HeaderFacts l={l} header={header} />
+    </header>
+  );
+}
+
+export function HeaderFacts({ l, header }: { l: Locale; header: Header }) {
+  return (
       <dl className="o04-facts">
         <div>
           <dt>{t(l, "legalEntity")}</dt>
@@ -53,7 +60,6 @@ export function CustomerHeader({ l, header, level = 2, titleId }: { l: Locale; h
           <dd>{header.currencies.length ? header.currencies.map((c, i) => <Fragment key={c}>{i > 0 && ", "}<Ltr v={c} /></Fragment>) : "—"}</dd>
         </div>
       </dl>
-    </header>
   );
 }
 
@@ -128,19 +134,30 @@ export function MoneyBlock({ l, summary, withheld }: { l: Locale; summary: Summa
   );
 }
 
-function RunBlock({ l, summary, period, query }: { l: Locale; summary: Summary; period: string; query: URLSearchParams }) {
+function RunBlock({ l, summary, period, query, pane }: { l: Locale; summary: Summary; period: string; query: URLSearchParams; pane: boolean }) {
   const runStatus = summary.run?.status ?? "no_bill_run";
+  const detailed = summary.contracts.length > 1 || summary.contracts.some((c) => c.blockers.length > 0);
   return (
     <div className="o04-run">
       <dl className="o04-facts">
         <div><dt>{t(l, "runLine", { period })}</dt><dd>{runStatuses.includes(runStatus) ? <RunBadge l={l} status={runStatus as RunStatus} /> : "—"}</dd></div>
         <div><dt>{t(l, "customerStatus")}</dt><dd><Status l={l} status={summary.status} /></dd></div>
       </dl>
-      {summary.contracts.length > 0 && (
+      {pane && summary.contracts.length > 0 && (
+        <ul className="o04-plain o04-contract-lines">
+          {summary.contracts.map((c) => (
+            <li key={c.contract}>
+              <span dir="auto">{c.name || c.contract}</span> <Status l={l} status={c.status} />
+              {c.blockers.map((b) => <span key={b} className="o04-block-line o04-muted">{blockerText(l, b)}</span>)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {!pane && detailed && (
         <div className="o04-mini-wrap">
           <table className="o04-mini">
             <thead>
-              <tr><th scope="col">{t(l, "contractCol")}</th><th scope="col">{t(l, "colStatus")}</th><th scope="col">{t(l, "blockersCol")}</th></tr>
+              <tr><th scope="col">{t(l, "contractCol")}</th><th scope="col">{t(l, "runStatusShort")}</th><th scope="col">{t(l, "blockersCol")}</th></tr>
             </thead>
             <tbody>
               {summary.contracts.map((c) => (
@@ -221,36 +238,44 @@ function PricingBlock({ l, pricing, omitted, query }: { l: Locale; pricing: Pric
   );
 }
 
-export function SummaryBody({ l, detail, query }: { l: Locale; detail: Detail; query: URLSearchParams }) {
+export function SummaryBody({ l, detail, query, pane = false }: { l: Locale; detail: Detail; query: URLSearchParams; pane?: boolean }) {
   const s = detail.summary;
   const moneyOmitted = detail.omitted.includes("money");
+  const run = (
+    <section className="o04-block" aria-labelledby="o04-run-title">
+      <h3 id="o04-run-title">{t(l, "runHeading")}</h3>
+      {s ? <RunBlock l={l} summary={s} period={detail.period} query={query} pane={pane} /> : <p className="o04-unknown">{t(l, "moneyWithheld")}</p>}
+    </section>
+  );
   return (
     <div className="o04-summary">
       <section className="o04-block" aria-labelledby="o04-money-title">
         <h3 id="o04-money-title">{t(l, "money", { period: detail.period })}</h3>
         <MoneyBlock l={l} summary={s} withheld={moneyOmitted} />
       </section>
-      <div className="o04-pair">
-        <section className="o04-block" aria-labelledby="o04-next-title">
-          <h3 id="o04-next-title">{t(l, "nextHeading")}</h3>
-          {s ? (s.next ? <p><NextLink l={l} next={s.next} customer={detail.header.id} query={query} period={detail.period} /></p> : <p className="o04-muted">{t(l, "nothingNext")}</p>) : <p className="o04-unknown">{t(l, "moneyWithheld")}</p>}
-        </section>
-        <section className="o04-block" aria-labelledby="o04-run-title">
-          <h3 id="o04-run-title">{t(l, "runHeading")}</h3>
-          {s ? <RunBlock l={l} summary={s} period={detail.period} query={query} /> : <p className="o04-unknown">{t(l, "moneyWithheld")}</p>}
-        </section>
-      </div>
-      <div className="o04-pair">
-        <section id="o04-panel-contract" className="o04-block" aria-labelledby="o04-contract-title" tabIndex={-1}>
-          <h3 id="o04-contract-title">{t(l, "contractHeading")}</h3>
-          <ContractBlock l={l} contracts={detail.contracts} customer={detail.header.id} query={query} />
-        </section>
-        <section id="o04-panel-pricing" className="o04-block" aria-labelledby="o04-pricing-title" tabIndex={-1}>
-          <h3 id="o04-pricing-title">{t(l, "pricingHeading")}</h3>
-          <PricingBlock l={l} pricing={detail.pricing} omitted={detail.omitted.includes("pricing")} query={query} />
-        </section>
-      </div>
+      {pane ? (
+        <>
+          <section className="o04-block" aria-labelledby="o04-next-title">
+            <h3 id="o04-next-title">{t(l, "nextHeading")}</h3>
+            {s ? (s.next ? <p><NextLink l={l} next={s.next} customer={detail.header.id} query={query} period={detail.period} /></p> : <p className="o04-muted">{t(l, "nothingNext")}</p>) : <p className="o04-unknown">{t(l, "moneyWithheld")}</p>}
+          </section>
+          {run}
+        </>
+      ) : (
+        <>
+          {run}
+          <div className="o04-pair">
+            <section id="o04-panel-contract" className="o04-block o04-anchor" aria-labelledby="o04-contract-title" tabIndex={-1}>
+              <h3 id="o04-contract-title">{t(l, "contractHeading")}</h3>
+              <ContractBlock l={l} contracts={detail.contracts} customer={detail.header.id} query={query} />
+            </section>
+            <section id="o04-panel-pricing" className="o04-block o04-anchor" aria-labelledby="o04-pricing-title" tabIndex={-1}>
+              <h3 id="o04-pricing-title">{t(l, "pricingHeading")}</h3>
+              <PricingBlock l={l} pricing={detail.pricing} omitted={detail.omitted.includes("pricing")} query={query} />
+            </section>
+          </div>
+        </>
+      )}
     </div>
   );
 }
-

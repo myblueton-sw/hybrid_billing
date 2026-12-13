@@ -149,6 +149,7 @@ export default function App() {
   );
   const route = resolveRoute(hash || "#/home", context),
     screen = route.screen;
+  const customerPage = screen?.id === "O04" && !!route.objectId;
   const chargePage = screen?.id === "B08" && /^\d{4}-(0[1-9]|1[0-2])$/.test(route.objectId ?? "") && (!!route.subjectId || /^[A-Za-z0-9._:-]{1,128}$/.test(params.get("charge") ?? ""));
   const scope = params.get("scope") === "sample-b" ? "sample-b" : "sample-a";
   const live = liveScreens(screen, audience, params, !!serviceSession, route);
@@ -877,7 +878,7 @@ export default function App() {
             </>
           ) : screen ? (
             <>
-              {!chargePage && <PageHeader
+              {!chargePage && !customerPage && <PageHeader
                 l={l}
                 crumbs={[
                   { label: local(l, sectionFor(screen.id)?.label ?? menuNames[screen.menu]) },

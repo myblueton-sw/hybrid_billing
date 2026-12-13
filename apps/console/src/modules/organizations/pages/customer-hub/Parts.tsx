@@ -3,8 +3,8 @@ import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 import { moneyText } from "../../../calculation/pages/billing-runs/runs-model";
 import { Fill } from "../../../calculation/pages/billing-runs/RunParts";
 import type { ChargeFigure, ListRow, Money, NextAction } from "./hub-api";
-import { accountsLine, nextHref, positive } from "./hub-model";
-import { changeAbsentText, chargeAbsentText, nextLabel, partialText, raw, statusLabel, t, unavailableReason } from "./hub-copy";
+import { accountsLine, nextHref, positive, statusShown } from "./hub-model";
+import { approvalStatusLabel, changeAbsentText, chargeAbsentText, nextLabel, partialText, raw, statusLabel, t } from "./hub-copy";
 
 type Tone = "success" | "warning" | "danger" | "info" | "neutral";
 const tones: Record<string, Tone> = {
@@ -33,12 +33,14 @@ export function MoneyList({ money }: { money: readonly Money[] }) {
 
 type ChargeLike = { charge: ChargeFigure[] | null; waived: Money[]; partial: string[]; chargeAbsent: string };
 
-export function ChargeCell({ l, row, withheld }: { l: Locale; row: ChargeLike; withheld: boolean }) {
+export function ChargeCell({ l, row, withheld, quiet = false }: { l: Locale; row: ChargeLike; withheld: boolean; quiet?: boolean }) {
   if (withheld && !row.charge && !row.chargeAbsent) return <span className="o04-unknown">{t(l, "moneyWithheld")}</span>;
   return (
     <span className="o04-lines">
       {row.charge && row.charge.filter((c) => c.amount).map((c) => <Amount key={c.currency} amount={c.amount} currency={c.currency} />)}
-      {row.chargeAbsent && <span className={row.chargeAbsent === "not_calculated" ? "o04-unknown" : "o04-muted"}>{chargeAbsentText(l, row.chargeAbsent)}</span>}
+      {row.chargeAbsent && (quiet && statusShown(row.chargeAbsent)
+        ? <span className="o04-muted" title={chargeAbsentText(l, row.chargeAbsent)}>—<span className="sr-only"> {chargeAbsentText(l, row.chargeAbsent)}</span></span>
+        : <span className={row.chargeAbsent === "not_calculated" ? "o04-unknown" : "o04-muted"}>{chargeAbsentText(l, row.chargeAbsent)}</span>)}
       {row.waived.map((w) => (
         <span key={"w" + w.currency} className="o04-muted"><Fill text={raw(l, "waivedLine")} values={{ amount: <Amount amount={w.amount} currency={w.currency} /> }} /></span>
       ))}
@@ -72,13 +74,16 @@ export function AccountsCell({ l, row }: { l: Locale; row: ListRow }) {
   );
 }
 
-export function NextLink({ l, next, customer, query, period }: { l: Locale; next: NextAction | null; customer: string; query: URLSearchParams; period: string }) {
+export function NextLink({ l, next, customer, query, period, button = false }: { l: Locale; next: NextAction | null; customer: string; query: URLSearchParams; period: string; button?: boolean }) {
   if (!next) return <span className="o04-muted">{t(l, "noNext")}</span>;
   const href = nextHref(next, customer, query);
   const label = nextLabel(l, next.code, next.period || period);
-  return href ? <a href={href} className="o04-next">{label}</a> : <span>{label}</span>;
+  if (!href) return <span className="o04-next">{label}</span>;
+  return button ? <a href={href} className="button o04-next" data-variant="secondary">{label}</a> : <a href={href} className="o04-next">{label}</a>;
 }
 
-export function InquiriesCell({ l, row }: { l: Locale; row: ListRow }) {
-  return <span className="o04-muted" title={unavailableReason(l, row.inquiries.reason)}>{t(l, "notAvailableYet")}</span>;
+const approvalTones: Record<string, Tone> = { pending: "info", approved: "success", rejected: "danger" };
+
+export function ApprovalBadge({ l, status }: { l: Locale; status: string }) {
+  return <StatusBadge tone={approvalTones[status] ?? "neutral"}>{approvalStatusLabel(l, status)}</StatusBadge>;
 }

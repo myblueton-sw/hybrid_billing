@@ -3,13 +3,14 @@ import * as nodeModule from "node:module";
 import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { detailOf, listOf } from "./hub-api";
-import { detailBody, listBody } from "./hub-fixtures";
+import { detailBody, listBody, stateDetailBody, stateListBody } from "./hub-fixtures";
 
 const assetStub = /\.(css|svg)(\?.*)?$/;
 if (typeof nodeModule.registerHooks === "function") nodeModule.registerHooks({ load: (url, context, next) => (assetStub.test(url) ? { format: "module", source: "export default ''", shortCircuit: true } : next(url, context)) });
 else nodeModule.register("data:text/javascript," + encodeURIComponent(`export async function load(url, context, next) { return ${assetStub}.test(url) ? { format: "module", source: "export default ''", shortCircuit: true } : next(url, context); }`));
 const { ListTable, ScopeBar } = await import("./List");
 const { CustomerHeader, SummaryBody } = await import("./Summary");
+const { DetailHead } = await import("./Detail");
 const { AccountsTab, ApprovalsTab, ChargesTab, InterimTab } = await import("./DetailTabs");
 
 const visible = (html: string) => html.replace(/[⁦-⁩]/g, "").replace(/‑/g, "-").replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
@@ -17,62 +18,58 @@ const locales = ["en", "ko", "ar"] as const;
 const query = new URLSearchParams("lang=en");
 const noop = () => undefined;
 
-function table(l: (typeof locales)[number], page = listOf(listBody()), opts: { wide?: boolean; narrow?: boolean; selected?: string; next?: string } = {}) {
+function table(l: (typeof locales)[number], page = listOf(listBody()), opts: { width?: "wide" | "mid" | "narrow"; selected?: string; next?: string } = {}) {
   return renderToStaticMarkup(
-    <ListTable l={l} page={page} rows={page.rows} next={opts.next ?? ""} query={new URLSearchParams("lang=" + l)} wide={!!opts.wide} narrow={!!opts.narrow} selected={opts.selected ?? ""} more="idle" onMore={noop} />,
+    <ListTable l={l} page={page} rows={page.rows} next={opts.next ?? ""} query={new URLSearchParams("lang=" + l)} width={opts.width ?? "wide"} selected={opts.selected ?? ""} more="idle" onMore={noop} />,
   );
 }
 
-test("the list shows accounts, charge per currency, status, inquiries as not available and a deep-linked next action", () => {
+test("the list leads with name, status and next action, orders rows that need action first and notes inquiries once", () => {
   const html = table("en");
   const text = visible(html);
-  assert.match(text, /Name Accounts Charge, 2027-01 Change from last month Status in the bill run Open inquiries Next action/);
-  assert.doesNotMatch(text, /\bType\b/);
-  assert.match(text, /North Holdings \(sample\) 1 of 4 charged 6,970\.11 USD No previous bill run to compare In review Not available yet Decide the approval/);
+  assert.match(text, /Name Status in the bill run Next action Charge, 2027-01 Accounts Change from last month/);
+  assert.doesNotMatch(text, /\bType\b|Open inquiries Next/);
+  assert.match(text, /Open inquiries are not shown yet: inquiries are not connected in this build\./);
+  const order = [...html.matchAll(/id="o04-row-([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(order, ["demo-fintech", "demo-media", "demo-retail", "sample-le-north", "sample-le-south", "demo-customer"]);
+  assert.match(text, /North Holdings \(sample\) In review Decide the approval 6,970\.11 USD 1 of 4 charged No previous bill run to compare/);
   assert.match(html, /href="#\/approvals\?lang=en&amp;view=pending&amp;approval-q=focus-2027-01-charge"/);
-  assert.match(text, /Demo Customer No accounts found Not in this month's bill run/);
+  assert.match(text, /Demo Customer Not in the bill run Start a contract — Not in this month's bill run No accounts found/);
   assert.match(html, /href="#\/contracts\?lang=en&amp;buyer=demo-customer"/);
-  assert.match(text, /Add to the 2027-01 bill run/);
   assert.match(html, /href="#\/closing\?lang=en"/);
   assert.match(text, /6 shown; end of list/);
   assert.doesNotMatch(text, /\b0\.00 USD/);
-  assert.match(html, /href="#\/customers\/sample-le-north\?lang=en"/);
+  assert.match(html, /href="#\/customers\?lang=en&amp;row=sample-le-north"/);
 });
 
-test("on wide screens a row opens the summary pane, and a mixed workspace shows the Type column", () => {
-  const wide = table("en", undefined, { wide: true, selected: "sample-le-north" });
-  assert.match(wide, /href="#\/customers\?lang=en&amp;row=sample-le-north"/);
-  assert.match(wide, /aria-current="true"/);
-  assert.doesNotMatch(visible(wide), /Open inquiries/);
+test("mid widths and an open pane drop the Change column; a full page link is used below 1280 px", () => {
+  const mid = table("en", undefined, { width: "mid" });
+  assert.doesNotMatch(visible(mid), /Change from last month/);
+  assert.match(mid, /href="#\/customers\/sample-le-north\?lang=en"/);
+  const pane = table("en", undefined, { selected: "sample-le-north" });
+  assert.match(pane, /aria-current="true"/);
+  assert.doesNotMatch(visible(pane), /Change from last month/);
   const body = listBody();
   body.types = ["external_customer", "group_entity", "internal_unit"];
   (body.customers as Record<string, unknown>[])[0].type = "internal_unit";
   const text = visible(table("en", listOf(body)));
-  assert.match(text, /Name Type Accounts/);
+  assert.match(text, /Name Type Status in the bill run/);
   assert.match(text, /Internal unit/);
 });
 
-test("withheld money, unknown accounts, partial charges, waived amounts and change reasons are stated in words", () => {
-  const body = listBody();
-  const rows = body.customers as Record<string, unknown>[];
-  delete rows[1].charge;
-  delete rows[1].accounts;
-  rows[2].charge = [{ currency: "USD", amount: "10", previous: "8", change: "2" }, { currency: "EUR", amount: "5", change_absent: "not_in_previous_period" }];
-  rows[2].charge_partial = ["held"];
-  rows[2].waived = [{ currency: "USD", amount: "3" }];
-  rows[3].accounts = { charged: 1, total: 3, unknown: 2, truncated: true };
-  body.omitted_sections = ["money"];
-  body.next = "cursor";
-  const text = visible(table("en", listOf(body), { next: "cursor" }));
-  assert.match(text, /Demo Fintech Ltd\. \(synthetic\) Not shown: needs the bill-run read right Not shown: needs the bill-run read right/);
-  assert.match(text, /10\.00 USD 5\.00 EUR Waived 3\.00 USD Not final: includes a charge on hold \+2\.00 USD EUR New this month in this currency/);
-  assert.match(text, /1 of 3 charged 2 unknown more may exist/);
+test("the state fixture states withheld money, unknown accounts, partial charges, waived amounts and changes in words", () => {
+  const text = visible(table("en", listOf(stateListBody()), { next: "cursor" }));
+  assert.match(text, /Demo Media Group \(synthetic\) On hold Release the hold 12,396\.02 USD Not final: includes a charge on hold/);
+  assert.match(text, /Demo Retail Co\. \(synthetic\) Not calculated Calculate the charge 8,904\.20 USD Waived 120\.00 USD Not final: some charges are not calculated yet/);
+  assert.match(text, /32,508\.83 USD 410\.00 EUR 1 of 1 charged \+2,408\.83 USD EUR New this month in this currency/);
+  assert.match(text, /1 of 4 charged 2 unknown/);
+  assert.match(text, /South Trading \(sample\) Not in the bill run Add to the 2027-01 bill run Not shown: needs the bill-run read right Not shown: needs the bill-run read right/);
   assert.match(text, /6 of 6 shown/);
-  assert.match(text, /Show more customers/);
+  assert.match(text, /The order covers the 6 customers loaded so far/);
 });
 
 test("narrow screens use a stacked list with name, status, charge and next action", () => {
-  const html = table("en", undefined, { narrow: true });
+  const html = table("en", undefined, { width: "narrow" });
   assert.match(html, /<ul class="o04-stack"/);
   assert.doesNotMatch(html, /<table/);
   assert.match(visible(html), /North Holdings \(sample\) In review 6,970\.11 USD Decide the approval/);
@@ -109,9 +106,9 @@ test("the summary states money with basis, run status, next action and the contr
   assert.match(text, /Money for 2027-01/);
   assert.match(text, /No previous bill run to compare/);
   assert.match(text, /Charge 6,970\.11 USD Cost \(billed cost\) 6,970\.11 USD Margin 0\.00 USD Margin % 0\.00%/);
-  assert.match(text, /Decide the approval/);
+  assert.doesNotMatch(text, /Next action/);
   assert.match(text, /Status in the 2027-01 bill run In review This customer In review/);
-  assert.match(text, /North managed cloud \(sample\) In review None/);
+  assert.doesNotMatch(html, /o04-mini/);
   assert.match(html, /href="#\/billing-runs\/2027-01\?lang=en"/);
   assert.match(html, /id="o04-panel-contract"/);
   assert.match(html, /id="o04-panel-pricing"/);
@@ -149,9 +146,9 @@ test("accounts show provider, attribution, data per month and charged with its r
   rows[3].charged_reason = "charge_links_unavailable";
   rows[3].data = [{ period: "2027-01", state: "unknown" }];
   const text = visible(renderToStaticMarkup(<AccountsTab l="en" detail={detailOf(body)} />));
-  assert.match(text, /Provider Account Assigned Data per month Charged/);
-  assert.match(text, /sample-provider-01 111122223333 No assignment; found in a charge link or calculation 2027-01 Received Yes In the current calculation/);
-  assert.match(text, /Account 01 \(sample\) sample-acct-01 2026-01-01 to now, via sample-unit-north-ops 2027-01 Not received No Not set up for charging/);
+  assert.match(text, /Account Provider Assigned Data per month Charged/);
+  assert.match(text, /111122223333 sample-provider-01 No assignment; found in a charge link or calculation 2027-01 Received Yes In the current calculation/);
+  assert.match(text, /Account 01 \(sample\) sample-acct-01 Not recorded 2026-01-01 to now, via sample-unit-north-ops 2027-01 Not received No Not set up for charging/);
   assert.match(text, /2026-01-01 to 2026-10-01, via sample-unit-north-ops 2026-10-01 to now, via sample-unit-north-data/);
   assert.match(text, /2027-01 Unknown Unknown Charge links could not be read/);
   const withheld = detailBody();
@@ -187,10 +184,51 @@ test("Korean and Arabic render every section without English fallbacks for the m
   const d = detailOf(detailBody());
   const ko = visible(renderToStaticMarkup(<SummaryBody l="ko" detail={d} query={new URLSearchParams("lang=ko")} />));
   assert.match(ko, /2027-01 금액/);
-  assert.match(ko, /승인 결정/);
+  assert.match(ko, /이 고객 승인 대기/);
   assert.match(ko, /계약에서 열기/);
   const ar = visible(table("ar"));
   assert.match(ar, /البتّ في الاعتماد/);
-  assert.match(ar, /غير متاح بعد/);
+  assert.match(ar, /لا تُعرض الاستفسارات المفتوحة بعد/);
   assert.doesNotMatch(ar, /Not available yet|Decide the approval/);
+});
+
+test("the state fixture detail shows change, waived, partial, blockers in a contract table, an unknown account and withheld sections", () => {
+  const d = detailOf(stateDetailBody());
+  const html = renderToStaticMarkup(<SummaryBody l="en" detail={d} query={query} />);
+  const text = visible(html);
+  assert.match(text, /Charge 6,970\.11 USD \+470\.11 USD from last month \( 6,500\.00 USD \)/);
+  assert.match(text, /Margin 870\.11 USD \+170\.11 USD from last month/);
+  assert.match(text, /Waived 250\.00 USD/);
+  assert.match(text, /Not final: includes a charge on hold/);
+  assert.match(html, /o04-mini/);
+  assert.match(text, /Inputs changed after the charge was calculated\./);
+  assert.match(text, /Pricing is not shown: it needs the cost-view right\./);
+  const acc = visible(renderToStaticMarkup(<AccountsTab l="en" detail={d} narrow />));
+  assert.match(acc, /Charged Unknown Charge links could not be read/);
+  assert.match(acc, /Not shown: needs the data read right/);
+});
+
+test("the detail page header is a breadcrumb back to the list, the customer name as H1 with type and status, and the next action as a button", () => {
+  const d = detailOf(detailBody());
+  const html = renderToStaticMarkup(<DetailHead l="en" id={d.header.id} query={new URLSearchParams("lang=en&q=north")} detail={d} />);
+  assert.match(html, /<a href="#\/customers\?lang=en&amp;q=north">Customers<\/a>/);
+  assert.match(html, /<h1>.*North Holdings \(sample\).*In review.*<\/h1>/s);
+  assert.match(html, /External customer/);
+  assert.match(html, /class="button o04-next" data-variant="secondary"/);
+  const pane = visible(renderToStaticMarkup(<SummaryBody l="en" detail={d} query={query} pane />));
+  assert.match(pane, /Next action Decide the approval Bill run/);
+  assert.match(pane, /North managed cloud \(sample\) In review/);
+  assert.doesNotMatch(pane, /Pricing|Open in Contracts/);
+});
+
+test("narrow tabs render accounts, charges and approvals as stacked items", () => {
+  const d = detailOf(detailBody());
+  for (const html of [
+    renderToStaticMarkup(<AccountsTab l="ar" detail={d} narrow />),
+    renderToStaticMarkup(<ChargesTab l="ar" detail={d} query={query} names={new Map()} narrow />),
+    renderToStaticMarkup(<ApprovalsTab l="ar" detail={d} query={query} narrow />),
+  ]) {
+    assert.match(html, /<ul id="o04-[a-z]+" class="o04-stack"/);
+    assert.doesNotMatch(html, /<table/);
+  }
 });

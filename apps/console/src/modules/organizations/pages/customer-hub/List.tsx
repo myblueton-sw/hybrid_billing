@@ -11,9 +11,9 @@ import { problemOf, type Problem } from "../../../calculation/pages/billing-runs
 import { sourceLabel } from "../../../operations/pages/overview/home-copy";
 import type { PeriodSource } from "../../../operations/pages/overview/summary-api";
 import { loadList, type ListPage, type ListRow, type Reader } from "./hub-api";
-import { detailHref, listHref, listScope, mergeRows, periodOptions, showType, typeFilters } from "./hub-model";
+import { detailHref, listColumns, listHref, listScope, mergeRows, needsActionOrder, periodOptions, showType, typeFilters, type ListWidth } from "./hub-model";
 import { raw, t, typeLabel } from "./hub-copy";
-import { AccountsCell, ChangeCell, ChargeCell, InquiriesCell, Ltr, NextLink, Status } from "./Parts";
+import { AccountsCell, ChangeCell, ChargeCell, Ltr, NextLink, Status } from "./Parts";
 import { returnFocus, SummaryPane } from "./Detail";
 
 export type ListPhase = { kind: "loading" } | { kind: "loaded"; page: ListPage; rows: ListRow[]; next: string } | { kind: "problem"; problem: Problem };
@@ -75,7 +75,7 @@ function Stacked({ l, rows, page, query, withheld }: { l: Locale; rows: ListRow[
           {showType(page) && <span className="o04-muted">{typeLabel(l, r.type)}</span>}
           <div className="o04-stack-line">
             <Status l={l} status={r.status} />
-            <ChargeCell l={l} row={r} withheld={withheld} />
+            <ChargeCell l={l} row={r} withheld={withheld} quiet />
           </div>
           <NextLink l={l} next={r.next} customer={r.id} query={query} period={page.period} />
         </li>
@@ -84,35 +84,36 @@ function Stacked({ l, rows, page, query, withheld }: { l: Locale; rows: ListRow[
   );
 }
 
-export function ListTable({ l, page, rows, next, query, wide, narrow, selected, more, onMore }: {
-  l: Locale; page: ListPage; rows: ListRow[]; next: string; query: URLSearchParams; wide: boolean; narrow: boolean; selected: string; more: "idle" | "busy" | "failed"; onMore: () => void;
+export function ListTable({ l, page, rows, next, query, width, selected, more, onMore }: {
+  l: Locale; page: ListPage; rows: ListRow[]; next: string; query: URLSearchParams; width: ListWidth; selected: string; more: "idle" | "busy" | "failed"; onMore: () => void;
 }) {
   const scope = listScope(query);
   const withheld = page.omitted.includes("money");
-  const typed = showType(page);
-  const rowHref = (id: string) => (wide ? listHref(query, { row: id }) : detailHref(id, query));
-  const columns: Column<ListRow>[] = [
-    { key: "name", header: t(l, "colName"), label: t(l, "colName"), rowHeader: true, col: "o04-c-name", cell: (r) => (
+  const ordered = needsActionOrder(rows);
+  const rowHref = (id: string) => (width === "wide" ? listHref(query, { row: id }) : detailHref(id, query));
+  const all: Record<string, Column<ListRow>> = {
+    name: { key: "name", header: t(l, "colName"), label: t(l, "colName"), rowHeader: true, col: "o04-c-name", cellClass: () => "o04-cell-name", cell: (r) => (
       <a id={`o04-row-${r.id}`} className="o04-name" href={rowHref(r.id)} aria-current={r.id === selected ? "true" : undefined} title={r.name || r.id} dir="auto">{r.name || r.id}</a>
     ) },
-    ...(typed ? [{ key: "type", header: t(l, "colType"), label: t(l, "colType"), col: "o04-c-type", cell: (r: ListRow) => typeLabel(l, r.type) }] : []),
-    { key: "accounts", header: t(l, "colAccounts"), label: t(l, "colAccounts"), col: "o04-c-accounts", cell: (r) => <AccountsCell l={l} row={r} /> },
-    { key: "charge", header: t(l, "colCharge", { period: page.period }), label: t(l, "colCharge", { period: page.period }), kind: "amount", col: "o04-c-money", cell: (r) => <ChargeCell l={l} row={r} withheld={withheld} /> },
-    { key: "change", header: t(l, "colChange"), label: t(l, "colChange"), kind: "amount", col: "o04-c-change", cell: (r) => <ChangeCell l={l} row={r} /> },
-    { key: "status", header: t(l, "colStatus"), label: t(l, "colStatus"), col: "o04-c-status", cell: (r) => <Status l={l} status={r.status} /> },
-    { key: "inquiries", header: t(l, "colInquiries"), label: t(l, "colInquiries"), col: "o04-c-inquiries", cell: (r) => <InquiriesCell l={l} row={r} /> },
-    { key: "next", header: t(l, "colNext"), label: t(l, "colNext"), col: "o04-c-next", cell: (r) => <NextLink l={l} next={r.next} customer={r.id} query={query} period={page.period} /> },
-  ];
-  const visible = selected && wide ? columns.filter((c) => !["inquiries", "change"].includes(c.key)) : columns;
+    type: { key: "type", header: t(l, "colType"), label: t(l, "colType"), col: "o04-c-type", cell: (r) => typeLabel(l, r.type) },
+    status: { key: "status", header: t(l, "colStatus"), label: t(l, "colStatus"), col: "o04-c-status", cell: (r) => <Status l={l} status={r.status} /> },
+    next: { key: "next", header: t(l, "colNext"), label: t(l, "colNext"), col: "o04-c-next", cellClass: () => "o04-cell-next", cell: (r) => <NextLink l={l} next={r.next} customer={r.id} query={query} period={page.period} /> },
+    charge: { key: "charge", header: t(l, "colCharge", { period: page.period }), label: t(l, "colCharge", { period: page.period }), kind: "amount", col: "o04-c-money", cell: (r) => <ChargeCell l={l} row={r} withheld={withheld} quiet /> },
+    accounts: { key: "accounts", header: t(l, "colAccounts"), label: t(l, "colAccounts"), col: "o04-c-accounts", cell: (r) => <AccountsCell l={l} row={r} /> },
+    change: { key: "change", header: t(l, "colChange"), label: t(l, "colChange"), kind: "amount", col: "o04-c-change", cellClass: () => "o04-cell-wrap", cell: (r) => <ChangeCell l={l} row={r} /> },
+  };
+  const columns = listColumns(width, !!selected, showType(page)).map((k) => all[k]);
   return (
     <section className="o04-block o04-table-area" aria-labelledby="o04-table-title">
       <h2 id="o04-table-title">{t(l, "tableLabel")}</h2>
-      {rows.length === 0 ? <p>{scope.q ? t(l, "noMatch", { q: scope.q }) : t(l, "noRows")}</p> : narrow ? (
-        <Stacked l={l} rows={rows} page={page} query={query} withheld={withheld} />
+      <p className="o04-muted o04-text">{t(l, "sortedNote")} {t(l, "inquiriesNote")}</p>
+      {rows.length === 0 ? <p>{scope.q ? t(l, "noMatch", { q: scope.q }) : t(l, "noRows")}</p> : width === "narrow" ? (
+        <Stacked l={l} rows={ordered} page={page} query={query} withheld={withheld} />
       ) : (
-        <DataTable id="o04-customers" l={l} label={t(l, "tableLabel")} columns={visible} rows={rows} rowKey={(r) => r.id} isSelected={(r) => r.id === selected} className="o04-table" />
+        <DataTable id="o04-customers" l={l} label={t(l, "tableLabel")} columns={columns} rows={ordered} rowKey={(r) => r.id} isSelected={(r) => r.id === selected} className="o04-table" />
       )}
       {rows.length > 0 && <p className="o04-count" role="status">{next ? t(l, "shownOf", { n: rows.length, matched: page.matched }) : t(l, "shownEnd", { n: rows.length })}</p>}
+      {next && rows.length > 0 && <p className="o04-muted">{t(l, "sortedPartial", { n: rows.length })}</p>}
       {page.scan.stopped && <p className="o04-muted">{t(l, "scanStopped", { n: page.scan.scanned })}</p>}
       {more === "failed" && <p className="o04-error" role="alert">{t(l, "moreFailed")}</p>}
       {next && <Button busy={more === "busy"} onClick={onMore}>{t(l, "moreRows")}</Button>}
@@ -120,9 +121,10 @@ export function ListTable({ l, page, rows, next, query, wide, narrow, selected, 
   );
 }
 
-export function ListView({ l, reader, query, wide, narrow, onPhase }: {
-  l: Locale; reader: Reader; query: URLSearchParams; wide: boolean; narrow: boolean; onPhase: (p: ListPhase) => void;
+export function ListView({ l, reader, query, width, onPhase }: {
+  l: Locale; reader: Reader; query: URLSearchParams; width: ListWidth; onPhase: (p: ListPhase) => void;
 }) {
+  const wide = width === "wide";
   const scope = listScope(query);
   const [phase, setPhase] = useState<ListPhase>({ kind: "loading" });
   const [turn, setTurn] = useState(0);
@@ -192,7 +194,7 @@ export function ListView({ l, reader, query, wide, narrow, onPhase }: {
     <>
       {head}
       <div className="o04-split" data-detail={selected ? "open" : "closed"}>
-        <ListTable l={l} page={phase.page} rows={phase.rows} next={phase.next} query={query} wide={wide} narrow={narrow} selected={selected} more={more} onMore={loadMore} />
+        <ListTable l={l} page={phase.page} rows={phase.rows} next={phase.next} query={query} width={width} selected={selected} more={more} onMore={loadMore} />
         {selected && <SummaryPane key={selected} l={l} reader={reader} id={selected} query={query} onClose={closePane} />}
       </div>
     </>

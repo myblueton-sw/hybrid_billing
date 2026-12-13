@@ -42,9 +42,9 @@ The server chooses the default month and the default type list. Sections named i
 
 | Width | Layout |
 | --- | --- |
-| 1280 px and wider | A list-detail split. Selecting a name opens the customer summary in a resizable pane of about 40%; the pane links to the full customer page. While the pane is open, the Change and Open inquiries columns move out of the table. |
-| 768 to 1279 px | Table only. Selecting a name opens the full customer page, whose Back link returns to the list and restores focus to the row. |
-| 767 px and narrower | A stacked list. Each item shows the name, the status, the charge and the next action. The detail is a full page. |
+| 1280 px and wider | A list-detail split. Selecting a name opens the customer summary in a resizable pane of about 40%; the pane links to the full customer page. While the pane is open, the Change column moves out of the table. Open inquiries is hidden until step S7. |
+| 768 to 1279 px | Table only, without the Change column. Selecting a name opens the full customer page, whose breadcrumb returns to the list and restores focus to the row. |
+| 767 px and narrower | A stacked list. Each item shows the name, the status, the charge and the next action. The detail is a full page whose tab tables are stacked items. |
 
 The layout uses the full viewport width at every size.
 

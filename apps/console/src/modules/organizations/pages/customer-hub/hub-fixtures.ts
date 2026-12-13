@@ -568,3 +568,47 @@ export const detailBody = (): Record<string, unknown> => ({
  },
  "omitted_sections": []
 });
+
+type Obj = Record<string, unknown>;
+
+export function stateListBody(): Obj {
+  const body = listBody();
+  const rows = body.customers as Obj[];
+  rows[1].charge = [{ currency: "USD", amount: "32508.83", previous: "30100.00", change: "2408.83" }, { currency: "EUR", amount: "410.00", change_absent: "not_in_previous_period" }];
+  rows[1].change_absent = undefined;
+  rows[2].charge_partial = ["held"];
+  rows[2].status = "held";
+  rows[2].next_action = { code: "release_hold", target: { kind: "contract", id: "demo-contract-media", period: "2027-01" } };
+  rows[3].waived = [{ currency: "USD", amount: "120.00" }];
+  rows[3].charge_partial = ["not_calculated"];
+  rows[3].status = "not_calculated";
+  rows[3].next_action = { code: "calculate_charge", target: { kind: "contract", id: "demo-contract-retail", period: "2027-01" } };
+  rows[4].accounts = { charged: 1, total: 4, unknown: 2, truncated: false };
+  delete rows[5].charge;
+  delete rows[5].charge_absent;
+  delete rows[5].accounts;
+  body.omitted_sections = ["money"];
+  return body;
+}
+
+export function stateDetailBody(): Obj {
+  const body = detailBody();
+  const s = body.summary as Obj;
+  s.charge = [{ currency: "USD", amount: "6970.11", previous: "6500.00", change: "470.11" }];
+  s.change_absent = undefined;
+  s.margin = [{ currency: "USD", cost_basis: "billed", charge: "6970.11", cost: "6100.00", margin: "870.11", margin_percent: "12.48", previous_cost: "5800.00", previous_margin: "700.00", cost_change: "300.00", margin_change: "170.11" }];
+  s.waived = [{ currency: "USD", amount: "250.00" }];
+  s.charge_partial = ["held"];
+  s.status = "held";
+  s.contracts = [
+    { contract: "sample-contract-01", contract_name: "North managed cloud (sample)", status: "held", blockers: ["changed_after_calculation"] },
+    { contract: "sample-contract-02", contract_name: "North analytics (sample)", status: "waived", blockers: [] },
+  ];
+  s.next_action = { code: "release_hold", target: { kind: "contract", id: "sample-contract-01", period: "2027-01" } };
+  const rows = (body.accounts as Obj).rows as Obj[];
+  rows[3].charged = "unknown";
+  rows[3].charged_reason = "charge_links_unavailable";
+  delete body.pricing;
+  body.omitted_sections = ["pricing", "account_data"];
+  return body;
+}

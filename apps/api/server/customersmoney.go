@@ -275,46 +275,63 @@ func customerMoneyOf(current, previous customerPeriodRows, customer string) (cus
 	return out, nil
 }
 
-func (s *Server) customerInForce(workspace, period string, list []*contractMeta) (bool, error) {
+type customerStanding int
+
+const (
+	standingNone customerStanding = iota
+	standingSuspended
+	standingInForce
+)
+
+func (s *Server) customerStandingOf(workspace, period string, list []*contractMeta) (customerStanding, error) {
 	month, err := time.Parse("2006-01", period)
 	if err != nil {
-		return false, nil
+		return standingNone, nil
 	}
 	start, err := contracts.NewDay(month.Year(), int(month.Month()), 1)
 	if err != nil {
-		return false, err
+		return standingNone, err
 	}
 	next := month.AddDate(0, 1, 0)
 	end, err := contracts.NewDay(next.Year(), int(next.Month()), 1)
 	if err != nil {
-		return false, err
+		return standingNone, err
 	}
 	interval, err := contracts.Between(start, end)
 	if err != nil {
-		return false, err
+		return standingNone, err
 	}
+	out := standingNone
 	for _, m := range list {
 		sequence, err := s.lifecycles.Sequence(workspace, m.id)
 		if errors.Is(err, contracts.ErrNotFound) {
 			continue
 		}
 		if err != nil {
-			return false, err
+			return standingNone, err
 		}
 		segments, err := s.lifecycles.SegmentsAt(workspace, m.id, sequence, interval)
 		if err != nil {
-			return false, err
+			return standingNone, err
 		}
-		if slices.ContainsFunc(segments, func(g contracts.Segment) bool { return g.State == contracts.Active }) {
-			return true, nil
+		for _, g := range segments {
+			switch g.State {
+			case contracts.Active:
+				return standingInForce, nil
+			case contracts.Suspended:
+				out = standingSuspended
+			}
 		}
 	}
-	return false, nil
+	return out, nil
 }
 
-func customerNextOf(p customerPeriodRows, customer string, inForce bool, rows []customerRunRow) *customerNextRead {
-	if !inForce && len(rows) == 0 {
+func customerNextOf(p customerPeriodRows, customer string, standing customerStanding, rows []customerRunRow) *customerNextRead {
+	if len(rows) == 0 && standing == standingNone {
 		return &customerNextRead{Code: nextStartContract, Target: customerNextTarget{Kind: "customer", ID: customer}}
+	}
+	if len(rows) == 0 && standing == standingSuspended {
+		return nil
 	}
 	if !p.exists || p.closed {
 		return nil

@@ -313,29 +313,35 @@ func TestCustomerStatusAndNextActionFollowTheRowStatus(t *testing.T) {
 	if customerStatusOf(customerPeriodRows{}, nil) != billRunNoRun {
 		t.Fatal("no run")
 	}
-	if got := customerNextOf(open, "c", false, nil); got.Code != nextStartContract || got.Target.ID != "c" {
+	if got := customerNextOf(open, "c", standingNone, nil); got.Code != nextStartContract || got.Target.ID != "c" {
 		t.Fatalf("no contract %+v", got)
 	}
-	if got := customerNextOf(open, "c", true, nil); got.Code != nextAddToRun {
+	if got := customerNextOf(open, "c", standingInForce, nil); got.Code != nextAddToRun {
 		t.Fatalf("not in run %+v", got)
 	}
-	if got := customerNextOf(customerPeriodRows{exists: true, closed: true}, "c", true, rows(billRunHeld)); got != nil {
+	if got := customerNextOf(open, "c", standingSuspended, nil); got != nil {
+		t.Fatalf("a suspended contract is not a missing contract %+v", got)
+	}
+	if got := customerNextOf(customerPeriodRows{}, "c", standingSuspended, nil); got != nil {
+		t.Fatalf("suspended without a run %+v", got)
+	}
+	if got := customerNextOf(customerPeriodRows{exists: true, closed: true}, "c", standingInForce, rows(billRunHeld)); got != nil {
 		t.Fatalf("a closed run has no action %+v", got)
 	}
 	review := rows(billRunInReview)
 	review[0].row.Candidates = []billRunCandidateRead{{ID: "cand", ApprovalState: billRunApprovalPending, Approval: "req-1"}}
-	if got := customerNextOf(open, "c", true, review); got.Code != nextDecide || got.Target.ID != "req-1" {
+	if got := customerNextOf(open, "c", standingInForce, review); got.Code != nextDecide || got.Target.ID != "req-1" {
 		t.Fatalf("in review %+v", got)
 	}
 	calculated := rows(billRunCalculated)
 	calculated[0].row.Candidates = []billRunCandidateRead{{ID: "cand", ApprovalState: billRunApprovalNone}}
-	if got := customerNextOf(open, "c", true, calculated); got.Code != nextRequest || got.Target.ID != "cand" {
+	if got := customerNextOf(open, "c", standingInForce, calculated); got.Code != nextRequest || got.Target.ID != "cand" {
 		t.Fatalf("calculated %+v", got)
 	}
-	if got := customerNextOf(open, "c", true, rows(billRunApproved, billRunHeld)); got.Code != nextReleaseHold || got.Target.ID != "k1" {
+	if got := customerNextOf(open, "c", standingInForce, rows(billRunApproved, billRunHeld)); got.Code != nextReleaseHold || got.Target.ID != "k1" {
 		t.Fatalf("held first %+v", got)
 	}
-	if got := customerNextOf(open, "c", true, rows(billRunInvoiced)); got != nil {
+	if got := customerNextOf(open, "c", standingInForce, rows(billRunInvoiced)); got != nil {
 		t.Fatalf("invoiced %+v", got)
 	}
 }
@@ -353,18 +359,20 @@ func TestCustomerNextActionCountsOnlyContractsInForceInThePeriod(t *testing.T) {
 	for _, c := range []struct {
 		name, period string
 		ids          []string
-		want         bool
+		want         customerStanding
 	}{
-		{"ended before the period", "2026-11", []string{"sample-contract-03", "sample-contract-04"}, false},
-		{"ended on the first day of the period", "2026-10", []string{"sample-contract-03"}, false},
-		{"in force in the last month before the end", "2026-09", []string{"sample-contract-03"}, true},
-		{"starts after the period", "2026-12", []string{"sample-contract-05"}, false},
-		{"starts on the first day of the period", "2027-01", []string{"sample-contract-05"}, true},
-		{"suspended for the whole period", "2026-11", []string{"sample-contract-02"}, false},
-		{"one ended and one in force", "2026-11", []string{"sample-contract-03", "sample-contract-01"}, true},
-		{"no contract", "2026-11", nil, false},
+		{"ended before the period", "2026-11", []string{"sample-contract-03", "sample-contract-04"}, standingNone},
+		{"ended on the first day of the period", "2026-10", []string{"sample-contract-03"}, standingNone},
+		{"in force in the last month before the end", "2026-09", []string{"sample-contract-03"}, standingInForce},
+		{"starts after the period", "2026-12", []string{"sample-contract-05"}, standingNone},
+		{"starts on the first day of the period", "2027-01", []string{"sample-contract-05"}, standingInForce},
+		{"suspended for the whole period", "2026-11", []string{"sample-contract-02"}, standingSuspended},
+		{"suspended and ended", "2026-11", []string{"sample-contract-03", "sample-contract-02"}, standingSuspended},
+		{"suspended and in force", "2026-11", []string{"sample-contract-02", "sample-contract-01"}, standingInForce},
+		{"one ended and one in force", "2026-11", []string{"sample-contract-03", "sample-contract-01"}, standingInForce},
+		{"no contract", "2026-11", nil, standingNone},
 	} {
-		got, err := f.s.customerInForce(ws, c.period, meta(c.ids...))
+		got, err := f.s.customerStandingOf(ws, c.period, meta(c.ids...))
 		if err != nil || got != c.want {
 			t.Fatalf("%s: %v %v, want %v", c.name, got, err, c.want)
 		}

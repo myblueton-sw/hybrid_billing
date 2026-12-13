@@ -7,17 +7,18 @@ import "../../../identity/pages/users/live.css";
 import "../../../../shared/preservation/preservation.css";
 import { refusalCode } from "../../../calculation/pages/billing-runs/runs-read";
 import type { Inspection, Summary } from "./api";
-import { customerName, recordGate, reviewOf, type RunLink } from "./model";
+import { customerName, monthHref, recordGate, reviewOf, type RunLink } from "./model";
+import { Fill } from "../../../calculation/pages/billing-runs/RunParts";
 import { useInvoiceCopy } from "./copy";
-import { Ltr } from "./Parts";
+import { Amount, Ltr } from "./Parts";
 
 const reloading = new Set(["revision_conflict", "evidence_stale"]);
 const finalCodes = new Set(["revision_conflict", "evidence_stale", "invalid_stage", "document_mismatch", "document_not_issued", "limit", "permission_denied"]);
 
-export function RecordIssued({ l, api, row, inspection, link, revision, onDone, onReload }: {
-  l: Locale; api: AdminClient; row: Summary; inspection: Inspection; link: RunLink; revision: string; onDone: (message: string) => void; onReload: () => void;
+export function RecordIssued({ l, api, row, inspection, link, revision, query, onDone, onReload }: {
+  l: Locale; api: AdminClient; row: Summary; inspection: Inspection; link: RunLink; revision: string; query: URLSearchParams; onDone: (message: string) => void; onReload: () => void;
 }) {
-  const { t, gateLabel, refusalLabel } = useInvoiceCopy();
+  const { t, raw, gateLabel, refusalLabel } = useInvoiceCopy();
   const [open, setOpen] = useState(false);
   const gate = recordGate(reviewOf(row), link);
   if (!gate.allowed) return <p className="i01-why i01-text" data-i01-gate={gate.reason}>{gateLabel(l, gate.reason)}</p>;
@@ -40,18 +41,28 @@ export function RecordIssued({ l, api, row, inspection, link, revision, onDone, 
     [t(l, "factMonth"), <Ltr v={row.period} />],
     [t(l, "evDocument"), <Ltr v={row.draft} />],
     [t(l, "evContract"), <Ltr v={row.contract} />],
+    [t(l, "factTotal"), <Amount amount={inspection.total} currency={inspection.currency} />],
   ];
   return (
     <div className="i01-record">
-      {gate.replace && <p className="i01-text">{t(l, "recordedReplace")}</p>}
+      {gate.replace && !open && (
+        <>
+          <p className="i01-text"><Fill text={raw(l, "history")} values={{ link: <a href={monthHref(row.period, query)}>{t(l, "historyLink")}</a> }} /></p>
+          <p className="i01-text"><Fill text={raw(l, "recordedReplace")} values={{ link: <button id="i01-record" type="button" className="service-button-link i01-inline-link" onClick={() => setOpen(true)}>{t(l, "replaceLink")}</button> }} /></p>
+          <p className="i01-muted i01-text">{t(l, "recordRight")}</p>
+        </>
+      )}
       {open ? (
         <CommandPanel l={l} api={api} command="bill_run.issue_complete" target={link.cycle} expected={() => Promise.resolve(revision)} proposal={false} action={t(l, "record")} refusalTitle={t(l, "refused")}
           fixed={{ contract: row.contract, document: row.draft, document_digest: inspection.digest }}
           note={<><p>{t(l, "recordNote", values)}</p><p>{t(l, "replaceNote")}</p><p>{t(l, "synthetic")}</p></>}
           facts={facts} describe={describe} final={(err) => finalCodes.has(refusalCode(err))}
           onClose={() => setOpen(false)} onDone={() => { setOpen(false); onDone(t(l, "recordedDone", values)); }} />
-      ) : (
-        <Button id="i01-record" variant={gate.replace ? "secondary" : "primary"} onClick={() => setOpen(true)}>{t(l, "record")}</Button>
+      ) : gate.replace ? null : (
+        <>
+          <Button id="i01-record" variant="primary" onClick={() => setOpen(true)}>{t(l, "record")}</Button>
+          <p className="i01-muted i01-text">{t(l, "recordRight")}</p>
+        </>
       )}
     </div>
   );

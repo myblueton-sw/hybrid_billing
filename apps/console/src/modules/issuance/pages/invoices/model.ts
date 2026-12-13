@@ -1,4 +1,4 @@
-import { totalsByCurrency } from "../../../calculation/pages/claim-history/model";
+import { sumDecimals, totalsByCurrency } from "../../../calculation/pages/claim-history/model";
 import type { Row, RunRead, Summary } from "./api";
 
 export type Scope = { period: string; customer: string };
@@ -62,6 +62,17 @@ export function chosenPeriod(scope: Scope, rows: readonly Summary[]): string {
 export type Customer = { id: string; name: string };
 
 export const customerName = (r: Pick<Summary, "customer_id" | "customer_name">) => r.customer_name ?? r.customer_id;
+
+export function withName(r: Summary, names: ReadonlyMap<string, string>): Summary {
+  const name = r.customer_name ?? names.get(r.customer_id);
+  return name && name !== r.customer_name ? { ...r, customer_name: name } : r;
+}
+
+export function lineSums(lines: readonly { amount: string; tax: boolean }[], total: string): { net: string; tax: string; total: string; matches: boolean } {
+  const net = sumDecimals(lines.filter((x) => !x.tax).map((x) => x.amount));
+  const tax = sumDecimals(lines.filter((x) => x.tax).map((x) => x.amount));
+  return { net, tax, total, matches: sumDecimals([net, tax]) === sumDecimals([total]) };
+}
 
 export function customersOf(rows: readonly Summary[], period: string): Customer[] {
   const seen = new Map<string, string>();

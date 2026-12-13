@@ -4,7 +4,7 @@ import type { AdminClient } from "../../../../service/admin";
 import { Button } from "../../../../shared/controls/Button";
 import { StateView } from "../../../../shared/state-view/StateView";
 import { loadDocuments, loadLines, loadRunRows, problemOf, type DraftReader, type Inspection, type Problem, type Reader, type RunRead, type Summary } from "./api";
-import { customerName, listHref, monthHref, runLinkOf, type RunLink } from "./model";
+import { customerName, lineSums, listHref, monthHref, runLinkOf, withName, type RunLink } from "./model";
 import { useInvoiceCopy } from "./copy";
 import { Amount, ChargeLink, Ltr, ReviewBadge, RunCell } from "./Parts";
 import { ListProblem } from "./List";
@@ -47,16 +47,35 @@ function Lines({ l, inspection, more, onMore }: { l: Locale; inspection: Inspect
                 <th scope="row" data-label={t(l, "colDescription")} dir="auto">{line.text}</th>
                 <td className="cell-num" data-label={t(l, "colAmount")}><Amount amount={line.amount} currency={inspection.currency} /></td>
                 <td data-label={t(l, "colTax")}>{line.tax ? t(l, "yes") : t(l, "no")}</td>
-                <td data-label={t(l, "colTrace")} className="i01-muted">{t(l, "lineTrace")}</td>
+                <td data-label={t(l, "colTrace")} className="i01-muted" title={t(l, "lineTrace")}><span aria-hidden="true">—</span><span className="sr-only">{t(l, "lineTrace")}</span></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      <LineSums l={l} inspection={inspection} />
       <p className="i01-count" role="status">{inspection.next ? t(l, "linesOf", { n: inspection.lines.length, total: inspection.count }) : t(l, "linesAll", { total: inspection.count })}</p>
       {more === "failed" && <p className="i01-error" role="alert">{t(l, "moreFailed")}</p>}
       {inspection.next && <Button busy={more === "busy"} onClick={onMore}>{t(l, "moreLines")}</Button>}
     </section>
+  );
+}
+
+function LineSums({ l, inspection }: { l: Locale; inspection: Inspection }) {
+  const { t } = useInvoiceCopy();
+  if (inspection.next) return <p className="i01-muted i01-text">{t(l, "sumsWait")}</p>;
+  const sums = lineSums(inspection.lines, inspection.total);
+  const exact = (v: string) => <bdi dir="ltr" className="i01-amount">{v} {inspection.currency}</bdi>;
+  return (
+    <div className="i01-sums" aria-labelledby="i01-sums-title">
+      <h4 id="i01-sums-title">{t(l, "sumsHead")}</h4>
+      <dl className="i01-sum-list">
+        <div><dt>{t(l, "sumNet")}</dt><dd>{exact(sums.net)}</dd></div>
+        <div><dt>{t(l, "sumTax")}</dt><dd>{exact(sums.tax)}</dd></div>
+        <div className="i01-sum-total"><dt>{t(l, "sumTotal")}</dt><dd>{exact(sums.total)}</dd></div>
+      </dl>
+      {!sums.matches && <p className="i01-unknown">{t(l, "sumMismatch")}</p>}
+    </div>
   );
 }
 
@@ -81,8 +100,7 @@ export function DocumentBody({ l, row, inspection, link, query, more, onMore, ac
   return (
     <>
       <section className="i01-block" aria-labelledby="i01-title">
-        <h2 id="i01-title" className="i01-title" tabIndex={-1} dir="auto">{customerName(row)}</h2>
-        <p className="i01-id">{t(l, "documentId", { id: row.draft })}</p>
+        <h2 id="i01-title" className="i01-title" tabIndex={-1} dir="auto">{t(l, "detailTitle", { id: row.draft, customer: customerName(row) })}</h2>
         <Facts l={l} row={row} inspection={inspection} />
         <p className="i01-muted i01-text">{t(l, "synthetic")}</p>
       </section>
@@ -92,7 +110,11 @@ export function DocumentBody({ l, row, inspection, link, query, more, onMore, ac
           {row.contract ? (
             <>
               <p className="i01-text">{t(l, "chargeText", { customer: customerName(row), period: row.period })}</p>
+              {link.kind === "item" && link.row.charge.length > 0 && (
+                <p className="i01-charge-amount">{t(l, "chargeAmount")} {link.row.charge.map((m) => <Amount key={m.currency} amount={m.amount} currency={m.currency} />)}</p>
+              )}
               <p><ChargeLink l={l} row={row} query={query} /></p>
+              <p className="i01-text i01-muted">{t(l, "compare")}</p>
             </>
           ) : <p className="i01-unknown">{t(l, "noCharge")}</p>}
         </section>
@@ -109,8 +131,8 @@ export function DocumentBody({ l, row, inspection, link, query, more, onMore, ac
   );
 }
 
-export function DetailPage({ l, client, reader, api, id, query, onPhase }: {
-  l: Locale; client: DraftReader; reader: Reader; api: AdminClient; id: string; query: URLSearchParams; onPhase: (p: DetailPhase, run: RunRead | null) => void;
+export function DetailPage({ l, client, reader, api, id, query, names, onPhase }: {
+  l: Locale; client: DraftReader; reader: Reader; api: AdminClient; id: string; query: URLSearchParams; names: ReadonlyMap<string, string>; onPhase: (p: DetailPhase, run: RunRead | null) => void;
 }) {
   const { t } = useInvoiceCopy();
   const [phase, setPhase] = useState<DetailPhase>({ kind: "loading" });
@@ -162,9 +184,10 @@ export function DetailPage({ l, client, reader, api, id, query, onPhase }: {
         ) : <ListProblem l={l} problem={phase.problem} onRetry={reload} />)
         : (() => {
           const link = runLinkOf(run, phase.row.contract);
+          const row = withName(phase.row, names);
           return (
-            <DocumentBody l={l} row={phase.row} inspection={phase.inspection} link={link} query={query} more={more} onMore={loadMore}
-              action={<RecordIssued key={phase.inspection.digest + (run?.kind ?? "")} l={l} api={api} row={phase.row} inspection={phase.inspection} link={link} revision={phase.revision}
+            <DocumentBody l={l} row={row} inspection={phase.inspection} link={link} query={query} more={more} onMore={loadMore}
+              action={<RecordIssued key={phase.inspection.digest + (run?.kind ?? "")} l={l} api={api} row={row} inspection={phase.inspection} link={link} revision={phase.revision} query={query}
                 onDone={(message) => { setNotice(message); reload(); }} onReload={() => { setNotice(""); reload(); }} />} />
           );
         })()}

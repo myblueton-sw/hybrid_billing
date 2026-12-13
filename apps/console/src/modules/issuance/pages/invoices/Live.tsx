@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Locale } from "../../../../shared/types";
 import { useAdminClient, useService } from "../../../../service/context";
 import { SignedOut } from "../../../../shared/state-view/SignedOut";
@@ -29,6 +29,15 @@ export default function InvoicesLive({ locale: l, params, objectId, onState, onD
   const reader = useMemo<Reader>(() => ({ read: (path) => api.read(path) }), [api]);
   const client = useMemo<DraftReader | null>(() => (session ? draftReadClient(session) : null), [session]);
   const narrow = useNarrowList();
+  const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
+  useEffect(() => {
+    let live = true;
+    api.organizations({ kind: "hierarchy", limit: 1 }).then(
+      (page) => { if (live) setNames(new Map(page.parties.filter((p) => p.name).map((p) => [p.id, p.name]))); },
+      () => undefined,
+    );
+    return () => { live = false; };
+  }, [api]);
   useEffect(() => onDirty(false), [onDirty]);
   const report = useCallback((state: Record<string, unknown>) => onState(JSON.stringify({ screen: "I01", read: "issuance_draft", narrow, ...state }), items), [onState, narrow]);
   const onList = useCallback((p: ListPhase, period: string, run: RunRead | null) => report({
@@ -43,9 +52,9 @@ export default function InvoicesLive({ locale: l, params, objectId, onState, onD
   return (
     <section className="i01-screen" data-layout="containers" data-i01-route={detail ? "detail" : "list"} aria-label={t(l, "pageLabel")}>
       {!client ? <SignedOut l={l} /> : !detail ? (
-        <ListView l={l} client={client} reader={reader} query={params} width={narrow ? "narrow" : "wide"} onPhase={onList} />
+        <ListView l={l} client={client} reader={reader} query={params} width={narrow ? "narrow" : "wide"} names={names} onPhase={onList} />
       ) : validId(objectId) ? (
-        <DetailPage key={objectId} l={l} client={client} reader={reader} api={api} id={objectId} query={params} onPhase={onDetail} />
+        <DetailPage key={objectId} l={l} client={client} reader={reader} api={api} id={objectId} query={params} names={names} onPhase={onDetail} />
       ) : (
         <>
           <p className="i01-back"><a href={listHref(params)}>{t(l, "back")}</a></p>

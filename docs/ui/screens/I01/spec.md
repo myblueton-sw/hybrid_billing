@@ -19,7 +19,7 @@ sources:
 Show the documents of a month, where each one comes from, and whether it is recorded as issued in the bill run. This is step S7.1b of [HYB-492 design](../../../features/HYB-492/design.md). The data contract is [S7.1a](../../../features/HYB-492/s7-1a.md) section 3.
 
 - **Audience.** Internal administrators. Example role: BL.
-- **Rights.** Reading needs issuance draft `inspect`. Recording a document as issued needs `operate_closing` and draft `inspect`. Submitting and approving documents need separate issuance rights and are not offered here (OD-4).
+- **Rights.** Reading needs issuance draft `inspect`. Recording a document as issued needs `operate_closing` (the closing-operator right) and draft `inspect`; the screen states this in the rights line and under the action, and the server checks it. Submitting and approving documents need separate issuance rights and are not offered here (OD-4).
 - **Mode.** The page label follows the session profile (design section 3.2): Invoices (`msp`), Chargeback statements (`single_enterprise`), Invoices and internal statements (`group`). The customer column and the run noun follow the mode. Amounts and actions are the same in every mode.
 
 ## Routes
@@ -43,7 +43,7 @@ Numbering is not wired (S7.1a R2), so an approved document that the issuance mod
 
 | Width | Layout |
 | --- | --- |
-| 768 px and wider | The rights line, the scope bar, then the document table. The detail is a full page: header facts, then Source charge and Bill run side by side (stacked below 1024 px), then the lines and an Evidence disclosure. |
+| 768 px and wider | The rights line, the scope bar, then the document table. The detail is a full page: header facts, then Source charge and Bill run side by side (stacked below 1024 px), then the lines with exact line sums and an Evidence disclosure. |
 | 767 px and narrower | The documents are a stacked list. The detail stacks every section. |
 
 The layout uses the full viewport width at every size.

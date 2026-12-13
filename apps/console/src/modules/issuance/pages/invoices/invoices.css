@@ -94,19 +94,41 @@
 }
 .i01-table .dt-table .i01-cell-name .i01-name {
   display: block;
-  max-inline-size: 16rem;
+  max-inline-size: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.i01-table .dt-table col.i01-c-name {
-  inline-size: 18rem;
+.i01-table .dt-table {
+  table-layout: fixed;
+  inline-size: 100%;
 }
-.i01-table .dt-table col.i01-c-state {
-  inline-size: 14rem;
+.i01-table .dt-table col.i01-c-name {
+  inline-size: 24%;
+}
+.i01-table .dt-table col.i01-c-review {
+  inline-size: 20%;
 }
 .i01-table .dt-table col.i01-c-money {
-  inline-size: 12rem;
+  inline-size: 12%;
+}
+.i01-table .dt-table col.i01-c-run {
+  inline-size: 20%;
+}
+.i01-table .dt-table col.i01-c-charge {
+  inline-size: 24%;
+}
+.i01-table .dt-table :is(td, th) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.i01-table .dt-table .i01-amount {
+  overflow-wrap: normal;
+}
+.i01-table .status-badge {
+  white-space: normal;
+  block-size: auto;
+  text-align: start;
 }
 .i01-table .dt-table .i01-cell-wrap {
   white-space: normal;
@@ -224,4 +246,40 @@
 }
 .i01-notice:empty {
   display: none;
+}
+.i01-sums {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-block-start: var(--space-12);
+  border-block-start: 1px solid var(--border-divider);
+}
+.i01-screen h4 {
+  margin: 0;
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-weight: var(--weight-strong);
+}
+.i01-sum-list {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  gap: var(--space-4) var(--space-24);
+  margin: 0;
+}
+.i01-sum-list > div {
+  display: contents;
+}
+.i01-sum-list dd {
+  margin: 0;
+  text-align: end;
+}
+.i01-sum-total {
+  font-weight: var(--weight-strong);
+}
+.i01-inline-link {
+  display: inline;
+  padding: 0;
+}
+.i01-record .live-buttons {
+  gap: var(--space-8);
 }

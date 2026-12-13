@@ -24,12 +24,13 @@ The [I01 specification](spec.md) is the screen contract and [S7.1a](../../../fea
 
 | Item | Behavior |
 | --- | --- |
-| I01:page:rights | One line under the header: the viewer can read documents and record an approved one as issued; submitting and approving need separate issuance rights. |
+| I01:page:purpose | The page description follows the mode: "Look up invoices by month and customer." (MSP), "Look up chargeback statements by month and department." (single enterprise), "Look up invoices and internal statements by month and group company." (group). |
+| I01:page:rights | One line under the header: the viewer can read documents here; recording an approved document as issued for its bill run needs the closing-operator right; submitting and approving need separate issuance rights and are not done here. |
 | I01:scope:month | Months that have documents, newest first. "Latest month with documents ({month})" sends no `period`. A change applies at once and clears the customer. |
 | I01:scope:customer | Shown only when the month has more than one customer: "All customers ({n})" or one customer. With one customer the bar states it as text. |
 | I01:scope:refresh | Reads the documents and the bill run again. |
 | I01:list:customer | Customer name (or ID when the read has no name) linking to the document, with "Document {id}" under it. Rows sort by name, then document ID. |
-| I01:list:review | "Waiting for review", "In review", "Approval outcome unknown", "Approved, counts as issued", "Approved; issuance record does not match", "Refused in review", "Submission outcome unknown" or "Submission refused", as a badge with words. |
+| I01:list:review | "Waiting for review", "In review", "Approval outcome unknown", "Approved", "Approved; issuance record does not match", "Refused in review", "Submission outcome unknown" or "Submission refused", as a badge with words. |
 | I01:list:total | The document total at currency precision, rounded half-even for display, with the exact decimal in the title. |
 | I01:list:run | The bill-run state of the document's contract: "Recorded as issued" (issue item done), "Not recorded as issued yet" (open), "Issue step on hold", "Waived in the bill run", "Not in this month's bill run", "No bill run for this month", or an unknown state with its reason. Unknown is never shown as not recorded. |
 | I01:list:charge | "Charge explanation" links to `#/billing-runs/<YYYY-MM>/<contract>` (the B08 charge explanation), with the contract ID under it. A row without a source contract says so. |
@@ -38,10 +39,12 @@ The [I01 specification](spec.md) is the screen contract and [S7.1a](../../../fea
 | I01:list:stacked | At 767 px and narrower each document is a stacked item: name, document ID, review state, total, bill-run state and the charge link. |
 | I01:detail:back | "Back to invoices" keeps the month and customer. |
 | I01:detail:facts | Customer, month, total, review state, submitter and time, reviewer and time, and, once reviewed, issue date, due date and payment term. |
-| I01:detail:charge | "This document was drafted from the {customer} charge for {month}" and the charge explanation link. |
+| I01:detail:title | "Document {id} · {customer}". The customer name is the draft's name, else the organization hierarchy name already read by B08, else the customer ID. |
+| I01:detail:charge | "This document was drafted from the {customer} charge for {month}", "Charge X" when the bill-run row carries the charge, the charge explanation link, and "Compare the total of lines that are not tax with the charge in the charge explanation." |
 | I01:detail:run | The bill-run state, a link to the B08 month, and the record action. |
 | I01:detail:record | See the action table below. |
-| I01:detail:lines | Line number, description, amount, tax line and "Charge line: Not traced to a charge line yet". One sentence above the table says the document traces to the charge as a whole and its lines are not yet traced to individual charge lines. "Show more lines" appends the next line page of the same snapshot. |
+| I01:detail:lines | Line number, description, amount, tax line and "Charge line" shown as an em dash with the words "Not traced to a charge line yet" for assistive technology and as a tooltip. One sentence above the table says the document traces to the charge as a whole and its lines are not yet traced to individual charge lines. "Show more lines" appends the next line page of the same snapshot. |
+| I01:detail:sums | Under the lines, exact decimal sums: "Lines that are not tax", "Tax lines" and "Document total", with a warning when the lines do not add up to the total. Until every line is loaded it says "Line sums appear when every line is loaded." |
 | I01:detail:evidence | A closed disclosure with the document ID and digest, contract, charge candidate, final amount request and issuance configuration. |
 | I01:state:loading, I01:state:empty, I01:state:missing, I01:state:failed, I01:state:denied | Loading; "No documents yet … This is not a zero amount."; a missing document; a failure with "unknown, not zero", retry and a technical reference; denial with a recheck. A failed bill-run read is stated once above the table. |
 
@@ -49,12 +52,12 @@ The [I01 specification](spec.md) is the screen contract and [S7.1a](../../../fea
 
 | State | Shown |
 | --- | --- |
-| Approved and issued, issue item open, approve item done (or the run is closed) | Primary button "Record as issued for the bill run". |
-| Approved and issued, issue item done | "Recorded as issued. If closing reports that the issue evidence is stale, record this document again: the same action replaces the stale evidence." and the same action as a secondary button. |
+| Approved and issued, issue item open, approve item done (or the run is closed) | Primary button "Record as issued for the bill run" and, under it, "Needs the closing-operator right. The server checks it again when you record." |
+| Approved and issued, issue item done | "Who recorded it and when is in the bill run history." with a link to the B08 month, then "If closing reports that the issue evidence is stale, record this document again: the same action replaces the stale evidence." where "record this document again" is an inline text action opening the same command. Recording the same document again returns done (the server is idempotent). |
 | Not approved, approval not matching the issuance module, no bill run, not in the run, held, waived, approve item not done before close, unknown | A sentence with the reason; no button. |
 | The revision could not be read | A sentence asking to reload; no button. |
 
-The command panel (`CommandPanel`) states the customer, month, document and contract, and three notes: the server completes only this customer's issue item; a stale record is replaced by the same action; numbering is not connected, so approval counts as issued. It sends `bill_run.issue_complete` with target the run's cycle and `contract`, `document`, `document_digest` (the inspected digest), the retention revision read when the page opened, and a rationale. After success the page announces "Recorded as issued for the {month} bill run." in a status region and reads again.
+The command panel (`CommandPanel`) states the customer, month, document, contract and total, and three notes: the server completes only this customer's issue item; a stale record is replaced by the same action; numbering is not connected, so approval counts as issued. It sends `bill_run.issue_complete` with target the run's cycle and `contract`, `document`, `document_digest` (the inspected digest), the retention revision read when the page opened, and a rationale. After success the page announces "Recorded as issued for the {month} bill run." in a status region and reads again.
 
 | Refusal | Words |
 | --- | --- |
@@ -84,12 +87,16 @@ B08 and U01 already show it from `counts.invoiced` of the bill-run reads: the B0
 | Live document (server harness) | The demo cannot create an approved document: administrators only hold `inspect`, and the issuance journey needs protected members, channels, terms and a separate reviewer. A temporary, uncommitted server test started the real server from this branch with the HYB-523 issuance journey (submitted, reviewer-approved draft, approve item recorded) and served it over HTTP. "Record as issued for the bill run" was sent from the console: 200, the issue item became done, and the B08 month counts read "Invoiced 1". |
 | Renders | List and detail at 1440, 1024 and 390 px in EN, KO and AR (18 captures) against the harness, plus the record form, confirm step, before and after. No page errors, document overflow, clipped content, overlapping items or coloured borders. |
 
+The HYB-527 correction pass re-rendered the list at 1024 px in EN, KO and AR and at 1440 px in KO (all five columns inside the table, no horizontal scroll), the detail at 1440 px EN with the line sums, the record form, confirm, after and a repeat record (done, no refusal), and the list and detail in single-enterprise mode by overriding the session profile.
+
 These are automated checks and implementer renders. They are not owner screen acceptance.
 
 # Residuals
 
 - **Line trace.** Lines are not traced to individual charge lines (S7.1a R1); the screen says so per line.
 - **Numbering.** An approved document counts as issued until numbering is wired (S7.1a R2).
+- **Rights not known to the client.** The session carries no right list (B08 gates by viewer identity only), so the action is shown with the closing-operator note and the server decides; a viewer without the right sees the `permission_denied` refusal.
+- **Confirm heading.** The shared `CommandPanel` has no heading override, so the confirm step uses its standard "Check before you send:" heading.
 - **Mode nouns in sentences.** Gate and refusal sentences use MSP nouns ("customer", "bill run") in every mode; headings, columns, the action and its notes follow the mode.
 - **Copy review.** KO and AR are AI drafts pending native-language and technical-writing review.
 - **Design review.** No ui-designer composition review has been run for this screen.

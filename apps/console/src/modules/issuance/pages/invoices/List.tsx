@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "../../../../shared/types";
 import { Button } from "../../../../shared/controls/Button";
 import { Denied, SignedOut } from "../../../../shared/state-view/SignedOut";
@@ -6,7 +6,7 @@ import { StateView } from "../../../../shared/state-view/StateView";
 import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import { DataTable, type Column } from "../../../../shared/table/DataTable";
 import { loadDocuments, loadRunRows, problemOf, type DraftReader, type Documents, type Problem, type Reader, type RunRead, type Summary } from "./api";
-import { approvedTotals, chosenPeriod, customerName, customersOf, detailHref, listHref, periodsOf, runLinkOf, scopeOf, shownRows } from "./model";
+import { approvedTotals, chosenPeriod, customerName, customersOf, detailHref, listHref, periodsOf, runLinkOf, scopeOf, shownRows, withName } from "./model";
 import { useInvoiceCopy } from "./copy";
 import { Amount, ChargeLink, ReviewBadge, RunCell } from "./Parts";
 
@@ -73,7 +73,7 @@ function Stacked({ l, rows, run, query }: { l: Locale; rows: Summary[]; run: Run
   );
 }
 
-export function ListTable({ l, docs, run, query, width }: { l: Locale; docs: Documents; run: RunRead | null; query: URLSearchParams; width: ListWidth }) {
+export function ListTable({ l, docs, run, query, width, onRefresh }: { l: Locale; docs: Documents; run: RunRead | null; query: URLSearchParams; width: ListWidth; onRefresh?: () => void }) {
   const { t } = useInvoiceCopy();
   const scope = scopeOf(query);
   const period = chosenPeriod(scope, docs.rows);
@@ -87,12 +87,12 @@ export function ListTable({ l, docs, run, query, width }: { l: Locale; docs: Doc
         <span className="i01-id">{t(l, "documentId", { id: r.draft })}</span>
       </span>
     ) },
-    { key: "review", header: t(l, "colReview"), label: t(l, "colReview"), col: "i01-c-state", cell: (r) => <ReviewBadge l={l} row={r} /> },
+    { key: "review", header: t(l, "colReview"), label: t(l, "colReview"), col: "i01-c-review", cell: (r) => <ReviewBadge l={l} row={r} /> },
     { key: "total", header: t(l, "colTotal"), label: t(l, "colTotal"), kind: "amount", col: "i01-c-money", cell: (r) => <Amount amount={r.total} currency={r.currency} /> },
-    { key: "run", header: t(l, "colRun"), label: t(l, "colRun"), col: "i01-c-state", cell: (r) => <RunCell l={l} link={runLinkOf(run, r.contract)} /> },
+    { key: "run", header: t(l, "colRun"), label: t(l, "colRun"), col: "i01-c-run", cell: (r) => <RunCell l={l} link={runLinkOf(run, r.contract)} /> },
     { key: "charge", header: t(l, "colCharge"), label: t(l, "colCharge"), col: "i01-c-charge", cellClass: () => "i01-cell-wrap", cell: (r) => <ChargeLink l={l} row={r} query={query} /> },
   ];
-  if (docs.count === 0) return <section className="i01-block" aria-labelledby="i01-empty-title"><h2 id="i01-empty-title">{t(l, "pageLabel")}</h2><p className="i01-text">{t(l, "noDocuments")}</p></section>;
+  if (docs.count === 0) return <section className="i01-block" aria-labelledby="i01-empty-title"><h2 id="i01-empty-title">{t(l, "pageLabel")}</h2><p className="i01-text">{t(l, "noDocuments")}</p>{onRefresh && <div><Button onClick={onRefresh}>{t(l, "refresh")}</Button></div>}</section>;
   return (
     <section className="i01-block i01-table-area" aria-labelledby="i01-table-title">
       <h2 id="i01-table-title">{t(l, "tableLabel", { period })}</h2>
@@ -131,7 +131,7 @@ export function ListProblem({ l, problem, onRetry }: { l: Locale; problem: Probl
   );
 }
 
-export function ListView({ l, client, reader, query, width, onPhase }: { l: Locale; client: DraftReader; reader: Reader; query: URLSearchParams; width: ListWidth; onPhase: (p: ListPhase, period: string, run: RunRead | null) => void }) {
+export function ListView({ l, client, reader, query, width, names, onPhase }: { l: Locale; client: DraftReader; reader: Reader; query: URLSearchParams; width: ListWidth; names: ReadonlyMap<string, string>; onPhase: (p: ListPhase, period: string, run: RunRead | null) => void }) {
   const { t } = useInvoiceCopy();
   const [phase, setPhase] = useState<ListPhase>({ kind: "loading" });
   const [run, setRun] = useState<RunRead | null>(null);
@@ -155,14 +155,16 @@ export function ListView({ l, client, reader, query, width, onPhase }: { l: Loca
     return () => { live = false; };
   }, [reader, period, turn]);
   useEffect(() => onPhase(phase, period, run), [onPhase, phase, period, run]);
-  const head = <ScopeBar l={l} query={query} docs={phase.kind === "loaded" ? phase.docs : null} busy={phase.kind === "loading"} onRefresh={() => setTurn((n) => n + 1)} />;
+  const named = useMemo(() => (phase.kind === "loaded" ? { ...phase.docs, rows: phase.docs.rows.map((r) => withName(r, names)) } : null), [phase, names]);
+  const refresh = () => setTurn((n) => n + 1);
+  const head = named?.count === 0 ? null : <ScopeBar l={l} query={query} docs={named} busy={phase.kind === "loading"} onRefresh={refresh} />;
   return (
     <>
       <p className="i01-rights i01-text">{t(l, "rights")}</p>
       {head}
       {phase.kind === "loading" ? <StateView l={l} evidence={{ kind: "loading" }} note={t(l, "loading")} />
         : phase.kind === "problem" ? <ListProblem l={l} problem={phase.problem} onRetry={() => setTurn((n) => n + 1)} />
-        : <ListTable l={l} docs={phase.docs} run={run} query={query} width={width} />}
+        : <ListTable l={l} docs={named ?? phase.docs} run={run} query={query} width={width} onRefresh={refresh} />}
     </>
   );
 }

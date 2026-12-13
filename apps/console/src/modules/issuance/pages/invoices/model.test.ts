@@ -3,7 +3,7 @@ import test from "node:test";
 import { AdminError } from "../../../../service/admin";
 import { DraftError, type Page, type Summary } from "../approval-inbox/drafts/contract";
 import { loadDocuments, loadLines, loadRunRows, maxListPages, problemOf, type DraftReader } from "./api";
-import { approvedTotals, chargeHref, chosenPeriod, customersOf, detailHref, listHref, periodsOf, recordGate, reviewOf, runLinkOf, runStateOf, scopeOf, shownRows } from "./model";
+import { approvedTotals, chargeHref, lineSums, withName, chosenPeriod, customersOf, detailHref, listHref, periodsOf, recordGate, reviewOf, runLinkOf, runStateOf, scopeOf, shownRows } from "./model";
 import { gateKeys, invoiceCopy, refusalKeys } from "./copy";
 import { documents, inspection, loadedRun, runRow, summaryRow } from "./fixtures";
 
@@ -135,4 +135,17 @@ test("a missing bill run reads as no run, a denied read as unread, and draft ref
   assert.equal(problemOf(new DraftError("session_changed")).kind, "signed-out");
   assert.equal(problemOf(new DraftError("evidence_stale")).kind, "missing");
   assert.deepEqual(problemOf(new DraftError("invalid_draft_response")), { kind: "failed", code: "invalid_draft_response" });
+});
+
+test("line sums are exact, split tax from other lines and say when they do not reach the document total", () => {
+  assert.deepEqual(lineSums([{ amount: "10.25", tax: false }, { amount: "0.25", tax: true }, { amount: "4.75", tax: false }, { amount: "0.75", tax: true }], "16.00"), { net: "15", tax: "1", total: "16.00", matches: true });
+  assert.equal(lineSums([{ amount: "0.1", tax: false }], "0.2").matches, false);
+  assert.deepEqual(lineSums([], "0"), { net: "0", tax: "0", total: "0", matches: true });
+});
+
+test("a customer name from the organization read fills a row that has none, and never replaces one the draft carries", () => {
+  const names = new Map([["sample-le-east", "East Retail (sample)"], ["sample-le-north", "Other"]]);
+  assert.equal(withName(summaryRow({ customer_id: "sample-le-east", customer_name: undefined }), names).customer_name, "East Retail (sample)");
+  assert.equal(withName(summaryRow(), names).customer_name, "North Holdings (sample)");
+  assert.equal(withName(summaryRow({ customer_id: "x", customer_name: undefined }), names).customer_name, undefined);
 });

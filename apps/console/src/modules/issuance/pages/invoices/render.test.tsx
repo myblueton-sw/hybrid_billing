@@ -29,7 +29,7 @@ test("the list shows the latest month's documents with review state, total, bill
   const text = visible(html);
   assert.match(text, /Invoices, 2026-11/);
   assert.match(text, /Customer Review state Total Bill run Source charge/);
-  assert.match(text, /North Holdings \(sample\) Document draft-north-01 Approved, counts as issued 16\.00 USD Not recorded as issued yet Charge explanation sample-contract-01/);
+  assert.match(text, /North Holdings \(sample\) Document draft-north-01 Approved 16\.00 USD Not recorded as issued yet Charge explanation sample-contract-01/);
   assert.match(text, /South Trading \(sample\) Document draft-south-01 In review 1,234\.56 EUR Recorded as issued/);
   assert.match(html, /title="1234\.565 EUR"/);
   assert.match(text, /sample-le-east Document draft-east-01 Waiting for review 50\.00 USD Unknown: no source contract Source charge not recorded on this document/);
@@ -42,7 +42,7 @@ test("the list shows the latest month's documents with review state, total, bill
 
 test("the narrow list stacks each document and an empty workspace says documents are not zero", () => {
   const stacked = visible(within("msp", <ListTable l="en" docs={docs()} run={read()} query={new URLSearchParams("period=2026-10")} width="narrow" />));
-  assert.match(stacked, /Invoices, 2026-10 North Holdings \(sample\) Document draft-north-00 Approved, counts as issued 7\.50 USD/);
+  assert.match(stacked, /Invoices, 2026-10 North Holdings \(sample\) Document draft-north-00 Approved 7\.50 USD/);
   const empty = visible(within("msp", <ListTable l="en" docs={{ rows: [], count: 0, snapshot: "s".repeat(64) }} run={null} query={new URLSearchParams()} width="wide" />));
   assert.match(empty, /No documents yet\..*This is not a zero amount\./);
 });
@@ -75,36 +75,40 @@ test("the detail links the document to its charge, says lines are not traced yet
   const link = runLinkOf(read(), row.contract);
   const html = within("msp", <DocumentBody l="en" row={row} inspection={inspection()} link={link} query={new URLSearchParams("lang=en")} more="idle" onMore={noop} action={null} />);
   const text = visible(html);
-  assert.match(text, /North Holdings \(sample\) Document draft-north-01/);
-  assert.match(text, /Total 16\.00 USD Review state Approved, counts as issued/);
+  assert.match(text, /Document draft-north-01 · North Holdings \(sample\)/);
+  assert.match(text, /Total 16\.00 USD Review state Approved Submitted by/);
   assert.match(text, /Issue date 2026-11-16 Due date 2026-12-16 Payment term Net 30 days/);
   assert.match(text, /This document was drafted from the North Holdings \(sample\) charge for 2026-11\./);
   assert.match(html, /href="#\/billing-runs\/2026-11\/sample-contract-01\?lang=en"/);
   assert.match(text, /The document traces to the charge as a whole\. Its lines are not yet traced to individual charge lines\./);
-  assert.match(text, /Line Description Amount Tax line Charge line 1 Cloud usage, November 2026 15\.00 USD No Not traced to a charge line yet 2 Synthetic tax 1\.00 USD Yes/);
+  assert.match(text, /Line Description Amount Tax line Charge line 1 Cloud usage, November 2026 15\.00 USD No — Not traced to a charge line yet 2 Synthetic tax 1\.00 USD Yes/);
+  assert.match(text, /Line sums Lines that are not tax 15 USD Tax lines 1 USD Document total 16\.00 USD/);
+  assert.doesNotMatch(text, /do not add up/);
+  assert.match(text, /Charge Compare the total of lines that are not tax with the charge in the charge explanation\.|Compare the total of lines that are not tax/);
   assert.match(text, /All 2 lines shown/);
   assert.match(text, /Bill run Not recorded as issued yet Open the 2026-11 bill run/);
   assert.match(text, /Charge candidate candidate-north-01/);
   for (const l of ["ko", "ar"] as const) {
     const t = visible(within("msp", <DocumentBody l={l} row={row} inspection={inspection({ next: "1", count: 12 })} link={link} query={new URLSearchParams()} more="idle" onMore={noop} action={null} />));
-    assert.match(t, l === "ko" ? /전체 12개 항목 중 2개 표시 항목 더 보기/ : /عُرض 2 من 12 بندًا عرض مزيد من البنود/);
+    assert.match(t, l === "ko" ? /모든 항목을 불러오면 항목 합계가 표시됩니다\. 전체 12개 항목 중 2개 표시 항목 더 보기/ : /تظهر مجاميع البنود عند تحميل كل البنود\. عُرض 2 من 12 بندًا عرض مزيد من البنود/);
   }
 });
 
 test("record as issued is a primary action for an open item, the same action replaces stale evidence, and blocked states say why", () => {
   const row = summaryRow();
-  const open = visible(within("msp", <RecordIssued l="en" api={api} row={row} inspection={inspection()} link={runLinkOf(read(), row.contract)} revision="r-1" onDone={noop} onReload={noop} />));
-  assert.match(open, /^ ?Record as issued for the bill run ?$/);
+  const open = visible(within("msp", <RecordIssued l="en" api={api} row={row} inspection={inspection()} link={runLinkOf(read(), row.contract)} revision="r-1" query={new URLSearchParams()} onDone={noop} onReload={noop} />));
+  assert.match(open, /^ ?Record as issued for the bill run Needs the closing-operator right\. The server checks it again when you record\. ?$/);
   const doneLink = runLinkOf(loadedRun([runRow("sample-contract-01", "done", "done", "invoiced")]), row.contract);
-  const done = visible(within("msp", <RecordIssued l="en" api={api} row={row} inspection={inspection()} link={doneLink} revision="r-1" onDone={noop} onReload={noop} />));
-  assert.match(done, /Recorded as issued\. If closing reports that the issue evidence is stale, record this document again: the same action replaces the stale evidence\. Record as issued for the bill run/);
-  const review = visible(within("msp", <RecordIssued l="en" api={api} row={summaryRow({ review_state: "prepared" })} inspection={inspection()} link={runLinkOf(read(), row.contract)} revision="r-1" onDone={noop} onReload={noop} />));
+  const done = visible(within("msp", <RecordIssued l="en" api={api} row={row} inspection={inspection()} link={doneLink} revision="r-1" query={new URLSearchParams()} onDone={noop} onReload={noop} />));
+  assert.match(done, /Who recorded it and when is in the bill run history \. If closing reports that the issue evidence is stale, record this document again : the same action replaces the stale evidence\. Needs the closing-operator right\./);
+  assert.doesNotMatch(done, /data-variant/);
+  const review = visible(within("msp", <RecordIssued l="en" api={api} row={summaryRow({ review_state: "prepared" })} inspection={inspection()} link={runLinkOf(read(), row.contract)} revision="r-1" query={new URLSearchParams()} onDone={noop} onReload={noop} />));
   assert.match(review, /Only an approved document can be recorded as issued\./);
   assert.doesNotMatch(review, /<button/);
-  const approve = visible(within("msp", <RecordIssued l="en" api={api} row={row} inspection={inspection()} link={runLinkOf(loadedRun([runRow("sample-contract-01", "open", "open")]), row.contract)} revision="r-1" onDone={noop} onReload={noop} />));
+  const approve = visible(within("msp", <RecordIssued l="en" api={api} row={row} inspection={inspection()} link={runLinkOf(loadedRun([runRow("sample-contract-01", "open", "open")]), row.contract)} revision="r-1" query={new URLSearchParams()} onDone={noop} onReload={noop} />));
   assert.match(approve, /Record the charge approval in the bill run first/);
-  const norev = visible(within("msp", <RecordIssued l="en" api={api} row={row} inspection={inspection()} link={runLinkOf(read(), row.contract)} revision="" onDone={noop} onReload={noop} />));
+  const norev = visible(within("msp", <RecordIssued l="en" api={api} row={row} inspection={inspection()} link={runLinkOf(read(), row.contract)} revision="" query={new URLSearchParams()} onDone={noop} onReload={noop} />));
   assert.match(norev, /The current revision could not be read/);
-  const enterprise = visible(within("single_enterprise", <RecordIssued l="ko" api={api} row={row} inspection={inspection()} link={runLinkOf(read(), row.contract)} revision="r-1" onDone={noop} onReload={noop} />));
+  const enterprise = visible(within("single_enterprise", <RecordIssued l="ko" api={api} row={row} inspection={inspection()} link={runLinkOf(read(), row.contract)} revision="r-1" query={new URLSearchParams()} onDone={noop} onReload={noop} />));
   assert.match(enterprise, /내부 비용 청구 실행에 발행됨으로 기록/);
 });

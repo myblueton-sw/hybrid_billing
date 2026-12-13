@@ -1,0 +1,272 @@
+package server
+
+import (
+	"errors"
+	"slices"
+	"sort"
+	"time"
+
+	"github.com/myblueton-sw/hybrid_billing/modules/closing"
+)
+
+const (
+	customerNotInRun = "not_in_run"
+
+	absentNoRun          = "no_bill_run"
+	absentNotInRun       = "not_in_run"
+	absentNotCalculated  = "not_calculated"
+	absentNoPreviousRun  = "no_previous_run"
+	absentNotInPrevious  = "not_in_previous_run"
+	absentPreviousNoCalc = "previous_not_calculated"
+
+	nextCalculate      = "calculate_charge"
+	nextRequest        = "request_approval"
+	nextDecide         = "decide_approval"
+	nextRecordApproval = "record_closing_approval"
+	nextReleaseHold    = "release_hold"
+	nextAddToRun       = "add_to_bill_run"
+	nextStartContract  = "start_contract"
+)
+
+var customerStatusOrder = []string{billRunHeld, billRunNotCalculated, billRunCalculated, billRunInReview, billRunApproved, billRunWaived, billRunInvoiced}
+
+type customerRunRow struct {
+	row     billRunRowRead
+	figures []billRunFigure
+}
+
+type customerPeriodRows struct {
+	period string
+	cycle  string
+	exists bool
+	closed bool
+	status string
+	rows   map[string][]customerRunRow
+}
+
+type customerMoney struct {
+	Currency string `json:"currency"`
+	Amount   string `json:"amount"`
+	Previous string `json:"previous,omitzero"`
+	Change   string `json:"change,omitzero"`
+}
+
+type customerMargin struct {
+	billRunMargin
+	PreviousCharge string `json:"previous_charge,omitzero"`
+	PreviousCost   string `json:"previous_cost,omitzero"`
+	PreviousMargin string `json:"previous_margin,omitzero"`
+	ChargeChange   string `json:"charge_change,omitzero"`
+	CostChange     string `json:"cost_change,omitzero"`
+	MarginChange   string `json:"margin_change,omitzero"`
+}
+
+type customerNextTarget struct {
+	Kind   string `json:"kind"`
+	ID     string `json:"id"`
+	Period string `json:"period,omitzero"`
+}
+
+type customerNextRead struct {
+	Code   string             `json:"code"`
+	Target customerNextTarget `json:"target"`
+}
+
+type customerFigures struct {
+	charge       *[]customerMoney
+	margin       *[]customerMargin
+	chargeAbsent string
+	changeAbsent string
+}
+
+func (s *Server) customerPeriodOf(workspace, period string, now time.Time, only map[string]bool) (customerPeriodRows, error) {
+	out := customerPeriodRows{period: period, rows: map[string][]customerRunRow{}}
+	if !closingPeriodForm.MatchString(period) {
+		return out, nil
+	}
+	cycle, err := s.closing.registry.CycleOf(workspace, closingCyclePrefix+period)
+	if errors.Is(err, closing.ErrNotFound) {
+		return out, nil
+	}
+	if err != nil {
+		return out, err
+	}
+	out.exists, out.cycle, out.closed = true, cycle.Cycle.ID, s.closing.closed(workspace, cycle.Cycle.ID)
+	targets := append([]string(nil), cycle.Targets...)
+	sort.Strings(targets)
+	statuses := []string{}
+	for _, target := range targets {
+		if only != nil && !only[target] {
+			continue
+		}
+		row, figures, _, err := s.billRunRow(workspace, cycle, target, now)
+		if err != nil {
+			return out, err
+		}
+		statuses = append(statuses, row.Status)
+		out.rows[row.Customer] = append(out.rows[row.Customer], customerRunRow{row: row, figures: figures})
+	}
+	out.status = billRunRunStatus(true, out.closed, statuses)
+	return out, nil
+}
+
+func customerStatusOf(p customerPeriodRows, rows []customerRunRow) string {
+	if !p.exists {
+		return billRunNoRun
+	}
+	if len(rows) == 0 {
+		return customerNotInRun
+	}
+	best := rows[0].row.Status
+	for _, r := range rows[1:] {
+		if slices.Index(customerStatusOrder, r.row.Status) < slices.Index(customerStatusOrder, best) {
+			best = r.row.Status
+		}
+	}
+	return best
+}
+
+func customerFiguresOf(rows []customerRunRow) ([]billRunMoney, []billRunMargin, bool, error) {
+	all, calculated := []billRunFigure{}, false
+	for _, r := range rows {
+		all = append(all, r.figures...)
+		calculated = calculated || len(r.figures) > 0
+	}
+	money, margins, err := billRunFigures(all)
+	return money, margins, calculated, err
+}
+
+func customerDifference(current, previous string) (string, error) {
+	a, err := parseBillRunAmount(current)
+	if err != nil {
+		return "", err
+	}
+	b, err := parseBillRunAmount(previous)
+	if err != nil {
+		return "", err
+	}
+	return a.plus(b, -1).String(), nil
+}
+
+func customerMoneyOf(current, previous customerPeriodRows, customer string) (customerFigures, error) {
+	out := customerFigures{}
+	switch {
+	case !current.exists:
+		out.chargeAbsent = absentNoRun
+		return out, nil
+	case len(current.rows[customer]) == 0:
+		out.chargeAbsent = absentNotInRun
+		return out, nil
+	}
+	money, margins, calculated, err := customerFiguresOf(current.rows[customer])
+	if err != nil {
+		return out, err
+	}
+	if !calculated {
+		out.chargeAbsent = absentNotCalculated
+		return out, nil
+	}
+	charge, margin := []customerMoney{}, []customerMargin{}
+	for _, m := range money {
+		charge = append(charge, customerMoney{Currency: m.Currency, Amount: m.Amount})
+	}
+	for _, m := range margins {
+		margin = append(margin, customerMargin{billRunMargin: m})
+	}
+	out.charge, out.margin = &charge, &margin
+	var priorMoney []billRunMoney
+	var priorMargins []billRunMargin
+	switch {
+	case !previous.exists:
+		out.changeAbsent = absentNoPreviousRun
+	case len(previous.rows[customer]) == 0:
+		out.changeAbsent = absentNotInPrevious
+	default:
+		var calculated bool
+		if priorMoney, priorMargins, calculated, err = customerFiguresOf(previous.rows[customer]); err != nil {
+			return out, err
+		}
+		if !calculated {
+			out.changeAbsent = absentPreviousNoCalc
+		}
+	}
+	if out.changeAbsent != "" {
+		return out, nil
+	}
+	for index := range charge {
+		for _, p := range priorMoney {
+			if p.Currency == charge[index].Currency {
+				charge[index].Previous = p.Amount
+				if charge[index].Change, err = customerDifference(charge[index].Amount, p.Amount); err != nil {
+					return out, err
+				}
+			}
+		}
+	}
+	for index := range margin {
+		for _, p := range priorMargins {
+			if p.Currency != margin[index].Currency || p.CostBasis != margin[index].CostBasis {
+				continue
+			}
+			m := &margin[index]
+			m.PreviousCharge = p.Charge
+			if m.ChargeChange, err = customerDifference(m.Charge, p.Charge); err != nil {
+				return out, err
+			}
+			if m.Cost != "" && p.Cost != "" {
+				m.PreviousCost = p.Cost
+				if m.CostChange, err = customerDifference(m.Cost, p.Cost); err != nil {
+					return out, err
+				}
+			}
+			if m.Margin != "" && p.Margin != "" {
+				m.PreviousMargin = p.Margin
+				if m.MarginChange, err = customerDifference(m.Margin, p.Margin); err != nil {
+					return out, err
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
+func customerNextOf(p customerPeriodRows, customer string, contracts []*contractMeta, rows []customerRunRow) *customerNextRead {
+	if len(contracts) == 0 {
+		return &customerNextRead{Code: nextStartContract, Target: customerNextTarget{Kind: "customer", ID: customer}}
+	}
+	if !p.exists || p.closed {
+		return nil
+	}
+	if len(rows) == 0 {
+		return &customerNextRead{Code: nextAddToRun, Target: customerNextTarget{Kind: "bill_run", ID: p.period, Period: p.period}}
+	}
+	ordered := append([]customerRunRow(nil), rows...)
+	sort.SliceStable(ordered, func(a, b int) bool {
+		return slices.Index(customerStatusOrder, ordered[a].row.Status) < slices.Index(customerStatusOrder, ordered[b].row.Status)
+	})
+	r := ordered[0].row
+	contract := customerNextTarget{Kind: "contract", ID: r.Contract, Period: p.period}
+	switch r.Status {
+	case billRunHeld:
+		return &customerNextRead{Code: nextReleaseHold, Target: contract}
+	case billRunNotCalculated:
+		return &customerNextRead{Code: nextCalculate, Target: contract}
+	case billRunCalculated:
+		for _, c := range r.Candidates {
+			if c.ApprovalState == billRunApprovalNone {
+				return &customerNextRead{Code: nextRequest, Target: customerNextTarget{Kind: "candidate", ID: c.ID, Period: p.period}}
+			}
+		}
+	case billRunInReview:
+		for _, c := range r.Candidates {
+			if c.ApprovalState == billRunApprovalPending {
+				return &customerNextRead{Code: nextDecide, Target: customerNextTarget{Kind: "approval", ID: c.Approval, Period: p.period}}
+			}
+		}
+	case billRunApproved:
+		if slices.Contains(r.Blockers, blockerApprovalNotRecord) {
+			return &customerNextRead{Code: nextRecordApproval, Target: contract}
+		}
+	}
+	return nil
+}

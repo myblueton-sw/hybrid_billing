@@ -1,0 +1,445 @@
+package server
+
+import (
+	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/organizations"
+)
+
+func customersGet(f world, a actor, path string) reply {
+	return pricingGet(f, a, "/customers"+path)
+}
+
+func sessionRead(f world, a actor) reply {
+	return f.do("GET", "/api/v1/session", "", func(r *http.Request) {
+		r.Header.Set(clientHeader, ConsoleClient)
+		r.AddCookie(a.cookie)
+	})
+}
+
+func customerIDs(t *testing.T, got reply) []string {
+	t.Helper()
+	if got.status != 200 {
+		t.Fatalf("customer list %s", got.raw)
+	}
+	out := []string{}
+	for _, row := range got.body["customers"].([]any) {
+		out = append(out, readObject(t, row)["id"].(string))
+	}
+	return out
+}
+
+func customerRow(t *testing.T, got reply, id string) map[string]any {
+	t.Helper()
+	for _, row := range got.body["customers"].([]any) {
+		if m := readObject(t, row); m["id"] == id {
+			return m
+		}
+	}
+	t.Fatalf("no row %s in %s", id, got.raw)
+	return nil
+}
+
+func setWorkspaceProfile(t *testing.T, f world, ws string, profile organizations.OperatingProfile) {
+	t.Helper()
+	_, version, err := f.s.orgs.Workspace(ws)
+	if err != nil {
+		version = 0
+	}
+	if _, err := f.s.orgs.PutWorkspace(organizations.Workspace{ID: ws, Profile: profile, State: organizations.Active}, version); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func otherCustomerWorkspace(t *testing.T, f world, period string) {
+	t.Helper()
+	setWorkspaceProfile(t, f, closingReadOther, organizations.ProfileGroup)
+	for _, p := range []organizations.Party{
+		{ID: "theirs-le", WorkspaceID: closingReadOther, Kind: organizations.LegalEntity, State: organizations.Active},
+		{ID: "theirs-unit", WorkspaceID: closingReadOther, Kind: organizations.InternalUnit, ParentID: "theirs-le", State: organizations.Active},
+	} {
+		if _, err := f.s.orgs.PutParty(p, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.s.contracts.byKey[planKey(closingReadOther, "theirs-contract")] = &contractMeta{workspace: closingReadOther, id: "theirs-contract", name: "theirs", profile: "theirs-profile"}
+	closingOtherCycle(t, f, closingCyclePrefix+period, "theirs-digest")
+}
+
+func TestSessionCarriesTheWorkspaceProfileFromTheRegistry(t *testing.T) {
+	f := setup(t, SeedSample).ready()
+	a := f.as(AdminLogin)
+	got := sessionRead(f, a)
+	if got.status != 200 || got.body["workspace_profile"] != "msp" || got.body["workspace"] != SampleWorkspace || got.body["csrf_token"] == nil {
+		t.Fatalf("session %s", got.raw)
+	}
+	setWorkspaceProfile(t, f, closingReadOther, organizations.ProfileGroup)
+	if got := sessionRead(f, a); got.body["workspace_profile"] != "msp" {
+		t.Fatalf("another workspace's profile reached the session %s", got.raw)
+	}
+	setWorkspaceProfile(t, f, SampleWorkspace, organizations.ProfileSingleEnterprise)
+	if got := sessionRead(f, a); got.body["workspace_profile"] != "single_enterprise" {
+		t.Fatalf("changed profile %s", got.raw)
+	}
+	f.s.fault = func(step string) bool { return step == "organizations" }
+	got = sessionRead(f, a)
+	if value, present := got.body["workspace_profile"]; got.status != 200 || !present || value != nil {
+		t.Fatalf("an unreadable profile is null %s", got.raw)
+	}
+	f.s.fault = nil
+	if f.s.workspaceProfile("never-workspace") != nil || f.s.workspaceProfile(closingReadOther) == nil || *f.s.workspaceProfile(closingReadOther) != "group" {
+		t.Fatal("profile lookup")
+	}
+}
+
+func TestCustomerReadsStayInsideTheSessionWorkspace(t *testing.T) {
+	f, contract, period := approvedChargeWorld(t)
+	closingCalendar(t, f)
+	closingCycle(t, f, period, contract, otherSampleContract(contract))
+	otherCustomerWorkspace(t, f, period)
+	a := f.as(AdminLogin)
+	for _, path := range []string{"", "?type=all", "?type=group_entity", "?type=internal_unit", "?q=theirs&type=all", "?period=" + period} {
+		got := customersGet(f, a, path)
+		if got.status != 200 || strings.Contains(got.raw, "theirs") || got.body["profile"] != "msp" {
+			t.Fatalf("list %s: %s", path, got.raw)
+		}
+	}
+	if ids := customerIDs(t, customersGet(f, a, "?type=all")); len(ids) != 6 {
+		t.Fatalf("all parties of the session workspace %v", ids)
+	}
+	theirs, missing := customersGet(f, a, "/theirs-le"), customersGet(f, a, "/never-customer")
+	for _, got := range []reply{theirs, customersGet(f, a, "/theirs-unit"), customersGet(f, a, "/theirs-le?period="+period), customersGet(f, a, "/bad%20id"), missing} {
+		if got.status != 404 || got.body["code"] != string(commands.UnsupportedCommand) || refusalBody(got) != refusalBody(missing) || strings.Contains(got.raw, "theirs") {
+			t.Fatalf("not found answers differ: %s", got.raw)
+		}
+	}
+	detail := customersGet(f, a, "/sample-le-north")
+	if detail.status != 200 || strings.Contains(detail.raw, "theirs") || detail.body["profile"] != "msp" {
+		t.Fatalf("detail %s", detail.raw)
+	}
+	if got := sessionRead(f, a); got.body["workspace_profile"] != "msp" {
+		t.Fatalf("session %s", got.raw)
+	}
+}
+
+func TestCustomerMoneyIsTheBillRunMoneyForTheSameCustomerAndPeriod(t *testing.T) {
+	f, contract, period := approvedChargeWorld(t)
+	other := otherSampleContract(contract)
+	closingCalendar(t, f)
+	closingCycle(t, f, period, contract, other)
+	a := f.as(AdminLogin)
+	_, rows := billRunWant(t, "bill run", f, period, billRunOpen, map[string]string{contract: billRunApproved, other: billRunNotCalculated})
+	customer, otherCustomer := rows[contract]["customer"].(string), rows[other]["customer"].(string)
+	list := customersGet(f, a, "")
+	if list.body["period"] != period || list.body["period_source"] != periodFromUnclosed || fmt.Sprint(list.body["run"]) != fmt.Sprint(map[string]any{"cycle": closingCyclePrefix + period, "status": billRunOpen}) {
+		t.Fatalf("list header %s", list.raw)
+	}
+	row := customerRow(t, list, customer)
+	if fmt.Sprint(row["charge"]) != fmt.Sprint(rows[contract]["charge"]) || row["status"] != billRunApproved || row["change_absent"] != absentNoPreviousRun {
+		t.Fatalf("list money %v, bill run %v", row, rows[contract]["charge"])
+	}
+	if next := readObject(t, row["next_action"]); next["code"] != nextRecordApproval || readObject(t, next["target"])["id"] != contract {
+		t.Fatalf("next action %v", next)
+	}
+	south := customerRow(t, list, otherCustomer)
+	if south["charge"] != nil || south["charge_absent"] != absentNotCalculated || south["status"] != billRunNotCalculated || readObject(t, south["next_action"])["code"] != nextCalculate {
+		t.Fatalf("an uncalculated customer is never zero %v", south)
+	}
+	accounts := readObject(t, row["accounts"])
+	if whole(accounts["charged"]) != 1 || whole(accounts["total"]) < 1 || accounts["truncated"] != false {
+		t.Fatalf("accounts %v", accounts)
+	}
+	detail := customersGet(f, a, "/"+customer)
+	summary := readObject(t, detail.body["summary"])
+	margins := []any{}
+	for _, m := range summary["margin"].([]any) {
+		kept := map[string]any{}
+		for key, value := range readObject(t, m) {
+			if !strings.HasPrefix(key, "previous_") && !strings.HasSuffix(key, "_change") {
+				kept[key] = value
+			}
+		}
+		margins = append(margins, kept)
+	}
+	if fmt.Sprint(summary["charge"]) != fmt.Sprint(rows[contract]["charge"]) || fmt.Sprint(margins) != fmt.Sprint(rows[contract]["margin"]) || summary["status"] != billRunApproved {
+		t.Fatalf("summary %v, bill run %v %v", summary, rows[contract]["charge"], rows[contract]["margin"])
+	}
+	charges := readObject(t, detail.body["charges"])
+	month := readObject(t, charges["rows"].([]any)[0])
+	if len(charges["rows"].([]any)) != 1 || month["period"] != period || fmt.Sprint(month["charge"]) != fmt.Sprint(rows[contract]["charge"]) || fmt.Sprint(month["margin"]) != fmt.Sprint(rows[contract]["margin"]) || month["status"] != billRunApproved {
+		t.Fatalf("charges %v", charges)
+	}
+	approvalRows := detail.body["approvals"].([]any)
+	if len(approvalRows) != 1 || readObject(t, approvalRows[0])["id"] != "charge-one" || fmt.Sprint(readObject(t, approvalRows[0])["amount"]) != fmt.Sprint(rows[contract]["charge"]) {
+		t.Fatalf("approvals %v", approvalRows)
+	}
+	if got := customersGet(f, a, "/"+otherCustomer); fmt.Sprint(got.body["approvals"]) != "[]" {
+		t.Fatalf("another customer's approvals %s", got.raw)
+	}
+	if invoices := readObject(t, detail.body["invoices"]); invoices["state"] != customerUnavailable || readObject(t, detail.body["inquiries"])["state"] != customerUnavailable {
+		t.Fatalf("unwired sections %s", detail.raw)
+	}
+}
+
+func TestCustomerChangeIsExactAgainstThePreviousPeriod(t *testing.T) {
+	period := func(name string, exists bool, figures ...billRunFigure) customerPeriodRows {
+		p := customerPeriodRows{period: name, exists: exists, rows: map[string][]customerRunRow{}}
+		if len(figures) > 0 {
+			p.rows["c"] = []customerRunRow{{row: billRunRowRead{Status: billRunCalculated}, figures: figures}}
+		}
+		return p
+	}
+	current := period("2026-10", true, billRunFigure{currency: "USD", basis: "billed", charge: "15.10", cost: "10.005", costable: true}, billRunFigure{currency: "EUR", basis: "billed", charge: "3", costable: false})
+	prior := period("2026-09", true, billRunFigure{currency: "USD", basis: "billed", charge: "12.6", cost: "10.0", costable: true})
+	got, err := customerMoneyOf(current, prior, "c")
+	if err != nil || got.changeAbsent != "" || got.chargeAbsent != "" {
+		t.Fatal(err, got)
+	}
+	money := map[string]customerMoney{}
+	for _, m := range *got.charge {
+		money[m.Currency] = m
+	}
+	if money["USD"] != (customerMoney{Currency: "USD", Amount: "15.1", Previous: "12.6", Change: "2.5"}) || money["EUR"] != (customerMoney{Currency: "EUR", Amount: "3"}) {
+		t.Fatalf("charge change %+v", money)
+	}
+	for _, m := range *got.margin {
+		switch m.Currency {
+		case "USD":
+			if m.Margin != "5.095" || m.PreviousMargin != "2.6" || m.MarginChange != "2.495" || m.CostChange != "0.005" || m.ChargeChange != "2.5" {
+				t.Fatalf("usd margin %+v", m)
+			}
+		case "EUR":
+			if m.Absent != billRunMarginAbsent || m.MarginChange != "" || m.PreviousCharge != "" {
+				t.Fatalf("eur margin %+v", m)
+			}
+		}
+	}
+	cases := map[string]struct {
+		current, prior customerPeriodRows
+		charge, change string
+	}{
+		"no run":                {period("2026-10", false), prior, absentNoRun, ""},
+		"not in run":            {period("2026-10", true), prior, absentNotInRun, ""},
+		"no previous run":       {current, period("2026-09", false), "", absentNoPreviousRun},
+		"not in previous run":   {current, period("2026-09", true), "", absentNotInPrevious},
+		"previous uncalculated": {current, customerPeriodRows{exists: true, rows: map[string][]customerRunRow{"c": {{row: billRunRowRead{Status: billRunNotCalculated}}}}}, "", absentPreviousNoCalc},
+		"uncalculated":          {customerPeriodRows{exists: true, rows: map[string][]customerRunRow{"c": {{row: billRunRowRead{Status: billRunNotCalculated}}}}}, prior, absentNotCalculated, ""},
+	}
+	for name, c := range cases {
+		got, err := customerMoneyOf(c.current, c.prior, "c")
+		if err != nil || got.chargeAbsent != c.charge || got.changeAbsent != c.change || c.charge != "" && got.charge != nil {
+			t.Fatalf("%s: %+v %v", name, got, err)
+		}
+		if got.charge != nil {
+			for _, m := range *got.charge {
+				if m.Change != "" || m.Previous != "" {
+					t.Fatalf("%s: a change without a comparable previous %+v", name, m)
+				}
+			}
+		}
+	}
+}
+
+func TestCustomerStatusAndNextActionFollowTheRowStatus(t *testing.T) {
+	open := customerPeriodRows{period: "2026-10", exists: true}
+	rows := func(statuses ...string) []customerRunRow {
+		out := []customerRunRow{}
+		for index, status := range statuses {
+			out = append(out, customerRunRow{row: billRunRowRead{Contract: fmt.Sprint("k", index), Status: status}})
+		}
+		return out
+	}
+	for _, c := range []struct {
+		rows []customerRunRow
+		want string
+	}{
+		{rows(billRunApproved, billRunHeld), billRunHeld},
+		{rows(billRunNotCalculated, billRunHeld), billRunHeld},
+		{rows(billRunInvoiced, billRunWaived), billRunWaived},
+		{rows(billRunInReview, billRunCalculated), billRunCalculated},
+		{nil, customerNotInRun},
+	} {
+		if got := customerStatusOf(open, c.rows); got != c.want {
+			t.Fatalf("%v: %s, want %s", c.rows, got, c.want)
+		}
+	}
+	if customerStatusOf(customerPeriodRows{}, nil) != billRunNoRun {
+		t.Fatal("no run")
+	}
+	contracts := []*contractMeta{{id: "k0"}}
+	if got := customerNextOf(open, "c", nil, nil); got.Code != nextStartContract || got.Target.ID != "c" {
+		t.Fatalf("no contract %+v", got)
+	}
+	if got := customerNextOf(open, "c", contracts, nil); got.Code != nextAddToRun {
+		t.Fatalf("not in run %+v", got)
+	}
+	if got := customerNextOf(customerPeriodRows{exists: true, closed: true}, "c", contracts, rows(billRunHeld)); got != nil {
+		t.Fatalf("a closed run has no action %+v", got)
+	}
+	review := rows(billRunInReview)
+	review[0].row.Candidates = []billRunCandidateRead{{ID: "cand", ApprovalState: billRunApprovalPending, Approval: "req-1"}}
+	if got := customerNextOf(open, "c", contracts, review); got.Code != nextDecide || got.Target.ID != "req-1" {
+		t.Fatalf("in review %+v", got)
+	}
+	calculated := rows(billRunCalculated)
+	calculated[0].row.Candidates = []billRunCandidateRead{{ID: "cand", ApprovalState: billRunApprovalNone}}
+	if got := customerNextOf(open, "c", contracts, calculated); got.Code != nextRequest || got.Target.ID != "cand" {
+		t.Fatalf("calculated %+v", got)
+	}
+	if got := customerNextOf(open, "c", contracts, rows(billRunApproved, billRunHeld)); got.Code != nextReleaseHold || got.Target.ID != "k1" {
+		t.Fatalf("held first %+v", got)
+	}
+	if got := customerNextOf(open, "c", contracts, rows(billRunInvoiced)); got != nil {
+		t.Fatalf("invoiced %+v", got)
+	}
+}
+
+func TestCustomerAccountsDeriveChargedFromCandidatesAndLinks(t *testing.T) {
+	f, contract, period := approvedChargeWorld(t)
+	closingCalendar(t, f)
+	closingCycle(t, f, period, contract, otherSampleContract(contract))
+	a := f.as(AdminLogin)
+	detail := customersGet(f, a, "/sample-le-north")
+	byID := map[string]map[string]any{}
+	for _, row := range readObject(t, detail.body["accounts"])["rows"].([]any) {
+		m := readObject(t, row)
+		byID[m["id"].(string)] = m
+	}
+	charged := byID["sample-acct-01"]
+	if charged["charged"] != chargedYes || charged["charged_reason"] != reasonCurrentCandidate || fmt.Sprint(charged["candidates"]) != "[subject-candidate]" || charged["attributed_in_period"] != true {
+		t.Fatalf("charged account %v", charged)
+	}
+	if data := readObject(t, charged["data"].([]any)[0]); data["period"] != period || data["state"] != dataReceived {
+		t.Fatalf("data %v", charged["data"])
+	}
+	moved := byID["sample-acct-02"]
+	if moved["charged"] != chargedNo || moved["charged_reason"] != reasonNoChargeLink || len(moved["attribution"].([]any)) != 2 || readObject(t, moved["attribution"].([]any)[0])["until"] != "2026-10-01" {
+		t.Fatalf("moved account %v", moved)
+	}
+	if readObject(t, moved["data"].([]any)[0])["state"] != dataNotReceived {
+		t.Fatalf("no run is not received %v", moved["data"])
+	}
+	if _, south := byID["sample-acct-04"]; south || len(byID) != 3 {
+		t.Fatalf("accounts of the customer only %v", byID)
+	}
+	facts := customerChargeFacts{current: map[string][]string{"a": {"c1"}}, stale: map[string]bool{"s": true}, links: map[string]bool{"l": true}, linksKnown: true}
+	for _, c := range []struct {
+		facts            customerChargeFacts
+		account          string
+		inPeriod         bool
+		charged, because string
+	}{
+		{facts, "a", false, chargedYes, reasonCurrentCandidate},
+		{facts, "x", false, chargedNo, reasonNotAttributed},
+		{facts, "s", true, chargedNo, reasonChangedAfterCalc},
+		{facts, "l", true, chargedNo, reasonLinkedNotCalc},
+		{facts, "x", true, chargedNo, reasonNoChargeLink},
+		{customerChargeFacts{current: map[string][]string{}, unattributed: true, linksKnown: true}, "x", true, chargedUnknown, reasonAccountNotRecorded},
+		{customerChargeFacts{current: map[string][]string{}}, "x", true, chargedUnknown, reasonLinksUnavailable},
+	} {
+		if charged, because := c.facts.charged(c.account, c.inPeriod); charged != c.charged || because != c.because {
+			t.Fatalf("%s: %s %s, want %s %s", c.account, charged, because, c.charged, c.because)
+		}
+	}
+	index := customerDataIndex{}
+	if index.state("sample-acct-01", period) != dataUnknown {
+		t.Fatal("unreadable runs are unknown")
+	}
+}
+
+func TestCustomerSectionsAreOmittedWithoutTheirRight(t *testing.T) {
+	f, contract, period := approvedChargeWorld(t)
+	closingCalendar(t, f)
+	closingCycle(t, f, period, contract)
+	detail := customersGet(f, f.as(AdminLogin), "/sample-le-north")
+	if _, present := detail.body["pricing"]; present || fmt.Sprint(detail.body["omitted_sections"]) != "["+sectionPricing+"]" {
+		t.Fatalf("pricing without view_cost %s", detail.raw)
+	}
+	pricing, err := f.s.customerPricingOf(SampleWorkspace, period, []*contractMeta{f.s.contracts.get(SampleWorkspace, contract)})
+	if err != nil || len(pricing) != 1 || pricing[0].Candidate != "subject-candidate" || len(pricing[0].Layers) == 0 {
+		t.Fatalf("pricing panel %+v %v", pricing, err)
+	}
+	levels := []string{}
+	for _, layer := range pricing[0].Layers {
+		levels = append(levels, layer.Level)
+	}
+	order := []string{"sku", "service", "contract", "group", "default"}
+	for index := 1; index < len(levels); index++ {
+		if slices.Index(order, levels[index]) < slices.Index(order, levels[index-1]) {
+			t.Fatalf("layers out of match order %v", levels)
+		}
+	}
+	if got := (customerRights{money: true, data: true, pricing: true, approvals: true}).omitted(); len(got) != 0 {
+		t.Fatal(got)
+	}
+	if got := (customerRights{}).omitted(); fmt.Sprint(got) != fmt.Sprint([]string{sectionMoney, sectionData, sectionPricing, sectionApprovals}) {
+		t.Fatal(got)
+	}
+	demo := setupDemo(t, SeedSample, true).demoReady()
+	if got := customersGet(demo, demo.as(AdminLogin), "/sample-le-north"); got.status != 200 || got.body["pricing"] == nil || fmt.Sprint(got.body["omitted_sections"]) != "[]" {
+		t.Fatalf("pricing with view_cost %s", got.raw)
+	}
+}
+
+func TestCustomerListDefaultsSearchPagingAndRefusals(t *testing.T) {
+	f := setup(t, SeedSample).ready()
+	a := f.as(AdminLogin)
+	list := customersGet(f, a, "")
+	if fmt.Sprint(customerIDs(t, list)) != "[sample-le-north sample-le-south]" || list.body["type_source"] != typeFromProfile || list.body["period_source"] != periodFromClock || list.body["period"] != start.Format("2006-01") || list.body["run"] != nil {
+		t.Fatalf("msp default %s", list.raw)
+	}
+	if row := customerRow(t, list, "sample-le-north"); row["status"] != billRunNoRun || row["charge_absent"] != absentNoRun || row["next_action"] != nil {
+		t.Fatalf("no bill run %v", row)
+	}
+	if fmt.Sprint(customerIDs(t, customersGet(f, a, "?type=internal_unit"))) != "[sample-unit-north-data sample-unit-north-ops sample-unit-south-web]" {
+		t.Fatal("internal units")
+	}
+	all := customersGet(f, a, "?type=all")
+	if len(customerIDs(t, all)) != 6 || customerRow(t, all, "sample-le-seller")["type"] != customerGroup || customerRow(t, all, "sample-unit-north-ops")["parent"] != "sample-le-north" {
+		t.Fatalf("all %s", all.raw)
+	}
+	if fmt.Sprint(customerIDs(t, customersGet(f, a, "?q=NORTH&type=all"))) != "[sample-unit-north-data sample-le-north sample-unit-north-ops]" {
+		t.Fatal("search by name or id, ordered by name")
+	}
+	setWorkspaceProfile(t, f, SampleWorkspace, organizations.ProfileSingleEnterprise)
+	if got := customersGet(f, a, ""); len(customerIDs(t, got)) != 3 || got.body["profile"] != "single_enterprise" || customerRow(t, got, "sample-unit-south-web")["type"] != customerInternal {
+		t.Fatalf("single enterprise %s", got.raw)
+	}
+	setWorkspaceProfile(t, f, SampleWorkspace, organizations.ProfileGroup)
+	if got := customersGet(f, a, ""); len(customerIDs(t, got)) != 6 {
+		t.Fatalf("group %s", got.raw)
+	}
+	for index := range 57 {
+		if _, err := f.s.orgs.PutParty(organizations.Party{ID: fmt.Sprintf("bulk-unit-%02d", index), WorkspaceID: SampleWorkspace, Kind: organizations.InternalUnit, ParentID: "sample-le-north", State: organizations.Active}, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first := customersGet(f, a, "?type=internal_unit")
+	next, _ := first.body["next"].(string)
+	if len(customerIDs(t, first)) != customerPage || next == "" || whole(first.body["matched"]) != 60 {
+		t.Fatalf("first page %d %v", len(customerIDs(t, first)), first.body["next"])
+	}
+	second := customersGet(f, a, "?type=internal_unit&after="+url.QueryEscape(next))
+	if ids := customerIDs(t, second); len(ids) != 10 || second.body["next"] != nil || slices.Contains(customerIDs(t, first), ids[0]) {
+		t.Fatalf("second page %s", second.raw)
+	}
+	for _, path := range []string{"?type=all&after=" + url.QueryEscape(next), "?type=internal_unit&q=bulk&after=" + url.QueryEscape(next), "?type=internal_unit&period=2026-01&after=" + url.QueryEscape(next),
+		"?after=forged", "?after=", "?x=1", "?period=2026-13", "?period=2026-1", "?type=bad", "?q=a&q=b", "?q=" + strings.Repeat("a", orgSearchBytes+1), "/sample-le-north?q=x", "/sample-le-north?type=all"} {
+		f.code(t, "query "+path, customersGet(f, a, path), 422, string(commands.InvalidRequest))
+	}
+	for _, path := range []string{"", "/sample-le-north"} {
+		f.code(t, "unauthenticated "+path, f.do("GET", "/api/v1/customers"+path, "", nil), 401, string(commands.Unauthenticated))
+		f.code(t, "csrf "+path, f.do("GET", "/api/v1/customers"+path, "", func(r *http.Request) { r.AddCookie(a.cookie) }), 403, CodeCSRF)
+		if got := customersGet(f, f.as(MemberLogin), path); got.status != 401 && got.status != 403 || got.body["code"] != string(commands.Unauthenticated) && got.body["code"] != string(commands.PermissionDenied) {
+			t.Fatalf("member %s", got.raw)
+		}
+	}
+	f.s.fault = func(step string) bool { return step == "organizations" }
+	f.code(t, "organizations unavailable", customersGet(f, a, ""), 503, string(commands.DependencyUnavailable))
+}

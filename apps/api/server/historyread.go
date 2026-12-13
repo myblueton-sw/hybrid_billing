@@ -441,5 +441,5 @@ func auditReadPath() map[string]any {
 			"401": readCodes(readError(commands.Unauthenticated), string(commands.Unauthenticated)),
 			"403": readCodes(readError(commands.PermissionDenied), CodeCSRF, string(commands.PermissionDenied)),
 			"422": readCodes(readError(commands.InvalidRequest), string(commands.InvalidRequest)),
-			"503": readCodes(readError(commands.AuthorityUnavailable), string(commands.AuthorityUnavailable))}}}
+			"503": readCodes(readError(commands.DependencyUnavailable), string(commands.AuthorityUnavailable), string(commands.DependencyUnavailable))}}}
 }

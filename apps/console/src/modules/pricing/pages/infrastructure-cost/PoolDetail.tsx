@@ -35,21 +35,21 @@ function Header({ l, detail, viewer, query }: { l: Locale; detail: Detail; viewe
       <div className="b01-title-row">
         <h2><span className="b01-muted">{c.poolLabel(l)}</span> <Id v={detail.id} /></h2>
         <StateBadge l={l} state={v.state} />
-        <CalcBadge l={l} state={v.calculation.state} />
+        {v.state !== "withdrawn" && <CalcBadge l={l} state={v.calculation.state} />}
       </div>
       <Facts items={items} />
     </header>
   );
 }
 
-export function PoolDetail({ l, api, detail, query, tab, viewer, onChanged }: {
-  l: Locale; api: AdminClient; detail: Detail; query: URLSearchParams; tab: Tab; viewer: string; onChanged: (message: string) => void;
+export function PoolDetail({ l, api, detail, revision, query, tab, viewer, onChanged, onReload }: {
+  l: Locale; api: AdminClient; detail: Detail; revision: string; query: URLSearchParams; tab: Tab; viewer: string; onChanged: (message: string) => void; onReload: () => void;
 }) {
-  const assetAction = (asset: Registered) => <AssetApprove l={l} api={api} asset={asset} viewer={viewer} onChanged={onChanged} />;
+  const assetAction = (asset: Registered) => <AssetApprove l={l} api={api} asset={asset} revision={revision} viewer={viewer} onChanged={onChanged} onReload={onReload} />;
   return (
     <div className="b01-detail" data-b01-tab={tab} data-b01-state={detail.version.state}>
       <Header l={l} detail={detail} viewer={viewer} query={query} />
-      <PoolActions l={l} api={api} detail={detail} viewer={viewer} onChanged={onChanged} />
+      <PoolActions l={l} api={api} detail={detail} revision={revision} viewer={viewer} onChanged={onChanged} onReload={onReload} />
       <div className="b01-panel b01-body">
         <Status l={l} v={detail.version} />
         {tab === "summary" ? <SummaryTab l={l} detail={detail} />

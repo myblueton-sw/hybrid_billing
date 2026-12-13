@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import type { Component, PoolDetail, Registered, Version } from "./api";
-import { assetGate, inclusions, stamp } from "./model";
+import { assetGate, inclusions, isMultiple, offQuantum, stamp } from "./model";
 import { assetKindLabel, bearerLabel, c, coverKindLabel, gradeLabel, kindLabel, measureLabel } from "./copy";
 import { moneyText } from "../../../calculation/pages/billing-runs/runs-model";
 import { Id, Ltr, Money, Section } from "./Parts";
@@ -17,7 +17,15 @@ function Table({ head, children, id }: { head: ReactNode[]; children: ReactNode;
   );
 }
 
-function ComponentAmount({ l, item, currency }: { l: Locale; item: Component; currency: string }) {
+function ComponentAmount({ l, item, currency, quantum }: { l: Locale; item: Component; currency: string; quantum: string }) {
+  if (item.amount && quantum) {
+    return (
+      <span className="b01-lines">
+        <Money amount={item.amount} currency={currency} exact />
+        {!item.includedIn && !isMultiple(item.amount, quantum) && <strong data-b01-off-quantum="true">{c.offQuantum(l, quantum)}</strong>}
+      </span>
+    );
+  }
   if (item.amount) return <Money amount={item.amount} currency={currency} />;
   if (item.kind === "depreciation" || item.kind === "lease") return <span className="b01-muted">{c.fromSchedule(l)}</span>;
   return <strong>{c.amountNotKnown(l)}</strong>;
@@ -43,7 +51,7 @@ export function Components({ l, v }: { l: Locale; v: Version }) {
             <tr key={item.id} data-kind={item.kind} data-included={item.includedIn ? "true" : undefined}>
               <th scope="row"><Id v={item.id} /></th>
               <td>{kindLabel(l, item.kind)}</td>
-              <td className="b01-num"><ComponentAmount l={l} item={item} currency={v.currency} /></td>
+              <td className="b01-num"><ComponentAmount l={l} item={item} currency={v.currency} quantum={offQuantum(v) ? v.quantum : ""} /></td>
               <td>{item.asset ? <Id v={item.asset} /> : "—"}</td>
               <td><Id v={item.evidence} /></td>
               <td><ComponentDetail l={l} item={item} /></td>

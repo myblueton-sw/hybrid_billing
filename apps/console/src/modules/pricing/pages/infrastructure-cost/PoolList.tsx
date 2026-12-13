@@ -56,9 +56,12 @@ export function PoolList({ l, pools, next, query, more, moreFailed, onMore, choo
     );
   }
   const columns: Column<PoolSummary>[] = [
-    { key: "pool", header: c.colPool(l), label: c.colPool(l), rowHeader: true, cell: (p) => <a href={poolHref(query, p.id)}><Id v={p.id} /></a> },
-    { key: "version", header: c.colVersion(l), label: c.colVersion(l), cell: (p) => c.versionOf(l, p.latest, p.versions.length) },
-    { key: "period", header: c.colPeriod(l), label: c.colPeriod(l), cell: (p) => { const r = latestRow(p); return <Period l={l} start={r.start} end={r.end} />; } },
+    {
+      key: "pool", header: c.colPool(l), label: c.colPool(l), rowHeader: true, cell: (p) => {
+        const r = latestRow(p);
+        return <span className="b01-lines"><a href={poolHref(query, p.id)}><Id v={p.id} /></a><span className="b01-muted">{c.versionOf(l, p.latest, p.versions.length)} · <Period l={l} start={r.start} end={r.end} /></span></span>;
+      },
+    },
     {
       key: "state", header: c.colState(l), label: c.colState(l), cell: (p) => {
         const r = latestRow(p);
@@ -67,7 +70,8 @@ export function PoolList({ l, pools, next, query, more, moreFailed, onMore, choo
     },
     {
       key: "calc", header: c.colCalc(l), label: c.colCalc(l), cell: (p) => (
-        <span className="b01-lines"><CalcBadge l={l} state={p.calculation} />{p.calculation === "not_ready" && <span className="b01-muted">{c.notCalculatedWhy(l)}</span>}</span>
+        p.calculation === "withdrawn" ? <span className="b01-muted">—</span>
+          : <span className="b01-lines"><CalcBadge l={l} state={p.calculation} />{p.calculation === "not_ready" && <span className="b01-muted">{c.notCalculatedWhy(l)}</span>}</span>
       ),
     },
     { key: "amounts", header: c.colAmounts(l), label: c.colAmounts(l), cell: (p) => <Amounts l={l} p={p} /> },
@@ -87,7 +91,7 @@ export function PoolList({ l, pools, next, query, more, moreFailed, onMore, choo
           return (
             <li key={p.id} className="b01-card" data-b01-pool={p.id}>
               <p><a href={poolHref(query, p.id)}><Id v={p.id} /></a> · {c.versionOf(l, p.latest, p.versions.length)} · <Period l={l} start={r.start} end={r.end} /></p>
-              <p className="b01-badges"><StateBadge l={l} state={r.state} /><CalcBadge l={l} state={p.calculation} /></p>
+              <p className="b01-badges"><StateBadge l={l} state={r.state} />{p.calculation !== "withdrawn" && <CalcBadge l={l} state={p.calculation} />}</p>
               {r.superseded && <p className="b01-muted">{c.superseded(l)}</p>}
               {p.calculation === "not_ready" && <p className="b01-muted">{c.notCalculatedWhy(l)}</p>}
               <div><p className="b01-muted">{c.colAmounts(l)}</p><Amounts l={l} p={p} /></div>
@@ -96,6 +100,7 @@ export function PoolList({ l, pools, next, query, more, moreFailed, onMore, choo
           );
         })}
       </ul>
+      <p className="b01-muted b01-text">{c.amountsNote(l)}</p>
       <p className="b01-count" role="status">{next ? c.shownMore(l, pools.length) : c.shownEnd(l, pools.length)}</p>
       {moreFailed && <p className="b01-error" role="alert">{c.moreFailed(l)}</p>}
       {next && <Button busy={more} onClick={onMore}>{c.more(l)}</Button>}

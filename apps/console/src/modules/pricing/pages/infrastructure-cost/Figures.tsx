@@ -1,7 +1,8 @@
 import type { Locale } from "../../../../shared/types";
 import type { PoolDetail, Version } from "./api";
-import { bearerOrder, kindOrder } from "./model";
-import { bearerLabel, c, fill, gradeLabel, kindLabel, reasonNext, reasonText } from "./copy";
+import { moneyText } from "../../../calculation/pages/billing-runs/runs-model";
+import { bearerOrder, countedTotal, kindOrder } from "./model";
+import { bearerLabel, c, fill, gradeLabel, kindLabel, reasonNext, reasonText, reasonVia } from "./copy";
 import { Id, Ltr, Money, Section } from "./Parts";
 
 function reasonValues(v: Version, reason: string): Record<string, string | number> {
@@ -14,7 +15,7 @@ function reasonValues(v: Version, reason: string): Record<string, string | numbe
     case "weight_not_known":
       return { n: v.basis?.withoutWeight ?? 0 };
     case "total_not_multiple_of_quantum":
-      return { quantum: v.quantum };
+      return { quantum: v.quantum, total: "\u2068" + moneyText(countedTotal(v), v.currency, true) + "\u2069" };
     case "overlaps_current_version":
       return { n: b?.overlappingTotal ?? 0, list: (b?.overlapping ?? []).map((n) => "v" + n).join(", ") };
   }
@@ -35,7 +36,7 @@ export function Status({ l, v }: { l: Locale; v: Version }) {
         {v.calculation.reasons.map((r) => (
           <li key={r} data-reason={r}>
             <p><strong>{fill(reasonText(l, r), reasonValues(v, r))}</strong></p>
-            <p><span className="b01-muted">{c.nextStep(l)}</span> {fill(reasonNext(l, r), reasonValues(v, r))}</p>
+            <p><span className="b01-muted">{c.nextStep(l)}</span> {fill(reasonNext(l, r), reasonValues(v, r))}{reasonVia(l, r)}</p>
           </li>
         ))}
       </ul>
@@ -98,14 +99,13 @@ export function FigureSection({ l, v }: { l: Locale; v: Version }) {
       <div className="b01-grid">
         <div>
           <AmountTable l={l} id="b01-by-bearer" caption={c.byBearer(l)} head={c.colBearer(l)} rows={bearers} currency={v.currency} />
-          <p className="b01-muted b01-text">{c.byBearerNote(l)}</p>
+          <p className="b01-muted b01-text b01-table-note">{c.byBearerNote(l)}</p>
         </div>
         <AmountTable l={l} id="b01-by-kind" caption={c.byKind(l)} head={c.colType(l)} rows={kinds} currency={v.currency} />
         {grades.length > 0 && <AmountTable l={l} id="b01-by-grade" caption={c.byGrade(l)} head={c.colGrade(l)} rows={grades} currency={v.currency} />}
       </div>
       <dl className="b01-facts">
-        <div><dt>{c.rounding(l)}</dt><dd><Money amount={f.rounding} currency={v.currency} /></dd></div>
-        <div><dt>{c.residual(l)}</dt><dd><Money amount={f.residual} currency={v.currency} />{f.residualTarget && <> <span className="b01-muted">{c.residualTo(l)}</span> <Id v={f.residualTarget} /></>}</dd></div>
+        <div data-b01-remainder="true"><dt>{c.remainder(l)}</dt><dd>{f.residualTarget ? c.remainderTo(l, <Money amount={f.rounding} currency={v.currency} />, <Id v={f.residualTarget} />) : <Money amount={f.rounding} currency={v.currency} />}</dd></div>
         {f.poolLevel !== null && <div><dt>{c.poolLevel(l)}</dt><dd><Money amount={f.poolLevel} currency={v.currency} /></dd></div>}
       </dl>
     </Section>
@@ -128,7 +128,7 @@ export function Shares({ l, v }: { l: Locale; v: Version }) {
               {v.shares.map((s) => (
                 <tr key={s.target} data-bearer={s.bearer}>
                   <th scope="row"><Id v={s.target} /></th>
-                  <td>{bearerLabel(l, s.bearer)}</td>
+                  <td>{bearerLabel(l, s.bearer)}{s.bearer !== "organization" && <> · <strong data-b01-not-billed="true">{c.notBilled(l)}</strong></>}</td>
                   <td className="b01-num"><Ltr v={s.weight} /></td>
                   <td>{s.idle ? <strong>{c.yes(l)}</strong> : c.no(l)}</td>
                   <td className="b01-num"><Money amount={s.amount} currency={v.currency} /></td>

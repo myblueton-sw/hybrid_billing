@@ -130,7 +130,7 @@ function rowOf(v: unknown, where: string): VersionRow {
 }
 
 function amountsOf(v: unknown, where: string): Amounts | null {
-  if (v === null || v === undefined) return null;
+  if (v === null) return null;
   const o = obj(v, where);
   return {
     version: count(o, "version", where), start: shaped(o, "period_start", timeForm, where), end: shaped(o, "period_end", timeForm, where), total: shaped(o, "total", decimalForm, where),
@@ -167,7 +167,7 @@ function approvalOf(v: unknown, where: string): Approval | null {
 }
 
 function blockersOf(v: unknown, where: string): Blockers | null {
-  if (v === null || v === undefined) return null;
+  if (v === null) return null;
   const o = obj(v, where);
   return {
     summed: count(o, "summed", where), withoutAmount: count(o, "without_amount", where), assetsWithoutComponent: count(o, "assets_without_component", where), basisSet: flag(o, "basis_set", where),
@@ -222,7 +222,7 @@ function basisOf(v: unknown, where: string): Basis | null {
   return {
     id: shaped(o, "id", idForm, where), measure: shaped(o, "measure", keyForm, where), capacity: shaped(o, "capacity", decimalForm, where, true),
     targets: list(o.targets, `${where}.targets`).map((t, i) => targetOf(t, `${where}.targets[${i}]`)), withoutWeight: count(o, "without_weight", where), held: shaped(o, "held", keyForm, where, true),
-    provenance: list(o.provenance ?? [], `${where}.provenance`).map((p, i) => { const x = obj(p, `${where}.provenance[${i}]`); return { record: shaped(x, "record", idForm, where), revision: count(x, "revision", where) }; }),
+    provenance: list(o.provenance, `${where}.provenance`).map((p, i) => { const x = obj(p, `${where}.provenance[${i}]`); return { record: shaped(x, "record", idForm, where), revision: count(x, "revision", where) }; }),
   };
 }
 
@@ -260,7 +260,7 @@ export function versionOf(v: unknown, where: string): Version {
     version: count(o, "version", where), currency: shaped(o, "currency", currencyForm, where), start: shaped(o, "period_start", timeForm, where), end: shaped(o, "period_end", timeForm, where),
     owner: shaped(o, "owner", idForm, where), quantum: shaped(o, "quantum", decimalForm, where), supersedes: count(o, "supersedes", where, true),
     covers: list(o.covers, `${where}.covers`).map((c, i) => coverOf(c, `${where}.covers[${i}]`)), state: oneOf(o, "state", versionStates, where), standing: standingOf(o.standing, `${where}.standing`),
-    superseded: flag(o, "superseded", where), supersededBy: count(o, "superseded_by", where, true), opener: shaped(o, "opener", idForm, where), writers: ids(o.writers ?? [], `${where}.writers`),
+    superseded: flag(o, "superseded", where), supersededBy: count(o, "superseded_by", where, true), opener: shaped(o, "opener", idForm, where), writers: ids(o.writers, `${where}.writers`),
     openedAt: shaped(o, "opened_at", timeForm, where), changedAt: shaped(o, "changed_at", timeForm, where), withdrawnBy: shaped(o, "withdrawn_by", idForm, where, true),
     withdrawReason: shaped(o, "withdraw_reason", keyForm, where, true), approval: approvalOf(o.approval, `${where}.approval`), calculation: calculationOf(o.calculation, `${where}.calculation`),
     assets: list(o.assets, `${where}.assets`).map((a, i) => assetOf(a, `${where}.assets[${i}]`)), components: list(o.components, `${where}.components`).map((c, i) => componentOf(c, `${where}.components[${i}]`)),
@@ -309,4 +309,12 @@ export async function loadPools(reader: Reader, after = ""): Promise<PoolPage> {
 
 export async function loadPool(reader: Reader, id: string, version = 0): Promise<PoolDetail> {
   return detailOf(await reader.read("/cost-pools/" + encodeURIComponent(id) + (version > 0 ? "?version=" + version : "")), id);
+}
+
+export type Loaded = { detail: PoolDetail; revision: string };
+
+export async function loadPoolAt(reader: Reader, revisionOf: () => Promise<string>, id: string, version = 0): Promise<Loaded> {
+  const revision = await revisionOf();
+  need(typeof revision === "string" && revision.length > 0, "revision");
+  return { detail: await loadPool(reader, id, version), revision };
 }

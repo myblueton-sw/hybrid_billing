@@ -99,6 +99,39 @@ export function retentionProblem(value: string, end: string, daysText: string): 
   return at < earliest.getTime() ? "short" : "";
 }
 
+const scaleOf = (v: string) => (v.split(".")[1] ?? "").length;
+
+function scaled(v: string, scale: number): bigint {
+  const negative = v.startsWith("-");
+  const [whole, fraction = ""] = v.replace(/^-/, "").split(".");
+  const n = BigInt(whole + fraction.padEnd(scale, "0"));
+  return negative ? -n : n;
+}
+
+function unscaled(n: bigint, scale: number): string {
+  const negative = n < 0n;
+  const digits = (negative ? -n : n).toString().padStart(scale + 1, "0");
+  const text = scale ? (digits.slice(0, -scale) + "." + digits.slice(-scale)).replace(/0+$/, "").replace(/\.$/, "") : digits;
+  return (negative ? "-" : "") + text;
+}
+
+export function decimalSum(values: string[]): string {
+  const scale = Math.max(0, ...values.map(scaleOf));
+  return unscaled(values.reduce((sum, v) => sum + scaled(v, scale), 0n), scale);
+}
+
+export function isMultiple(amount: string, quantum: string): boolean {
+  const scale = Math.max(scaleOf(amount), scaleOf(quantum));
+  const unit = scaled(quantum, scale);
+  return unit === 0n || scaled(amount, scale) % unit === 0n;
+}
+
+export const counted = (v: Version) => v.components.filter((item) => !item.includedIn && item.amount);
+
+export const countedTotal = (v: Version) => decimalSum(counted(v).map((item) => item.amount));
+
+export const offQuantum = (v: Version) => v.calculation.reasons.includes("total_not_multiple_of_quantum");
+
 export function inclusions(detail: PoolDetail): { item: string; kind: string; amount: string; into: string; known: boolean }[] {
   const byId = new Map(detail.version.components.map((c) => [c.id, c]));
   return detail.version.components

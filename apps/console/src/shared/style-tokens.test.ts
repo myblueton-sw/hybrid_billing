@@ -80,7 +80,6 @@ const spacingProp = /^(padding|margin|gap|row-gap|column-gap)(-(top|bottom|left|
 const spacingPart = /^(0|auto|inherit|initial|unset|!important|1px|-.+|var\(--[\w-]+\)|(calc|clamp|min|max)\(.+\)|\d*\.?\d+(%|ch|vw|vh|dvh|svh))$/;
 const spacingWhitelist = new Map([
   ["modules/identity/pages/access/access.css|.live-panel[data-closable] > .live-step > h2:first-child|padding-inline-end", "112px"],
-  ["modules/pricing/pages/infrastructure-cost/screen.css|.infra-table .infra-declare-row td|padding-inline-start", "60px"],
 ]);
 
 test("console CSS values carry no colour literals", () => {

@@ -6,7 +6,8 @@ import { Button } from "../../../../shared/controls/Button";
 import { Denied, SignedOut } from "../../../../shared/state-view/SignedOut";
 import { StateView } from "../../../../shared/state-view/StateView";
 import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
-import { loadPool, loadPools, type PoolDetail as Detail, type PoolSummary, type Reader } from "./api";
+import { loadPoolAt, loadPools, type Loaded, type PoolSummary, type Reader } from "./api";
+import { readRevision } from "./Actions";
 import { carriedQuery, landingOf, poolHref, problemOf, tabOf, type Problem, type Tab } from "./model";
 import { c, tabText } from "./copy";
 import { PoolList } from "./PoolList";
@@ -91,23 +92,24 @@ function ListPage({ l, reader, query, tab, unknown, onReview }: { l: Locale; rea
 function DetailPage({ l, api, reader, id, version, query, tab, viewer, onReview }: {
   l: Locale; api: AdminClient; reader: Reader; id: string; version: number; query: URLSearchParams; tab: Tab; viewer: string; onReview: (r: object) => void;
 }) {
-  const [phase, setPhase] = useState<Phase<Detail>>({ kind: "loading" });
+  const [phase, setPhase] = useState<Phase<Loaded>>({ kind: "loading" });
   const [turn, setTurn] = useState(0);
   const [notice, setNotice] = useState("");
   const seq = useRef(0);
   useEffect(() => {
     const mine = ++seq.current;
-    loadPool(reader, id, version).then(
-      (detail) => { if (mine === seq.current) setPhase({ kind: "loaded", data: detail }); },
+    loadPoolAt(reader, readRevision(api), id, version).then(
+      (loaded) => { if (mine === seq.current) setPhase({ kind: "loaded", data: loaded }); },
       (error) => { if (mine === seq.current) setPhase({ kind: "problem", problem: problemOf(error) }); },
     );
     return () => { seq.current++; };
-  }, [reader, id, version, turn]);
+  }, [reader, api, id, version, turn]);
   useEffect(() => {
-    const d = phase.kind === "loaded" ? phase.data : null;
+    const d = phase.kind === "loaded" ? phase.data.detail : null;
     onReview({ phase: "detail", pool: id, version: d?.version.version ?? version, tab, status: phase.kind === "problem" ? phase.problem.kind : phase.kind, state: d?.version.state ?? null, calculation: d?.version.calculation ?? null });
   }, [onReview, phase, id, version, tab]);
   const changed = useCallback((message: string) => { setNotice(message); setTurn((n) => n + 1); }, []);
+  const reload = useCallback(() => { setNotice(""); setPhase({ kind: "loading" }); setTurn((n) => n + 1); }, []);
   return (
     <>
       <p className="b01-back"><a href={poolHref(query)}>{c.back(l)}</a></p>
@@ -116,7 +118,7 @@ function DetailPage({ l, api, reader, id, version, query, tab, viewer, onReview 
       {phase.kind === "loading" ? <StateView l={l} evidence={{ kind: "loading" }} note={c.loadingPool(l)} /> : phase.kind === "problem" ? (
         <ProblemView l={l} id="b01-detail" problem={phase.problem} onRetry={() => setTurn((n) => n + 1)} />
       ) : (
-        <PoolDetail l={l} api={api} detail={phase.data} query={query} tab={tab} viewer={viewer} onChanged={changed} />
+        <PoolDetail key={phase.data.revision} l={l} api={api} detail={phase.data.detail} revision={phase.data.revision} query={query} tab={tab} viewer={viewer} onChanged={changed} onReload={reload} />
       )}
     </>
   );

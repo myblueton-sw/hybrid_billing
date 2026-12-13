@@ -18,8 +18,8 @@ export function CalcBadge({ l, state }: { l: Locale; state: Calculation }) {
   return <StatusBadge tone={calcTone[state]}>{calculationLabel(l, state)}</StatusBadge>;
 }
 
-export function Money({ amount, currency }: { amount: string; currency: string }) {
-  return <bdi dir="ltr" className="b01-amount" title={`${amount} ${currency}`}>{moneyText(amount, currency, false)}</bdi>;
+export function Money({ amount, currency, exact = false }: { amount: string; currency: string; exact?: boolean }) {
+  return <bdi dir="ltr" className="b01-amount" title={`${amount} ${currency}`}>{moneyText(amount, currency, exact)}</bdi>;
 }
 
 export function Period({ l, start, end }: { l: Locale; start: string; end: string }) {

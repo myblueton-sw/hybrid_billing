@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { detailOf, loadPool, loadPools, Malformed, pageOf, type Reader } from "./api";
+import { detailOf, loadPool, loadPoolAt, loadPools, Malformed, pageOf, type Reader } from "./api";
 import { busanBlocked, daejeonWithdrawn, listBody, seoulApproved, seoulDraft } from "./fixtures";
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -77,4 +77,29 @@ test("reads name the list cursor and the version only when asked", async () => {
   await loadPool(reader, "dc-seoul");
   await loadPool(reader, "dc-seoul", 1);
   assert.deepEqual(paths, ["/cost-pools", "/cost-pools?after=dc-busan", "/cost-pools/dc-seoul", "/cost-pools/dc-seoul?version=1"]);
+});
+
+test("the list and the detail refuse a missing writers, provenance, current_approved or blockers field", () => {
+  const current = clone(listBody);
+  delete (current.pools[2] as Record<string, unknown>).current_approved;
+  assert.throws(() => pageOf(current), (e: unknown) => e instanceof Malformed && /current_approved/.test(e.where));
+  const writers = clone(seoulApproved);
+  delete (writers.pool.version as Record<string, unknown>).writers;
+  assert.throws(() => detailOf(writers, "dc-seoul"), (e: unknown) => e instanceof Malformed && /writers/.test(e.where));
+  const provenance = clone(seoulApproved);
+  delete ((provenance.pool.version as Record<string, unknown>).basis as Record<string, unknown>).provenance;
+  assert.throws(() => detailOf(provenance, "dc-seoul"), (e: unknown) => e instanceof Malformed && /provenance/.test(e.where));
+  const blockers = clone(seoulApproved);
+  delete ((blockers.pool.version as Record<string, unknown>).calculation as Record<string, unknown>).blockers;
+  assert.throws(() => detailOf(blockers, "dc-seoul"), (e: unknown) => e instanceof Malformed && /blockers/.test(e.where));
+});
+
+test("the detail captures the revision before reading the pool and refuses an empty revision", async () => {
+  const order: string[] = [];
+  const reader: Reader = { read: async (path) => { order.push(path); return clone(seoulApproved); } };
+  const loaded = await loadPoolAt(reader, async () => { order.push("revision"); return "rev-7"; }, "dc-seoul", 1);
+  assert.deepEqual(order, ["revision", "/cost-pools/dc-seoul?version=1"]);
+  assert.equal(loaded.revision, "rev-7");
+  assert.equal(loaded.detail.id, "dc-seoul");
+  await assert.rejects(loadPoolAt(reader, async () => "", "dc-seoul"), (e: unknown) => e instanceof Malformed && e.where === "revision");
 });

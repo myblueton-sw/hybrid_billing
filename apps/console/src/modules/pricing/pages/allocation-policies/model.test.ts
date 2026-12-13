@@ -1,288 +1,104 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { OverviewData } from "../../../sources/collected-focus/api";
-import {
-  prepare,
-  emptyDraft,
-  simulate,
-  issues,
-  percentage,
-  comparable,
-  restricted,
-  type Prepared,
-  type Draft,
-} from "./model";
-import { save, restore, storageKey } from "./store";
-function data(
-  value: string | null = "101",
-  present = 1,
-  missing = 0,
-): OverviewData {
-  return {
-    company: "synthetic",
-    source_snapshot: "a".repeat(64),
-    snapshot: "b".repeat(64),
-    selection: {
-      period: "2024-09",
-      provider: "",
-      account: "",
-      q: "",
-      basis: "billed_cost",
-    },
-    after: 0,
-    account_after: 0,
-    tenants: [
-      { key: "scope-b", timezone: "UTC" },
-      { key: "scope-a", timezone: "Asia/Seoul" },
-    ],
-    amounts: [
-      {
-        currency: "USD",
-        rows: present + missing,
-        billed_cost: { coefficient: value, present, missing },
-        effective_cost: { coefficient: value, present, missing },
-      },
-    ],
-    rows: [],
-  } as unknown as OverviewData;
-}
-async function sample(value = "101") {
-  const source = await prepare(data(value), "USD");
-  const draft = {
-    name: "Synthetic review",
-    weights: source.targets.map((t) => ({ target: t.id, percentage: "50" })),
-  };
-  return { source, draft };
-}
-function memory() {
-  const m = new Map<string, string>();
-  return {
-    getItem: (k: string) => m.get(k) ?? null,
-    setItem: (k: string, v: string) => {
-      m.set(k, v);
-    },
-    removeItem: (k: string) => {
-      m.delete(k);
-    },
-  };
-}
-test("strict percentage strings preserve four decimals and full100 denominator", () => {
-  for (const invalid of [
-    "",
-    " 1",
-    "01",
-    "1e2",
-    "-1",
-    "NaN",
-    ".5",
-    "100.0001",
-    "101",
-    "1.00000",
-  ])
-    assert.equal(percentage(invalid), null, invalid);
-  assert.equal(percentage("0.0001"), 1n);
-  assert.equal(percentage("100.0000"), 1000000n);
+import test from "node:test";
+import { AdminError } from "../../../../service/admin";
+import { detailOf, Malformed } from "./api";
+import { balanceOf, controlsOf, decimalDiff, decimalEqual, decimalSum, landingOf, poolHref, problemOf, publishFields, refusalCode, rolesOf, tabOf } from "./model";
+import { licencesHeld, networkReview, platformPublished, platformReview, supportStaging, supportWithdrawn } from "./fixtures";
+
+const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+const parsed = (b: unknown, id: string) => detailOf(clone(b) as Record<string, unknown>, id);
+
+test("links carry the shell query and name the pool, version and run; a malformed link lands on the list", () => {
+  assert.deepEqual(landingOf(new URLSearchParams("")), { kind: "list" });
+  assert.deepEqual(landingOf(new URLSearchParams("pool=shared-platform")), { kind: "pool", id: "shared-platform", version: 0, run: "" });
+  assert.deepEqual(landingOf(new URLSearchParams("pool=shared-platform&version=2&run=r-1")), { kind: "pool", id: "shared-platform", version: 2, run: "r-1" });
+  assert.deepEqual(landingOf(new URLSearchParams("pool=a b")), { kind: "unknown" });
+  assert.deepEqual(landingOf(new URLSearchParams("pool=p&version=0")), { kind: "unknown" });
+  assert.deepEqual(landingOf(new URLSearchParams("pool=p&run=r")), { kind: "unknown" });
+  const query = new URLSearchParams("lang=ko&service=api&view=pools&pool=x");
+  assert.equal(poolHref(query, "shared-platform", 1, "chargeback-2026-10"), "#/allocations?lang=ko&service=api&view=pools&pool=shared-platform&version=1&run=chargeback-2026-10");
+  assert.equal(poolHref(query), "#/allocations?lang=ko&service=api&view=pools");
+  assert.equal(tabOf("comparison"), "comparison");
+  assert.equal(tabOf("other"), "policies");
 });
-test("signed precision remainder is visible and never redistributed", async () => {
-  for (const n of ["1", "-1"]) {
-    const { source, draft } = await sample(n);
-    const r = simulate(draft, source);
-    assert.deepEqual(
-      r.rows.map((x) => x.amount),
-      ["0", "0"],
-    );
-    assert.equal(r.assigned, "0");
-    assert.equal(r.unassigned, "0");
-    assert.equal(r.remainder, n);
-  }
+
+test("exact decimals add and compare across scales without floating point", () => {
+  assert.equal(decimalSum(["3802.5", "697.5"]), "4500.0");
+  assert.ok(decimalEqual("4500.0", "4500.00"));
+  assert.ok(!decimalEqual("4500.01", "4500.00"));
+  assert.equal(decimalSum(["0.1", "0.2"]), "0.3");
+  assert.equal(decimalDiff("4499.99", "4500.00"), "-0.01");
+  assert.equal(decimalDiff("100", "-5"), "105");
 });
-test("less than100 preserves unallocated funds and zero remains real zero", async () => {
-  const { source, draft } = await sample("101");
-  draft.weights[0].percentage = "25";
-  draft.weights[1].percentage = "25";
-  const r = simulate(draft, source);
-  assert.equal(r.assigned, "50");
-  assert.equal(r.unassigned, "51");
-  assert.equal(r.remainder, "0");
-  const z = await sample("0");
-  assert.deepEqual(issues(z.draft, z.source), []);
-  assert.equal(simulate(z.draft, z.source).source, "0");
+
+test("balance needs the server flag and the amounts to agree: allocated plus unallocated and the bearer amounts each equal the total", () => {
+  const ok = { currency: "USD", total: "4500.00", allocated: "3802.5", unallocated: "697.5", balanced: true, byBearer: { msp: "697.5", organization: "3622.5", unattributed: "180" } };
+  assert.deepEqual(balanceOf(ok), { kind: "balanced" });
+  assert.deepEqual(balanceOf({ ...ok, balanced: false }), { kind: "unbalanced", gap: "0.00", serverSaid: false });
+  assert.deepEqual(balanceOf({ ...ok, unallocated: "697.4" }), { kind: "unbalanced", gap: "-0.10", serverSaid: true });
+  assert.deepEqual(balanceOf({ ...ok, byBearer: { msp: "697.5", organization: "3622.5" } }), { kind: "unbalanced", gap: "0.00", serverSaid: true });
 });
-test("complete source aggregate is independent of source detail rows", async () => {
-  const s = await prepare(
-    { ...data("99999999999999999999999999999999999999"), rows: [] },
-    "USD",
-  );
-  const d = emptyDraft(s);
-  d.weights.forEach((w) => (w.percentage = "50"));
-  const r = simulate(d, s);
-  assert.equal(
-    BigInt(r.assigned) + BigInt(r.unassigned) + BigInt(r.remainder),
-    99999999999999999999999999999999999999n,
-  );
+
+test("version approval is refused to its opener and absent once approved", () => {
+  const draft = parsed(supportStaging, "shared-support");
+  assert.deepEqual(controlsOf(draft.version, draft.run, "sample-admin-3").approve, { allowed: false, reason: "you_opened" });
+  assert.deepEqual(controlsOf(draft.version, draft.run, "sample-admin").approve, { allowed: true });
+  assert.deepEqual(controlsOf(draft.version, draft.run, "").approve, { allowed: false, reason: "viewer_unknown" });
+  const approved = parsed(platformPublished, "shared-platform");
+  assert.equal(controlsOf(approved.version, approved.run, "sample-admin-3").approve, null);
 });
-test("missing source, wrongcurrency, month, duplicate or incomplete targets block", async () => {
-  const good = await sample();
-  for (const [value, present, missing] of [
-    [null, 0, 1],
-    ["12", 1, 1],
-  ] as const) {
-    const s = await prepare(data(value, present, missing), "USD");
-    assert.throws(() => simulate(good.draft, s));
-  }
-  const s = await prepare(data(), "CNY");
-  assert.ok(issues(good.draft, s).includes("amount_unavailable"));
-  const month = data();
-  month.selection.period = "all";
-  assert.ok(
-    issues(good.draft, await prepare(month, "USD")).includes("month_required"),
-  );
-  for (const weights of [
-    [good.draft.weights[0]],
-    [good.draft.weights[0], good.draft.weights[0]],
-    [...good.draft.weights, { target: "f".repeat(64), percentage: "1" }],
-  ])
-    assert.ok(
-      issues({ ...good.draft, weights }, good.source).includes(
-        "target_manifest",
-      ),
-    );
+
+test("review and publication of a chargeback are refused to the opener and the starter; publication waits for the review", () => {
+  const d = parsed(platformReview, "shared-platform");
+  assert.deepEqual(rolesOf(d.version, d.run, "sample-admin-3"), ["opener", "starter"]);
+  const own = controlsOf(d.version, d.run, "sample-admin-3");
+  assert.deepEqual([own.review, own.publish], [{ allowed: false, reason: "you_opened" }, { allowed: false, reason: "you_opened" }]);
+  const other = controlsOf(d.version, d.run, "sample-admin-2");
+  assert.deepEqual([other.review, other.publish, other.withdraw], [{ allowed: true }, { allowed: false, reason: "not_reviewed" }, { allowed: true }]);
+  const net = parsed(networkReview, "shared-network");
+  assert.deepEqual(controlsOf(net.version, net.run, "sample-admin-2").review, { allowed: false, reason: "you_opened" });
+  const reviewed = clone(networkReview);
+  (reviewed.pool.run.review as Record<string, unknown>).reviewer = "sample-admin";
+  const r = parsed(reviewed, "shared-network");
+  const after = controlsOf(r.version, r.run, "sample-admin");
+  assert.deepEqual([after.review, after.publish], [null, { allowed: true }]);
 });
-test("duplicate and over100 authorized scopes reject instead of truncating", async () => {
-  const d = data();
-  d.tenants[1] = { ...d.tenants[0] };
-  await assert.rejects(prepare(d, "USD"));
-  d.tenants = Array.from({ length: 101 }, (_, i) => ({
-    key: `synthetic-${i}`,
-    timezone: "UTC",
-  }));
-  await assert.rejects(prepare(d, "USD"));
+
+test("a published run offers withdrawal only, blocked while shares are in use; a withdrawn run offers nothing", () => {
+  const d = parsed(platformPublished, "shared-platform");
+  const gates = controlsOf(d.version, d.run, "sample-admin-3");
+  assert.deepEqual([gates.review, gates.publish, gates.settle, gates.withdraw], [null, null, null, { allowed: true }]);
+  const used = clone(platformPublished);
+  (used.pool.run.uses as unknown[]).push({ target: "demo-retail", consumer_kind: "charge", consumer_id: "c-1", sequence: 1, actor: "sample-admin", taken: "2026-12-13T00:00:00Z" });
+  const u = parsed(used, "shared-platform");
+  assert.deepEqual(controlsOf(u.version, u.run, "x").withdraw, { allowed: false, reason: "share_in_use" });
+  const gone = parsed(supportWithdrawn, "shared-support");
+  const none = controlsOf(gone.version, gone.run, "sample-admin");
+  assert.deepEqual([none.publish, none.withdraw, none.settle], [null, null, null]);
 });
-test("restricted source cannot silently become whole source", async () => {
-  for (const field of ["account", "q"] as const) {
-    const d = data();
-    d.selection[field] = "restricted";
-    await assert.rejects(prepare(d, "USD"));
-  }
-  for (const field of ["after", "account_after"] as const) {
-    const d = data();
-    d[field] = 25;
-    await assert.rejects(prepare(d, "USD"));
-  }
-  for (const q of [
-    "focus-account=x",
-    "focus-q=x",
-    "focus-after=25",
-    "focus-account_after=1",
-    "focus-after=invalid",
-  ])
-    assert.equal(restricted(new URLSearchParams(q)), true);
-  assert.equal(restricted(new URLSearchParams("focus-after=0")), false);
+
+test("a pending settlement is approved by someone other than its proposer", () => {
+  const d = parsed(licencesHeld, "shared-licences");
+  assert.deepEqual(controlsOf(d.version, d.run, "sample-admin").settle, { allowed: false, reason: "you_proposed_pending" });
+  assert.deepEqual(controlsOf(d.version, d.run, "sample-admin-2").settle, { allowed: true });
+  assert.equal(controlsOf(d.version, d.run, "sample-admin-2").publish, null);
 });
-test("bounded generated signed cases conserve and target order cannot change values", async () => {
-  const base = await sample();
-  let seed = 71421n;
-  for (let i = 0; i < 250; i++) {
-    seed = (seed * 48271n) % 2147483647n;
-    const amount = (seed % 2n ? -1n : 1n) * (seed * seed);
-    const p = seed % 1000001n;
-    const q = (seed * 7n) % (1000001n - p);
-    const s = { ...base.source, data: data(amount.toString()) };
-    const d = {
-      ...base.draft,
-      weights: base.draft.weights.map((w, j) => ({
-        ...w,
-        percentage:
-          ((j ? p : q) / 10000n).toString() +
-          "." +
-          ((j ? p : q) % 10000n).toString().padStart(4, "0"),
-      })),
-    };
-    if (p + q === 0n) continue;
-    const a = simulate(d, s),
-      b = simulate({ ...d, weights: [...d.weights].reverse() }, s);
-    assert.equal(
-      BigInt(a.assigned) + BigInt(a.unassigned) + BigInt(a.remainder),
-      amount,
-    );
-    assert.deepEqual(
-      [...a.rows].sort((x, y) => x.target.localeCompare(y.target)),
-      [...b.rows].sort((x, y) => x.target.localeCompare(y.target)),
-    );
-    assert.ok(
-      a.rows.every((r) =>
-        amount >= 0n ? BigInt(r.amount) >= 0n : BigInt(r.amount) <= 0n,
-      ),
-    );
-  }
+
+test("publication of a chargeback names the reviewed digest and the same-period chargeback it replaces", () => {
+  const d = parsed(platformReview, "shared-platform");
+  assert.deepEqual(publishFields(d.version, d.run!), { version: "2", run: "chargeback-2026-10-r2", digest: d.run!.review!.digest, supersedes_version: "1", supersedes_run: "chargeback-2026-10" });
+  const n = parsed(networkReview, "shared-network");
+  assert.deepEqual(Object.keys(publishFields(n.version, n.run!)), ["version", "run", "digest"]);
+  const s = parsed(supportStaging, "shared-support");
+  assert.deepEqual(publishFields(s.version, s.run!), { version: "1", run: "simulation-a" });
 });
-test("result copies weights and comparison rejects different source context", async () => {
-  const { source, draft } = await sample();
-  const first = simulate(draft, source);
-  draft.weights[0].percentage = "25";
-  assert.equal(first.rows[0].percentage, "50");
-  const second = simulate(draft, source);
-  assert.equal(comparable(first, second), true);
-  const fresh = await prepare(
-    { ...source.data, snapshot: "c".repeat(64) },
-    "USD",
-  );
-  assert.equal(comparable(first, simulate(draft, fresh)), false);
-});
-test("metadata save restores only matching fresh context; extra fields cannot persist", async () => {
-  const { source, draft } = await sample();
-  const m = memory();
-  save(m, source, { ...draft, secret: "forbidden" } as Draft);
-  const raw = m.getItem(storageKey(source))!;
-  assert.ok(!raw.includes("forbidden"));
-  assert.ok(!raw.includes("scope-a"));
-  assert.ok(!raw.includes("coefficient"));
-  assert.deepEqual(restore(m, source), draft);
-  const next = await prepare(
-    { ...source.data, source_snapshot: "c".repeat(64) },
-    "USD",
-  );
-  m.setItem(storageKey(next), raw);
-  assert.throws(() => restore(m, next));
-});
-test("malformed metadata, wrongprofile and broken storage readback fail visibly", async () => {
-  const { source, draft } = await sample();
-  for (const raw of ["{", "x".repeat(32769)]) {
-    const m = memory();
-    m.setItem(storageKey(source), raw);
-    assert.throws(() => restore(m, source));
-  }
-  for (const change of [
-    (b: any) => (b.profile = "other"),
-    (b: any) => (b.draft.weights[0].target = "f".repeat(64)),
-    (b: any) => (b.extra = "unknown"),
-    (b: any) => (b.draft.weights[0].percentage = "100.0001"),
-  ]) {
-    const m = memory();
-    save(m, source, draft);
-    const body = JSON.parse(m.getItem(storageKey(source))!);
-    change(body);
-    m.setItem(storageKey(source), JSON.stringify(body));
-    assert.throws(() => restore(m, source));
-  }
-  assert.throws(() =>
-    save(
-      { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-      source,
-      draft,
-    ),
-  );
-  assert.throws(() =>
-    save(
-      {
-        getItem: () => null,
-        setItem: () => {
-          throw Error("quota");
-        },
-        removeItem: () => {},
-      },
-      source,
-      draft,
-    ),
-  );
+
+test("read failures map to signed-out, denied, missing and failed; refusals expose the prerequisite reason", () => {
+  assert.equal(problemOf(new AdminError("unauthenticated")).kind, "signed-out");
+  assert.equal(problemOf(new AdminError("denied", [], 0, "", "permission_denied")).kind, "denied");
+  assert.equal(problemOf(new AdminError("refused", [], 0, "", "unsupported_command")).kind, "missing");
+  assert.deepEqual(problemOf(new Malformed("pool.id")), { kind: "failed", code: "invalid_response:pool.id" });
+  assert.equal(refusalCode(new AdminError("refused", ["review_stale"], 0, "", "prerequisite_failed")), "review_stale");
+  assert.equal(refusalCode(new AdminError("self", [], 0, "", "self_approval_denied")), "self_approval_denied");
+  assert.equal(refusalCode(new Error("x")), "");
 });

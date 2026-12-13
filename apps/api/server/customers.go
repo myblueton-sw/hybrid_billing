@@ -222,7 +222,11 @@ func (s *Server) customerList(workspace string, answer identity.Answer, q custom
 		}
 		row.Charge, row.Waived, row.Partial, row.ChargeAbsent, row.ChangeAbsent = figures.charge, figures.waived, figures.partial, figures.chargeAbsent, figures.changeAbsent
 		row.Status = customerStatusOf(current, current.rows[row.ID])
-		row.NextAction = customerNextOf(current, row.ID, row.contracts, current.rows[row.ID])
+		inForce, err := s.customerInForce(workspace, q.period, row.contracts)
+		if err != nil {
+			return customerListBody{}, err
+		}
+		row.NextAction = customerNextOf(current, row.ID, inForce, current.rows[row.ID])
 		body.Customers = append(body.Customers, row)
 	}
 	return body, nil

@@ -382,8 +382,12 @@ func (s *Server) customerMoneySections(workspace, id, period string, contracts [
 	if err != nil {
 		return err
 	}
+	inForce, err := s.customerInForce(workspace, period, contracts)
+	if err != nil {
+		return err
+	}
 	summary := &customerSummary{Status: customerStatusOf(current, current.rows[id]), Contracts: []customerContractStatus{}, Charge: figures.charge, Margin: figures.margin,
-		Waived: figures.waived, Partial: figures.partial, PrevPartial: figures.previousPartial, ChargeAbsent: figures.chargeAbsent, ChangeAbsent: figures.changeAbsent, NextAction: customerNextOf(current, id, contracts, current.rows[id])}
+		Waived: figures.waived, Partial: figures.partial, PrevPartial: figures.previousPartial, ChargeAbsent: figures.chargeAbsent, ChangeAbsent: figures.changeAbsent, NextAction: customerNextOf(current, id, inForce, current.rows[id])}
 	if current.exists {
 		summary.Run = &customerRunRead{Cycle: current.cycle, Status: current.status}
 	}

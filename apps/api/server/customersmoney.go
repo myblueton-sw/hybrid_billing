@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/closing"
+	"github.com/myblueton-sw/hybrid_billing/modules/contracts"
 )
 
 const (
@@ -274,8 +275,45 @@ func customerMoneyOf(current, previous customerPeriodRows, customer string) (cus
 	return out, nil
 }
 
-func customerNextOf(p customerPeriodRows, customer string, contracts []*contractMeta, rows []customerRunRow) *customerNextRead {
-	if len(contracts) == 0 {
+func (s *Server) customerInForce(workspace, period string, list []*contractMeta) (bool, error) {
+	month, err := time.Parse("2006-01", period)
+	if err != nil {
+		return false, nil
+	}
+	start, err := contracts.NewDay(month.Year(), int(month.Month()), 1)
+	if err != nil {
+		return false, err
+	}
+	next := month.AddDate(0, 1, 0)
+	end, err := contracts.NewDay(next.Year(), int(next.Month()), 1)
+	if err != nil {
+		return false, err
+	}
+	interval, err := contracts.Between(start, end)
+	if err != nil {
+		return false, err
+	}
+	for _, m := range list {
+		sequence, err := s.lifecycles.Sequence(workspace, m.id)
+		if errors.Is(err, contracts.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		segments, err := s.lifecycles.SegmentsAt(workspace, m.id, sequence, interval)
+		if err != nil {
+			return false, err
+		}
+		if slices.ContainsFunc(segments, func(g contracts.Segment) bool { return g.State == contracts.Active }) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func customerNextOf(p customerPeriodRows, customer string, inForce bool, rows []customerRunRow) *customerNextRead {
+	if !inForce && len(rows) == 0 {
 		return &customerNextRead{Code: nextStartContract, Target: customerNextTarget{Kind: "customer", ID: customer}}
 	}
 	if !p.exists || p.closed {

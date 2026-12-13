@@ -2,10 +2,10 @@ import { Fragment, type ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import { Amount, Fill, RunBadge, Stepper, when } from "../../../calculation/pages/billing-runs/RunParts";
 import { moneyText, percentText } from "../../../calculation/pages/billing-runs/runs-model";
-import { basisLabel, blockerText, c, refusalText } from "../../../calculation/pages/billing-runs/runs-copy";
+import { basisLabel, c } from "../../../calculation/pages/billing-runs/runs-copy";
 import type { BillRun, ChargeRow, MarginFigure, MarginRow, Money } from "./summary-api";
 import { positive } from "./home-model";
-import { changeAbsent, h } from "./home-copy";
+import { h, useHomeCopy, type HomeCopy } from "./home-copy";
 
 const Ltr = ({ v }: { v: string | number }) => <bdi dir="ltr">{v}</bdi>;
 
@@ -30,6 +30,7 @@ function Tile({ label, value, note }: { label: string; value: ReactNode; note?: 
 }
 
 function Versus({ l, change, percent, currency, period }: { l: Locale; change: string; percent?: string; currency: string; period: string }) {
+  const { h } = useHomeCopy();
   return (
     <Fill
       text={h.versus(l, { change: "{change}", period: "{period}" })}
@@ -41,7 +42,7 @@ function Versus({ l, change, percent, currency, period }: { l: Locale; change: s
   );
 }
 
-function chargeNote(l: Locale, row: ChargeRow | undefined, period: string, quiet: boolean): ReactNode {
+function chargeNote({ changeAbsent }: HomeCopy, l: Locale, row: ChargeRow | undefined, period: string, quiet: boolean): ReactNode {
   if (!row || quiet) return null;
   if (row.change) {
     return (
@@ -54,7 +55,7 @@ function chargeNote(l: Locale, row: ChargeRow | undefined, period: string, quiet
   return changeAbsent(l, row.changeAbsent, { period, currency: row.currency });
 }
 
-function marginTiles(l: Locale, row: MarginRow, period: string, quiet: boolean) {
+function marginTiles({ h, changeAbsent }: HomeCopy, l: Locale, row: MarginRow, period: string, quiet: boolean) {
   const now: MarginFigure | null = row.current;
   const reason = row.changeAbsent && !quiet ? changeAbsent(l, row.changeAbsent, { period, currency: row.currency }) : null;
   const notNow = <span className="u01-unknown">{h.notCharged(l)}</span>;
@@ -83,6 +84,8 @@ function marginTiles(l: Locale, row: MarginRow, period: string, quiet: boolean) 
 }
 
 export function MoneyBody({ l, money, period }: { l: Locale; money: Money; period: string }) {
+  const copy = useHomeCopy();
+  const { h, changeAbsent } = copy;
   if (money.state === "no_bill_run") return <p className="u01-unknown-line">{h.noRun(l, { period })}</p>;
   const previous = money.previousPeriod;
   const currencies = [...new Set([...money.charge.map((r) => r.currency), ...money.margin.map((r) => r.currency)])].sort();
@@ -105,9 +108,9 @@ export function MoneyBody({ l, money, period }: { l: Locale; money: Money; perio
                 <Tile
                   label={h.charge(l)}
                   value={charge?.charge ? <Amount amount={charge.charge} currency={currency} exact={false} /> : <span className="u01-unknown">{h.notCharged(l)}</span>}
-                  note={chargeNote(l, charge, previous, !!shared)}
+                  note={chargeNote(copy, l, charge, previous, !!shared)}
                 />
-                {margins.length ? margins.map((m) => marginTiles(l, m, previous, !!shared)) : (
+                {margins.length ? margins.map((m) => marginTiles(copy, l, m, previous, !!shared)) : (
                   <Tile label={h.margin(l)} value={<span className="u01-unknown">{h.notAvailable(l)}</span>} />
                 )}
               </dl>
@@ -133,44 +136,46 @@ export function MoneyBody({ l, money, period }: { l: Locale; money: Money; perio
   );
 }
 
-function previousLine(l: Locale, run: BillRun) {
+function previousLine({ h, runStatusLabel }: HomeCopy, l: Locale, run: BillRun) {
   const p = run.previous;
   const invoiced = p.counts?.invoiced ?? 0;
   return (
     <p className="u01-previous">
       <span className="u01-muted">{h.previous(l)}</span>{" "}
       <Ltr v={p.period} />{" "}
-      <RunBadge l={l} status={p.status} />
+      <RunBadge l={l} status={p.status} label={runStatusLabel} />
       {p.status === "closed" && p.customers > 0 && <> {c.invoicedOf(l, invoiced, p.customers)}</>}
     </p>
   );
 }
 
 export function BillRunBody({ l, run, monthLink, closingLink }: { l: Locale; run: BillRun; monthLink: string; closingLink: string }) {
+  const copy = useHomeCopy();
+  const { h, refusalText, blockerText, runStatusLabel, noRunTitle, flowLabel } = copy;
   if (run.status === "no_bill_run") {
     return (
       <>
-        <p className="u01-unknown-line">{c.noRunTitle(l).replace("{period}", "\u2066" + run.period.replace("-", "\u2011") + "\u2069")}</p>
+        <p className="u01-unknown-line">{noRunTitle(l).replace("{period}", "\u2066" + run.period.replace("-", "\u2011") + "\u2069")}</p>
         <p><Fill text={h.noRunOpen(l)} values={{ link: <a href={closingLink}>{h.closing(l)}</a> }} /></p>
-        {previousLine(l, run)}
+        {previousLine(copy, l, run)}
       </>
     );
   }
   return (
     <>
       <div className="u01-run-head">
-        <RunBadge l={l} status={run.status} />
+        <RunBadge l={l} status={run.status} label={runStatusLabel} />
         <strong>{h.ready(l, { n: run.ready, total: run.customers })}</strong>
         {run.approvalsPending > 0 && <span>{h.pending(l, { n: run.approvalsPending })}</span>}
       </div>
-      <Stepper l={l} status={run.status} />
+      <Stepper l={l} status={run.status} label={flowLabel} />
       {run.status !== "closed" && <p>{run.closeReady ? h.readyToClose(l) : refusalText(l, run.closeRefusal)}</p>}
       {run.blockers.length > 0 && (
         <ul className="u01-blockers">
           {run.blockers.map((b, i) => <li key={b.code + i}>{blockerText(l, b.code).replace("{period}", "\u2066" + b.period.replace("-", "\u2011") + "\u2069")}</li>)}
         </ul>
       )}
-      {previousLine(l, run)}
+      {previousLine(copy, l, run)}
       <p><a href={monthLink}>{h.openRun(l, { period: run.period })}</a></p>
     </>
   );

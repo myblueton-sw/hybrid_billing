@@ -6,9 +6,7 @@ import { basisLabel } from "../../../calculation/pages/billing-runs/runs-copy";
 import { percentText } from "../../../calculation/pages/billing-runs/runs-model";
 import type { AccountRow, Approval, ChargeMonth, Detail, StateNote } from "./hub-api";
 import { approvalHref, chargeHref } from "./hub-model";
-import {
-  approvalKindLabel, chargeAbsentText, chargedLabel, chargedReason, dataLabel, interimTabs, partialText, raw, t, unavailableReason,
-} from "./hub-copy";
+import { approvalKindLabel, chargedLabel, dataLabel, partialText, unavailableReason, useHubCopy } from "./hub-copy";
 import { Amount, ApprovalBadge, Ltr, MoneyList, Status } from "./Parts";
 
 function Rows<R>({ id, l, label, columns, rows, rowKey, narrow }: { id: string; l: Locale; label: string; columns: Column<R>[]; rows: readonly R[]; rowKey: (r: R) => string; narrow: boolean }) {
@@ -34,6 +32,7 @@ function Rows<R>({ id, l, label, columns, rows, rowKey, narrow }: { id: string; 
 }
 
 function Attribution({ l, row, period }: { l: Locale; row: AccountRow; period: string }) {
+  const { t } = useHubCopy();
   return (
     <span className="o04-lines">
       {row.attribution.length === 0 && <span className="o04-muted">{t(l, "directLink")}</span>}
@@ -46,6 +45,7 @@ function Attribution({ l, row, period }: { l: Locale; row: AccountRow; period: s
 }
 
 function DataCell({ l, row, withheld }: { l: Locale; row: AccountRow; withheld: boolean }) {
+  const { t } = useHubCopy();
   if (withheld) return <span className="o04-unknown">{t(l, "dataWithheld")}</span>;
   if (row.data.length === 0) return <span className="o04-muted">—</span>;
   return (
@@ -58,6 +58,7 @@ function DataCell({ l, row, withheld }: { l: Locale; row: AccountRow; withheld: 
 }
 
 export function AccountsTab({ l, detail, narrow = false }: { l: Locale; detail: Detail; narrow?: boolean }) {
+  const { t, chargedReason } = useHubCopy();
   if (!detail.accounts) return <p className="o04-unknown">{t(l, "accountsWithheld")}</p>;
   const withheld = detail.omitted.includes("account_data");
   const columns: Column<AccountRow>[] = [
@@ -89,6 +90,7 @@ export function AccountsTab({ l, detail, narrow = false }: { l: Locale; detail: 
 }
 
 function MonthCharge({ l, m }: { l: Locale; m: ChargeMonth }) {
+  const { raw, chargeAbsentText } = useHubCopy();
   return (
     <span className="o04-lines">
       {m.charge.filter((c) => c.amount).map((c) => <Amount key={c.currency} amount={c.amount} currency={c.currency} />)}
@@ -100,6 +102,7 @@ function MonthCharge({ l, m }: { l: Locale; m: ChargeMonth }) {
 }
 
 function MonthMargin({ l, m }: { l: Locale; m: ChargeMonth }) {
+  const { t } = useHubCopy();
   if (m.margin.length === 0) return <span className="o04-muted">—</span>;
   return (
     <span className="o04-lines">
@@ -118,6 +121,7 @@ function MonthMargin({ l, m }: { l: Locale; m: ChargeMonth }) {
 }
 
 export function ChargesTab({ l, detail, query, names, narrow = false }: { l: Locale; detail: Detail; query: URLSearchParams; names: ReadonlyMap<string, string>; narrow?: boolean }) {
+  const { t } = useHubCopy();
   if (!detail.charges) return <p className="o04-unknown">{t(l, "chargesWithheld")}</p>;
   const columns: Column<ChargeMonth>[] = [
     { key: "month", header: t(l, "colMonth"), label: t(l, "colMonth"), rowHeader: true, col: "o04-c-month", cell: (m) => (
@@ -145,6 +149,7 @@ export function ChargesTab({ l, detail, query, names, narrow = false }: { l: Loc
 }
 
 export function ApprovalsTab({ l, detail, query, narrow = false }: { l: Locale; detail: Detail; query: URLSearchParams; narrow?: boolean }) {
+  const { t } = useHubCopy();
   if (!detail.approvals) return <p className="o04-unknown">{t(l, "approvalsWithheld")}</p>;
   const columns: Column<Approval>[] = [
     { key: "request", header: t(l, "colRequest"), label: t(l, "colRequest"), rowHeader: true, col: "o04-c-request", cell: (a) => <a href={approvalHref(a.id, a.status, query)} title={t(l, "openApproval")}><bdi dir="ltr" className="o04-id-plain">{a.id}</bdi></a> },
@@ -163,6 +168,7 @@ export function ApprovalsTab({ l, detail, query, narrow = false }: { l: Locale; 
 }
 
 export function InterimTab({ l, which, state, query }: { l: Locale; which: "invoices" | "inquiries"; state: StateNote; query: URLSearchParams }) {
+  const { t, interimTabs } = useHubCopy();
   return (
     <div className="o04-tab-body">
       <InterimPanel l={l} entry={interimTabs[which]} query={query} />

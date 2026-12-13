@@ -7,8 +7,7 @@ import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import { problemOf, type Problem } from "../../../calculation/pages/billing-runs/runs-read";
 import { loadDetail, type Detail, type Reader } from "./hub-api";
 import { detailHref, landingOf, listHref, listScope, tabs, type Tab } from "./hub-model";
-import { t, tabLabel, tm, typeLabel } from "./hub-copy";
-import { useOperatingMode } from "../../../../service/context";
+import { typeLabel, useHubCopy } from "./hub-copy";
 import { CustomerHeader, HeaderFacts, SummaryBody } from "./Summary";
 import { NextLink, Status } from "./Parts";
 import { PageHeader } from "../../../../shared/page-header/PageHeader";
@@ -35,15 +34,15 @@ export function useDetail(reader: Reader, id: string, period: string, turn: numb
 }
 
 export function DetailProblem({ l, problem, query, onRetry }: { l: Locale; problem: Problem; query: URLSearchParams; onRetry: () => void }) {
-  const mode = useOperatingMode().profile;
+  const { t } = useHubCopy();
   if (problem.kind === "signed-out") return <SignedOut l={l} />;
-  if (problem.kind === "denied") return <Denied l={l} id="o04-denied" target={tm(l, "pageLabel", mode)} error={problem.error} onRecheck={onRetry} />;
+  if (problem.kind === "denied") return <Denied l={l} id="o04-denied" target={t(l, "pageLabel")} error={problem.error} onRecheck={onRetry} />;
   if (problem.kind === "missing") {
     return (
       <section className="o04-block" aria-labelledby="o04-missing-title">
         <h2 id="o04-missing-title">{t(l, "missingTitle")}</h2>
         <p>{t(l, "missingText")}</p>
-        <p><a href={listHref(query, { row: null, view: null })}>{tm(l, "back", mode)}</a></p>
+        <p><a href={listHref(query, { row: null, view: null })}>{t(l, "back")}</a></p>
       </section>
     );
   }
@@ -58,6 +57,7 @@ export function DetailProblem({ l, problem, query, onRetry }: { l: Locale; probl
 }
 
 function TabNav({ l, id, query, current }: { l: Locale; id: string; query: URLSearchParams; current: Tab }) {
+  const { t, tabLabel } = useHubCopy();
   const ref = useRef<HTMLElement>(null);
   useSelectedTabInView(ref, current);
   return (
@@ -70,13 +70,13 @@ function TabNav({ l, id, query, current }: { l: Locale; id: string; query: URLSe
 }
 
 export function DetailHead({ l, id, query, detail }: { l: Locale; id: string; query: URLSearchParams; detail: Detail | null }) {
-  const mode = useOperatingMode().profile;
+  const { t } = useHubCopy();
   const name = detail ? detail.header.name || detail.header.id : id;
   const s = detail?.summary ?? null;
   return (
     <PageHeader
       l={l}
-      crumbs={[{ label: tm(l, "pageLabel", mode), href: listHref(query, { view: null, row: null }) }, { label: name }]}
+      crumbs={[{ label: t(l, "pageLabel"), href: listHref(query, { view: null, row: null }) }, { label: name }]}
       title={<><span dir="auto">{name}</span>{s && s.status ? <> <Status l={l} status={s.status} /></> : null}</>}
       tags={detail ? [{ label: typeLabel(l, detail.header.type), cue: "plain" }] : []}
       actions={s?.next ? [<NextLink key="next" l={l} next={s.next} customer={detail!.header.id} query={query} period={detail!.period} button />] : undefined}
@@ -87,6 +87,7 @@ export function DetailHead({ l, id, query, detail }: { l: Locale; id: string; qu
 export function DetailPage({ l, reader, id, query, narrow, onPhase }: {
   l: Locale; reader: Reader; id: string; query: URLSearchParams; narrow: boolean; onPhase: (p: DetailPhase, tab: Tab) => void;
 }) {
+  const { t, tabLabel } = useHubCopy();
   const [turn, setTurn] = useState(0);
   const period = listScope(query).period;
   const phase = useDetail(reader, id, period, turn);
@@ -128,11 +129,11 @@ export function DetailPage({ l, reader, id, query, narrow, onPhase }: {
 }
 
 export function SummaryPane({ l, reader, id, query, onClose }: { l: Locale; reader: Reader; id: string; query: URLSearchParams; onClose: () => void }) {
-  const mode = useOperatingMode().profile;
+  const { t } = useHubCopy();
   const [turn, setTurn] = useState(0);
   const phase = useDetail(reader, id, listScope(query).period, turn);
   return (
-    <aside className="o04-pane" aria-labelledby={phase.kind === "loaded" ? "o04-pane-title" : undefined} aria-label={phase.kind === "loaded" ? undefined : tm(l, "pageLabel", mode)}>
+    <aside className="o04-pane" aria-labelledby={phase.kind === "loaded" ? "o04-pane-title" : undefined} aria-label={phase.kind === "loaded" ? undefined : t(l, "pageLabel")}>
       <div className="o04-pane-bar">
         <a href={detailHref(id, query)}>{t(l, "openFull")}</a>
         <Button size="compact" variant="secondary" aria-label={t(l, "closePaneLabel")} onClick={onClose}>{t(l, "closePane")}</Button>

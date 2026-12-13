@@ -9,8 +9,8 @@ export function pageTitleOf(l: Locale, id: string, mode: OperatingProfile = "msp
   return local(l, screenLabel(id, mode));
 }
 
-export function pageDescriptionOf(l: Locale, id: string): string | undefined {
-  return interimScreen(id) ? undefined : purposeOf(l, id);
+export function pageDescriptionOf(l: Locale, id: string, mode: OperatingProfile = "msp"): string | undefined {
+  return interimScreen(id) ? undefined : purposeOf(l, id, mode);
 }
 
 export function dataSourceDetailOf(l: Locale, id: string | undefined, detail: string): string {

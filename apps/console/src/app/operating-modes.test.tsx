@@ -9,10 +9,12 @@ import { planningScreens } from "../planning/registry";
 import { inMode, screenLabel, sectionFor, serviceSections } from "./service-ia";
 import { pageTitleOf } from "./page-title";
 import { summaryOf } from "../modules/operations/pages/overview/summary-api";
-import { historyBody, summaryBody } from "../modules/operations/pages/overview/home-fixtures";
+import { historyBody, noRunBody, summaryBody } from "../modules/operations/pages/overview/home-fixtures";
 import { pageOf } from "../modules/history/pages/activity-history/api";
-import { listOf } from "../modules/organizations/pages/customer-hub/hub-api";
-import { listBody } from "../modules/organizations/pages/customer-hub/hub-fixtures";
+import { detailOf, listOf } from "../modules/organizations/pages/customer-hub/hub-api";
+import { detailBody, listBody, stateDetailBody, stateListBody } from "../modules/organizations/pages/customer-hub/hub-fixtures";
+import { typeLabel } from "../modules/organizations/pages/customer-hub/hub-copy";
+import { pageDescriptionOf } from "./page-title";
 
 const assetStub = /\.(css|svg)(\?.*)?$/;
 if (typeof nodeModule.registerHooks === "function") nodeModule.registerHooks({ load: (url, context, next) => (assetStub.test(url) ? { format: "module", source: "export default ''", shortCircuit: true } : next(url, context)) });
@@ -20,7 +22,9 @@ else nodeModule.register("data:text/javascript," + encodeURIComponent(`export as
 const { default: ServiceNavigation } = await import("./ServiceNavigation");
 const { HomeBody, ScopeBar: HomeScope } = await import("../modules/operations/pages/overview/Screen");
 const { ListTable, ScopeBar: HubScope } = await import("../modules/organizations/pages/customer-hub/List");
-const { DetailHead } = await import("../modules/organizations/pages/customer-hub/Detail");
+const { DetailHead, DetailProblem } = await import("../modules/organizations/pages/customer-hub/Detail");
+const { CustomerHeader, SummaryBody } = await import("../modules/organizations/pages/customer-hub/Summary");
+const { AccountsTab, ApprovalsTab, ChargesTab, InterimTab } = await import("../modules/organizations/pages/customer-hub/DetailTabs");
 
 const locales = ["en", "ko", "ar"] as const;
 const index = { ko: 0, en: 1, ar: 2 } as const;
@@ -112,7 +116,7 @@ test("an unknown or missing profile uses the MSP labels with one notice line; a 
 const money = (html: string) => [...visible(html).matchAll(/[+-]?[\d,]+(?:\.\d+)?%?(?: (?:USD|EUR|KRW|JPY))?/g)].map((m) => m[0]);
 const actions = (html: string) => ({
   hrefs: [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]),
-  titles: [...html.matchAll(/title="([^"]+)"/g)].map((m) => m[1]),
+  titles: [...html.matchAll(/title="([^"]+)"/g)].map((m) => m[1]).filter((v) => /^[+-]?[\d.,]+ [A-Z]{3}$/.test(v)),
   kinds: [...html.matchAll(/data-(?:kind|state|count|urgent)="([^"]+)"/g)].map((m) => m[1]),
   buttons: [...html.matchAll(/<(?:button|a)\b/g)].length,
 });
@@ -174,4 +178,97 @@ test("O04 shows the same rows, amounts and actions in every mode; only the page 
   assert.match(text("single_enterprise"), /Search departments .* Departments /);
   assert.match(text("group"), /Search group companies .* Group companies /);
   assert.match(text("reseller"), /Search customers/);
+});
+
+const fixtureNames = (value: unknown, into: Set<string> = new Set()): Set<string> => {
+  if (Array.isArray(value)) value.forEach((v) => fixtureNames(v, into));
+  else if (value && typeof value === "object")
+    for (const [k, v] of Object.entries(value)) {
+      if (typeof v === "string" && /name$/.test(k) && v) into.add(v);
+      else fixtureNames(v, into);
+    }
+  return into;
+};
+const nouns: Record<(typeof locales)[number], { customer: RegExp; run: RegExp }> = {
+  en: { customer: /\bcustomers?\b/i, run: /\bbill[- ]runs?\b/i },
+  ko: { customer: /고객/, run: /(?<!내부 비용 )청구 실행/ },
+  ar: { customer: /عميل|عملاء/, run: /تشغيل(?:ات)? (?:ال)?فوترة/ },
+};
+const leftover = (text: string, pattern: RegExp) => text.split(/(?<=[.:;!?…|])\s+|\s{2,}/).filter((part) => pattern.test(part));
+
+function homeText(l: (typeof locales)[number], profile: unknown) {
+  const query = new URLSearchParams("lang=" + l);
+  const recent = { kind: "loaded" as const, entries: pageOf(historyBody).entries };
+  return [summaryBody(), noRunBody()].map((body) => visible(within(profile, <>
+    <HomeScope l={l} summary={summaryOf(body)} periods={[]} query={query} />
+    <HomeBody l={l} summary={summaryOf(body)} query={query} recent={recent} narrow={false} />
+  </>))).join(" | ");
+}
+
+function hubText(l: (typeof locales)[number], profile: unknown) {
+  const query = new URLSearchParams("lang=" + l);
+  const parts: string[] = [];
+  for (const body of [listBody(), stateListBody(), { ...listBody(), customers: [] }]) {
+    const page = listOf(body);
+    parts.push(within(profile, <>
+      <HubScope l={l} query={query} page={page} periods={[]} busy={false} onRefresh={noop} />
+      <ListTable l={l} page={page} rows={page.rows} next="next" query={query} width="wide" selected="" more="failed" onMore={noop} />
+      <ListTable l={l} page={page} rows={page.rows} next="" query={query} width="narrow" selected="" more="idle" onMore={noop} />
+    </>));
+  }
+  for (const body of [detailBody(), stateDetailBody()]) {
+    const d = detailOf(body);
+    parts.push(within(profile, <>
+      <DetailHead l={l} id={d.header.id} query={query} detail={d} />
+      <CustomerHeader l={l} header={d.header} titleId="t" />
+      <SummaryBody l={l} detail={d} query={query} />
+      <SummaryBody l={l} detail={d} query={query} pane />
+      <AccountsTab l={l} detail={d} />
+      <ChargesTab l={l} detail={d} query={query} names={new Map()} />
+      <ApprovalsTab l={l} detail={d} query={query} />
+      <InterimTab l={l} which="invoices" state={d.invoices} query={query} />
+      <InterimTab l={l} which="inquiries" state={d.inquiries} query={query} />
+    </>));
+  }
+  for (const problem of [{ kind: "missing" as const }, { kind: "failed" as const, code: "internal_error" }])
+    parts.push(within(profile, <DetailProblem l={l} problem={problem as never} query={query} onRetry={noop} />));
+  let text = parts.map(visible).join(" | ");
+  const names = [...fixtureNames([listBody(), stateListBody(), detailBody(), stateDetailBody()])].sort((a, b) => b.length - a.length);
+  for (const n of names) text = text.split(n).join(" ");
+  for (const type of ["external_customer", "group_entity", "internal_unit"]) text = text.split(typeLabel(l, type)).join(" ");
+  return text;
+}
+
+test("enterprise and group U01 and O04 name no customer, and enterprise names no bill run; MSP keeps both", () => {
+  for (const l of locales) {
+    for (const profile of ["single_enterprise", "group"] as const) {
+      const home = homeText(l, profile);
+      const hub = hubText(l, profile);
+      assert.deepEqual(leftover(home, nouns[l].customer), [], `U01 ${profile} ${l}`);
+      assert.deepEqual(leftover(hub, nouns[l].customer), [], `O04 ${profile} ${l}`);
+      assert.equal(nouns[l].customer.test(pageDescriptionOf(l, "O04", profile) ?? ""), false, `O04 purpose ${profile} ${l}`);
+      if (profile === "single_enterprise") {
+        assert.deepEqual(leftover(home, nouns[l].run), [], `U01 run ${l}`);
+        assert.deepEqual(leftover(hub, nouns[l].run), [], `O04 run ${l}`);
+      }
+    }
+    assert.match(homeText(l, "msp"), nouns[l].customer, `U01 msp ${l}`);
+    assert.match(hubText(l, "msp"), nouns[l].customer, `O04 msp ${l}`);
+    assert.match(homeText(l, "msp"), nouns[l].run, `U01 msp run ${l}`);
+  }
+  assert.match(homeText("en", "single_enterprise"), /Chargeback run .*4 departments in this chargeback run/);
+  assert.match(hubText("en", "single_enterprise"), /Departments that need action come first/);
+  assert.match(hubText("en", "group"), /Group companies that need action come first.*Status in the bill run/);
+});
+
+test("the unknown profile notice shows once on U01 beside the scope line, and never for a known profile", () => {
+  const query = new URLSearchParams("lang=en");
+  const scope = (profile: unknown) => within(profile, <HomeScope l="en" summary={summaryOf(summaryBody())} periods={[]} query={query} />);
+  for (const raw of [null, "reseller"]) {
+    const html = scope(raw);
+    assert.equal([...html.matchAll(/data-u01-mode-notice/g)].length, 1, String(raw));
+    assert.match(visible(html), /All customers in this workspace\..* Operating profile not set\. Labels follow the MSP layout; amounts are unaffected\./);
+  }
+  for (const profile of operatingProfiles) assert.doesNotMatch(scope(profile), /data-u01-mode-notice/, profile);
+  assert.doesNotMatch(renderToStaticMarkup(<HomeScope l="en" summary={summaryOf(summaryBody())} periods={[]} query={query} />), /data-u01-mode-notice/);
 });

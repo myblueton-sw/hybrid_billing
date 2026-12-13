@@ -890,7 +890,7 @@ export default function App() {
                 devId={developer ? screen.id : undefined}
                 tags={developer ? [{ label: local(l, ["검토 시안", "Review candidate", "معاينة للمراجعة"]), cue: "plain" }] : []}
                 title={pageTitle}
-                description={pageDescriptionOf(l, screen.id)}
+                description={pageDescriptionOf(l, screen.id, operating.profile)}
                 actions={relatedLinks.length ? [<RelatedWork key="related" l={l} links={relatedLinks} />] : undefined}
                 review={developer && (
                   <ReviewPanel

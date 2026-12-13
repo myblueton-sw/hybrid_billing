@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import type { Locale } from "../../../../shared/types";
-import { useAdminClient, useOperatingMode } from "../../../../service/context";
+import { useAdminClient } from "../../../../service/context";
 import { useWide } from "../../../issuance/pages/approval-inbox/use-wide";
 import type { Reader } from "./hub-api";
 import { validId } from "./hub-api";
 import { addCustomerHref, listHref } from "./hub-model";
-import { t, tm } from "./hub-copy";
+import { useHubCopy } from "./hub-copy";
 import { DetailPage, DetailProblem, type DetailPhase } from "./Detail";
 import { ListView, type ListPhase } from "./List";
 import type { Tab } from "./hub-model";
@@ -36,7 +36,7 @@ function useNarrow(): boolean {
 export default function Screen({ locale: l, params, objectId, onState, onDirty }: {
   locale: Locale; params: URLSearchParams; objectId?: string; onState: (s: string, i: string[]) => void; onDirty: (d: boolean) => void;
 }) {
-  const mode = useOperatingMode().profile;
+  const { t } = useHubCopy();
   const api = useAdminClient();
   const reader = useMemo<Reader>(() => ({ read: (path) => api.read(path) }), [api]);
   const wide = useWide();
@@ -53,10 +53,10 @@ export default function Screen({ locale: l, params, objectId, onState, onDirty }
   }), [report, objectId, params]);
   const detail = objectId !== undefined;
   return (
-    <section className="o04-screen" data-layout="containers" data-o04-route={detail ? "detail" : "list"} aria-label={tm(l, "pageLabel", mode)}>
+    <section className="o04-screen" data-layout="containers" data-o04-route={detail ? "detail" : "list"} aria-label={t(l, "pageLabel")}>
       {!detail && (
         <div className="o04-top">
-          <a className="button o04-add" data-variant="primary" href={addCustomerHref(params)}>{tm(l, "addCustomer", mode)}</a>
+          <a className="button o04-add" data-variant="primary" href={addCustomerHref(params)}>{t(l, "addCustomer")}</a>
         </div>
       )}
       {!detail ? (
@@ -65,7 +65,7 @@ export default function Screen({ locale: l, params, objectId, onState, onDirty }
         <DetailPage key={objectId} l={l} reader={reader} id={objectId} query={params} narrow={narrow} onPhase={onDetail} />
       ) : (
         <>
-          <p className="o04-back"><a href={listHref(params, { row: null, view: null })}>{tm(l, "back", mode)}</a></p>
+          <p className="o04-back"><a href={listHref(params, { row: null, view: null })}>{t(l, "back")}</a></p>
           <DetailProblem l={l} problem={{ kind: "missing" }} query={params} onRetry={() => undefined} />
         </>
       )}

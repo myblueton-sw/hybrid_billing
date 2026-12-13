@@ -5,6 +5,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"math/rand"
 	"net"
 	"os"
@@ -112,12 +115,54 @@ func TestBillRunCloseIsFourEyesRefusesHeldAndNeverReopens(t *testing.T) {
 	f.ok(t, "issue stage stays writable", closingRun(f, a1, closingOpItemHold, id, hold), closing.ItemHeld, "")
 	empty := closingCycle(t, f, "2026-11")
 	wantReasons(t, "no customers", closingRun(f, a1, billRunOpPropose, empty, nil), reasonNoCustomers)
-	for _, name := range []string{"closingcommands.go", "closingjournal.go", "closinghost.go", "billrunclose.go"} {
+	reopens := []string{}
+	for _, name := range []string{"closingcommands.go", "closingjournal.go", "closinghost.go", "billrunclose.go", "billrunissue.go"} {
 		data, err := os.ReadFile(name)
-		if err != nil || strings.Contains(string(data), ".Reopen(") {
-			t.Fatalf("%s reaches Reopen %v", name, err)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reopens = append(reopens, reopenCallers(t, name)...)
+		if text := string(data); strings.Count(text, ".Reopen(") != len(reopenCallers(t, name)) {
+			t.Fatalf("%s reaches Reopen outside a call", name)
 		}
 	}
+	if fmt.Sprint(reopens) != "[billrunissue.go:*closingHost.replaceIssue]" {
+		t.Fatalf("Reopen callers %v", reopens)
+	}
+}
+
+func reopenCallers(t *testing.T, name string) []string {
+	t.Helper()
+	file, err := parser.ParseFile(token.NewFileSet(), name, nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := []string{}
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok {
+			continue
+		}
+		owner := fn.Name.Name
+		if fn.Recv != nil && len(fn.Recv.List) == 1 {
+			if star, ok := fn.Recv.List[0].Type.(*ast.StarExpr); ok {
+				if ident, ok := star.X.(*ast.Ident); ok {
+					owner = "*" + ident.Name + "." + owner
+				}
+			} else if ident, ok := fn.Recv.List[0].Type.(*ast.Ident); ok {
+				owner = ident.Name + "." + owner
+			}
+		}
+		ast.Inspect(fn, func(n ast.Node) bool {
+			if call, ok := n.(*ast.CallExpr); ok {
+				if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Reopen" {
+					out = append(out, name+":"+owner)
+				}
+			}
+			return true
+		})
+	}
+	return out
 }
 
 func TestBillRunWithdrawAllowsANewProposal(t *testing.T) {

@@ -436,6 +436,9 @@ func sourceIntakePublication(filename string, fn *ast.FuncDecl, sel *ast.Selecto
 	if filename == "reconcileseed.go" {
 		return reconcileSeedPublication(fn, sel)
 	}
+	if filename == "sharedpoolcommands.go" {
+		return sharedPoolPublication(fn, sel)
+	}
 	if filename != "candidatesourceflow.go" || fn.Name.Name != "assembleSourceLocked" || sel.Sel.Name != "Publish" || fn.Recv == nil || len(fn.Recv.List) != 1 || len(fn.Recv.List[0].Names) != 1 {
 		return false
 	}
@@ -453,6 +456,27 @@ func sourceIntakePublication(filename string, fn *ast.FuncDecl, sel *ast.Selecto
 	}
 	base, ok := owner.X.(*ast.Ident)
 	return ok && base.Name == fn.Recv.List[0].Names[0].Name
+}
+
+func sharedPoolPublication(fn *ast.FuncDecl, sel *ast.SelectorExpr) bool {
+	if fn.Name.Name != "sharedPoolPublishRun" || sel.Sel.Name != "Publish" || fn.Recv != nil || len(fn.Type.Params.List) == 0 || len(fn.Type.Params.List[0].Names) != 1 {
+		return false
+	}
+	param := fn.Type.Params.List[0]
+	pointer, ok := param.Type.(*ast.StarExpr)
+	if !ok {
+		return false
+	}
+	typeName, ok := pointer.X.(*ast.SelectorExpr)
+	if !ok || typeName.Sel.Name != "Registry" {
+		return false
+	}
+	pkg, ok := typeName.X.(*ast.Ident)
+	if !ok || pkg.Name != "sharedpool" {
+		return false
+	}
+	base, ok := sel.X.(*ast.Ident)
+	return ok && base.Name == param.Names[0].Name
 }
 
 func reconcileSeedPublication(fn *ast.FuncDecl, sel *ast.SelectorExpr) bool {

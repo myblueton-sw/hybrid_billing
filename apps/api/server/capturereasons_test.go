@@ -33,6 +33,10 @@ var pinnedCostPoolReasons = []string{
 	"not_found", "power_scope_missing", "rejected", "share_in_use", "weight_not_known",
 }
 
+var pinnedSharedPoolReasons = []string{
+	"chargeback_overlap", "limit", "not_found", "purpose_not_served", "rejected", "review_stale", "run_unreviewed", "share_in_use",
+}
+
 func pinnedCommandReasons() map[string][]string {
 	pinned := map[string][]string{
 		"pricing_policy.capture":         pinnedCaptureReasons,
@@ -47,6 +51,10 @@ func pinnedCommandReasons() map[string][]string {
 	for _, id := range []string{"cost_pool.approve", "cost_pool.asset_add", "cost_pool.asset_approve", "cost_pool.asset_register", "cost_pool.basis_set",
 		"cost_pool.component_put", "cost_pool.measured_basis_set", "cost_pool.open", "cost_pool.withdraw"} {
 		pinned[id] = pinnedCostPoolReasons
+	}
+	for _, id := range []string{"shared_pool.approve", "shared_pool.open", "shared_pool.publish", "shared_pool.review", "shared_pool.run_start",
+		"shared_pool.seal", "shared_pool.settle_approve", "shared_pool.settle_propose", "shared_pool.stage", "shared_pool.withdraw"} {
+		pinned[id] = pinnedSharedPoolReasons
 	}
 	return pinned
 }

@@ -60,6 +60,14 @@ func costPoolProfile() decimal.ProfileSpec {
 
 func costPoolDecimalProfile() (decimal.Profile, error) { return decimal.NewProfile(costPoolProfile()) }
 
+func sharedPoolProfile() decimal.ProfileSpec {
+	return decimal.ProfileSpec{ID: "sharedpool", Revision: "1", InputIntegerDigits: 14, InputScale: 8, ResultIntegerDigits: 16, ResultScale: 8, IntermediateDigits: 80}
+}
+
+func sharedPoolDecimalProfile() (decimal.Profile, error) {
+	return decimal.NewProfile(sharedPoolProfile())
+}
+
 func approvalHash(v string) string {
 	sum := sha256.Sum256([]byte(v))
 	return hex.EncodeToString(sum[:])

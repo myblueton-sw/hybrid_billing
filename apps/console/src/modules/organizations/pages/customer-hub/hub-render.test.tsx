@@ -58,12 +58,16 @@ test("mid widths and an open pane drop the Change column; a full page link is us
 });
 
 test("the state fixture states withheld money, unknown accounts, partial charges, waived amounts and changes in words", () => {
-  const text = visible(table("en", listOf(stateListBody()), { next: "cursor" }));
+  const html = table("en", listOf(stateListBody()), { next: "cursor" });
+  const text = visible(html);
+  assert.match(html, /--o04-table-min:67rem/);
   assert.match(text, /Demo Media Group \(synthetic\) On hold Release the hold 12,396\.02 USD Not final: includes a charge on hold/);
   assert.match(text, /Demo Retail Co\. \(synthetic\) Not calculated Calculate the charge 8,904\.20 USD Waived 120\.00 USD Not final: some charges are not calculated yet/);
   assert.match(text, /32,508\.83 USD 410\.00 EUR 1 of 1 charged \+2,408\.83 USD EUR New this month in this currency/);
   assert.match(text, /1 of 4 charged 2 unknown/);
-  assert.match(text, /South Trading \(sample\) Not in the bill run Add to the 2027-01 bill run Not shown: needs the bill-run read right Not shown: needs the bill-run read right/);
+  assert.match(text, /South Trading \(sample\) Not in the bill run Add to the 2027-01 bill run Not shown ?Not shown: needs the bill-run read right Not shown ?Not shown: needs the bill-run read right/);
+  assert.match(text, /Not shown: charge and account figures need the bill-run read right\./);
+  assert.match(html, /<span class="o04-nowrap">1 of 4 charged<\/span>/);
   assert.match(text, /6 of 6 shown/);
   assert.match(text, /The order covers the 6 customers loaded so far/);
 });

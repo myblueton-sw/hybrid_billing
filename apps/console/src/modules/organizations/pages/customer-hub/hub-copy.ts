@@ -136,6 +136,8 @@ const text = {
   approvalsWithheld: ["Approvals are not shown: they need the approval view right.", "승인은 표시하지 않습니다. 승인 조회 권한이 필요합니다.", "لا تُعرض الاعتمادات: تتطلب صلاحية عرض الاعتمادات."],
   approvalsScope: ["Charge approvals of this customer's contracts. Other approval kinds are in Approvals.", "이 고객 계약의 청구 승인입니다. 다른 종류의 승인은 승인 화면에 있습니다.", "اعتمادات الرسوم لعقود هذا العميل. أنواع الاعتماد الأخرى في الاعتمادات."],
   reasonLine: ["Reason: {reason}", "사유: {reason}", "السبب: {reason}"],
+  withheldNote: ["Not shown: charge and account figures need the bill-run read right.", "표시 안 함: 청구 금액과 계정 수치는 청구 실행 조회 권한이 필요합니다.", "غير معروض: تتطلب أرقام الرسوم والحسابات صلاحية قراءة تشغيل الفوترة."],
+  notShown: ["Not shown", "표시 안 함", "غير معروض"],
   inquiriesNote: ["Open inquiries are not shown yet: inquiries are not connected in this build.", "열린 문의는 아직 표시하지 않습니다. 이 빌드에서는 문의가 연결되지 않았습니다.", "لا تُعرض الاستفسارات المفتوحة بعد: الاستفسارات غير موصولة في هذا الإصدار."],
   sortedNote: ["Customers that need action come first, then by name.", "처리가 필요한 고객을 먼저, 그다음 이름순으로 표시합니다.", "يظهر العملاء الذين يحتاجون إلى إجراء أولًا، ثم حسب الاسم."],
   sortedPartial: ["The order covers the {n} customers loaded so far; show more to include the rest.", "지금까지 불러온 고객 {n}곳 안에서 정렬했습니다. 나머지를 포함하려면 더 보기를 누르세요.", "يشمل الترتيب {n} عميلًا محمّلًا حتى الآن؛ اعرض المزيد لتضمين البقية."],

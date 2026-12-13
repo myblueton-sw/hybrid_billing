@@ -34,7 +34,7 @@ export function MoneyList({ money }: { money: readonly Money[] }) {
 type ChargeLike = { charge: ChargeFigure[] | null; waived: Money[]; partial: string[]; chargeAbsent: string };
 
 export function ChargeCell({ l, row, withheld, quiet = false }: { l: Locale; row: ChargeLike; withheld: boolean; quiet?: boolean }) {
-  if (withheld && !row.charge && !row.chargeAbsent) return <span className="o04-unknown">{t(l, "moneyWithheld")}</span>;
+  if (withheld && !row.charge && !row.chargeAbsent) return <NotShown l={l} />;
   return (
     <span className="o04-lines">
       {row.charge && row.charge.filter((c) => c.amount).map((c) => <Amount key={c.currency} amount={c.amount} currency={c.currency} />)}
@@ -63,11 +63,11 @@ export function ChangeCell({ l, row }: { l: Locale; row: { charge: ChargeFigure[
 
 export function AccountsCell({ l, row }: { l: Locale; row: ListRow }) {
   const line = accountsLine(row.accounts);
-  if (line.kind === "withheld") return <span className="o04-unknown">{t(l, "moneyWithheld")}</span>;
+  if (line.kind === "withheld") return <NotShown l={l} />;
   if (line.kind === "none") return <span className="o04-muted">{t(l, "noAccounts")}</span>;
   return (
     <span className="o04-lines">
-      <span>{t(l, "accountsOf", { charged: line.charged, total: line.total })}</span>
+      <span className="o04-nowrap">{t(l, "accountsOf", { charged: line.charged, total: line.total })}</span>
       {line.unknown > 0 && <span className="o04-unknown">{t(l, "accountsUnknown", { n: line.unknown })}</span>}
       {line.truncated && <span className="o04-muted">{t(l, "accountsMore")}</span>}
     </span>
@@ -86,4 +86,8 @@ const approvalTones: Record<string, Tone> = { pending: "info", approved: "succes
 
 export function ApprovalBadge({ l, status }: { l: Locale; status: string }) {
   return <StatusBadge tone={approvalTones[status] ?? "neutral"}>{approvalStatusLabel(l, status)}</StatusBadge>;
+}
+
+export function NotShown({ l }: { l: Locale }) {
+  return <span className="o04-unknown" title={t(l, "moneyWithheld")}><span aria-hidden="true">{t(l, "notShown")}</span><span className="sr-only">{t(l, "moneyWithheld")}</span></span>;
 }

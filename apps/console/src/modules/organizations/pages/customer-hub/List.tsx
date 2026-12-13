@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import type { Locale } from "../../../../shared/types";
 import { Button } from "../../../../shared/controls/Button";
 import { Denied, SignedOut } from "../../../../shared/state-view/SignedOut";
@@ -11,7 +11,7 @@ import { problemOf, type Problem } from "../../../calculation/pages/billing-runs
 import { sourceLabel } from "../../../operations/pages/overview/home-copy";
 import type { PeriodSource } from "../../../operations/pages/overview/summary-api";
 import { loadList, type ListPage, type ListRow, type Reader } from "./hub-api";
-import { detailHref, listColumns, listHref, listScope, mergeRows, needsActionOrder, periodOptions, showType, typeFilters, type ListWidth } from "./hub-model";
+import { detailHref, listColumns, listMinRem, listHref, listScope, mergeRows, needsActionOrder, periodOptions, showType, typeFilters, type ListWidth } from "./hub-model";
 import { raw, t, typeLabel } from "./hub-copy";
 import { AccountsCell, ChangeCell, ChargeCell, Ltr, NextLink, Status } from "./Parts";
 import { returnFocus, SummaryPane } from "./Detail";
@@ -102,9 +102,10 @@ export function ListTable({ l, page, rows, next, query, width, selected, more, o
     accounts: { key: "accounts", header: t(l, "colAccounts"), label: t(l, "colAccounts"), col: "o04-c-accounts", cell: (r) => <AccountsCell l={l} row={r} /> },
     change: { key: "change", header: t(l, "colChange"), label: t(l, "colChange"), kind: "amount", col: "o04-c-change", cellClass: () => "o04-cell-wrap", cell: (r) => <ChangeCell l={l} row={r} /> },
   };
-  const columns = listColumns(width, !!selected, showType(page)).map((k) => all[k]);
+  const keys = listColumns(width, !!selected, showType(page));
+  const columns = keys.map((k) => all[k]);
   return (
-    <section className="o04-block o04-table-area" aria-labelledby="o04-table-title">
+    <section className="o04-block o04-table-area" aria-labelledby="o04-table-title" style={{ "--o04-table-min": `${listMinRem(keys)}rem` } as CSSProperties}>
       <h2 id="o04-table-title">{t(l, "tableLabel")}</h2>
       <p className="o04-muted o04-text">{t(l, "sortedNote")} {t(l, "inquiriesNote")}</p>
       {rows.length === 0 ? <p>{scope.q ? t(l, "noMatch", { q: scope.q }) : t(l, "noRows")}</p> : width === "narrow" ? (
@@ -114,6 +115,7 @@ export function ListTable({ l, page, rows, next, query, width, selected, more, o
       )}
       {rows.length > 0 && <p className="o04-count" role="status">{next ? t(l, "shownOf", { n: rows.length, matched: page.matched }) : t(l, "shownEnd", { n: rows.length })}</p>}
       {next && rows.length > 0 && <p className="o04-muted">{t(l, "sortedPartial", { n: rows.length })}</p>}
+      {withheld && rows.length > 0 && <p className="o04-muted">{t(l, "withheldNote")}</p>}
       {page.scan.stopped && <p className="o04-muted">{t(l, "scanStopped", { n: page.scan.scanned })}</p>}
       {more === "failed" && <p className="o04-error" role="alert">{t(l, "moreFailed")}</p>}
       {next && <Button busy={more === "busy"} onClick={onMore}>{t(l, "moreRows")}</Button>}

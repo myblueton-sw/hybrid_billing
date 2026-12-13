@@ -11,6 +11,7 @@ import { t, tabLabel, typeLabel } from "./hub-copy";
 import { CustomerHeader, HeaderFacts, SummaryBody } from "./Summary";
 import { NextLink, Status } from "./Parts";
 import { PageHeader } from "../../../../shared/page-header/PageHeader";
+import { useSelectedTabInView } from "../../../../shared/tabs/selected-tab";
 import { AccountsTab, ApprovalsTab, ChargesTab, InterimTab } from "./DetailTabs";
 
 export type DetailPhase = { kind: "loading" } | { kind: "loaded"; detail: Detail } | { kind: "problem"; problem: Problem };
@@ -55,8 +56,10 @@ export function DetailProblem({ l, problem, query, onRetry }: { l: Locale; probl
 }
 
 function TabNav({ l, id, query, current }: { l: Locale; id: string; query: URLSearchParams; current: Tab }) {
+  const ref = useRef<HTMLElement>(null);
+  useSelectedTabInView(ref, current);
   return (
-    <nav className="tab-list o04-tabs" aria-label={t(l, "tabsLabel")}>
+    <nav ref={ref} className="tab-list o04-tabs" aria-label={t(l, "tabsLabel")}>
       {tabs.map((tab) => (
         <a key={tab} href={detailHref(id, query, tab)} aria-current={tab === current ? "page" : undefined}>{tabLabel(l, tab)}</a>
       ))}

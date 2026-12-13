@@ -1,6 +1,8 @@
 package server
 
 import (
+	"time"
+
 	"github.com/myblueton-sw/hybrid_billing/modules/closing"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
@@ -114,6 +116,13 @@ func (s *Server) issueCovers(workspace, cycleID, contract, period, candidate, di
 			}
 		}
 	} else {
+		approve, err := s.closing.registry.Item(workspace, cycleID, contract, closing.StageApprove, time.Time{})
+		if err != nil {
+			return false, closingRefusal(err)
+		}
+		if approve.State != closing.ItemDone {
+			return false, nil
+		}
 		current, ok, err := s.coverage(workspace, contract, period)
 		if err != nil {
 			return false, refuse(commands.DependencyUnavailable)
@@ -122,10 +131,38 @@ func (s *Server) issueCovers(workspace, cycleID, contract, period, candidate, di
 			covered = current
 		}
 	}
+	return coveredCandidate(covered, candidate, digest), nil
+}
+
+func coveredCandidate(covered []billRunCandidate, candidate, digest string) bool {
 	for _, c := range covered {
 		if c.Candidate == candidate && c.CandidateDigest == digest {
-			return true, nil
+			return true
 		}
 	}
-	return false, nil
+	return false
+}
+
+func (s *Server) issueEvidenceCurrent(workspace, cycleID string, customers []billRunCustomer) error {
+	for _, customer := range customers {
+		v, err := s.closing.registry.Item(workspace, cycleID, customer.Contract, closing.StageIssue, time.Time{})
+		if err != nil {
+			return refuse(commands.DependencyUnavailable)
+		}
+		if v.State != closing.ItemDone || len(v.History) == 0 {
+			continue
+		}
+		current := false
+		if a := s.financialIssuance; a != nil {
+			if p, ok := a.drafts[v.History[len(v.History)-1].Evidence.Reference]; ok && p.Workspace == workspace {
+				if source, err := draftOriginSource(p); err == nil {
+					current = coveredCandidate(customer.Candidates, source.Basis.Candidate, source.Basis.CandidateDigest)
+				}
+			}
+		}
+		if !current {
+			return refuse(commands.PrerequisiteFailed, reasonIssueEvidenceStale)
+		}
+	}
+	return nil
 }

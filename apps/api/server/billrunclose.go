@@ -14,14 +14,15 @@ import (
 )
 
 const (
-	reasonUnknownContract  = "unknown_contract"
-	reasonApprovalNotReady = "approval_not_current"
-	reasonStageUnavailable = "stage_not_available"
-	reasonRunClosed        = "run_closed"
-	reasonClosePending     = "close_pending"
-	reasonCustomerHeld     = "customer_held"
-	reasonNotReady         = "not_ready"
-	reasonNoCustomers      = "no_customers"
+	reasonUnknownContract    = "unknown_contract"
+	reasonApprovalNotReady   = "approval_not_current"
+	reasonStageUnavailable   = "stage_not_available"
+	reasonRunClosed          = "run_closed"
+	reasonClosePending       = "close_pending"
+	reasonCustomerHeld       = "customer_held"
+	reasonNotReady           = "not_ready"
+	reasonNoCustomers        = "no_customers"
+	reasonIssueEvidenceStale = "issue_evidence_stale"
 )
 
 var closingCycleStages = []string{closing.StageApprove, closing.StageIssue, closing.StageDeliver, closing.StageSettle}
@@ -173,6 +174,9 @@ func (s *Server) billRunSnapshot(workspace string, cycle closing.CycleView) ([]b
 			}
 		}
 		return nil, refuse(commands.PrerequisiteFailed, reasonNotReady)
+	}
+	if err := s.issueEvidenceCurrent(workspace, cycle.Cycle.ID, out); err != nil {
+		return nil, err
 	}
 	return out, nil
 }

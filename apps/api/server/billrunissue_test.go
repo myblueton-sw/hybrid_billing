@@ -106,7 +106,7 @@ func TestBillRunIssueCompletesTheClosingItemWithTheApprovedDocument(t *testing.T
 	f.code(t, "a stale document digest", issueRun(f, admin, w.cycle, issueFields(w.contract, w.draft, strings.Repeat("0", 64))), 409, string(commands.EvidenceStale))
 	f.code(t, "an unknown document", issueRun(f, admin, w.cycle, issueFields(w.contract, "issue-draft-none", digest)), 403, string(commands.PermissionDenied))
 	w.coverCharges(t)
-	wantReasons(t, "the approve item is still open", issueRun(f, admin, w.cycle, fields), closing.RefusalStageOrder)
+	wantReasons(t, "the approve item is still open", issueRun(f, admin, w.cycle, fields), reasonDocumentMismatch)
 	w.completeApprove(t, admin)
 	wantReasons(t, "another customer", issueRun(f, admin, w.cycle, issueFields("sample-contract-03", w.draft, digest)), reasonDocumentMismatch)
 	if v := issueItem(t, f, w.cycle, "sample-contract-03"); v.State != closing.ItemOpen {
@@ -186,9 +186,56 @@ func TestBillRunIssueAfterCloseUsesTheClosedCandidates(t *testing.T) {
 	f.ok(t, "propose close", p, closingClosePending, "")
 	f.ok(t, "approve close", closingRun(f, second, billRunOpApprove, w.cycle, map[string]string{"digest": field(p, "digest")}), closingCloseClosed, "")
 	digest := f.s.financialIssuance.drafts[w.draft].Digest
-	wantReasons(t, "a waived customer has no closed charge", issueRun(f, admin, w.cycle, issueFields("sample-contract-03", w.draft, digest)), reasonDocumentMismatch)
 	f.ok(t, "issue after close", issueRun(f, admin, w.cycle, issueFields(w.contract, w.draft, digest)), closing.ItemDone, "")
 	if v := issueItem(t, f, w.cycle, w.contract); v.State != closing.ItemDone || v.History[len(v.History)-1].Evidence.Reference != w.draft {
 		t.Fatalf("issue item after close %+v", v)
 	}
+}
+
+func (w issuedWorld) waive(t *testing.T, admin, second actor, contract string) {
+	t.Helper()
+	waiver := item(contract, closing.StageApprove)
+	waiver["reason"], waiver["evidence"] = "no_usage", "ticket-1"
+	w.f.ok(t, "waiver request "+contract, closingRun(w.f, admin, closingOpWaiverRequest, w.cycle, waiver), closing.ItemOpen, "")
+	w.f.ok(t, "waiver approve "+contract, closingRun(w.f, second, closingOpWaiverApprove, w.cycle, item(contract, closing.StageApprove)), closing.ItemWaived, "")
+}
+
+func TestBillRunIssueRefusesTheWaivedCustomersOwnDocument(t *testing.T) {
+	w := submittedIssueWorld(t)
+	f, admin, second := w.f, w.f.as(AdminLogin), w.f.as(Admin2Login)
+	w.j.grant(t, f, "issuance_draft_authority", draftauthority.Inspect, SampleAdmin)
+	w.approveDraft(t)
+	w.coverCharges(t)
+	w.waive(t, admin, second, w.contract)
+	fields := issueFields(w.contract, w.draft, f.s.financialIssuance.drafts[w.draft].Digest)
+	wantReasons(t, "a waived customer before close", issueRun(f, admin, w.cycle, fields), reasonDocumentMismatch)
+	w.waive(t, admin, second, "sample-contract-03")
+	p := closingRun(f, admin, billRunOpPropose, w.cycle, nil)
+	f.ok(t, "propose close", p, closingClosePending, "")
+	f.ok(t, "approve close", closingRun(f, second, billRunOpApprove, w.cycle, map[string]string{"digest": field(p, "digest")}), closingCloseClosed, "")
+	wantReasons(t, "a waived customer after close", issueRun(f, admin, w.cycle, fields), reasonDocumentMismatch)
+	if v := issueItem(t, f, w.cycle, w.contract); v.State != closing.ItemOpen || len(v.History) != 1 {
+		t.Fatalf("the waived customer's issue item moved: %+v", v)
+	}
+}
+
+func TestBillRunCloseRefusesIssueEvidenceOutsideTheSnapshot(t *testing.T) {
+	w := submittedIssueWorld(t)
+	f, admin, second := w.f, w.f.as(AdminLogin), w.f.as(Admin2Login)
+	w.j.grant(t, f, "issuance_draft_authority", draftauthority.Inspect, SampleAdmin)
+	w.approveDraft(t)
+	w.completeApprove(t, admin)
+	w.waive(t, admin, second, "sample-contract-03")
+	f.ok(t, "issue item", issueRun(f, admin, w.cycle, issueFields(w.contract, w.draft, f.s.financialIssuance.drafts[w.draft].Digest)), closing.ItemDone, "")
+	operator := closing.Actor{ID: SampleAdmin, Kind: closing.KindHuman}
+	closingDirect(t, f, func(c *closingHost) error {
+		_, err := c.registry.Complete(SampleWorkspace, w.cycle, "sample-contract-03", closing.StageIssue, closing.Evidence{Kind: closing.EvidenceInternal, Reference: w.draft}, operator)
+		return err
+	})
+	wantReasons(t, "issue evidence outside the snapshot", closingRun(f, admin, billRunOpPropose, w.cycle, nil), reasonIssueEvidenceStale)
+	closingDirect(t, f, func(c *closingHost) error {
+		_, err := c.registry.Reopen(SampleWorkspace, w.cycle, "sample-contract-03", closing.StageIssue, "drift", operator)
+		return err
+	})
+	f.ok(t, "propose with current issue evidence", closingRun(f, admin, billRunOpPropose, w.cycle, nil), closingClosePending, "")
 }

@@ -35,6 +35,7 @@ type session struct {
 	owner         sessionOwner
 	handle        string
 	idleUntil     time.Time
+	opened        uint64
 }
 
 type sessions struct {
@@ -43,6 +44,7 @@ type sessions struct {
 	indexSeq uint64
 	byID     map[identity.Verifier]*session
 	seq      uint64
+	opens    uint64
 	gen      map[string]uint64
 	token    map[string]string
 	count    map[string]int
@@ -112,7 +114,7 @@ func (s *sessions) oldest(login string, except identity.Verifier) (identity.Veri
 	defer s.mu.Unlock()
 	var best *session
 	for _, found := range s.byID {
-		if found.login == login && found.verifier != except && (best == nil || found.created.Before(best.created)) {
+		if found.login == login && found.verifier != except && (best == nil || openedBefore(found, best)) {
 			best = found
 		}
 	}
@@ -120,6 +122,13 @@ func (s *sessions) oldest(login string, except identity.Verifier) (identity.Veri
 		return identity.Verifier{}, false
 	}
 	return best.verifier, true
+}
+
+func openedBefore(a, b *session) bool {
+	if n := a.created.Compare(b.created); n != 0 {
+		return n < 0
+	}
+	return a.opened < b.opened
 }
 
 func (s *sessions) put(v identity.Verifier, workspace, login string, now time.Time, epoch uint64) (string, error) {
@@ -140,7 +149,8 @@ func (s *sessions) put(v identity.Verifier, workspace, login string, now time.Ti
 			s.count[login]++
 		}
 	}
-	s.byID[v] = &session{verifier: v, workspace: workspace, csrf: csrf, created: now, authenticated: now, login: login, trustEpoch: epoch}
+	s.opens++
+	s.byID[v] = &session{verifier: v, workspace: workspace, csrf: csrf, created: now, authenticated: now, login: login, trustEpoch: epoch, opened: s.opens}
 	s.changed(login)
 	return csrf, nil
 }

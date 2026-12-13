@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale, Mode } from "../shared/types";
 import { serviceQuery } from "./service-navigation";
 import ServiceNavigation from "./ServiceNavigation";
-import { parentFor, sectionFor, relatedScreens, screenLabel } from "./service-ia";
+import { parentFor, sectionLabelFor, relatedScreens, screenLabel } from "./service-ia";
 import { interimScreen, interimTab } from "./interim-panels";
 import { NotYetAvailable } from "./InterimPanel";
 import ScopeBar from "./ScopeBar";
@@ -54,7 +54,7 @@ import {
 } from "../planning/routing";
 import { titles, menuNames, local } from "../planning/copy";
 import ScreenBody from "./ScreenBody";
-import { useService } from "../service/context";
+import { useOperatingMode, useService } from "../service/context";
 import ReviewPanel from "../shared/ReviewPanel";
 import { PreviewLabel } from "../shared/state-view/SignedOut";
 import HeaderSelect from "./HeaderSelect";
@@ -74,6 +74,7 @@ import { PageChrome } from "../shared/page-chrome";
 const personas = ["all", "OP", "AM", "PR", "BL", "AP", "CP", "AU", "CU", "IA"];
 export default function App() {
   const serviceSession = useService();
+  const operating = useOperatingMode();
   const [mobile, setMobile] = useState(() => window.innerWidth < 768);
   const [wide, setWide] = useState(() => window.innerWidth >= 1024);
   const [navOpen, setNavOpen] = useState(false);
@@ -149,13 +150,15 @@ export default function App() {
   );
   const route = resolveRoute(hash || "#/home", context),
     screen = route.screen;
+  const customerPage = screen?.id === "O04" && !!route.objectId;
+  const chargePage = screen?.id === "B08" && /^\d{4}-(0[1-9]|1[0-2])$/.test(route.objectId ?? "") && (!!route.subjectId || /^[A-Za-z0-9._:-]{1,128}$/.test(params.get("charge") ?? ""));
   const scope = params.get("scope") === "sample-b" ? "sample-b" : "sample-a";
   const live = liveScreens(screen, audience, params, !!serviceSession, route);
   const {
     liveImports, liveReconcile, liveReconciliation, liveSourceData, liveEvidence, liveConnections, liveOnboarding, liveNormalized, liveRoles, liveCollectedSource, liveCredits, liveClaims, liveInbox, liveBilling, livePricing,
     liveOverview, liveIntake, receiptInspection, connectionInspection, remaining, liveReadWorkbench, liveService,
   } = live;
-  const pageTitle = screen ? pageTitleOf(l, screen.id) : "";
+  const pageTitle = screen ? pageTitleOf(l, screen.id, operating.profile) : "";
   const screenKey = `${liveService}:${screen?.id ?? route.path}:${audience}:${scopeSignature(screen?.id ?? "", screen?.scopeKeys ?? [], params)}:${scope}:${route.objectId ?? ""}:${mode}:${scenario}:${persona}:${liveOverview || liveCollectedSource || liveReadWorkbench || liveSourceData || liveEvidence || liveOnboarding || connectionInspection ? params.toString() : ""}`;
   const tabs = screen?.id === "U02" ? [] : (screen?.tabs ?? []);
   const requestedTab = params.get("view") ?? route.tab ?? route.step;
@@ -230,8 +233,8 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = l;
     document.documentElement.dir = l === "ar" ? "rtl" : "ltr";
-    document.title = `${screen ? local(l, screenLabel(screen.id)) : "Hybrid Billing"} · Hybrid Billing`;
-  }, [l, screen?.id]);
+    document.title = `${screen ? local(l, screenLabel(screen.id, operating.profile)) : "Hybrid Billing"} · Hybrid Billing`;
+  }, [l, screen?.id, operating.profile]);
   useEffect(() => {
     if (!livePricing) setDirty(false);
     document.getElementById("main")?.focus({ preventScroll: true });
@@ -276,7 +279,7 @@ export default function App() {
   }, [dirty, l, screenKey]);
   const allowed = planningScreens.filter((s) => visibleTo(s, context));
   const filtered = allowed.filter((s) =>
-    `${local(l, screenLabel(s.id))} ${s.id}`
+    `${local(l, screenLabel(s.id, operating.profile))} ${s.id}`
       .toLowerCase()
       .includes(search.toLowerCase()),
   );
@@ -312,6 +315,7 @@ export default function App() {
         query={serviceQuery(params, screen?.id ?? "")}
         onNavigate={navigate}
         developer={developer}
+        mode={operating}
       />
     </>
   );
@@ -508,7 +512,7 @@ export default function App() {
           .flatMap((id) => {
             const target = allowed.find((s) => s.id === id);
             return target
-              ? [{ id, label: local(l, screenLabel(id)), href: planningUrl(target.path, serviceQuery(params, screen.id)), onGo: () => navigate(target.path) }]
+              ? [{ id, label: local(l, screenLabel(id, operating.profile)), href: planningUrl(target.path, serviceQuery(params, screen.id)), onGo: () => navigate(target.path) }]
               : [];
           })
       : [];
@@ -876,17 +880,17 @@ export default function App() {
             </>
           ) : screen ? (
             <>
-              <PageHeader
+              {!chargePage && !customerPage && <PageHeader
                 l={l}
                 crumbs={[
-                  { label: local(l, sectionFor(screen.id)?.label ?? menuNames[screen.menu]) },
+                  { label: local(l, sectionLabelFor(screen.id, operating.profile) ?? menuNames[screen.menu]) },
                   ...relatedLinks.filter((r) => r.id === parentFor(screen.id)).map((r) => ({ label: r.label, href: r.href })),
                   { label: pageTitle },
                 ]}
                 devId={developer ? screen.id : undefined}
                 tags={developer ? [{ label: local(l, ["검토 시안", "Review candidate", "معاينة للمراجعة"]), cue: "plain" }] : []}
                 title={pageTitle}
-                description={pageDescriptionOf(l, screen.id)}
+                description={pageDescriptionOf(l, screen.id, operating.profile)}
                 actions={relatedLinks.length ? [<RelatedWork key="related" l={l} links={relatedLinks} />] : undefined}
                 review={developer && (
                   <ReviewPanel
@@ -947,7 +951,7 @@ export default function App() {
                     }
                   />
                 )}
-              />
+              />}
               {!["U01", "U02"].includes(screen.id) && !liveCollectedSource && !liveService && (
                 <ScopeBar
                   l={l}
@@ -968,6 +972,8 @@ export default function App() {
                   chromeHidden ||
                   interimScreen(screen.id) ||
                   liveBilling ||
+                  liveOverview ||
+                  liveInbox ||
                   (liveService &&
                   !(
                     liveOverview ||
@@ -1063,7 +1069,7 @@ export default function App() {
                 }
               >
                 <PageChrome.Provider value={holdChrome}>
-                  <ScreenBody live={live} screen={screen} l={l} params={params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
+                  <ScreenBody live={live} screen={screen} l={l} params={route.subjectId ? new URLSearchParams([...[...params].filter(([k]) => k !== "charge"), ["charge", route.subjectId]]) : params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
                     objectId={route.objectId} cloud={route.cloud} serviceSession={serviceSession} onState={onState} setDirty={setDirty} canLeave={canLeave} />
                 </PageChrome.Provider>
               </div>

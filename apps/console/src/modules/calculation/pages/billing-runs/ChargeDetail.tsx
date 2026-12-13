@@ -1,0 +1,44 @@
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import type { Locale } from "../../../../shared/types";
+import type { Reader } from "./runs-api";
+import type { Explanation } from "./explain-api";
+import { monthHref } from "./runs-model";
+import { x, xRaw } from "./explain-copy";
+import { Fill, Id, Ltr, RowBadge } from "./RunParts";
+import { ChargeExplanation } from "./ChargeExplanation";
+import { PageHeader } from "../../../../shared/page-header/PageHeader";
+
+export function ChargeDetail({ l, reader, period, contract, query, exact, names, onReview, tools }: {
+  l: Locale; reader: Reader; period: string; contract: string; query: URLSearchParams; exact: boolean; names: ReadonlyMap<string, string>; onReview: (review: string) => void; tools?: ReactNode;
+}) {
+  const [data, setData] = useState<Explanation | null>(null);
+  const [settled, setSettled] = useState(false);
+  const lang = query.get("lang") ?? "";
+  useEffect(() => { setData(null); setSettled(false); }, [period, contract]);
+  const loaded = useCallback((d: Explanation | null) => { setData(d); setSettled(true); }, []);
+  useEffect(() => {
+    onReview(JSON.stringify({ phase: "charge-explanation", period, contract, status: settled ? (data ? "loaded" : "problem") : "loading", withheld: data?.withheld ?? null,
+      layers: data?.layers.length ?? 0, lines: data?.lines?.totals.listed ?? null, notCharged: data?.notCharged.map((a) => [a.account, a.reason]) ?? [] }));
+  }, [onReview, period, contract, data, settled]);
+  const name = (data && ((data.top.customer && names.get(data.top.customer)) || data.top.name)) || contract;
+  return (
+    <div className="b08r-month b08x-page">
+      <PageHeader
+        l={l}
+        crumbs={[
+          { label: x(l, "crumbBilling") },
+          { label: x(l, "crumbRuns"), href: monthHref("", query) },
+          { label: period, href: monthHref(period, query, { row: contract }) },
+          { label: name },
+        ]}
+        title={<><Fill text={xRaw(l, "pageTitle")} values={{ name: <span dir="auto">{name}</span> }} /> <span className="b08x-title-period">· <Ltr v={period} /></span></>}
+      />
+      <div className="b08x-page-meta">
+        {data && <RowBadge l={l} status={data.top.status} />}
+        <span className="b08r-muted"><Fill text={xRaw(l, "periodLine")} values={{ period: <Ltr v={period} /> }} /> · <Id v={contract} /></span>
+        {tools}
+      </div>
+      <ChargeExplanation l={l} reader={reader} period={period} contract={contract} exact={exact} lang={lang} onLoaded={loaded} />
+    </div>
+  );
+}

@@ -24,6 +24,63 @@ Requirements: HB-03, HB-23, HB-24, HB-28, HB-32, HB-15.
 
 Acceptance references: AUD-AR-01, AUD-AR-06, AUD-AR-07, AUD-QA-01, ERPC-01, ERPC-02, ERPC-03, ERPC-04, ERPC-05, ERPC-06, ERPC-07, ERPC-08.
 
+## Live inbox, charge explanation and bulk approval (HYB-513)
+
+Implements HYB-492 step S4.7, design section 4.5. Sources: the approval-review read (`view`, `kind`, `q`, `origin`), the bill-run detail read and the charge explanation read (see the B08 specification).
+
+Tabs: Pending, Decided, History. The shell's own tab strip is hidden for the live inbox. Legacy keys map as in design section 4.0: `pending`, `decisions` and `history` map one to one; `drafts` and `recognition` open under Pending with their narrower content; `results` and `delegation` open under History. The legacy view is named with a link back to the full tab.
+
+Toolbar: approval type, request search, and "Show live requests only", which sends `origin=live`; sample rows otherwise stay and carry a "Sample" tag.
+
+Columns:
+
+- Customer: `customer_name`. When the name is null, the ID shows marked "(no name recorded)".
+- Period and Kind.
+- Amount with currency, at currency precision (the bulk confirmation keeps exact values).
+- Change: taken from `previous_approved`.
+  - Null: "No prior approval", with "No previous approved month" as the tooltip.
+  - Different currency: the previous amount with no change.
+  - Otherwise: the signed change and the previous amount.
+- Prepared by / Requested by.
+- Waiting since: `updated_at` to the minute, in UTC.
+- Blockers: the first one, with a count of the rest.
+
+At container widths below 880 px, Prepared by / Requested by and Waiting since are hidden. The four-eyes line in the detail repeats them. While the split pane is open, the list keeps Customer (with the kind beneath it), Period, Amount and Change, so it does not scroll sideways; Kind and Blockers are in the pane. Below 480 px, each row stacks into labelled pairs.
+
+Detail:
+
+- At 1280 px and wider, selecting a row opens a sticky, scrollable pane beside the list (3:2).
+- The pane order is: header; the four-eyes line; a one-line blocker summary (the first blocker and "(+n)", or "No blockers"); the decision panel, which is in the first viewport at 1440; the compact charge explanation; "Open the charge explanation"; then the existing evidence card.
+- The four-eyes line reads "Prepared by A, requested by B. You can approve." Otherwise it gives the reason the viewer cannot approve: they prepared it, they requested it, the request is not pending, it is not a charge request, or approval is unavailable in this session.
+- For a charge row, the pane shows the charge explanation. The contract is found by matching the request ID to `candidates[].approval` in the bill-run read for that period, up to five pages.
+- Below 1280 px, the selected request replaces the list with a "Back to requests" control. The charge explanation is a link to the B08 page at `#/billing-runs/<YYYY-MM>/<contract>`.
+
+Bulk approve (Pending only, for viewers holding the approval capability):
+
+- Check boxes appear only on pending charge requests the viewer may approve.
+  - The viewer's own rows show "You prepared it" or "You requested it" in place of a check box. Rows without an amount are excluded with "No amount".
+  - A count line above the table states how many rows are left out and why.
+- The confirmation lists customer, period and amount for each row.
+  - It shows exact totals per currency. Different currencies are never added together.
+  - It lists any excluded selected rows with their reason.
+  - It asks for one rationale, of at most 2,000 UTF-8 bytes.
+- Running the approval:
+  - The viewer confirms their identity once, through the existing step-up, before the first call. Declining sends nothing; every row reads "Not sent".
+  - Each row then runs `financial_charge.prepare` followed by `financial_charge.approve`. This keeps the expected revision current.
+  - Command calls start at least one second apart. Cancellation is checked again after every wait, so nothing is sent after a stop.
+- A row whose prepare reports that the viewer must confirm identity again fails as "Not approved" with that reason. So does any other refusal.
+- Transport failures with unknown effect read "Outcome unknown" and point to History.
+- Progress and per-row results are announced in polite live regions. Failed rows stay listed until cleared, and the list reloads after any approval.
+
+Verification: `inbox-model.test.ts` covers tab mapping, change states, four-eyes, exclusion, totals per currency and `origin`. `bulk.test.ts` covers pacing with virtual and Node fake timers, step-up once or declined, later re-authentication, refusal and unknown failures, and abort. `inbox-render.test.tsx` covers the columns, four-eyes line, confirmation, live progress and tab strip.
+
+The screens were rendered in EN, KO and AR against a local demo API: Pending at 1440 with the pane, and the list at 1024 and 390. This is not owner screen acceptance.
+
+Residuals:
+
+- Identity confirmation runs before every bulk batch, even when a recent confirmation is still valid, because the client cannot read the step-up window.
+- KO and AR copy are drafts pending native review.
+
 ## Monthly recognition approval details
 
 Approval type monthly_recognition is required and read-only for monthly recognition approval. Bind the separately fixed result's legal entity, ledger, attribution/posting periods, currency, amount basis, batch hash, latest validation and external effect. Its target, hash and permissions differ from customer billing/issuance approval. Review these details before approving that batch only.
@@ -87,7 +144,7 @@ Sensitive fields: Action, target and period, Author and actual approver, Change 
 
 ## Tabs, filters and columns
 
-Tabs: Recognition cadence and reconciliation / Pending / My decisions / Delegation and substitution / Approval history.
+Tabs (source design, superseded by the HYB-513 section above for the visible strip): Recognition cadence and reconciliation / Pending / My decisions / Delegation and substitution / Approval history.
 
 Filters: Entity and customer, Action, Period, Amount range, Author, Deadline, Blockers.
 

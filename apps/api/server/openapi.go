@@ -67,6 +67,10 @@ func (s *Server) Document() ([]byte, error) {
 	for path, entry := range billRunReadPaths() {
 		reads[path] = entry
 	}
+	for path, entry := range settlementReadPaths() {
+		reads[path] = entry
+	}
+	costPoolDocument(doc["paths"].(map[string]any), reads)
 	for path, entry := range normalizeReadPaths() {
 		reads[path] = entry
 	}
@@ -102,7 +106,9 @@ func (s *Server) Document() ([]byte, error) {
 		reads[path] = entry
 	}
 	reads["/contracts"] = contractsReadPath()
+	reads["/customers"], reads["/customers/{id}"] = customerReadPath(false), customerReadPath(true)
 	reads["/history"] = auditReadPath()
+	reads["/bill-runs/{period}/customers/{id}"] = billRunExplainPath()
 	for path, entry := range orgReadPaths() {
 		reads[path] = entry
 	}
@@ -132,6 +138,7 @@ func (s *Server) Document() ([]byte, error) {
 	doc["x-preservation"] = preservationCommandDocument()
 	doc["x-self"] = selfPaths()
 	doc["x-inbound"] = inboundERPDocument()
+	doc["x-approval-review"] = approvalReviewDocument()
 	return json.MarshalIndent(doc, "", "  ")
 }
 

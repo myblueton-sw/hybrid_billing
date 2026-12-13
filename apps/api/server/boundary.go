@@ -117,6 +117,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/history", s.readCommandHistory)
 	s.closingRoutes(mux)
 	s.billRunRoutes(mux)
+	s.settlementRoutes(mux)
+	s.costPoolRoutes(mux)
+	s.billRunExplainRoutes(mux)
+	s.customerRoutes(mux)
 	mux.HandleFunc("GET /api/v1/contracts/{id}", s.readContract)
 	mux.HandleFunc("GET /api/v1/contracts/{id}/proposals", s.readContractProposals)
 	mux.HandleFunc("GET /api/v1/contracts/{id}/policy", s.readContractPolicy)
@@ -251,6 +255,8 @@ type sessionBody struct {
 	Role      string `json:"role"`
 	Login     string `json:"login"`
 	CSRF      string `json:"csrf_token"`
+
+	Profile *string `json:"workspace_profile"`
 }
 
 func (s *Server) current(w http.ResponseWriter, r *http.Request) {
@@ -269,5 +275,5 @@ func (s *Server) current(w http.ResponseWriter, r *http.Request) {
 		failCode(w, code, request)
 		return
 	}
-	writeJSON(w, http.StatusOK, request, sessionBody{User: answer.User(), Workspace: answer.Workspace(), Role: string(answer.Role()), Login: found.login, CSRF: found.csrf})
+	writeJSON(w, http.StatusOK, request, sessionBody{User: answer.User(), Workspace: answer.Workspace(), Role: string(answer.Role()), Login: found.login, CSRF: found.csrf, Profile: s.workspaceProfile(answer.Workspace())})
 }

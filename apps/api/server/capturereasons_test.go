@@ -22,6 +22,35 @@ var pinnedCaptureReasons = []string{
 	"quarterly_cycle", "rule_held", "sellable_missing", "several_runs", "template_revoked", "unapproved_feed_rate",
 }
 
+var pinnedClosingReasons = []string{
+	"approval_not_current", "calendar_not_approved", "calendar_pending", "close_pending", "customer_held", "limit", "no_customers", "not_found", "not_pending",
+	"not_ready", "not_requester", "outside_calendar", "run_closed", "stage_not_available", "stage_order", "state", "target_present", "unknown_contract",
+	"waiver_pending", "zone_unavailable",
+}
+
+var pinnedCostPoolReasons = []string{
+	"asset_identity", "asset_in_other_pool", "asset_ref_taken", "cover_in_other_pool", "cover_incomplete", "document_retention_short", "entry_in_use", "limit",
+	"not_found", "power_scope_missing", "rejected", "share_in_use", "weight_not_known",
+}
+
+func pinnedCommandReasons() map[string][]string {
+	pinned := map[string][]string{
+		"pricing_policy.capture":         pinnedCaptureReasons,
+		"onboarding.connection_check":    {"reader_not_configured"},
+		"onboarding.connection_register": {"account_missing", "connection_limit", "overlap_organization_scope", "overlap_same_account"},
+	}
+	for _, id := range []string{"bill_run.close_approve", "bill_run.close_propose", "bill_run.close_withdraw", "closing.approval_policy_set", "closing.calendar_approve",
+		"closing.calendar_propose", "closing.cycle_open", "closing.item_complete", "closing.item_hold", "closing.item_release", "closing.targets_add",
+		"closing.waiver_approve", "closing.waiver_request", "closing.waiver_withdraw"} {
+		pinned[id] = pinnedClosingReasons
+	}
+	for _, id := range []string{"cost_pool.approve", "cost_pool.asset_add", "cost_pool.asset_approve", "cost_pool.asset_register", "cost_pool.basis_set",
+		"cost_pool.component_put", "cost_pool.measured_basis_set", "cost_pool.open", "cost_pool.withdraw"} {
+		pinned[id] = pinnedCostPoolReasons
+	}
+	return pinned
+}
+
 func bodyReasons(got reply) []string {
 	listed, _ := got.body["fields"].([]any)
 	var reasons []string
@@ -47,8 +76,14 @@ func TestTheCaptureReasonsArePinnedInTheCatalogueAndDocument(t *testing.T) {
 			declared[e.ID] = slices.Sorted(slices.Values(e.Reasons))
 		}
 	}
-	if len(declared) != 1 || !slices.Equal(declared["pricing_policy.capture"], pinnedCaptureReasons) {
+	pinned := pinnedCommandReasons()
+	if len(declared) != len(pinned) {
 		t.Fatalf("declared reasons %v", declared)
+	}
+	for id, want := range pinned {
+		if got, present := declared[id]; !present || !slices.Equal(got, want) {
+			t.Fatalf("%s declares reasons %v, want %v", id, got, want)
+		}
 	}
 	if len(captureReasons) != len(pinnedCaptureReasons) {
 		t.Fatalf("a repeated capture reason %v", captureReasons)
@@ -58,23 +93,31 @@ func TestTheCaptureReasonsArePinnedInTheCatalogueAndDocument(t *testing.T) {
 	if err := json.Unmarshal([]byte(got.raw), &doc); err != nil || got.status != 200 {
 		t.Fatal(got.status, err)
 	}
+	documentedPaths := 0
 	for path, item := range doc["paths"].(map[string]any) {
 		post, _ := item.(map[string]any)["post"].(map[string]any)
 		reasons, present := post["x-reasons"]
-		if path != "/commands/pricing_policy.capture" {
+		want, isPinned := pinned[strings.TrimPrefix(path, "/commands/")]
+		if !isPinned || !strings.HasPrefix(path, "/commands/") {
 			if present {
 				t.Errorf("%s documents reasons %v", path, reasons)
 			}
 			continue
 		}
-		listed := reasons.(map[string]any)[string(commands.PrerequisiteFailed)].([]any)
+		documented, _ := reasons.(map[string]any)
+		listed, _ := documented[string(commands.PrerequisiteFailed)].([]any)
 		var names []string
 		for _, name := range listed {
-			names = append(names, name.(string))
+			text, _ := name.(string)
+			names = append(names, text)
 		}
-		if len(reasons.(map[string]any)) != 1 || !slices.Equal(names, pinnedCaptureReasons) {
-			t.Errorf("documented capture reasons %v", reasons)
+		if len(documented) != 1 || !slices.Equal(names, want) {
+			t.Errorf("%s documents reasons %v, want %v", path, reasons, want)
 		}
+		documentedPaths++
+	}
+	if documentedPaths != len(pinned) {
+		t.Errorf("documented reasons on %d commands, want %d", documentedPaths, len(pinned))
 	}
 }
 

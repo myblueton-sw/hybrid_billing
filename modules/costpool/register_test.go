@@ -390,6 +390,9 @@ func TestAStaleAssetCopyIsRefused(t *testing.T) {
 	h.enrol(change(base, func(r *Record) { r.Kind, r.Cap = GPU, "2000" }))
 	before := h.r.dump()
 	wantErr(t, second(h.r.RecordApproval("ws1", "dc-1", 1, approved)), ErrRejected, "an asset copied from a retired revision")
+	if got := h.view(1).Blockers; !got.Uncited || got.PowerScopeMissing {
+		t.Fatalf("a stale asset copy is not shown as uncited: %+v", got)
+	}
 	h.unchanged(before, "a stale asset copy")
 	h.clock.advance(time.Hour)
 	h.asset(1, Asset{ID: "srv-1"})

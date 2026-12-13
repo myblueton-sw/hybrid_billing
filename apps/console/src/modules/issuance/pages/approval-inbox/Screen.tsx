@@ -25,6 +25,11 @@ import {
 } from "./api";
 import { t, kinds, kindLabel, tabLabel } from "./copy";
 import Inbox from "./Inbox";
+import { InboxTabs } from "./Tabs";
+import { useBulk } from "./use-bulk";
+import { useWide } from "./use-wide";
+import { ix } from "./inbox-copy";
+import { liveOnly } from "./inbox-model";
 import "./screen.css";
 import { Button } from "../../../../shared/controls/Button";
 type State = {
@@ -133,12 +138,16 @@ function ApprovalScreen({
             : "loading";
   const decision = useDecision(data, selected, JSON.stringify([key, data?.snapshot, data?.permission_revision]), phase === "loading" || phase === "error", () => reload(false));
   const documents = useDocuments(data, selected, JSON.stringify([key, data?.snapshot, data?.permission_revision]), phase === "loading" || phase === "error");
+  const bulk = useBulk(() => reload(false));
+  const wide = useWide();
+  const [picked, setPicked] = useState<{ key: string; ids: ReadonlySet<string> }>({ key: "", ids: new Set() });
+  const picking = { picked: picked.key === key ? picked.ids : new Set<string>(), set: (ids: ReadonlySet<string>) => setPicked({ key, ids }) };
   const drafts=useDrafts(),[draftEditing,setDraftEditing]=useState(false);
   const finalSelected=selected?.status==="approved"&&decisionFamily(selected)==="erp_final"?selected:undefined;
   useEffect(()=>{if(finalSelected?.evidence.revision)void drafts.store?.final(finalSelected.id,finalSelected.evidence.revision);else drafts.store?.clearSelection();},[drafts.store,finalSelected?.id,finalSelected?.evidence.revision,key,data?.snapshot,data?.permission_revision]);
   function openDraft(id:string){const next=new URLSearchParams(params);next.set("view","drafts");next.set("draft-id",id);location.hash=`#/approvals?${next}`;}
   const documentBusy = !!documents.state.draft || !!documents.state.review || documents.unresolved;
-  const decisionBusy = !!decision.state.action || Object.values(decision.state.entries).some(e => e.phase === "pending" || e.phase === "unknown");
+  const decisionBusy = bulk.state.phase === "running" || !!decision.state.action || Object.values(decision.state.entries).some(e => e.phase === "pending" || e.phase === "unknown");
   useEffect(() => onDirty(decisionBusy || documentBusy || draftEditing || drafts.unresolved), [decisionBusy, documentBusy, draftEditing, drafts.unresolved, onDirty]);
   const review = JSON.stringify({
       phase: "approval-read",
@@ -157,6 +166,8 @@ function ApprovalScreen({
       attempts,
       drafts: {selected:finalSelected?.id,context: drafts.state.context.loading?"loading":drafts.state.context.error??drafts.state.context.value?.submit_action??"idle",entries:drafts.state.entries.map(e=>[e.intent.target,e.phase,e.error])},
       documents: { enabled: documents.enabled, context: documents.state.context.phase, history: [documents.state.documents.phase,documents.state.preparations.phase], detail: [documents.state.document.phase,documents.state.preparation.phase], review: documents.state.review?.action, error: documents.state.error, entries: documents.state.entries.map(e => [e.intent.target,e.phase,e.error]) },
+      bulk: { phase: bulk.state.phase, rows: bulk.state.phase === "running" || bulk.state.phase === "done" ? bulk.state.update.rows.map((r) => [r.id, r.phase, r.error]) : [] },
+      live: liveOnly(params),
       decision: { checking: decision.state.checking, action: decision.state.action, error: decision.state.error, prepared: !!decision.state.preparation, entries: Object.values(decision.state.entries).map(e => [e.submission.target, e.phase, e.error]) },
     });
   const denied =
@@ -187,7 +198,8 @@ function ApprovalScreen({
   }
   function scope(k: string, v: string) {
     const next = new URLSearchParams(params);
-    next.set("approval-" + k, v);
+    if (v) next.set("approval-" + k, v);
+    else next.delete("approval-" + k);
     for (const k of [
       "approval-cursor",
       "approval-snapshot",
@@ -320,6 +332,12 @@ function ApprovalScreen({
                 "مرجع الطلب واسم الهدف",
               )}
             </small>
+          </label>
+          <label className="b09-live-only" htmlFor="b09-live-only">
+            <input id="b09-live-only" type="checkbox" checked={liveOnly(params)} aria-describedby="b09-live-only-help"
+              onChange={(e) => scope("origin", e.target.checked ? "live" : "")} />
+            {ix(l, "liveOnly")}
+            <small id="b09-live-only-help">{ix(l, "liveOnlyHelp")}</small>
           </label>
           <div className="filter-bar-actions">
             <Button type="submit">{t(l, "Search", "검색", "بحث")}</Button>
@@ -491,6 +509,11 @@ function ApprovalScreen({
           selected={selected}
           select={(id) => {if(!draftEditing||window.confirm(t(l,"Discard the unsaved draft form?","저장하지 않은 초안 입력을 버릴까요?","هل تريد تجاهل بيانات المسودة غير المحفوظة؟")))setSelection(id ? { key, id } : null);}}
           page={page}
+          bulk={bulk}
+          picking={picking}
+          view={view}
+          wide={wide}
+          lang={params.get("lang") ?? l}
         />
       ) : null}
       {finalSelected&&<CreateDraft key={finalSelected.id+finalSelected.evidence.revision} locale={l} binding={drafts} request={finalSelected.id} digest={finalSelected.evidence.revision!} onDirty={setDraftEditing} onOpen={openDraft}/>}
@@ -500,5 +523,10 @@ function ApprovalScreen({
 }
 
 export default function Screen(props: Parameters<typeof ApprovalScreen>[0]) {
- return props.view === "drafts" ? <DraftScreen locale={props.locale} onState={props.onState} onDirty={props.onDirty} /> : props.view === "results" ? <ResultScreen locale={props.locale} onState={props.onState} onDirty={props.onDirty} /> : <ApprovalScreen {...props} />;
+ return (
+  <>
+   <InboxTabs l={props.locale} view={props.view} params={props.params} />
+   {props.view === "drafts" ? <DraftScreen locale={props.locale} onState={props.onState} onDirty={props.onDirty} /> : props.view === "results" ? <ResultScreen locale={props.locale} onState={props.onState} onDirty={props.onDirty} /> : <ApprovalScreen {...props} />}
+  </>
+ );
 }

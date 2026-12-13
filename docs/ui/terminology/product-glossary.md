@@ -1109,3 +1109,101 @@ Terms of the read-only U02 page, which reads `GET /api/v1/closing/cycles[/{id}]`
 | month-close / U02 column | 월 마감 | Month close | إقفال الشهر | Column heading for the state of the month's two-person close (not proposed, waiting for approval, closed). Same close as B08's "Close". Not the U02 screen name. | U02 month list |
 | past-due-since / per customer | {date}부터 기한 지남 | Past due since {date} | متأخرة منذ {date} | Shown on a customer's step that is not done or on hold after the stage's current due date. The date is the stage's due date, because the read has no per-customer due. Not-yet-due steps show plain "Not done". | U02 customers table |
 | past-due filter | 기한 지남 고객만 표시 | Showing only customers past due on {step} | يُعرض فقط العملاء المتأخرون في {step} | The result of following a step's past-due count; "Show all customers" removes it. | U02 customers table |
+
+## U01 Home (HYB-492 step S3.2)
+
+Terms of the U01 page, which reads `GET /api/v1/settlement/summary` ([S3.1](../../features/HYB-492/s3-1.md)). It reuses the B08 terms for run status, stepper, blockers and close refusals, and the U01 heading and Home rows above. KO and AR are AI drafts pending technical-writing and native-language review (`../design-system/terminology.md`, rule 7).
+
+| Concept ID / screen | Preferred KO | Preferred EN | AR candidate | Definition and forbidden implications | Current scope |
+| --- | --- | --- | --- | --- | --- |
+| period-source / `period_source` | 가장 오래된 미마감 월 / 가장 최근 청구 실행 월(모든 월 마감) / 이번 달(청구 실행 없음) / 선택한 월 | Oldest open month / Newest bill run; every month is closed / Current month; no bill run exists yet / Chosen month | أقدم شهر غير مُقفَل / أحدث تشغيل فوترة؛ كل الأشهر مُقفَلة / الشهر الحالي؛ لا يوجد تشغيل فوترة بعد / الشهر المختار | Why the server showed this month. A server choice, not a user setting; "open" means the close is not recorded, not the run status Open. | U01 scope bar |
+| money / U01 anchor | 금액 | Money | المبالغ | The section holding Charge, Cost ({basis}), Margin and Margin % per currency. Never one total across currencies. | U01 |
+| charge / bill-run figure | 청구 금액 | Charge | الرسوم | The month's calculated charge per currency from the bill run. Not invoiced, paid or approved by itself. | U01, B08 |
+| margin-percent | 마진율 | Margin % | نسبة الهامش | Margin as a percentage of charge, as recorded on the bill run. The previous month's value is shown beside it; the console computes no percentage change. | U01 |
+| not-charged-this-month | 이번 달 청구 없음 | Not charged this month | لا رسوم هذا الشهر | A currency with a charge in the previous month and none in this one. Not zero. | U01 money |
+| change-absent reasons | (see the console copy) | No change shown: … | لا تغيير معروض: … | Why a month-over-month change is not shown: no previous bill run, not charged in the currency in one of the months, margin missing in one month, or a zero previous charge for the percentage. Never shown as a zero change. | U01 money |
+| approved-or-waived count | {total}곳 중 {n}곳 승인·면제 | {n} of {total} approved or waived | {n} من {total} معتمدون أو مُعفَون | The server's `ready` count: approved, waived or invoiced customers out of all customers in the run. Not ready to close. | U01 bill run |
+| actions-needed / U01 anchor | 처리 필요 항목 | Actions needed | الإجراءات المطلوبة | The ranked work list of the month; "See all" opens U04 All actions needed. | U01 |
+| not-counted-yet / `unavailable` action group | 아직 집계하지 않음 | Not counted yet | لم تُحصَ بعد | The muted group at the end of Actions needed holding items whose count cannot be given, each with the reason in words (not built yet, source unreadable, rights not checkable, too many records). Never a zero and never a permission refusal: items the viewer may not see are omitted. | U01 actions |
+| not-available-yet / `unavailable` due dates | 아직 확인할 수 없음 | Not available yet | غير متاح بعد | Due dates that cannot be read, with the reason in words. Never a zero balance. | U01 due dates |
+| does-not-apply / `not_applicable` item | 해당 없음 | Does not apply: … | لا ينطبق: … | The item has no meaning for this month (no bill run, or the month is closed). | U01 actions |
+| who-can-act | 처리할 수 있는 사람 | Who can act | من يمكنه التصرف | The rights that act on an item, named as people with that right (charge approvers, pricing operators, reconciliation approvers, invoice preparers, closing operators, close approvers); "not defined yet" when no right is declared. It grants nothing and does not say the viewer holds the right. Omitted for approvals waiting for the viewer. | U01 actions |
+| change-in-group / unlabelled history action | {group} 변경 | Change in {group} | تغيير في {group} | A history entry whose command has no R02 label, named by its object group. The command ID is shown only in R02 entry detail. | U01 recent changes |
+| closing.calendar_propose | 마감 일정 제안 | Proposed the closing calendar | اقترح تقويم الإقفال | History action label. | R02, U01 recent changes |
+| closing.calendar_approve | 마감 일정 승인 | Approved the closing calendar | اعتمد تقويم الإقفال | History action label. | R02, U01 recent changes |
+| closing.cycle_open | 마감 주기 열기 | Opened the closing cycle | فتح دورة الإقفال | History action label. | R02, U01 recent changes |
+| closing.targets_add | 마감에 고객 추가 | Added customers to closing | أضاف عملاء إلى الإقفال | History action label. | R02, U01 recent changes |
+| due-dates-and-overdue / U01 anchor | 결제 기한·연체 | Due dates and overdue | مواعيد الاستحقاق والمتأخرات | Receivables aging of the whole workspace, not the month: Not yet due, Due today, Overdue and Payment unknown per currency. | U01 |
+| payment-unknown / `unknown` bucket | 입금 미확인 | Payment unknown | الدفع غير مؤكد | Past due, but the last payment confirmation is too old to tell. Kept apart from overdue and never added to it. | U01 due dates |
+| recent-changes / U01 anchor | 최근 변경 | Recent changes | التغييرات الأخيرة | The newest entries of R02 History and audit. Not a complete audit; the history is kept for a limited time. | U01 |
+
+## B09 inbox and B08 charge explanation (HYB-492 step S4.7)
+
+Terms of the B09 live inbox and the B08 charge explanation (`GET /api/v1/bill-runs/{period}/customers/{contract}`, [S4.4](../../features/HYB-492/s4-4.md)). They reuse the B08 and U01 terms for charge, cost and margin. KO and AR are AI drafts pending technical-writing and native-language review (`../design-system/terminology.md`, rule 7).
+
+| Concept ID / screen | Preferred KO | Preferred EN | AR candidate | Definition and forbidden implications | Current scope |
+| --- | --- | --- | --- | --- | --- |
+| inbox tabs | 대기 / 결정됨 / 이력 | Pending / Decided / History | قيد الانتظار / تم البتّ / السجل | The three visible B09 tabs. Legacy keys map into them; "Decided" lists decisions the viewer recorded, not every closed request. | B09 |
+| sample request / `origin=sample` | 샘플 | Sample | تجريبي | A request from the server's sample data, tagged on its row. Not a live customer request. | B09 |
+| live-only filter / `origin=live` | 실제 요청만 보기 | Show live requests only | عرض الطلبات الفعلية فقط | Hides sample requests. Unchecked, sample rows stay visible with their tag. | B09 toolbar |
+| no previous approved month / `previous_approved: null` | 이전 승인 월 없음 | No previous approved month | لا يوجد شهر سابق معتمد | The Change column when no earlier month of this customer has an approved charge. Never a zero change. | B09 |
+| no prior approval (Change cell) | 이전 승인 없음 | No prior approval | لا اعتماد سابق | Short form of "No previous approved month" in the Change cell; the full phrase is the tooltip. | B09 list |
+| line / charge line | 청구 항목 | Line | البند | One rated source line of a calculation. KO avoids "줄", which reads as a text line. | B08 |
+| prepared-by / requested-by | 작성자 / 요청자 | Prepared by / Requested by | أعدّه / طلبه | The request's author and requester. Neither may approve it. | B09 |
+| four-eyes line | {author}님이 작성하고 {requester}님이 요청했습니다. 승인할 수 있습니다. | Prepared by {author}, requested by {requester}. You can approve. | أعدّه {author} وطلبه {requester}. يمكنك الاعتماد. | States who prepared and requested, then whether the viewer may approve or why not. The server checks again when approving. | B09 detail |
+| bulk approval | 일괄 승인 | Bulk approval | الاعتماد الجماعي | One separate approval per selected row, at most one request per second, after one identity confirmation. Not a single combined approval and never one total across currencies. | B09 |
+| outcome unknown | 처리 결과 미확인 | Outcome unknown | نتيجة غير معروفة | The approval may have been recorded; check History before trying again. Not a failure. | B09 bulk results |
+| not sent | 보내지 않음 | Not sent | لم يُرسل | Nothing was sent for the row (identity not confirmed, or stopped). | B09 bulk results |
+| charge explanation | 청구 금액 설명 | Charge explanation | شرح الرسوم | How one customer's monthly charge was reached: figures, pricing layer order, lines, exclusions, fees, accounts not charged and evidence. Read only; nothing is recalculated. | B08, B09 pane |
+| pricing layer order | 요금 적용 순서 | Pricing layer order | ترتيب طبقات التسعير | The recorded calculation steps per rule, in recorded order. | B08 |
+| unit cost | 단가 | Unit cost | تكلفة الوحدة | Cost divided by quantity, for display only; blank when quantity is absent or zero. Not a price list rate. | B08 lines |
+| accounts not charged | 청구되지 않은 계정 | Accounts not charged | الحسابات غير المفروض عليها رسوم | Accounts found for the customer and month without a current calculation, with the reason in words. A link is the server's suggestion, checked again when run. | B08 |
+| fees not tied to a line / `unattached_charges` | 청구 항목에 묶이지 않은 수수료 | Fees not tied to a line | رسوم غير مرتبطة ببند | Charges of a calculation that belong to no single line. | B08 |
+| excluded lines | 제외된 청구 항목 | Excluded lines | البنود المستبعدة | Lines left out of the charge, grouped by the recorded reason. | B08 |
+| line detail withheld / `withheld: "permission"` | 청구 항목 상세는 비용 조회 권한이 있어야 볼 수 있습니다 | Line detail needs the cost-view permission | تتطلب تفاصيل البنود صلاحية عرض التكلفة | Lines, exclusions, fees and evidence are not sent without cost-view; figures, layers and accounts stay. | B08 |
+| short kind labels | 청구 금액 / 요금 규칙 / 조정 / 최종 ERP 금액 / 인식 | Charge / Pricing rule / Adjustment / Final ERP amount / Recognition | الرسوم / قاعدة التسعير / التسوية / مبلغ ERP النهائي / الإثبات | The Kind column of B09 for billing_result, policy, adjustment, final_erp_amount and monthly_recognition. | B09 |
+
+## O04 Customer hub (HYB-492 step S5.2)
+
+Terms of the O04 customer hub, which reads `GET /api/v1/customers` and `/{id}` ([S5.1](../../features/HYB-492/s5-1.md)). It reuses the B08 terms for row status, blockers and cost basis, and the U01 period-source terms. KO and AR are AI drafts pending technical-writing and native-language review (`../design-system/terminology.md`, rule 7). Labels follow the MSP layout until S5.3.
+
+| Concept ID / screen | Preferred KO | Preferred EN | AR candidate | Definition and forbidden implications | Current scope |
+| --- | --- | --- | --- | --- | --- |
+| customer type / `type` | 외부 고객 / 그룹 계열사 / 내부 조직 | External customer / Group company / Internal unit | عميل خارجي / شركة ضمن المجموعة / وحدة داخلية | Derived from the party and its billing profile, not from the workspace profile or the language. Shown only when a list mixes types. | O04 |
+| accounts charged | {total}개 중 {charged}개 청구 | {charged} of {total} charged | {charged} من {total} مفروض عليها رسوم | Accounts assigned to the customer that a current calculation carries. Unknown accounts are counted apart, never as not charged. | O04 list |
+| charged / `charged` | 예 / 아니요 / 확인 불가 | Yes / No / Unknown | نعم / لا / غير معروف | Whether a current calculation carries the account. Unknown means the read could not tell, not No. | O04 Accounts |
+| not set up for charging / `no_charge_link` | 청구 연결 없음 | Not set up for charging | غير مُعدّ لفرض الرسوم | The account has no charge link, so no calculation can include it. Not an error in the data. | O04 Accounts |
+| data per month | 월별 데이터 | Data per month | البيانات حسب الشهر | Whether a closed normalization run received the account's data for the month: Received, Not received or Unknown. | O04 Accounts |
+| assigned (interval) | 귀속 기간 | Assigned | فترة الإسناد | When the account belonged to the customer, and through which unit. Not the billing period. | O04 Accounts |
+| not in the bill run / `not_in_run` | 청구 실행에 없음 | Not in the bill run | ليس في تشغيل الفوترة | The month has a bill run, but no contract of this customer is in it. Never a zero charge. | O04 |
+| not final / `charge_partial` | 확정 아님 | Not final | غير نهائي | The shown sum leaves out uncalculated rows or includes a charge on hold. | O04 |
+| next action | 다음 작업 | Next action | الإجراء التالي | The single next step the server derives for the customer in the month, linked to the screen where it is done. It grants no right. | O04 |
+| billing profile path | 발행자 → 구매자 → 지급자 | Issuer → buyer → payer | المُصدِر ← المشتري ← الدافع | Who issues the document, who buys and who pays, from the billing profile. Not a contract party list. | O04 header |
+| not available yet | 아직 제공되지 않음 | Not available yet | غير متاح بعد | A section that is not connected in this build (invoices, inquiries, payment terms). Never 0 or none. | O04 |
+| customer hub tabs | 요약 / 계정 / 월별 청구 / 승인 / 청구서 / 문의 | Summary / Accounts / Charges / Approvals / Invoices / Inquiries | الملخص / الحسابات / الرسوم / الاعتمادات / الفواتير / الاستفسارات | The visible O04 detail tabs. `contract` and `pricing` keys open panels in Summary. | O04 |
+| row status `in_review` (reused) | 승인 대기 | In review | قيد المراجعة | The B08 row status, unchanged: a charge approval request is waiting for a decision; not approved. O04 shows it for the run, for this customer and for each contract with the B08 wording. | O04 list, header, Bill run |
+| approval status / `status` | 승인 상태: 결정 대기 / 승인됨 / 반려됨 / 철회됨 / 만료됨 | Approval status: Waiting for a decision / Approved / Rejected / Withdrawn / Expired | حالة الاعتماد: بانتظار القرار / معتمد / مرفوض / مسحوب / منتهي الصلاحية | The state of one approval request, shown as a badge. It is a request state, distinct from the row status "In review" of the charge it covers. | O04 Approvals |
+| needs-action order | 처리가 필요한 고객 먼저 | Customers that need action come first | العملاء الذين يحتاجون إلى إجراء أولًا | The list order: release hold, calculate, decide approval, request approval, record closing approval, add to the bill run, start a contract, then nothing to do; then by name. Applied to the loaded rows only. | O04 list |
+| provider not recorded | 기록되지 않음 | Not recorded | غير مسجّل | No provider is recorded on the account assignment. Not "no provider" and not an error. | O04 Accounts |
+
+## Mode labels (HYB-492 step S5.3)
+
+Labels that follow the session's workspace operating profile (`workspace_profile` on `GET /api/v1/session`: `msp`, `single_enterprise` or `group`), per [HYB-492 design section 3](../../features/HYB-492/design.md#3-customer-type-navigation-modes). The mode is presentation only: the section order, amounts, rates, actions, permissions and tenant scope are the same in every mode, and the language never selects the mode. Labels not listed here are the MSP labels in every mode. One label source per screen and mode (`apps/console/src/app/service-ia.ts`) feeds both the menu entry and the page title. KO and AR are AI drafts pending the separate read-only TW review and native-language review (`../design-system/terminology.md`, rule 7).
+
+| Concept ID / screen | Preferred KO | Preferred EN | AR candidate | Definition and forbidden implications | Current scope |
+| --- | --- | --- | --- | --- | --- |
+| customers section, enterprise / O04 | 부서 | Departments | الأقسام | The Customers section and the O04 hub in an enterprise chargeback workspace, whose default list is internal units. Not an HR department register and not a legal entity. Kept over "Cost centers" after the TW review (design Q-4): "Cost centers" would imply an ERP cost-center binding that does not exist. | Navigation, O04 title, purpose line, breadcrumb, search, add action, back link, list, detail, empty and failure states; U01 counts, actions, notes and scope line |
+| customers section, group / O04 | 계열사 | Group companies | شركات المجموعة | The Customers section and the O04 hub in a corporate group workspace. Same noun as the O04 type "Group company" (그룹 계열사); it does not assert that every listed party is a separate legal entity, because the group default list also contains internal units. | Navigation, O04 (title, purpose line, list, detail, empty and failure states), U01 (counts, actions, notes, scope line) |
+| bill-run, enterprise / B08 | 내부 비용 청구 실행 | Chargeback runs | تشغيلات التحميل الداخلي للتكاليف | B08 in an enterprise workspace: the same monthly run as "Bill runs", carrying internal chargeback. Not an issued document, payment or ERP posting. KO uses 내부 비용 청구 everywhere, including the O01, O03 and O04 issuance-path label (formerly 내부 비용 배부). | B08 menu and title; U01 "Chargeback run" card, jump link, counts, refusals and source notes; O04 "Status in the chargeback run" column, run line and absent-charge notes |
+| invoices, enterprise / I01 | 내부 비용 청구 명세서 | Chargeback statements | كشوف التحميل الداخلي للتكاليف | I01 in an enterprise workspace. The document noun of an individual document still comes from its billing profile's issuance path, not from this label (design section 3.3). | I01 menu and title |
+| invoices, group / I01 | 청구서·내부 명세서 | Invoices and internal statements | الفواتير والكشوف الداخلية | I01 in a group workspace, where external invoices and internal statements coexist. | I01 menu and title |
+| operating profile | 운영 프로필 | Operating profile | ملف التشغيل | The workspace setting `workspace_profile` (`msp`, `single_enterprise` or `group`) that selects the mode labels on this page. Presentation only: it never changes amounts, rates, actions, permissions or tenant scope, and the language never selects it. | Mode notice; this table |
+| operating profile not set | 운영 프로필이 설정되지 않았습니다. 메뉴 이름은 MSP 구성을 따르며 금액에는 영향이 없습니다. | Operating profile not set. Labels follow the MSP layout; amounts are unaffected. | لم يُضبط ملف التشغيل. تتبع التسميات تخطيط MSP، ولا تتأثر المبالغ. | One notice line at the top of the side navigation, and once on U01 beside the scope line, when a signed-in session's profile is null, missing or unrecognized. Labels fall back to MSP. Not an error and not a permission refusal. The signed-out example workspace is the MSP sample and shows no notice. | Side navigation; U01 scope line |
+| U01 action, enterprise and group | 계산되지 않은 부서 {n}곳 / 계산되지 않은 계열사 {n}곳 | {n} departments not calculated / {n} group companies not calculated | أقسام لم تُحتسب: {n} / شركات مجموعة لم تُحتسب: {n} | The `customers_not_calculated` action with the mode noun; the count, link and who-can-act line are unchanged. | U01 Actions needed |
+
+Recorded limits, not resolved here:
+
+- Home cards by mode (enterprise: Cost, Charged back, Not yet charged back; group: per legal entity and intercompany status) are not built: the settlement summary read carries no uncharged remainder, per-legal-entity split or intercompany status. U01 keeps Cost, Charge and Margin in every mode.
+- U01 and O04 use one noun per screen: in enterprise and group workspaces no customer noun remains, and in enterprise workspaces "bill run" becomes "chargeback run" (test `apps/console/src/app/operating-modes.test.tsx`). The O04 type label "External customer" and party names are data, not the page noun, and stay as they are.
+- The enterprise home keeps the Margin tile; whether margin belongs on an internal chargeback home is a filed follow-up (TW review N1).
+- The customer-portal labels by mode (C01 to C03) are not applied, because the portal is outside the side navigation and not yet built.

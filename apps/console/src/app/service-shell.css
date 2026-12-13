@@ -456,6 +456,12 @@
 .service-navigation details[open] > summary::after {
   transform: rotate(180deg);
 }
+.service-mode-notice {
+  margin: 0 var(--space-16) var(--space-8);
+  color: var(--text-muted);
+  font-size: var(--text-13);
+  line-height: var(--line-height-meta);
+}
 .service-navigation small {
   color: var(--text-muted);
   font-family: var(--font-mono);

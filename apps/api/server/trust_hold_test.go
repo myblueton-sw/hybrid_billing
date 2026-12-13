@@ -52,6 +52,8 @@ var holdRefused = []string{
 	"contract.change_approve", "contract.change_propose", "contract.end", "contract.evidence", "contract.policy_approve", "contract.policy_propose",
 	"contract.renew", "contract.reopen", "contract.resume", "contract.settle", "contract.settle_approve", "contract.start_approve",
 	"contract.start_propose", "contract.suspend", "contract.terms_approve", "contract.terms_propose", "contract.void", "contract.withdraw",
+	"cost_pool.approve", "cost_pool.asset_add", "cost_pool.asset_approve", "cost_pool.asset_register", "cost_pool.basis_set", "cost_pool.component_put",
+	"cost_pool.measured_basis_set", "cost_pool.open", "cost_pool.withdraw",
 	"document_authority.approve", "document_authority.propose_console", "document_authority.propose_human", "document_evidence.confirm", "document_evidence.propose", "erp_final.approve",
 	"erp_final.request", "erp_final_authority.confirm", "erp_final_authority.propose", "erp_final_permission.approve", "erp_final_permission.propose", "erp_final_policy.confirm",
 	"erp_final_policy.propose", "erp_final_request_permission.approve", "erp_final_request_permission.propose_console", "erp_final_request_permission.propose_human", "erp_preparation.prepare", "erp_result.apply",
@@ -128,7 +130,7 @@ func TestHoldTableIsExplicitAndComplete(t *testing.T) {
 			t.Errorf("%s rows\n%v\nwant\n%v", key, got, want)
 		}
 	}
-	if len(registered) != 427 || len(holdTable) != 427 {
+	if len(registered) != 436 || len(holdTable) != 436 {
 		t.Errorf("registered %d rows %d", len(registered), len(holdTable))
 	}
 	data, err := os.ReadFile("boundary.go")

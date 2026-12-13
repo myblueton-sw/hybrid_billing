@@ -41,7 +41,7 @@ test("every registered interim path names a pending HYB-492 step, a real screen 
 });
 
 test("paths that answered 404 or 501 because they are not built resolve to the interim panel on every tab", () => {
-  for (const id of ["B11", "O04"]) {
+  for (const id of ["B11"]) {
     assert.ok(interimScreen(id), id);
     for (const t of screen(id)!.tabs) assert.ok(interimFor(id, t.key), `${id}:${t.key}`);
   }
@@ -93,7 +93,7 @@ test("interim screens drop the purpose subtitle and say in About this data that 
   assert.ok(pageDescriptionOf("en", "B09"));
   assert.equal(dataSourceDetailOf("en", "B09", "Approval review"), "Approval review");
   const app = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
-  assert.match(app, /description=\{pageDescriptionOf\(l, screen\.id\)\}/);
+  assert.match(app, /description=\{pageDescriptionOf\(l, screen\.id, operating\.profile\)\}/);
   assert.match(app, /detail=\{dataSourceDetailOf\(l, screen\?\.id, environment\)\}/);
   assert.equal(app.includes("purposeOf("), false);
 });

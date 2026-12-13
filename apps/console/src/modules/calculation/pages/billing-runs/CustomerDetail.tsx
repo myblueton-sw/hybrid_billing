@@ -7,8 +7,11 @@ import { blockerAction, nextAction, type NextAction } from "./runs-model";
 import { approvalLabel, blockerText, c, itemStateLabel, stageLabel } from "./runs-copy";
 import { Amount, Fill, Id, Ltr, MarginTable, MoneyLines, RowBadge } from "./RunParts";
 import { RecordApproval } from "./CloseActions";
+import { chargeHref } from "./explain-model";
+import { x } from "./explain-copy";
 
-type Ctx = { l: Locale; api: AdminClient; run: Run; lang: string; exact: boolean; onChanged: (message: string) => void };
+type Ctx = { l: Locale; api: AdminClient; run: Run; lang: string; exact: boolean; onChanged: (message: string) => void; query?: URLSearchParams };
+export type Act = { l: Locale; api: AdminClient; cycle: string; lang: string; onChanged: (message: string) => void };
 
 const withLang = (path: string, lang: string, extra: Record<string, string> = {}) => {
   const q = new URLSearchParams(extra);
@@ -17,13 +20,13 @@ const withLang = (path: string, lang: string, extra: Record<string, string> = {}
   return `#${path}${s ? "?" + s : ""}`;
 };
 
-function ActionView({ ctx, row, action }: { ctx: Ctx; row: Row; action: NextAction }): ReactNode {
-  const { l, api, run, lang, onChanged } = ctx;
+function ActionView({ act, row, action }: { act: Act; row: Row; action: NextAction }): ReactNode {
+  const { l, api, cycle, lang, onChanged } = act;
   const charges = withLang("/billing-runs", lang, { view: "charges" });
   const pending = row.candidates.find((x) => x.approvalState === "pending" && x.approval)?.approval ?? "";
   switch (action.kind) {
     case "record_approval":
-      return <RecordApproval l={l} api={api} cycle={run.cycle} contract={row.contract} approval={action.approval} onDone={onChanged} />;
+      return <RecordApproval l={l} api={api} cycle={cycle} contract={row.contract} approval={action.approval} onDone={onChanged} />;
     case "request_again":
       return <a href={charges}>{c.actRequestAgain(l)}</a>;
     case "review_rejection":
@@ -44,8 +47,8 @@ function ActionView({ ctx, row, action }: { ctx: Ctx; row: Row; action: NextActi
   return <span className="b08r-muted">{c.noNext(l)}</span>;
 }
 
-export function BlockerList({ ctx, row, primary }: { ctx: Ctx; row: Row; primary: NextAction["kind"] }) {
-  const { l } = ctx;
+function BlockerList({ act, row, primary }: { act: Act; row: Row; primary: NextAction["kind"] }) {
+  const { l } = act;
   if (row.blockers.length === 0 && !row.held) return null;
   return (
     <ul className="b08r-blockers">
@@ -55,7 +58,7 @@ export function BlockerList({ ctx, row, primary }: { ctx: Ctx; row: Row; primary
         return (
           <li key={code}>
             <span>{blockerText(l, code)}</span>
-            {action.kind !== "none" && action.kind !== primary && <span className="b08r-blocker-action"><ActionView ctx={ctx} row={row} action={action} /></span>}
+            {action.kind !== "none" && action.kind !== primary && <span className="b08r-blocker-action"><ActionView act={act} row={row} action={action} /></span>}
           </li>
         );
       })}
@@ -63,20 +66,28 @@ export function BlockerList({ ctx, row, primary }: { ctx: Ctx; row: Row; primary
   );
 }
 
+export function NextStep({ act, row, closed }: { act: Act; row: Row; closed: boolean }) {
+  const next = nextAction(row, closed);
+  return (
+    <section aria-labelledby="b08r-next-title" className="b08r-next">
+      <h4 id="b08r-next-title">{c.nextStep(act.l)}</h4>
+      <BlockerList act={act} row={row} primary={next.kind} />
+      <div className="b08r-next-action"><ActionView act={act} row={row} action={next} /></div>
+    </section>
+  );
+}
+
 export function CustomerDetail({ ctx, row, title }: { ctx: Ctx; row: Row; title: string }) {
-  const { l, run, exact } = ctx;
-  const next = nextAction(row, run.status === "closed");
+  const { l, api, run, lang, exact, onChanged } = ctx;
+  const query = ctx.query ?? new URLSearchParams(lang ? { lang } : {});
   return (
     <div className="b08r-detail-body">
       <header className="b08r-detail-head">
         <h3 id={`b08r-detail-${row.contract}`}>{title}</h3>
         <RowBadge l={l} status={row.status} />
       </header>
-      <section aria-labelledby="b08r-next-title" className="b08r-next">
-        <h4 id="b08r-next-title">{c.nextStep(l)}</h4>
-        <BlockerList ctx={ctx} row={row} primary={next.kind} />
-        <div className="b08r-next-action"><ActionView ctx={ctx} row={row} action={next} /></div>
-      </section>
+      <p className="b08r-explain-link"><a href={chargeHref(run.period, row.contract, query)}>{x(l, "openFull")}</a></p>
+      <NextStep act={{ l, api, cycle: run.cycle, lang, onChanged }} row={row} closed={run.status === "closed"} />
       <dl className="b08r-facts">
         <div><dt>{c.colCharge(l)}</dt><dd><MoneyLines l={l} money={row.charge} exact={exact} /></dd></div>
         <div><dt>{c.contract(l)}</dt><dd>{row.name || "—"} <Id v={row.contract} /></dd></div>

@@ -38,15 +38,15 @@ export const tabLabel = (l: Locale, k: string) =>
   ({
     drafts: t(l, "Issuance drafts", "발행 초안", "مسودات الإصدار"),
     results: t(l, "ERP result evidence", "ERP 결과 근거", "أدلة نتائج ERP"),
-    pending: t(l, "Pending approvals", "승인 대기", "طلبات الاعتماد المعلّقة"),
-    decisions: t(l, "My decisions", "내 결정", "قراراتي"),
+    pending: t(l, "Pending", "대기", "قيد الانتظار"),
+    decisions: t(l, "Decided", "결정됨", "تم البتّ"),
     delegation: t(
       l,
       "Delegation and substitution",
       "위임·대리",
       "التفويض والإنابة",
     ),
-    history: t(l, "Decision history", "결정 이력", "سجل القرارات"),
+    history: t(l, "History", "이력", "السجل"),
     recognition: t(
       l,
       "Recognition cadence and reconciliation",

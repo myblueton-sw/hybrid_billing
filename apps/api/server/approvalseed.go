@@ -54,6 +54,12 @@ func (s *Server) initApprovals() error {
 
 func claimsDecimalProfile() (decimal.Profile, error) { return decimal.NewProfile(candidateProfile()) }
 
+func costPoolProfile() decimal.ProfileSpec {
+	return decimal.ProfileSpec{ID: "costpool", Revision: "1", InputIntegerDigits: 14, InputScale: 8, ResultIntegerDigits: 16, ResultScale: 8, IntermediateDigits: 80}
+}
+
+func costPoolDecimalProfile() (decimal.Profile, error) { return decimal.NewProfile(costPoolProfile()) }
+
 func approvalHash(v string) string {
 	sum := sha256.Sum256([]byte(v))
 	return hex.EncodeToString(sum[:])

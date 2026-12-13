@@ -12,7 +12,8 @@ import (
 
 var directoryFields = map[string]bool{"people": true, "byLogin": true, "order": true, "departed": true, "version": true, "invites": true, "links": true, "holders": true}
 
-var passwordStateCalls = []string{"admin.go departUser Remove", "admin.go recordLink Issue", "self.go changePassword Put", "signin.go activate Put", "signin.go setPassword Commit"}
+var passwordStateCalls = []string{"admin.go departUser Remove", "admin.go recordLink Issue", "demosignin.go seedDemoPasswords Put", "self.go changePassword Put",
+	"signin.go activate Put", "signin.go setPassword Commit"}
 
 func directoryField(target ast.Expr) string {
 	for {

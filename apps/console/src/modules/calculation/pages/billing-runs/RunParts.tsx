@@ -14,8 +14,8 @@ export function RowBadge({ l, status }: { l: Locale; status: RowStatus }) {
   return <StatusBadge tone={rowTone[status]}>{rowStatusLabel(l, status)}</StatusBadge>;
 }
 
-export function RunBadge({ l, status }: { l: Locale; status: RunStatus }) {
-  return <StatusBadge tone={runTone[status]}>{runStatusLabel(l, status)}</StatusBadge>;
+export function RunBadge({ l, status, label = runStatusLabel }: { l: Locale; status: RunStatus; label?: (l: Locale, status: string) => string }) {
+  return <StatusBadge tone={runTone[status]}>{label(l, status)}</StatusBadge>;
 }
 
 export function Amount({ amount, currency, exact }: { amount: string; currency: string; exact: boolean }) {
@@ -87,10 +87,10 @@ export function MarginTable({ l, margins, exact }: { l: Locale; margins: readonl
   );
 }
 
-export function Stepper({ l, status }: { l: Locale; status: RunStatus }) {
+export function Stepper({ l, status, label = c.flowLabel }: { l: Locale; status: RunStatus; label?: (l: Locale) => string }) {
   const at = stepOf(status);
   return (
-    <ol className="b08r-steps" aria-label={c.flowLabel(l)}>
+    <ol className="b08r-steps" aria-label={label(l)}>
       {flow.map((s, i) => (
         <li key={s} aria-current={i === at ? "step" : undefined} data-done={i < at ? "true" : undefined}>
           {i === at ? <strong>{runStatusLabel(l, s)}<span className="sr-only"> ({c.current(l)})</span></strong> : <span>{runStatusLabel(l, s)}</span>}

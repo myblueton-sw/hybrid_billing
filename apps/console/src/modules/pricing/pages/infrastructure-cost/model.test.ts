@@ -1,309 +1,110 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import type {
-  OverviewData,
-  FocusRow,
-} from "../../../sources/collected-focus/api";
-import {
-  issues,
-  preview,
-  removeEntry,
-  sourceQuery,
-  canShowAllProviders,
-  allProviders,
-  type Draft,
-} from "./model";
-import { context, save, restore, clear, storageKey } from "./store";
-import { issueLabel } from "./copy";
-const id = (n: number) => n.toString(16).padStart(64, "0");
-function row(n: number, value: string | null): FocusRow {
-  return {
-    id: id(n),
-    currency: "USD",
-    billed_cost: value,
-    effective_cost: value,
-    charge_month: "2024-09",
-    charge_start: "2024-09-01",
-    charge_end: "2024-10-01",
-  } as FocusRow;
-}
-function source(
-  rows = [row(1, "1000000000000000001"), row(2, "-1"), row(3, null)],
-): OverviewData {
-  return {
-    company: "sample",
-    snapshot: id(10),
-    source_snapshot: id(11),
-    selection: {
-      period: "2024-09",
-      provider: "sample-provider-01",
-      account: "",
-      q: "",
-      basis: "billed_cost",
-    },
-    rows,
-    after: 0,
-    account_after: 0,
-  } as OverviewData;
-}
-function draft(): Draft {
-  return {
-    name: "Review",
-    entries: [1, 2, 3].map((n) => ({
-      row: id(n),
-      category: "unclassified",
-      parent: null,
-      reference: "",
-    })),
-  };
-}
-function memory() {
-  const map = new Map<string, string>();
-  return {
-    getItem: (k: string) => map.get(k) ?? null,
-    setItem: (k: string, v: string) => {
-      map.set(k, v);
-    },
-    removeItem: (k: string) => {
-      map.delete(k);
-    },
-  };
-}
-test("exact signed subtotal retains partial, null and cancellation", () => {
-  assert.deepEqual(preview(draft(), source()).gross, {
-    coefficient: "1000000000000000000",
-    present: 2,
-    missing: 1,
-  });
-  assert.deepEqual(
-    preview(draft(), source([row(1, null), row(2, null), row(3, null)])).gross,
-    { coefficient: null, present: 0, missing: 3 },
-  );
-  const d = draft();
-  d.entries.pop();
-  assert.equal(
-    preview(d, source([row(1, "1"), row(2, "-1")])).gross?.coefficient,
-    "0",
-  );
-});
-test("whole-row chains exclude each descendant once and preserve credits", () => {
-  const d = draft();
-  d.entries[1].parent = id(1);
-  d.entries[1].reference = "contract";
-  d.entries[2].parent = id(2);
-  d.entries[2].reference = "contract";
-  const p = preview(d, source());
-  assert.equal(p.review?.coefficient, "1000000000000000001");
-  assert.deepEqual(p.excluded, { coefficient: "-1", present: 1, missing: 1 });
-  const removed = removeEntry(d, id(2));
-  assert.equal(removed.entries[1].parent, null);
-  assert.equal(removed.entries[1].reference, "");
-});
-test("invalid graph and duplicate selection cannot produce review total", () => {
-  for (const kind of ["duplicate", "self", "foreign", "cycle", "reference"]) {
-    const d = draft();
-    if (kind === "duplicate") d.entries.push({ ...d.entries[0] });
-    if (kind === "self") d.entries[0].parent = id(1);
-    if (kind === "foreign") d.entries[0].parent = id(99);
-    if (kind === "reference") d.entries[0].parent = id(2);
-    if (kind === "cycle") {
-      d.entries[0].parent = id(2);
-      d.entries[1].parent = id(1);
-      d.entries.forEach((e) => (e.reference = "ref"));
-    }
-    assert.ok(issues(d, source()).length, kind);
-    assert.equal(preview(d, source()).review, null, kind);
-    if (kind === "duplicate")
-      assert.equal(
-        preview(d, source()).gross?.coefficient,
-        "1000000000000000000",
-      );
-  }
-});
-test("currency and exact intervals cannot be silently reconciled", () => {
-  const d = draft();
-  d.entries[1].parent = id(1);
-  d.entries[1].reference = "ref";
-  for (const change of [
-    { currency: "CNY" },
-    { charge_month: "2024-10" },
-    { charge_start: "2024-09-02" },
-    { charge_end: "2024-09-30" },
-  ]) {
-    const s = source();
-    Object.assign(s.rows[1], change);
-    assert.ok(issues(d, s).length);
-    assert.equal(preview(d, s).review, null);
-  }
-});
-test("save requires bounded named nonempty specific-month selection", () => {
-  const d = draft();
-  assert.deepEqual(issues(d, source(), true), []);
-  for (const bad of [
-    { ...d, name: " " },
-    { ...d, name: "x".repeat(121) },
-    { ...d, entries: [] },
-    { ...d, entries: Array.from({ length: 26 }, () => d.entries[0]) },
-  ])
-    assert.ok(issues(bad, source(), true).length);
-  const s = source();
-  s.selection.period = "all";
-  assert.ok(issues(d, s, true).includes("month_required"));
-});
-test("metadata only restore and scoped query fingerprint", async () => {
-  const s = source(),
-    c = await context(s),
-    m = memory(),
-    d = draft();
-  save(m, c, d, s);
-  assert.deepEqual(restore(m, c, s), d);
-  const raw = m.getItem(storageKey(c))!;
-  assert.ok(!raw.includes("1000000000000000001"));
-  assert.ok(!raw.includes("billed_cost"));
-  const q = source();
-  q.selection.q = "private-account-search";
-  const qc = await context(q);
-  save(m, qc, d, q);
-  assert.ok(!m.getItem(storageKey(qc))!.includes(q.selection.q));
-  clear(m, c);
-  assert.equal(restore(m, c, s), null);
-});
-test("stale, foreign and malformed saved data fail closed", async () => {
-  const s = source(),
-    c = await context(s),
-    d = draft();
-  const changes: ((b: any) => void)[] = [
-    (b) => (b.context.source = id(55)),
-    (b) => (b.context.selection = id(56)),
-    (b) => (b.context.company = "foreign"),
-    (b) => (b.context.after = 25),
-    (b) => (b.context.accountAfter = 25),
-    (b) => (b.context.query = id(99)),
-    (b) => (b.version = 2),
-    (b) => (b.draft.extra = "x"),
-    (b) => (b.draft.entries[0].row = id(99)),
-    (b) => (b.draft.entries[0].parent = [id(2), id(3)]),
-    (b) => (b.draft.entries[0].category = "invented"),
-    (b) => (b.draft.entries[0].reference = "x".repeat(301)),
-  ];
-  for (const mutate of changes) {
-    const m = memory();
-    save(m, c, d, s);
-    const b = JSON.parse(m.getItem(storageKey(c))!);
-    mutate(b);
-    m.setItem(storageKey(c), JSON.stringify(b));
-    assert.throws(() => restore(m, c, s));
-  }
-  for (const text of ["{", "x".repeat(32769)]) {
-    const m = memory();
-    m.setItem(storageKey(c), text);
-    assert.throws(() => restore(m, c, s));
-  }
-  const changed = source();
-  changed.selection.basis = "effective_cost";
-  assert.notEqual((await context(changed)).query, c.query);
-});
-test("write and deletion readback failures remain visible failures", async () => {
-  const s = source(),
-    c = await context(s),
-    d = draft();
-  assert.throws(() =>
-    save(
-      { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-      c,
-      d,
-      s,
-    ),
-  );
-  assert.throws(() =>
-    save(
-      {
-        getItem: () => null,
-        setItem: () => {
-          throw Error("quota");
-        },
-        removeItem: () => {},
-      },
-      c,
-      d,
-      s,
-    ),
-  );
-  assert.throws(() =>
-    clear(
-      { getItem: () => "not removed", setItem: () => {}, removeItem: () => {} },
-      c,
-    ),
-  );
+import test from "node:test";
+import { AdminError } from "../../../../service/admin";
+import { detailOf, Malformed } from "./api";
+import { assetGate, bearerOrder, carriedQuery, controlsOf, decimalSum, finerThan, inclusions, kindOrder, landingOf, periodText, poolHref, problemOf, refusalCode, retentionProblem, stamp, tabOf } from "./model";
+import { busanBlocked, daejeonWithdrawn, seoulApproved, seoulDraft } from "./fixtures";
+
+const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+const detail = (body: unknown, id: string) => detailOf(clone(body) as Record<string, unknown>, id);
+
+test("the route opens the list, a pool, or a pool version; a malformed link falls back to the list", () => {
+  assert.deepEqual(landingOf(new URLSearchParams("")), { kind: "list" });
+  assert.deepEqual(landingOf(new URLSearchParams("pool=dc-seoul")), { kind: "pool", id: "dc-seoul", version: 0 });
+  assert.deepEqual(landingOf(new URLSearchParams("pool=dc-seoul&version=2")), { kind: "pool", id: "dc-seoul", version: 2 });
+  for (const q of ["pool=dc%20seoul", "pool=", "pool=dc-seoul&version=0", "pool=dc-seoul&version=01", "pool=dc-seoul&version=x"]) assert.deepEqual(landingOf(new URLSearchParams(q)), { kind: "unknown" }, q);
+  assert.deepEqual(["summary", "costs", "products", "approvals", "", "other"].map(tabOf), ["summary", "costs", "products", "approvals", "summary", "summary"]);
 });
 
-test("mixed currencies never emit a single currency or gross sum", () => {
-  const s = source();
-  s.rows[1].currency = "CNY";
-  const p = preview(draft(), s);
-  assert.equal(p.gross, null);
-  assert.equal(p.currency, null);
+test("links keep language, service mode and tab and replace the pool and version", () => {
+  const query = carriedQuery(new URLSearchParams("lang=ko&service=api&view=costs&pool=old&version=3&focus-period=2026-10"));
+  assert.equal(query.toString(), "lang=ko&service=api&view=costs");
+  assert.equal(poolHref(query, "dc-seoul"), "#/cost-pools?lang=ko&service=api&view=costs&pool=dc-seoul");
+  assert.equal(poolHref(query, "dc-seoul", 1), "#/cost-pools?lang=ko&service=api&view=costs&pool=dc-seoul&version=1");
+  assert.equal(poolHref(new URLSearchParams()), "#/cost-pools");
 });
-test("save projects only allowed fields and rejects context-data mismatch", async () => {
-  const s = source(),
-    c = await context(s),
-    m = memory();
-  const d = { ...draft(), amount: "private-amount" };
-  save(m, { ...c, secret: "private-secret" } as typeof c, d, s);
-  const raw = m.getItem(storageKey(c))!;
-  assert.ok(!raw.includes("private-"));
-  for (const field of ["source_snapshot", "snapshot", "company"] as const) {
-    const changed = { ...s, [field]: "changed" };
-    assert.throws(() => save(m, c, d, changed));
-    assert.throws(() => restore(m, c, changed));
-  }
+
+test("a whole calendar month reads as the month; any other period shows both ends with the end excluded", () => {
+  assert.deepEqual(periodText("2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z"), { month: "2026-10" });
+  assert.deepEqual(periodText("2026-12-01T00:00:00Z", "2027-01-01T00:00:00Z"), { month: "2026-12" });
+  assert.deepEqual(periodText("2026-10-01T00:00:00Z", "2026-12-01T00:00:00Z"), { from: "2026-10-01", to: "2026-12-01" });
+  assert.deepEqual(periodText("2026-10-15T06:30:00Z", "2026-11-01T00:00:00Z"), { from: "2026-10-15 06:30 UTC", to: "2026-11-01" });
+  assert.equal(stamp("2026-12-13T15:46:25.673475333Z"), "2026-12-13 15:46 UTC");
+  assert.equal(stamp(""), "—");
 });
-test("source query defaults to all providers and an unknown provider recovers", () => {
-  const plain = sourceQuery(new URLSearchParams("view=summary&lang=ko"));
-  assert.equal(plain.get("provider"), null);
-  assert.equal(plain.toString(), "");
-  const stale = new URLSearchParams(
-    "view=summary&lang=ar&focus-provider=VMware&focus-period=2024-09&focus-basis=effective_cost&focus-after=25&focus-account_after=25&focus-snapshot=" +
-      id(4),
-  );
-  assert.equal(sourceQuery(stale).get("provider"), "VMware");
-  assert.equal(canShowAllProviders("selection_unavailable", stale), true);
-  assert.equal(canShowAllProviders("service_unavailable", stale), false);
-  assert.equal(canShowAllProviders(undefined, stale), false);
-  assert.equal(
-    canShowAllProviders(
-      "selection_unavailable",
-      new URLSearchParams("focus-provider=&focus-period=2024-09"),
-    ),
-    true,
-  );
-  assert.equal(
-    canShowAllProviders(
-      "selection_unavailable",
-      new URLSearchParams("focus-period=1999-01"),
-    ),
-    false,
-  );
-  const next = allProviders(stale);
-  assert.equal(
-    next.toString(),
-    "view=summary&lang=ar&focus-period=2024-09&focus-basis=effective_cost",
-  );
-  assert.equal(stale.get("focus-provider"), "VMware");
-  assert.equal(sourceQuery(next).get("provider"), null);
+
+test("four-eyes: the opener and every writer are refused approval with a reason; another administrator may approve a ready draft", () => {
+  const draft = detail(seoulDraft, "dc-seoul").version;
+  assert.deepEqual(controlsOf(draft, "sample-admin"), { approve: { allowed: false, reason: "you_opened" }, withdraw: { allowed: true }, involved: "opener" });
+  const written = { ...draft, opener: "someone-else", writers: ["sample-admin-3"] };
+  assert.deepEqual(controlsOf(written, "sample-admin-3").approve, { allowed: false, reason: "you_wrote" });
+  assert.deepEqual(controlsOf(draft, "sample-admin-2"), { approve: { allowed: true }, withdraw: { allowed: true }, involved: "" });
+  assert.deepEqual(controlsOf(draft, "").approve, { allowed: false, reason: "viewer_unknown" });
 });
-test("the unknown-selection hint offers all providers only with the action", () => {
-  for (const l of ["en", "ko", "ar"] as const) {
-    const plain = issueLabel(l, "selection_unavailable"),
-      offered = issueLabel(l, "selection_unavailable", true);
-    assert.notEqual(plain, offered);
-    assert.ok(offered.length > plain.length);
-  }
-  assert.match(issueLabel("en", "selection_unavailable"), /Choose another scope\.$/);
-  assert.doesNotMatch(issueLabel("en", "selection_unavailable"), /Show all/);
-  assert.match(
-    issueLabel("en", "selection_unavailable", true),
-    /Show all authorized providers or choose another scope\.$/,
-  );
-  assert.equal(issueLabel("en", "name_required", true), issueLabel("en", "name_required"));
+
+test("a blocked draft cannot be approved by anyone; approved versions only withdraw; a withdrawn version has no action; shares in use block withdrawal", () => {
+  const blocked = detail(busanBlocked, "dc-busan").version;
+  assert.deepEqual(controlsOf(blocked, "sample-admin-2").approve, { allowed: false, reason: "not_ready" });
+  assert.deepEqual(controlsOf(blocked, "sample-admin").approve, { allowed: false, reason: "you_opened" });
+  const approved = detail(seoulApproved, "dc-seoul").version;
+  assert.deepEqual(controlsOf(approved, "sample-admin-2"), { approve: null, withdraw: { allowed: true }, involved: "" });
+  const used = { ...approved, uses: [{ target: "demo-retail", consumerKind: "charge_basis", consumerId: "c-1", sequence: 1, actor: "x", taken: "2026-12-13T00:00:00Z" }] };
+  assert.deepEqual(controlsOf(used, "sample-admin-2").withdraw, { allowed: false, reason: "share_in_use" });
+  const gone = detail(daejeonWithdrawn, "dc-daejeon").version;
+  assert.deepEqual(controlsOf(gone, "sample-admin-2"), { approve: null, withdraw: null, involved: "" });
+});
+
+test("an asset revision waiting for approval cannot be approved by its author", () => {
+  const [pending] = detail(busanBlocked, "dc-busan").registered;
+  assert.deepEqual(assetGate(pending, "sample-admin"), { allowed: false, reason: "you_registered" });
+  assert.deepEqual(assetGate(pending, "sample-admin-2"), { allowed: true });
+  assert.deepEqual(assetGate(pending, ""), { allowed: false, reason: "viewer_unknown" });
+  assert.equal(assetGate(detail(seoulApproved, "dc-seoul").registered[0], "sample-admin-2"), null);
+});
+
+test("the document must be kept at least the final retention days after the period end", () => {
+  const end = "2026-11-01T00:00:00Z";
+  assert.equal(retentionProblem("2027-11-01T00:00:00Z", end, "365"), "");
+  assert.equal(retentionProblem("2027-10-31T23:59:00Z", end, "365"), "short");
+  assert.equal(retentionProblem("2027-10-31T23:59:00Z", end, "x"), "");
+  assert.equal(retentionProblem("not a date", end, "10"), "");
+});
+
+test("included items list what they are included in and whether it exists in the version; bearers and kinds keep a stable order", () => {
+  assert.deepEqual(inclusions(detail(seoulApproved, "dc-seoul")), [{ item: "ops-in-fac", kind: "operations", amount: "5000", into: "fac-1", known: true }]);
+  assert.deepEqual(bearerOrder(["unattributed", "zeta", "msp", "organization"]), ["organization", "msp", "unattributed", "zeta"]);
+  assert.deepEqual(kindOrder(["power", "operations", "depreciation"]), ["depreciation", "power", "operations"]);
+});
+
+test("read failures map to signed out, denied, missing or failed with a reference; refusals read their reason", () => {
+  assert.deepEqual(problemOf(new AdminError("unauthenticated")), { kind: "signed-out" });
+  assert.equal(problemOf(new AdminError("denied", [], 0, "", "permission_denied")).kind, "denied");
+  assert.deepEqual(problemOf(new AdminError("refused", [], 0, "", "unsupported_command")), { kind: "missing" });
+  assert.deepEqual(problemOf(new Malformed("pools[0].total")), { kind: "failed", code: "invalid_response:pools[0].total" });
+  assert.deepEqual(problemOf(new Error("x")), { kind: "failed", code: "unavailable" });
+  assert.equal(refusalCode(new AdminError("refused", ["document_retention_short"], 0, "", "prerequisite_failed")), "document_retention_short");
+  assert.equal(refusalCode(new AdminError("self", [], 0, "", "self_approval_denied")), "self_approval_denied");
+  assert.equal(refusalCode(new Error("x")), "");
+});
+
+test("the exact sum keeps the largest scale of its inputs, trailing zeros included, and handles negatives, zero and large integers", () => {
+  assert.equal(decimalSum(["0.05", "0.05"]), "0.10");
+  assert.equal(decimalSum(["100.50", "1"]), "101.50");
+  assert.equal(decimalSum(["1.5", "0.25", "2"]), "3.75");
+  assert.equal(decimalSum(["-1.25", "0.5"]), "-0.75");
+  assert.equal(decimalSum(["-3", "1"]), "-2");
+  assert.equal(decimalSum(["0", "0.00"]), "0.00");
+  assert.equal(decimalSum([]), "0");
+  assert.equal(decimalSum(["123456789012345678901234567890", "1"]), "123456789012345678901234567891");
+});
+
+test("an amount is marked like the server does: when its scale is finer than the rounding unit's scale", () => {
+  assert.equal(finerThan("100.50", "0.1"), true);
+  assert.equal(finerThan(decimalSum(["0.05", "0.05"]), "0.1"), true);
+  assert.equal(finerThan("100.5", "0.1"), false);
+  assert.equal(finerThan("9000.5", "1"), true);
+  assert.equal(finerThan("-0.25", "0.01"), false);
+  assert.equal(finerThan("-0.255", "0.01"), true);
+  assert.equal(finerThan("0", "1"), false);
+  assert.equal(finerThan("123456789012345678901234567890", "1"), false);
 });

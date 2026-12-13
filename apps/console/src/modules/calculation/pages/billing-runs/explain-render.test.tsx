@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+import * as nodeModule from "node:module";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import { renderToStaticMarkup } from "react-dom/server";
+import { explanationOf, type Explanation } from "./explain-api";
+
+const assetStub = /\.(css|svg)(\?.*)?$/;
+if (typeof nodeModule.registerHooks === "function") nodeModule.registerHooks({ load: (url, context, next) => (assetStub.test(url) ? { format: "module", source: "export default ''", shortCircuit: true } : next(url, context)) });
+else nodeModule.register("data:text/javascript," + encodeURIComponent(`export async function load(url, context, next) { return ${assetStub}.test(url) ? { format: "module", source: "export default ''", shortCircuit: true } : next(url, context); }`));
+const { ExplanationBody } = await import("./ChargeExplanation");
+
+const source = JSON.parse(readFileSync(new URL("./explain-fixture.json", import.meta.url), "utf8")) as Record<string, unknown>;
+const body = () => structuredClone(source) as Record<string, any>;
+const visible = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+const locales = ["en", "ko", "ar"] as const;
+const render = (data: Explanation, l: (typeof locales)[number] = "en") =>
+  renderToStaticMarkup(<ExplanationBody l={l} data={data} items={data.lines?.items ?? []} next={data.lines?.next ?? ""} exact={false} lang={l} more={false} moreFailed={false} onMore={() => undefined} />);
+const parsed = (b = body()) => explanationOf(b, "2027-01", "demo-contract-retail");
+
+test("the charge explanation shows top, layer order, lines, excluded groups, fees, accounts and evidence in order", () => {
+  const html = render(parsed());
+  const text = visible(html);
+  const order = ["Cost, charge and margin", "Pricing layer order", "Lines", "Excluded lines", "Fees not tied to a line", "Accounts not charged", "Evidence"].map((h) => html.search(new RegExp(`<(h3|span class="b08r-summary-title")[^>]*>${h}</(h3|span)>`)));
+  assert.ok(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1])), String(order));
+  assert.match(html, /<ol class="b08x-steps">/);
+  for (const h of ["Service", "SKU", "Quantity", "Unit cost", "Cost", "Rule and rate", "Charge", "Source"]) assert.match(html, new RegExp(`data-label="${h}"`));
+  assert.doesNotMatch(html, /data-label="Account"/);
+  assert.match(text, /Account 0SYNTH-RETAIL-000001 · sample-provider-03/);
+  assert.match(html, /<nav class="b08x-jump"/);
+  assert.match(text, /Unit cost is cost divided by quantity/);
+  assert.match(text, /Totals come from the server/);
+  assert.match(text, /3 of 117 lines shown/);
+  assert.match(text, /Show more lines/);
+  assert.match(text, /8%/);
+  assert.match(html, /href="#\/source-data\?lang=en&amp;view=rows&amp;source=collected&amp;focus-period=2027-01&amp;focus-provider=sample-provider-03&amp;focus-account=0SYNTH-RETAIL-000001"/);
+  assert.match(text, /Row 1 of invoice-2027-01-retail-gcp/);
+  assert.match(html, /<details class="[^"]*b08x-evidence[^"]*"/);
+  assert.doesNotMatch(text, /cost-view permission/);
+});
+
+test("an account with a server hint links to it, and one without shows no link", () => {
+  const html = render(parsed());
+  const text = visible(html);
+  assert.match(text, /no charge binding names it/);
+  assert.match(html, /href="#\/rates\?lang=en&amp;view=setup"/);
+  assert.match(text, /Suggested by the server/);
+  assert.match(text, /no usage run exists for it in this month/);
+  assert.match(text, /No action is offered to you for this account/);
+});
+
+test("withheld states the permission plainly and keeps top, layers and accounts", () => {
+  const b = body();
+  for (const k of ["lines", "excluded", "unattached_charges", "evidence"]) delete b[k];
+  b.withheld = "permission";
+  for (const l of locales) {
+    const html = render(parsed(b), l);
+    assert.match(html, /class="b08x-withheld"/);
+    assert.doesNotMatch(html, /b08x-lines-table|b08x-evidence/);
+    assert.match(html, /b08x-steps/);
+  }
+  assert.match(visible(render(parsed(b))), /Line detail needs the cost-view permission/);
+});
+
+test("truncation from bounds is stated, and nothing is said when complete", () => {
+  assert.doesNotMatch(render(parsed()), /b08x-bounds/);
+  const b = body();
+  b.bounds = { ...b.bounds, candidates: 25, candidates_listed: 20, truncated: true, accounts_truncated: true, lines_truncated: [{ candidate: "demo-2027-01-retail-gcp-candidate", listed: 2000, total: 2400 }] };
+  const text = visible(render(parsed(b)));
+  assert.match(text, /Only 20 of 25 calculations are listed/);
+  assert.match(text, /stop at 2,?000 of 2,?400/);
+  assert.match(text, /listed up to 200; more exist/);
+});
+
+test("every locale renders its own headings with no English fallthrough", () => {
+  const en = visible(render(parsed()));
+  for (const l of ["ko", "ar"] as const) {
+    const text = visible(render(parsed(), l));
+    for (const h of ["Pricing layer order", "Accounts not charged", "Unit cost is cost divided"]) {
+      assert.ok(en.includes(h));
+      assert.ok(!text.includes(h), `${l} ${h}`);
+    }
+  }
+});
+
+test("layer steps read as grouped amounts in the layer currency with step-specific parameters", () => {
+  const text = visible(render(parsed()));
+  assert.match(text, /Source cost of the lines above zero 8,244\.628084 USD/);
+  assert.match(text, /≈ 8,904\.198331 USD from 8,244\.628084 USD · rate 8%/);
+  assert.match(text, /rounding unit 0\.01/);
+  assert.match(text, /total 8,904\.20 USD/);
+  assert.match(text, /Rounded to the rule's unit 8,904\.20 USD/);
+  assert.match(text, /Credits passed through at cost 0\.00 USD/);
+  assert.match(text, /Total for this rule 8,904\.20 USD/);
+  assert.doesNotMatch(text, /parameter/);
+  assert.match(render(parsed()), /title="55651239567\/6250000"/);
+});
+
+test("the three figures are peers: charge, cost with its basis, margin with its percentage", () => {
+  const text = visible(render(parsed()));
+  assert.match(text, /Charge 8,904\.20 USD Cost \(billed cost\) 8,244\.63 USD Margin 659\.57 USD · 7\.41%/);
+});
+
+test("several accounts get subheadings and keep the Account column", () => {
+  const b = body();
+  b.lines.items[1].account = "0SYNTH-RETAIL-000002";
+  const html = render(parsed(b));
+  assert.match(html, /data-label="Account"/);
+  assert.match(visible(html), /Account 0SYNTH-RETAIL-000001 .*Account 0SYNTH-RETAIL-000002/);
+});
+
+test("the pane variant keeps figures, layers and totals and never renders lines, exclusions, fees or evidence", () => {
+  const data = parsed();
+  const html = renderToStaticMarkup(<ExplanationBody l="en" data={data} items={data.lines!.items} next="" exact={false} lang="en" more={false} moreFailed={false} onMore={() => undefined} variant="pane" />);
+  assert.match(html, /b08x-steps/);
+  assert.match(html, /b08x-totals/);
+  assert.doesNotMatch(html, /b08x-lines-table|b08x-excluded|b08x-fees|b08x-evidence|b08x-nc|b08x-jump/);
+});
+
+test("only the first 50 lines show at first", () => {
+  const b = body();
+  b.lines.items = Array.from({ length: 60 }, (_, i) => ({ ...b.lines.items[0], id: `line-${i}` }));
+  const data = parsed(b);
+  const text = visible(render(data));
+  assert.match(text, /50 of 117 lines shown/);
+});

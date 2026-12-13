@@ -90,9 +90,23 @@ function principal(v: unknown) {
     text((v as Data["actor"]).label, 256)
   );
 }
+function contextValid(r: ApprovalRecord) {
+  if (Object.hasOwn(r, "customer_name") && !nullable(r.customer_name, 512)) return false;
+  if (Object.hasOwn(r, "origin") && !["live", "sample"].includes(r.origin as string)) return false;
+  if (!Object.hasOwn(r, "previous_approved") || r.previous_approved === null) return true;
+  const p = r.previous_approved;
+  return (
+    exact(p, ["currency", "amount", "change"]) &&
+    /^[A-Z]{3}$/.test(p!.currency) &&
+    validDecimal(p!.amount) &&
+    (p!.change === null || validDecimal(p!.change))
+  );
+}
 function record(r: ApprovalRecord) {
   const hasProvenance = !!r && Object.hasOwn(r, "requester") && Object.hasOwn(r, "policy_revision");
   if (hasProvenance && (!principal(r.requester) || !Number.isSafeInteger(r.policy_revision) || Number(r.policy_revision) < 1)) return false;
+  const context = ["customer_name", "previous_approved", "origin"].filter((k) => !!r && Object.hasOwn(r, k));
+  if (context.length > 0 && !contextValid(r)) return false;
   if (
     !exact(r, [
       "id",
@@ -109,6 +123,7 @@ function record(r: ApprovalRecord) {
       "evidence",
       "authority",
       ...(hasProvenance ? ["requester", "policy_revision"] : []),
+      ...context,
     ]) ||
     !id(r.id) ||
     !kinds.includes(r.kind) ||
@@ -221,6 +236,7 @@ export function query(params: URLSearchParams, view: string): URLSearchParams {
       : (params.get("approval-kind") ?? ""),
   );
   q.set("q", (params.get("approval-q") ?? "").trim().replace(/\s+/g, " "));
+  if (params.get("approval-origin") === "live") q.set("origin", "live");
   for (const k of ["cursor", "snapshot", "permission_revision"])
     if (params.has("approval-" + k)) q.set(k, params.get("approval-" + k)!);
   return q;
@@ -236,12 +252,14 @@ export function validQuery(q: URLSearchParams) {
           "cursor",
           "snapshot",
           "permission_revision",
+          "origin",
         ].includes(k),
     ) ||
     new Set(q.keys()).size !== [...q.keys()].length ||
     !views.includes(q.get("view") as View) ||
     !["", ...kinds].includes(q.get("kind") ?? "") ||
     (q.get("q") ?? "").length > 128 ||
+    (q.has("origin") && !["live", "sample"].includes(q.get("origin")!)) ||
     /[\u0000-\u001f\u007f]/.test(q.get("q") ?? "")
   )
     return false;
@@ -324,6 +342,7 @@ export function valid(d: Data, q: URLSearchParams): boolean {
     return d.records.every(
       (r) =>
         (!d.selection.kind || r.kind === d.selection.kind) &&
+        (!q.has("origin") || r.origin === q.get("origin")) &&
         (d.view !== "recognition" || r.kind === "monthly_recognition") &&
         (d.view !== "decisions" ||
           (["approved", "rejected"].includes(r.status) &&

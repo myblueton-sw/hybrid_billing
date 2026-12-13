@@ -1,11 +1,11 @@
 ---
 type: Screen Specification
 title: B08 Bill runs
-description: The monthly bill-run list and month page on live reads, with per-customer status, blockers and next actions, run figures per currency and the four-eyes close.
+description: The monthly bill-run list, month page and per-customer charge explanation on live reads, with status, blockers and next actions, run figures per currency and the four-eyes close.
 status: draft
-ticket: HYB-502
-updated: 2026-12-12
-tags: [HYB-492, HYB-502, B08, bill-run, closing, console]
+ticket: HYB-513
+updated: 2026-12-13
+tags: [HYB-492, HYB-502, HYB-513, B08, bill-run, closing, console]
 sources:
   - resource: ../../../features/HYB-492/design.md
   - resource: ../../terminology/product-glossary.md
@@ -27,6 +27,7 @@ Readers: anyone with the bill-run read. Proposing and withdrawing a close need t
 | `#/billing-runs`, `?view=runs` | List view |
 | `#/billing-runs/<YYYY-MM>` | Month page for that period |
 | `#/billing-runs/<YYYY-MM>?row=<contract>` | Month page with that customer selected |
+| `#/billing-runs/<YYYY-MM>/<contract>` | Charge explanation page for that customer and month (HYB-513); `?charge=<contract>` on the month address is an alias |
 | `#/billing-runs?view=<inputs, trace, comparison, validation, recognition>` | Newest month with "Month details" open at that section; the list with the disclosure when no month exists |
 | `#/billing-runs/<other object>` (for example `RUN-0001`) | List with a notice; a section key still opens that section in the newest month |
 | `?view=charges` | Charge capture (unchanged; not part of this screen) |
@@ -75,6 +76,29 @@ One row per month, newest first. Columns: Month (link), Status, Approved or waiv
 | `calculated` without a request | Calculated | Request approval |
 | `not_calculated` | No current calculation for this month. | Calculate in Charge capture |
 
+## Charge explanation (HYB-513)
+
+Implements HYB-492 step S4.7, design section 4.4, on `GET /api/v1/bill-runs/{period}/customers/{contract}` (shape in [S4.4](../../../features/HYB-492/s4-4.md)). The customer detail pane links to it with "Explain this charge"; B09 shows the same explanation in its split pane.
+
+Reading order:
+
+1. Its own header: breadcrumb Billing › Bill runs › <month> › <customer>, H1 "Charge explanation for <customer> · <month>", then status, month, contract and "Show exact amounts". The shell header and the bill-run intro are not shown on this page.
+2. Charge, Cost (<basis>) and Margin (amount · percentage) as three peer figures, then status, approval, as-of and contract.
+3. Links to the later sections (excluded lines, fees, accounts not charged, evidence).
+4. Limits, stated only when `bounds` reports truncation: calculations listed of the total, lines cut per calculation, accounts capped.
+5. Pricing layer order: per calculation, the account, provider and currency, then each rule's recorded steps as a numbered list read from `layers[].traces[].steps`. Outcomes and bases show with digit grouping and the layer currency, keeping the recorded digits; "≈" marks an inexact decimal of a recorded fraction, which is the tooltip. Parameters are labelled by step: "rate 8%" for the rule step, "rounding unit 0.01" for rounding steps. The rule total is grouped the same way. A held rule is stated in words. Nothing is recalculated.
+6. Lines: server totals first (count, listed, excluded, not sold; cost, line charge and unattached fees per currency), then the table Account, Service, SKU, Quantity, Unit cost, Cost, Rule and rate, Charge, Source. With one account, the account is stated once in the totals and the Account column is hidden; with several, each account gets a subheading. The first 50 lines show; "Show more lines" reveals 50 more, reading the next server page with `after` when needed. Unit cost is cost divided by quantity, display only, "≈" when rounded, and blank when the quantity is absent or zero. Rate is the `base` step's parameter shown as a percentage. Source links to Cost explorer rows filtered by period, provider and account, labelled "Row <position> of <document>". "Show more lines" pages with `after`; totals never change between pages.
+7. Excluded lines grouped by reason, with the line references.
+8. Fees not tied to a line, from `unattached_charges`.
+9. Accounts not charged: the reason in plain words, data presence and where the account was found. A link appears only when the server sends `action` and the command maps to a screen (Pricing rules, Charge capture or Cost explorer); it is labelled as the server's suggestion that is checked again when run.
+10. Evidence in a closed disclosure.
+
+B09 uses a compact form in its pane (`variant="pane"`): the figures, limits, layer order and line totals (or the withheld note) only, followed by "Open the charge explanation".
+
+When the read returns `withheld: "permission"`, the page states that line detail needs the cost-view permission; the top, the layer order and the accounts not charged stay, and the lines, excluded, fees and evidence sections are absent.
+
+At 1280 px and wider the lines table fits the content width; below that it scrolls sideways with the table's "Scroll sideways" note; below 480 px container width each line stacks into labelled pairs.
+
 ## States
 
 Loading (skeleton), signed out, denied (with recheck), missing month ("No bill run for <month>"), read failure with the request ID and retry, empty list, empty month, load more with failure retry. Command refusals show the reason in words and keep the panel open; `evidence_stale` and `run_closed` end the panel and reload.
@@ -95,8 +119,15 @@ AWS Billing and Cost Management bills page (month list with status, then per-ser
 - `npx tsc --noEmit`, `npm test` and `npm run build` in `apps/console`; model, parser, redirect and render tests in `runs-model.test.ts` and `render.test.tsx`.
 - Rendered EN, KO and AR at 1440, 1024 and 390 against a local API with the demo load, a calendar, two cycles and a hold; then approvals recorded, a waiver, a proposal by one administrator and the approval by a second through the screen. Checked: no horizontal overflow, no tab strip, no border of 3 px or more. This is not owner screen acceptance.
 
+## Verification record (HYB-513)
+
+- Parser, unit-cost, rate, link and paging tests in `explain-model.test.ts`; section, withheld, bounds, hint-link and locale tests in `explain-render.test.tsx`.
+- Rendered EN, KO and AR at 1440, 1024 and 390 against a local API with the demo load (`#/billing-runs/2027-01/demo-contract-retail`). Checked: no page overflow, no clipped or overlapping cells, no border of 2 px or more. The withheld state is covered by fixtures only; demo users hold the cost-view permission. This is not owner screen acceptance.
+
 ## Residuals and read-contract gaps
 
-- Deferred: the Accounts and Change columns of design section 4.1 (until the read provides accounts charged and the previous month's approved charge); "Open full page" and the `#/billing-runs/<YYYY-MM>/<customer>` route (S4.7); "Open next month's run" (Closing opens runs today); "Calculate missing charges"; "Request approval for calculated customers"; a resizable pane.
+- The read carries no rounding mode and no rule revision, so the layer order shows the rounding unit without a mode and no revision.
+- Cost explorer has no single-row link, so Source opens the filtered rows. The explanation read has no run status, so the full page shows no next-step block.
+- Deferred: the Accounts and Change columns of design section 4.1 (until the read provides accounts charged and the previous month's approved charge); "Open next month's run" (Closing opens runs today); "Calculate missing charges"; "Request approval for calculated customers"; a resizable pane.
 - The read has no viewer rights (the rights line is generic), no revision for `expected_revision` (borrowed from the normalization read), no accounts-charged count and no previous-month change (hence the deferred columns), no per-row blockers in the list read (the list counts Approved or waived, not ready to close), no customer display name and no as-of time (the client read time is shown).
 - KO and AR copy are drafts pending native review.

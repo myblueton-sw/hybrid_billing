@@ -1,8 +1,9 @@
 import type { Locale } from "../shared/types";
+import type { OperatingProfile } from "../service/api";
 import { local, type Tr } from "./copy";
 
 const purposes: Record<string, Tr> = {
-  U01: ["선택한 범위의 수집된 클라우드 비용을 월·공급사·계정별로 확인합니다.", "See collected cloud costs by month, provider and account for the selected scope.", "اطّلع على تكاليف السحابة المجمّعة حسب الشهر والمزوّد والحساب للنطاق المحدد."],
+  U01: ["이 달의 통화별 금액과 처리할 일을 확인하고, 작업할 화면을 엽니다.", "See this month's money per currency and what needs action, and open the screen where the work is done.", "اطّلع على مبالغ هذا الشهر لكل عملة وما يتطلّب إجراءً، وافتح الشاشة التي يُنجز فيها العمل."],
   U02: ["월별 마감 단계와 기한, 고객별 진행 상황을 읽기 전용으로 보여 주고 청구 실행의 해당 월로 연결합니다.", "See each month's closing steps, due dates and progress per customer, read-only, with links to the month in Bill runs.", "اعرض خطوات الإقفال لكل شهر ومواعيد استحقاقها وتقدّم كل عميل للقراءة فقط، مع روابط إلى الشهر في تشغيلات الفوترة."],
   S01: ["조회 권한이 있는 등록된 원천 연결과 지원 범위를 확인합니다.", "See the registered source connections you may view and what each supports.", "اطّلع على اتصالات المصادر المسجلة المسموح لك بعرضها وما يدعمه كل منها."],
   S02: ["새 클라우드 청구 원천을 단계별로 설정하고 개통을 위해 인계합니다.", "Set up a new cloud billing source step by step and hand it over for activation.", "اضبط مصدر فوترة سحابياً جديداً خطوة بخطوة وسلّمه للتفعيل."],
@@ -31,7 +32,7 @@ const purposes: Record<string, Tr> = {
   O01: ["조직 구조와 계정·그룹, 그리고 시간에 따른 변경을 탐색합니다.", "Browse the organization tree, its accounts and groups, and how they changed over time.", "تصفّح شجرة المؤسسات وحساباتها ومجموعاتها وتغيّرها عبر الوقت."],
   O02: ["조직·관계 변경을 계획하고 영향을 확인한 뒤 승인을 요청합니다.", "Plan a change to organizations or relationships, check its impact and send it for approval.", "خطّط لتغيير في المؤسسات أو العلاقات وتحقّق من أثره وأرسله للموافقة."],
   O03: ["고객별 청구 방식을 정하는 계약 당사자·일정·상품·문서를 설정합니다.", "Set up the contract parties, schedules, products and documents that decide how each customer is billed.", "اضبط أطراف العقد وجداوله ومنتجاته ومستنداته التي تحدد طريقة فوترة كل عميل."],
-  O04: ["고객별 계정, 계약, 요금, 월별 청구, 승인, 청구서와 문의를 한곳에서 확인합니다.", "See each customer's accounts, contract, pricing, monthly charges, approvals, invoices and inquiries in one place.", "اطّلع في مكان واحد على حسابات كل عميل وعقده وتسعيره ورسومه الشهرية وموافقاته وفواتيره واستفساراته."],
+  O04: ["고객별 계정, 계약, 요금, 월별 청구와 승인을 한곳에서 조회하고, 변경은 각 담당 화면에서 합니다.", "See each customer's accounts, contract, pricing, monthly charges and approvals in one place; each change opens on its own screen.", "اطّلع في مكان واحد على حسابات كل عميل وعقده وتسعيره ورسومه الشهرية وموافقاته؛ يُفتح كل تغيير في شاشته الخاصة."],
   B10: ["각 청구 금액이 적용·부분 적용·취소된 이력과 참조를 추적합니다.", "Trace how each charge was applied, partly applied or reversed, with its references.", "تتبّع كيفية تطبيق كل رسم أو تطبيقه جزئياً أو عكسه مع مراجعه."],
   B11: ["고객 잔액, 예약된 크레딧, 크레딧 문의를 확인하며, 조정 기록은 크레딧 서비스가 연결되지 않아 아직 사용할 수 없습니다.", "Check customer balances, reserved credits and credit cases; recording adjustments needs the credit service, which is not connected.", "تحقّق من أرصدة العملاء والائتمانات المحجوزة وحالات الائتمان؛ يتطلب تسجيل التعديلات خدمة الائتمان، وهي غير متصلة."],
   I02: ["청구 결과를 ERP로 제출하고 ERP가 반영한 내용을 확인합니다.", "Send billing results to the ERP and confirm what the ERP accepted.", "أرسل نتائج الفوترة إلى نظام ERP وتأكّد مما قبله."],
@@ -54,7 +55,15 @@ const purposes: Record<string, Tr> = {
   C03: ["청구 관련 문의를 남기고 답변과 처리 결과를 확인합니다.", "Ask a billing question, follow the replies and see how it was resolved.", "اطرح سؤالاً عن الفوترة وتابع الردود واطّلع على كيفية حلّه."],
 };
 
-export function purposeOf(l: Locale, id: string): string | undefined {
-  const found = purposes[id];
+const modePurposes: Partial<Record<OperatingProfile, Record<string, Tr>>> = {
+  single_enterprise: {
+    O04: ["부서별 계정, 계약, 요금, 월별 청구와 승인을 한곳에서 조회하고, 변경은 각 담당 화면에서 합니다.", "See each department's accounts, contract, pricing, monthly charges and approvals in one place; each change opens on its own screen.", "اطّلع في مكان واحد على حسابات كل قسم وعقده وتسعيره ورسومه الشهرية وموافقاته؛ يُفتح كل تغيير في شاشته الخاصة."],
+  },
+  group: {
+    O04: ["계열사별 계정, 계약, 요금, 월별 청구와 승인을 한곳에서 조회하고, 변경은 각 담당 화면에서 합니다.", "See each group company's accounts, contract, pricing, monthly charges and approvals in one place; each change opens on its own screen.", "اطّلع في مكان واحد على حسابات كل شركة في المجموعة وعقدها وتسعيرها ورسومها الشهرية وموافقاتها؛ يُفتح كل تغيير في شاشته الخاصة."],
+  },
+};
+export function purposeOf(l: Locale, id: string, mode: OperatingProfile = "msp"): string | undefined {
+  const found = modePurposes[mode]?.[id] ?? purposes[id];
   return found ? local(l, found) : undefined;
 }

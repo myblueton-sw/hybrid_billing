@@ -107,7 +107,7 @@ function candidateOf(v: unknown, where: string): Candidate {
   };
 }
 
-function rowOf(v: unknown, where: string): Row {
+export function rowOf(v: unknown, where: string): Row {
   const o = obj(v, where);
   const held = o.held === null ? null : obj(o.held, `${where}.held`);
   return {

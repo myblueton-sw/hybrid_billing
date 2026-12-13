@@ -167,7 +167,7 @@
     "audience": "admin",
     "module": "organizations",
     "archetype": "list+detail-tabs",
-    "spec": "docs/features/HYB-492/design.md",
+    "spec": "docs/ui/screens/O04/spec.md",
     "exampleRoles": [
       "AM",
       "PR",

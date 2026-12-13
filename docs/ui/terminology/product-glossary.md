@@ -1162,3 +1162,22 @@ Terms of the B09 live inbox and the B08 charge explanation (`GET /api/v1/bill-ru
 | excluded lines | 제외된 청구 항목 | Excluded lines | البنود المستبعدة | Lines left out of the charge, grouped by the recorded reason. | B08 |
 | line detail withheld / `withheld: "permission"` | 청구 항목 상세는 비용 조회 권한이 있어야 볼 수 있습니다 | Line detail needs the cost-view permission | تتطلب تفاصيل البنود صلاحية عرض التكلفة | Lines, exclusions, fees and evidence are not sent without cost-view; figures, layers and accounts stay. | B08 |
 | short kind labels | 청구 금액 / 요금 규칙 / 조정 / 최종 ERP 금액 / 인식 | Charge / Pricing rule / Adjustment / Final ERP amount / Recognition | الرسوم / قاعدة التسعير / التسوية / مبلغ ERP النهائي / الإثبات | The Kind column of B09 for billing_result, policy, adjustment, final_erp_amount and monthly_recognition. | B09 |
+
+## O04 Customer hub (HYB-492 step S5.2)
+
+Terms of the O04 customer hub, which reads `GET /api/v1/customers` and `/{id}` ([S5.1](../../features/HYB-492/s5-1.md)). It reuses the B08 terms for row status, blockers and cost basis, and the U01 period-source terms. KO and AR are AI drafts pending technical-writing and native-language review (`../design-system/terminology.md`, rule 7). Labels follow the MSP layout until S5.3.
+
+| Concept ID / screen | Preferred KO | Preferred EN | AR candidate | Definition and forbidden implications | Current scope |
+| --- | --- | --- | --- | --- | --- |
+| customer type / `type` | 외부 고객 / 그룹 계열사 / 내부 조직 | External customer / Group company / Internal unit | عميل خارجي / شركة ضمن المجموعة / وحدة داخلية | Derived from the party and its billing profile, not from the workspace profile or the language. Shown only when a list mixes types. | O04 |
+| accounts charged | {total}개 중 {charged}개 청구 | {charged} of {total} charged | {charged} من {total} مفروض عليها رسوم | Accounts assigned to the customer that a current calculation carries. Unknown accounts are counted apart, never as not charged. | O04 list |
+| charged / `charged` | 예 / 아니요 / 확인 불가 | Yes / No / Unknown | نعم / لا / غير معروف | Whether a current calculation carries the account. Unknown means the read could not tell, not No. | O04 Accounts |
+| not set up for charging / `no_charge_link` | 청구 연결 없음 | Not set up for charging | غير مُعدّ لفرض الرسوم | The account has no charge link, so no calculation can include it. Not an error in the data. | O04 Accounts |
+| data per month | 월별 데이터 | Data per month | البيانات حسب الشهر | Whether a closed normalization run received the account's data for the month: Received, Not received or Unknown. | O04 Accounts |
+| assigned (interval) | 귀속 기간 | Assigned | فترة الإسناد | When the account belonged to the customer, and through which unit. Not the billing period. | O04 Accounts |
+| not in the bill run / `not_in_run` | 청구 실행에 없음 | Not in the bill run | ليس في تشغيل الفوترة | The month has a bill run, but no contract of this customer is in it. Never a zero charge. | O04 |
+| not final / `charge_partial` | 확정 아님 | Not final | غير نهائي | The shown sum leaves out uncalculated rows or includes a charge on hold. | O04 |
+| next action | 다음 작업 | Next action | الإجراء التالي | The single next step the server derives for the customer in the month, linked to the screen where it is done. It grants no right. | O04 |
+| billing profile path | 발행자 → 구매자 → 지급자 | Issuer → buyer → payer | المُصدِر ← المشتري ← الدافع | Who issues the document, who buys and who pays, from the billing profile. Not a contract party list. | O04 header |
+| not available yet | 아직 제공되지 않음 | Not available yet | غير متاح بعد | A section that is not connected in this build (invoices, inquiries, payment terms). Never 0 or none. | O04 |
+| customer hub tabs | 요약 / 계정 / 월별 청구 / 승인 / 청구서 / 문의 | Summary / Accounts / Charges / Approvals / Invoices / Inquiries | الملخص / الحسابات / الرسوم / الاعتمادات / الفواتير / الاستفسارات | The visible O04 detail tabs. `contract` and `pricing` keys open panels in Summary. | O04 |

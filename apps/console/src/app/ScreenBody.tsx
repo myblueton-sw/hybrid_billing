@@ -27,6 +27,7 @@ import ClaimHistory from "../modules/calculation/pages/claim-history/Screen";
 import ApprovalInbox from "../modules/issuance/pages/approval-inbox/Screen";
 import ChargeCapture from "../modules/calculation/pages/charge-capture/Screen";
 import BillingRuns from "../modules/calculation/pages/billing-runs/Screen";
+import CustomerHub from "../modules/organizations/pages/customer-hub/Screen";
 import Marketplace from "../modules/pricing/pages/marketplace/Screen";
 import CommitmentBenefits from "../modules/pricing/pages/commitment-benefits/Screen";
 import FxRounding from "../modules/pricing/pages/fx-rounding/Screen";
@@ -48,7 +49,7 @@ type Props = {
 };
 
 export default function ScreenBody({ live, screen, l, params, tab, audience, mode, scenario, scope, portal, objectId, cloud, serviceSession, onState, setDirty, canLeave }: Props): ReactNode {
-  const { remaining, liveCredits, liveClaims, liveInbox, liveBilling, liveMarketplace, liveCommitments, liveFx, liveRates, liveAllocation, livePricing, liveNormalized, liveRoles,
+  const { remaining, liveCredits, liveClaims, liveInbox, liveBilling, liveCustomers, liveMarketplace, liveCommitments, liveFx, liveRates, liveAllocation, livePricing, liveNormalized, liveRoles,
     liveCollectedSource, liveOnboarding, connectionInspection, liveConnections, livePreservation, liveEvidence, liveSourceData, liveReconcile, liveInputReview, liveReconciliation,
     liveImports, liveMeters } = live;
   const interim = audience === "admin" ? interimFor(screen.id, tab) : undefined;
@@ -101,6 +102,8 @@ export default function ScreenBody({ live, screen, l, params, tab, audience, mod
       onState={onState}
       onDirty={setDirty}
     />
+  ) : liveCustomers ? (
+    <CustomerHub locale={l} params={params} objectId={objectId} onState={onState} onDirty={setDirty} />
   ) : liveMarketplace ? (
     <Marketplace
       locale={l}

@@ -29,24 +29,9 @@ export const hybridBillingSteps = [
   "S10.1", "S10.2", "S10.3", "S10.4", "S10.5", "S10.6", "S10.7",
 ] as const;
 
-export const mergedSteps: readonly string[] = ["S1", "S2.3", "S2.4", "S4.1", "S7.4", "S9.4"];
+export const mergedSteps: readonly string[] = ["S1", "S2.3", "S2.4", "S4.1", "S5.2", "S7.4", "S9.4"];
 
 export const interimEntries: readonly InterimEntry[] = [
-  {
-    screen: "O04",
-    step: "S5.2",
-    purpose: [
-      "이 화면에서는 고객별 계정, 계약, 요금, 월별 청구, 승인, 청구서와 문의를 한곳에서 보여 줄 예정입니다.",
-      "This page will show each customer's accounts, contract, pricing, monthly charges, approvals, invoices and inquiries in one place.",
-      "ستعرض هذه الصفحة في مكان واحد حسابات كل عميل وعقده وتسعيره ورسومه الشهرية وموافقاته وفواتيره واستفساراته.",
-    ],
-    meanwhile: "O03",
-    meanwhileText: [
-      "그동안 {link}에서 고객 계약을 설정하세요.",
-      "Meanwhile, set up customer contracts in {link}.",
-      "في الأثناء، اضبط عقود العملاء في {link}.",
-    ],
-  },
   {
     screen: "B11",
     step: "S7.3c",

@@ -49,6 +49,16 @@ type costPoolSummaryRead struct {
 	Total        *string           `json:"total"`
 	Idle         *string           `json:"idle"`
 	Unattributed *string           `json:"unattributed"`
+	Current      *costPoolAmounts  `json:"current_approved"`
+}
+
+type costPoolAmounts struct {
+	Version      int       `json:"version"`
+	PeriodStart  time.Time `json:"period_start"`
+	PeriodEnd    time.Time `json:"period_end"`
+	Total        string    `json:"total"`
+	Idle         string    `json:"idle"`
+	Unattributed string    `json:"unattributed"`
 }
 
 type costPoolApprovalRead struct {
@@ -70,6 +80,8 @@ type costPoolBlockersRead struct {
 	Multiple               string `json:"multiple"`
 	OverlappingTotal       int    `json:"overlapping_total"`
 	Overlapping            []int  `json:"overlapping"`
+	PowerScopeMissing      bool   `json:"power_scope_missing"`
+	Uncited                bool   `json:"asset_not_cited"`
 }
 
 type costPoolCalculationRead struct {
@@ -308,13 +320,36 @@ func costPoolList(h *costPoolHost, workspace string, r *http.Request) (costPoolR
 			return costPoolReadBody{}, err
 		}
 		row := costPoolSummaryRead{ID: id, Versions: rows, Latest: latest, Currency: view.Spec.Currency, Owner: view.Spec.Owner, Calculation: costPoolCalculation(view.State)}
-		if f := view.Figures; f != nil {
+		if f := view.Figures; f != nil && view.State == costpool.ApprovalRecorded {
 			total, idle, unattributed := f.Total, costPoolIdle(f), costPoolUnattributed(f)
 			row.Total, row.Idle, row.Unattributed = &total, &idle, &unattributed
+		}
+		if row.Current, err = costPoolCurrentApproved(h, workspace, id, rows); err != nil {
+			return costPoolReadBody{}, err
 		}
 		out = append(out, row)
 	}
 	return costPoolReadBody{Schema: 1, ReadOnly: true, Pools: &out, Next: next}, nil
+}
+
+func costPoolCurrentApproved(h *costPoolHost, workspace, id string, rows []costPoolRowRead) (*costPoolAmounts, error) {
+	latest := rows[len(rows)-1]
+	if latest.Standing.Result == costpool.Current {
+		return nil, nil
+	}
+	for index := len(rows) - 1; index >= 0; index-- {
+		if rows[index].Standing.Result != costpool.Current {
+			continue
+		}
+		view, err := h.registry.Version(workspace, id, rows[index].Version)
+		if err != nil || view.Figures == nil {
+			return nil, err
+		}
+		f := view.Figures
+		return &costPoolAmounts{Version: rows[index].Version, PeriodStart: rows[index].PeriodStart, PeriodEnd: rows[index].PeriodEnd, Total: f.Total, Idle: costPoolIdle(f),
+			Unattributed: costPoolUnattributed(f)}, nil
+	}
+	return nil, nil
 }
 
 func costPoolNotReadyReasons(view costpool.View) []string {
@@ -336,6 +371,8 @@ func costPoolNotReadyReasons(view costpool.View) []string {
 	add(b.Multiple == costpool.MultipleNo, "total_not_multiple_of_quantum")
 	add(b.Overlapping.Total > 0, "overlaps_current_version")
 	add(b.NamedSuperseded, "named_version_superseded")
+	add(b.PowerScopeMissing, "power_scope_missing")
+	add(b.Uncited, "asset_not_cited")
 	add(len(out) == 0, "approval_not_recorded")
 	return out
 }
@@ -350,7 +387,8 @@ func costPoolCalculationOf(view costpool.View) costPoolCalculationRead {
 	}
 	if b := view.Blockers; b != nil {
 		out.Blockers = &costPoolBlockersRead{Summed: b.Summed, WithoutAmount: b.WithoutAmount, AssetsWithoutComponent: b.AssetsWithoutComponent, BasisSet: b.BasisSet,
-			NamedSuperseded: b.NamedSuperseded, Multiple: b.Multiple, OverlappingTotal: b.Overlapping.Total, Overlapping: append([]int{}, b.Overlapping.Items...)}
+			NamedSuperseded: b.NamedSuperseded, Multiple: b.Multiple, OverlappingTotal: b.Overlapping.Total, Overlapping: append([]int{}, b.Overlapping.Items...),
+			PowerScopeMissing: b.PowerScopeMissing, Uncited: b.Uncited}
 	}
 	return out
 }

@@ -49,7 +49,8 @@ func (r *Registry) Counting(workspaceID, name string, from, to time.Time) (Count
 
 func (r *Registry) blockers(held *version) *Blockers {
 	figures, fits := r.total(held)
-	out := &Blockers{Summed: figures.summed, WithoutAmount: figures.unknown, AssetsWithoutComponent: held.without(), BasisSet: held.basis != nil, Multiple: MultipleNotDetermined}
+	out := &Blockers{Summed: figures.summed, WithoutAmount: figures.unknown, AssetsWithoutComponent: held.without(), BasisSet: held.basis != nil, Multiple: MultipleNotDetermined,
+		PowerScopeMissing: held.powered() && len(held.spec.Covers) == 0, Uncited: !r.cited(held)}
 	if held.spec.Supersedes != 0 {
 		out.NamedSuperseded = held.home.versions[held.spec.Supersedes].superseded
 	}

@@ -53,7 +53,7 @@ func TestAPowerComponentNeedsACover(t *testing.T) {
 	before := h.r.dump()
 	wantErr(t, second(h.r.RecordApproval("ws1", "dc-1", 1, approved)), ErrPowerScopeMissing, "no cover")
 	h.unchanged(before, "a refusal")
-	if got := h.view(1).Blockers; got == nil {
+	if got := h.view(1).Blockers; got == nil || !got.PowerScopeMissing || got.Uncited {
 		t.Fatal("still a draft")
 	}
 	h.open(covered(header(2, 11, 0)))

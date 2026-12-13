@@ -291,3 +291,42 @@ func TestCostPoolWorkspacesAreIsolatedInReadsAndCommands(t *testing.T) {
 	f.code(t, "a member writes", costPoolRun(f, member, costPoolOpen, "dc-6", costPoolOpenFields("1", "")), 403, string(commands.PermissionDenied))
 	f.code(t, "an unknown query", costPoolGet(f, a1, "?limit=5"), 422, string(commands.InvalidRequest))
 }
+
+func TestCostPoolListShowsAmountsOnlyWhenReadyAndTheCurrentApprovedVersion(t *testing.T) {
+	f := setup(t, SeedSample).ready()
+	a1 := f.as(AdminLogin)
+	costPoolApproved(t, f, "dc-1", "vc-1")
+	f.ok(t, "a superseding draft", costPoolRun(f, a1, costPoolOpen, "dc-1", map[string]string{"version": "2", "currency": "KRW", "period_start": costPoolFrom, "period_end": costPoolTo,
+		"owner": "owner-1", "quantum": "1", "supersedes": "1", "covers": costPoolVCenter("vc-1")}), string(costpool.Draft), "")
+	row := readObject(t, costPoolGet(f, a1, "").body["pools"].([]any)[0])
+	current := readObject(t, row["current_approved"])
+	if whole(row["latest"]) != 2 || row["calculation"] != costPoolNotReady || row["total"] != nil || row["idle"] != nil || row["unattributed"] != nil ||
+		whole(current["version"]) != 1 || current["total"] != "120001" || current["idle"] != "24001" || current["unattributed"] != "12000" || current["period_start"] != costPoolFrom {
+		t.Fatalf("superseding draft row %v", row)
+	}
+	f.ok(t, "withdraw the approved version", costPoolRun(f, a1, costPoolWithdraw, "dc-1", map[string]string{"version": "1", "reason": "entered_in_error"}), string(costpool.Withdrawn), "")
+	f.ok(t, "withdraw the draft", costPoolRun(f, a1, costPoolWithdraw, "dc-1", map[string]string{"version": "2", "reason": "operator"}), string(costpool.Withdrawn), "")
+	row = readObject(t, costPoolGet(f, a1, "").body["pools"].([]any)[0])
+	if row["calculation"] != costPoolWithdrawnCal || row["total"] != nil || row["idle"] != nil || row["unattributed"] != nil || row["current_approved"] != nil {
+		t.Fatalf("withdrawn row %v", row)
+	}
+	detail := readObject(t, readObject(t, costPoolGet(f, a1, "/dc-1?version=1").body["pool"])["version"])
+	if readObject(t, detail["calculation"])["state"] != costPoolWithdrawnCal || readObject(t, detail["standing"])["result"] != costpool.NotCurrent {
+		t.Fatalf("withdrawn detail %v", detail)
+	}
+}
+
+func TestCostPoolNotReadyNamesAMissingPowerScope(t *testing.T) {
+	f := setup(t, SeedSample).ready()
+	a1 := f.as(AdminLogin)
+	f.ok(t, "open", costPoolRun(f, a1, costPoolOpen, "dc-9", costPoolOpenFields("1", "")), string(costpool.Draft), "")
+	power := `{"id":"pw-1","kind":"power","amount":"10","evidence":"bill-1","power":{"grade":"estimated","source":"meter-1","pue":"1.4","from":"` + costPoolFrom + `","to":"` + costPoolTo + `"}}`
+	f.ok(t, "power", costPoolRun(f, a1, costPoolComponentPut, "dc-9", map[string]string{"version": "1", "component": power}), string(costpool.Draft), "")
+	basis := `{"id":"b1","measure":"reserved_capacity","capacity":"1","targets":[{"id":"msp","bearer":"msp","weight":"1"}]}`
+	f.ok(t, "basis", costPoolRun(f, a1, costPoolBasisSet, "dc-9", map[string]string{"version": "1", "basis": basis}), string(costpool.Draft), "")
+	calc := readObject(t, readObject(t, readObject(t, costPoolGet(f, a1, "/dc-9").body["pool"])["version"])["calculation"])
+	if fmt.Sprint(calc["reasons"]) != "[power_scope_missing]" || readObject(t, calc["blockers"])["power_scope_missing"] != true {
+		t.Fatalf("calculation %v", calc)
+	}
+	wantReasons(t, "approve without covers", costPoolRun(f, f.as(Admin2Login), costPoolApprove, "dc-9", costPoolApproval("1")), "power_scope_missing")
+}

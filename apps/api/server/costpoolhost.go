@@ -33,27 +33,39 @@ func costPoolProfile() decimal.ProfileSpec {
 	return decimal.ProfileSpec{ID: "costpool", Revision: "1", InputIntegerDigits: 14, InputScale: 8, ResultIntegerDigits: 16, ResultScale: 8, IntermediateDigits: 80}
 }
 
+type costPoolProfileRecord struct {
+	ID                  string `json:"id"`
+	Revision            string `json:"revision"`
+	InputIntegerDigits  int    `json:"input_integer_digits"`
+	InputScale          int    `json:"input_scale"`
+	ResultIntegerDigits int    `json:"result_integer_digits"`
+	ResultScale         int    `json:"result_scale"`
+	IntermediateDigits  int    `json:"intermediate_digits"`
+}
+
 type costPoolJournalSettings struct {
-	Profile      string `json:"profile"`
-	Pools        int    `json:"pools"`
-	Versions     int    `json:"versions"`
-	Assets       int    `json:"assets"`
-	Components   int    `json:"components"`
-	Targets      int    `json:"targets"`
-	Page         int    `json:"page"`
-	PeriodHours  int    `json:"period_hours"`
-	Registered   int    `json:"registered"`
-	Revisions    int    `json:"revisions"`
-	Entries      int    `json:"entries"`
-	Covers       int    `json:"covers"`
-	Hosts        int    `json:"hosts"`
-	Intermediate int    `json:"intermediate"`
-	JournalMiB   int    `json:"journal_mib"`
+	Profile      costPoolProfileRecord `json:"profile"`
+	Pools        int                   `json:"pools"`
+	Versions     int                   `json:"versions"`
+	Assets       int                   `json:"assets"`
+	Components   int                   `json:"components"`
+	Targets      int                   `json:"targets"`
+	Page         int                   `json:"page"`
+	PeriodHours  int                   `json:"period_hours"`
+	Registered   int                   `json:"registered"`
+	Revisions    int                   `json:"revisions"`
+	Entries      int                   `json:"entries"`
+	Covers       int                   `json:"covers"`
+	Hosts        int                   `json:"hosts"`
+	Intermediate int                   `json:"intermediate"`
+	JournalMiB   int                   `json:"journal_mib"`
 }
 
 func currentCostPoolSettings() costPoolJournalSettings {
 	l, p := costPoolLimits, costPoolProfile()
-	return costPoolJournalSettings{Profile: p.ID + "/" + p.Revision, Pools: l.Pools, Versions: l.Versions, Assets: l.Assets, Components: l.Components, Targets: l.Targets,
+	profile := costPoolProfileRecord{ID: p.ID, Revision: p.Revision, InputIntegerDigits: p.InputIntegerDigits, InputScale: p.InputScale, ResultIntegerDigits: p.ResultIntegerDigits,
+		ResultScale: p.ResultScale, IntermediateDigits: p.IntermediateDigits}
+	return costPoolJournalSettings{Profile: profile, Pools: l.Pools, Versions: l.Versions, Assets: l.Assets, Components: l.Components, Targets: l.Targets,
 		Page: l.Page, PeriodHours: int(l.MaxPeriod / time.Hour), Registered: l.Registered, Revisions: l.Revisions, Entries: l.Entries, Covers: l.Covers, Hosts: l.Hosts,
 		Intermediate: l.Intermediate, JournalMiB: costPoolJournalMiB}
 }
@@ -194,6 +206,12 @@ func restoreCostPools(host *costPoolHost, entries []appendjournal.Entry) error {
 			var stored costPoolJournalSettings
 			if err := strictDecode(entry.Body, &stored); err != nil {
 				return fail(err)
+			}
+			if canonical, err := json.Marshal(stored); err != nil || !bytes.Equal(canonical, entry.Body) {
+				return fail(errors.New("a settings record that is not in its canonical form"))
+			}
+			if stored.Profile != currentCostPoolSettings().Profile {
+				return fmt.Errorf("%w: cost pool journal: it was written under another decimal profile (%s/%s); a profile change needs a versioned migration", ErrConfig, stored.Profile.ID, stored.Profile.Revision)
 			}
 			settings = append(settings, stored)
 			continue

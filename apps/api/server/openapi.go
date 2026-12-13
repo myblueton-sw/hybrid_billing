@@ -132,6 +132,7 @@ func (s *Server) Document() ([]byte, error) {
 	doc["x-preservation"] = preservationCommandDocument()
 	doc["x-self"] = selfPaths()
 	doc["x-inbound"] = inboundERPDocument()
+	doc["x-approval-review"] = approvalReviewDocument()
 	return json.MarshalIndent(doc, "", "  ")
 }
 

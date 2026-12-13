@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/closing"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
@@ -226,16 +227,66 @@ func TestBillRunCloseRefusesIssueEvidenceOutsideTheSnapshot(t *testing.T) {
 	w.approveDraft(t)
 	w.completeApprove(t, admin)
 	w.waive(t, admin, second, "sample-contract-03")
-	f.ok(t, "issue item", issueRun(f, admin, w.cycle, issueFields(w.contract, w.draft, f.s.financialIssuance.drafts[w.draft].Digest)), closing.ItemDone, "")
 	operator := closing.Actor{ID: SampleAdmin, Kind: closing.KindHuman}
 	closingDirect(t, f, func(c *closingHost) error {
-		_, err := c.registry.Complete(SampleWorkspace, w.cycle, "sample-contract-03", closing.StageIssue, closing.Evidence{Kind: closing.EvidenceInternal, Reference: w.draft}, operator)
-		return err
+		rec := closingRecord{V: closingRecordVersion, Op: closingOpItemComplete, Workspace: SampleWorkspace, Actor: operator.ID, At: c.at.Format(closingTimeFormat),
+			CycleID: w.cycle, Contract: w.contract, Stage: closing.StageIssue, Evidence: &closingEvidenceRecord{Kind: closing.EvidenceInternal, Reference: "issue-draft-retired"}}
+		if _, err := c.apply(&rec, false); err != nil {
+			return err
+		}
+		return c.append(recordClosingCommand, rec)
 	})
 	wantReasons(t, "issue evidence outside the snapshot", closingRun(f, admin, billRunOpPropose, w.cycle, nil), reasonIssueEvidenceStale)
-	closingDirect(t, f, func(c *closingHost) error {
-		_, err := c.registry.Reopen(SampleWorkspace, w.cycle, "sample-contract-03", closing.StageIssue, "drift", operator)
-		return err
-	})
+	digest := f.s.financialIssuance.drafts[w.draft].Digest
+	before := issueItem(t, f, w.cycle, w.contract)
+	f.code(t, "a stale digest cannot replace stale evidence", issueRun(f, admin, w.cycle, issueFields(w.contract, w.draft, strings.Repeat("0", 64))), 409, string(commands.EvidenceStale))
+	f.code(t, "an unknown document cannot replace stale evidence", issueRun(f, admin, w.cycle, issueFields(w.contract, "issue-draft-none", digest)), 403, string(commands.PermissionDenied))
+	wantReasons(t, "another customer's item is not replaced", issueRun(f, admin, w.cycle, issueFields("sample-contract-03", w.draft, digest)), reasonDocumentMismatch)
+	if after := issueItem(t, f, w.cycle, w.contract); len(after.History) != len(before.History) || after.History[len(after.History)-1].Evidence.Reference != "issue-draft-retired" {
+		t.Fatalf("a refused replacement changed the item: %+v", after)
+	}
+	replaced := issueRun(f, admin, w.cycle, issueFields(w.contract, w.draft, digest))
+	f.ok(t, "replace stale evidence", replaced, closing.ItemDone, "")
+	if approve, err := f.s.closing.registry.Item(SampleWorkspace, w.cycle, w.contract, closing.StageApprove, time.Time{}); err != nil || approve.State != closing.ItemDone {
+		t.Fatalf("the replacement touched the approve item: %+v %v", approve, err)
+	}
+	v := issueItem(t, f, w.cycle, w.contract)
+	if evidence, done := lastCompletion(v); !done || evidence.Reference != w.draft || v.History[len(v.History)-2].Kind != closing.EventReopened || v.History[len(v.History)-2].Reason != reasonIssueEvidenceStale {
+		t.Fatalf("the item does not carry the new evidence: %+v", v)
+	}
+	seq := f.s.closingCycleSeq(SampleWorkspace, w.cycle)
+	f.ok(t, "replay of the replacement", issueRun(f, admin, w.cycle, issueFields(w.contract, w.draft, digest)), closing.ItemDone, "")
+	if f.s.closingCycleSeq(SampleWorkspace, w.cycle) != seq {
+		t.Fatal("a replay replaced the evidence again")
+	}
+	if text := closingJournalText(t, f); strings.Count(text, `"op":"item_replace"`) != 1 {
+		t.Fatal("the replacement is not journaled once", text)
+	}
 	f.ok(t, "propose with current issue evidence", closingRun(f, admin, billRunOpPropose, w.cycle, nil), closingClosePending, "")
+	g := f.restart(nil)
+	if evidence, done := lastCompletion(issueItem(t, g, w.cycle, w.contract)); !done || evidence.Reference != w.draft {
+		t.Fatal("the replacement does not survive a restart")
+	}
+}
+
+func TestBillRunIssueKeepsCurrentEvidence(t *testing.T) {
+	w := submittedIssueWorld(t)
+	f, admin := w.f, w.f.as(AdminLogin)
+	w.j.grant(t, f, "issuance_draft_authority", draftauthority.Inspect, SampleAdmin)
+	w.approveDraft(t)
+	w.completeApprove(t, admin)
+	f.code(t, "a second draft for the same charge", draftRun(f, f.as(MemberLogin), "issuance_draft.submit", "issue-draft-2", journeySubmission(w.j.configuration, "issuance-final", w.final)), 422, string(commands.PrerequisiteFailed))
+	f.ok(t, "issue item", issueRun(f, admin, w.cycle, issueFields(w.contract, w.draft, f.s.financialIssuance.drafts[w.draft].Digest)), closing.ItemDone, "")
+	before := issueItem(t, f, w.cycle, w.contract)
+	stale, err := f.s.issueEvidenceStale(SampleWorkspace, w.cycle, w.period, w.contract, "issue-draft-other")
+	if err != nil || stale {
+		t.Fatalf("current evidence is reported stale: %v %v", stale, err)
+	}
+	rec := closingRecord{V: closingRecordVersion, Op: closingOpItemComplete, Workspace: SampleWorkspace, Actor: SampleAdmin, At: f.s.closing.at.Format(closingTimeFormat),
+		CycleID: w.cycle, Contract: w.contract, Stage: closing.StageIssue, Evidence: &closingEvidenceRecord{Kind: closing.EvidenceInternal, Reference: "issue-draft-other"}}
+	_, err = f.s.closing.apply(&rec, false)
+	documentFailure(t, closingRefusal(err), commands.InvalidStage)
+	if after := issueItem(t, f, w.cycle, w.contract); len(after.History) != len(before.History) || f.s.closing.failed {
+		t.Fatalf("current evidence was replaced: %+v", after)
+	}
 }

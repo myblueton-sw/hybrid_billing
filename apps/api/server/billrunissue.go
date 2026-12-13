@@ -59,6 +59,13 @@ func (h billRunIssueHandler) Apply(ctx commands.Context) (commands.Outcome, erro
 	if _, err := encodeClosingRecord(rec); err != nil {
 		return commands.Outcome{}, refuse(commands.InvalidRequest)
 	}
+	stale, err := s.issueEvidenceStale(ws, id, cycle.Cycle.Period, contract, document)
+	if err != nil {
+		return commands.Outcome{}, err
+	}
+	if stale {
+		rec.Op, rec.Reason = closingOpItemReplace, reasonIssueEvidenceStale
+	}
 	before := s.closingCycleSeq(ws, id)
 	out, err := s.closing.apply(&rec, false)
 	if err != nil {
@@ -97,41 +104,40 @@ func (s *Server) issuedDocument(workspace, actor, cycleID, period, contract, id,
 	if b.Workspace != workspace || b.Contract.WorkspaceID != workspace || b.Contract.ContractID != contract || b.Customer != b.Contract.CustomerID || b.Period != period {
 		return refuse(commands.PrerequisiteFailed, reasonDocumentMismatch)
 	}
-	covered, err := s.issueCovers(workspace, cycleID, contract, period, b.Candidate, b.CandidateDigest)
+	covered, err := s.issueCandidates(workspace, cycleID, contract, period)
 	if err != nil {
 		return err
 	}
-	if !covered {
+	if !coveredCandidate(covered, b.Candidate, b.CandidateDigest) {
 		return refuse(commands.PrerequisiteFailed, reasonDocumentMismatch)
 	}
 	return nil
 }
 
-func (s *Server) issueCovers(workspace, cycleID, contract, period, candidate, digest string) (bool, error) {
-	var covered []billRunCandidate
+func (s *Server) issueCandidates(workspace, cycleID, contract, period string) ([]billRunCandidate, error) {
 	if c := s.closing.close(workspace, cycleID); c != nil && c.State == closingCloseClosed {
 		for _, customer := range c.Customers {
 			if customer.Contract == contract {
-				covered = customer.Candidates
+				return customer.Candidates, nil
 			}
 		}
-	} else {
-		approve, err := s.closing.registry.Item(workspace, cycleID, contract, closing.StageApprove, time.Time{})
-		if err != nil {
-			return false, closingRefusal(err)
-		}
-		if approve.State != closing.ItemDone {
-			return false, nil
-		}
-		current, ok, err := s.coverage(workspace, contract, period)
-		if err != nil {
-			return false, refuse(commands.DependencyUnavailable)
-		}
-		if ok {
-			covered = current
-		}
+		return nil, nil
 	}
-	return coveredCandidate(covered, candidate, digest), nil
+	approve, err := s.closing.registry.Item(workspace, cycleID, contract, closing.StageApprove, time.Time{})
+	if err != nil {
+		return nil, closingRefusal(err)
+	}
+	if approve.State != closing.ItemDone {
+		return nil, nil
+	}
+	current, ok, err := s.coverage(workspace, contract, period)
+	if err != nil {
+		return nil, refuse(commands.DependencyUnavailable)
+	}
+	if !ok {
+		return nil, nil
+	}
+	return current, nil
 }
 
 func coveredCandidate(covered []billRunCandidate, candidate, digest string) bool {
@@ -143,26 +149,71 @@ func coveredCandidate(covered []billRunCandidate, candidate, digest string) bool
 	return false
 }
 
+func lastCompletion(v closing.ItemView) (closing.Evidence, bool) {
+	if v.State != closing.ItemDone {
+		return closing.Evidence{}, false
+	}
+	for index := len(v.History) - 1; index >= 0; index-- {
+		if v.History[index].Kind == closing.EventCompleted {
+			return v.History[index].Evidence, true
+		}
+	}
+	return closing.Evidence{}, false
+}
+
+func (s *Server) documentCovered(workspace, document string, covered []billRunCandidate) bool {
+	a := s.financialIssuance
+	if a == nil {
+		return false
+	}
+	p, ok := a.drafts[document]
+	if !ok || p.Workspace != workspace {
+		return false
+	}
+	source, err := draftOriginSource(p)
+	return err == nil && coveredCandidate(covered, source.Basis.Candidate, source.Basis.CandidateDigest)
+}
+
 func (s *Server) issueEvidenceCurrent(workspace, cycleID string, customers []billRunCustomer) error {
 	for _, customer := range customers {
 		v, err := s.closing.registry.Item(workspace, cycleID, customer.Contract, closing.StageIssue, time.Time{})
 		if err != nil {
 			return refuse(commands.DependencyUnavailable)
 		}
-		if v.State != closing.ItemDone || len(v.History) == 0 {
-			continue
-		}
-		current := false
-		if a := s.financialIssuance; a != nil {
-			if p, ok := a.drafts[v.History[len(v.History)-1].Evidence.Reference]; ok && p.Workspace == workspace {
-				if source, err := draftOriginSource(p); err == nil {
-					current = coveredCandidate(customer.Candidates, source.Basis.Candidate, source.Basis.CandidateDigest)
-				}
-			}
-		}
-		if !current {
+		evidence, done := lastCompletion(v)
+		if done && !s.documentCovered(workspace, evidence.Reference, customer.Candidates) {
 			return refuse(commands.PrerequisiteFailed, reasonIssueEvidenceStale)
 		}
 	}
 	return nil
+}
+
+func (s *Server) issueEvidenceStale(workspace, cycleID, period, contract, document string) (bool, error) {
+	v, err := s.closing.registry.Item(workspace, cycleID, contract, closing.StageIssue, time.Time{})
+	if err != nil {
+		return false, closingRefusal(err)
+	}
+	evidence, done := lastCompletion(v)
+	if !done || evidence.Reference == document {
+		return false, nil
+	}
+	covered, err := s.issueCandidates(workspace, cycleID, contract, period)
+	if err != nil {
+		return false, err
+	}
+	return !s.documentCovered(workspace, evidence.Reference, covered), nil
+}
+
+func (h *closingHost) replaceIssue(rec *closingRecord, actor closing.Actor, replay bool) (closing.ItemView, error) {
+	if rec.Evidence == nil || rec.Stage != closing.StageIssue {
+		return closing.ItemView{}, closing.ErrInvalid
+	}
+	if _, err := h.registry.Reopen(rec.Workspace, rec.CycleID, rec.Contract, rec.Stage, rec.Reason, actor); err != nil {
+		return closing.ItemView{}, err
+	}
+	v, err := h.registry.Complete(rec.Workspace, rec.CycleID, rec.Contract, rec.Stage, closing.Evidence{Kind: rec.Evidence.Kind, Reference: rec.Evidence.Reference}, actor)
+	if err != nil && !replay {
+		h.failed = true
+	}
+	return v, err
 }

@@ -49,6 +49,11 @@ func approvalContextSetup(t *testing.T, approve bool) approvalContextWorld {
 
 func (w approvalContextWorld) candidate(t *testing.T, ws, id, period string) string {
 	t.Helper()
+	return w.candidateWith(t, ws, id, func(b *normalizedBinding) { b.Period = period })
+}
+
+func (w approvalContextWorld) candidateWith(t *testing.T, ws, id string, change func(*normalizedBinding)) string {
+	t.Helper()
 	store := &w.s.chargeProducer.candidates
 	store.mu.Lock()
 	defer store.mu.Unlock()
@@ -57,7 +62,7 @@ func (w approvalContextWorld) candidate(t *testing.T, ws, id, period string) str
 	if err := json.Unmarshal(record.envelope, &envelope); err != nil {
 		t.Fatal(err)
 	}
-	envelope.Input.Normalized.Binding.Period = period
+	change(&envelope.Input.Normalized.Binding)
 	encoded, err := json.Marshal(envelope)
 	if err != nil {
 		t.Fatal(err)
@@ -158,36 +163,84 @@ func TestApprovalReadAdditionsPreviousApprovedMonthOnly(t *testing.T) {
 	}
 }
 
-func TestApprovalPreviousOfSumsPerCurrencyAndRefusesBadAmounts(t *testing.T) {
-	row := approvalChargeFact{customer: "c", period: "2026-11", currency: "USD", amount: "10"}
-	facts := map[string]approvalChargeFact{
-		"a": {customer: "c", period: "2026-10", currency: "USD", amount: "4.5", approved: true},
-		"b": {customer: "c", period: "2026-10", currency: "USD", amount: "0.5", approved: true},
-		"c": {customer: "c", period: "2026-10", currency: "USD", amount: "100", approved: false},
-		"d": {customer: "other", period: "2026-10", currency: "USD", amount: "100", approved: true},
-		"e": {customer: "c", period: "2026-09", currency: "USD", amount: "100", approved: true},
+func TestApprovalPreviousOfMatchesTheSameTargetInThePreviousMonth(t *testing.T) {
+	target := func(period, currency, amount string, approved bool, bundle, supersedes string) approvalChargeFact {
+		return approvalChargeFact{customer: "c", contract: "k", provider: "p", account: "a", period: period, currency: currency, amount: amount, approved: approved, bundle: bundle, supersedes: supersedes}
 	}
-	if got, err := approvalPreviousOf(row, facts); err != nil || approvalPreviousText(got) != "USD 5 5" {
-		t.Fatal(approvalPreviousText(got), err)
+	row := target("2026-01", "USD", "10", false, "row", "")
+	previous := func(facts map[string]approvalChargeFact) string {
+		t.Helper()
+		superseded := map[string]bool{}
+		for _, f := range facts {
+			if f.supersedes != "" {
+				superseded[f.supersedes] = true
+			}
+		}
+		got, err := approvalPreviousOf(row, facts, superseded)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return approvalPreviousText(got)
 	}
-	facts["f"] = approvalChargeFact{customer: "c", period: "2026-10", currency: "EUR", amount: "1", approved: true}
-	if got, err := approvalPreviousOf(row, facts); err != nil || approvalPreviousText(got) != "USD 5 5" {
-		t.Fatal(approvalPreviousText(got), err)
+	if got := previous(map[string]approvalChargeFact{"a": target("2025-12", "USD", "4.5", true, "a", "")}); got != "USD 4.5 5.5" {
+		t.Fatalf("year boundary %s", got)
 	}
-	row.currency = "KRW"
-	if got, err := approvalPreviousOf(row, facts); err != nil || got != nil {
-		t.Fatal("two other currencies were reduced to one", approvalPreviousText(got), err)
+	if got := previous(map[string]approvalChargeFact{"a": target("2025-12", "USD", "100", true, "a", ""), "b": target("2025-12", "USD", "90", true, "b", "a")}); got != "USD 90 -80" {
+		t.Fatalf("a superseded approval was counted: %s", got)
 	}
-	row.period = "2026-01"
-	if got, err := approvalPreviousOf(row, facts); err != nil || got != nil {
-		t.Fatal(approvalPreviousText(got), err)
+	if got := previous(map[string]approvalChargeFact{"a": target("2025-12", "USD", "100", true, "a", ""), "b": target("2025-12", "USD", "90", true, "b", "")}); got != "null" {
+		t.Fatalf("two current approvals for one target were reduced to one: %s", got)
 	}
-	row = approvalChargeFact{customer: "c", period: "2026-11", currency: "USD", amount: "1e3"}
-	if _, err := approvalPreviousOf(row, facts); err == nil {
+	if got := previous(map[string]approvalChargeFact{"a": target("2025-12", "EUR", "7", true, "a", "")}); got != "EUR 7 null" {
+		t.Fatalf("currency mismatch %s", got)
+	}
+	others := map[string]approvalChargeFact{
+		"pending":  target("2025-12", "USD", "1", false, "pending", ""),
+		"older":    target("2025-11", "USD", "1", true, "older", ""),
+		"same":     target("2026-01", "USD", "1", true, "same", ""),
+		"customer": {customer: "x", contract: "k", provider: "p", account: "a", period: "2025-12", currency: "USD", amount: "1", approved: true, bundle: "customer"},
+		"contract": {customer: "c", contract: "x", provider: "p", account: "a", period: "2025-12", currency: "USD", amount: "1", approved: true, bundle: "contract"},
+		"provider": {customer: "c", contract: "k", provider: "x", account: "a", period: "2025-12", currency: "USD", amount: "1", approved: true, bundle: "provider"},
+		"account":  {customer: "c", contract: "k", provider: "p", account: "x", period: "2025-12", currency: "USD", amount: "1", approved: true, bundle: "account"},
+	}
+	if got := previous(others); got != "null" {
+		t.Fatalf("another target, month or state was used: %s", got)
+	}
+	if _, err := approvalPreviousOf(row, map[string]approvalChargeFact{"a": target("2025-12", "USD", "1e3", true, "a", "")}, nil); err == nil {
 		t.Fatal("inexact amount accepted")
 	}
-	if got, err := approvalPreviousOf(approvalChargeFact{period: "2026-11", currency: "USD", amount: "1"}, facts); err != nil || got != nil {
-		t.Fatal("a row without a customer has a previous amount", err)
+	row.account = ""
+	if got := previous(map[string]approvalChargeFact{"a": target("2025-12", "USD", "1", true, "a", "")}); got != "null" {
+		t.Fatalf("a row without a full target has a previous amount: %s", got)
+	}
+}
+
+func TestApprovalReadAdditionsPreviousSkipsSupersededAndOtherAccounts(t *testing.T) {
+	w := approvalContextSetup(t, true)
+	next := approvalMonth(t, w.period, 1)
+	fix := w.candidate(t, SampleWorkspace, "fix-candidate", w.period)
+	w.pending(t, "charge-fix", "fix-candidate", fix, "USD", "9")
+	if _, err := w.s.approvals.Decide(SampleWorkspace, "charge-fix", approvals.Decision{Verdict: approvals.VerdictApprove}, approvalHuman(SampleAdmin)); err != nil {
+		t.Fatal(err)
+	}
+	v, err := w.s.approvals.RequestOf(SampleWorkspace, "charge-one")
+	if err != nil || v.State != approvals.StateApproved {
+		t.Fatal("fixture lost the first approval", v.State, err)
+	}
+	b := w.s.financialCharges["charge-fix"]
+	w.pending(t, "charge-next", "next-candidate", w.candidate(t, SampleWorkspace, "next-candidate", next), "USD", "20")
+	if got := approvalPreviousText(projectionRow(t, w.world, "charge-next").Previous); got != "null" {
+		t.Fatalf("two current approvals were summed or one picked: %s", got)
+	}
+	b.Supersedes = bundleID(SampleWorkspace, "charge-one")
+	w.s.financialCharges["charge-fix"] = b
+	if got := approvalPreviousText(projectionRow(t, w.world, "charge-next").Previous); got != "USD 9 11" {
+		t.Fatalf("superseded approval counted: %s", got)
+	}
+	other := w.candidateWith(t, SampleWorkspace, "other-account", func(n *normalizedBinding) { n.Period, n.Scope = next, n.Scope+"-other" })
+	w.pending(t, "charge-other-account", "other-account", other, "USD", "20")
+	if got := approvalPreviousText(projectionRow(t, w.world, "charge-other-account").Previous); got != "null" {
+		t.Fatalf("another account's approval was used: %s", got)
 	}
 }
 

@@ -16,15 +16,20 @@ type approvalPrevious struct {
 }
 
 type approvalChargeFact struct {
-	customer string
-	period   string
-	currency string
-	amount   string
-	approved bool
+	customer   string
+	contract   string
+	provider   string
+	account    string
+	period     string
+	currency   string
+	amount     string
+	approved   bool
+	bundle     string
+	supersedes string
 }
 
 func (s *Server) approvalChargeFact(ws string, b financialChargeBinding, v approvals.RequestView) approvalChargeFact {
-	fact := approvalChargeFact{currency: v.Subject.Currency, amount: v.Subject.Amount, approved: v.State == approvals.StateApproved}
+	fact := approvalChargeFact{currency: v.Subject.Currency, amount: v.Subject.Amount, approved: v.State == approvals.StateApproved, bundle: bundleID(ws, b.Subject.ID), supersedes: b.Supersedes}
 	if s.chargeProducer == nil {
 		return fact
 	}
@@ -40,7 +45,13 @@ func (s *Server) approvalChargeFact(ws string, b financialChargeBinding, v appro
 	if fact.customer == "" {
 		fact.customer = c.Envelope.Input.Customer
 	}
+	fact.contract, fact.provider, fact.account = binding.Contract, binding.Provider, binding.Scope
 	return fact
+}
+
+func (f approvalChargeFact) sameTarget(o approvalChargeFact) bool {
+	return f.customer != "" && f.contract != "" && f.provider != "" && f.account != "" &&
+		f.customer == o.customer && f.contract == o.contract && f.provider == o.provider && f.account == o.account
 }
 
 func (s *Server) approvalCustomerName(ws, customer string) *string {
@@ -53,50 +64,50 @@ func (s *Server) approvalCustomerName(ws, customer string) *string {
 	return approvalString(s.orgLabel(ws, customer))
 }
 
-func approvalPreviousOf(fact approvalChargeFact, facts map[string]approvalChargeFact) (*approvalPrevious, error) {
-	if fact.customer == "" || fact.period == "" {
+func approvalPreviousOf(fact approvalChargeFact, facts map[string]approvalChargeFact, superseded map[string]bool) (*approvalPrevious, error) {
+	if fact.period == "" {
 		return nil, nil
 	}
 	prior := billRunPrior(fact.period)
-	sums := map[string]billRunAmount{}
+	matches := []approvalChargeFact{}
 	for _, other := range facts {
-		if !other.approved || other.customer != fact.customer || other.period != prior {
-			continue
+		if other.approved && !superseded[other.bundle] && other.period == prior && fact.sameTarget(other) {
+			matches = append(matches, other)
 		}
-		amount, err := parseBillRunAmount(other.amount)
-		if err != nil {
-			return nil, err
-		}
-		sum, ok := sums[other.currency]
-		if !ok {
-			sum = billRunZero()
-		}
-		sums[other.currency] = sum.plus(amount, 1)
 	}
-	if previous, ok := sums[fact.currency]; ok {
-		current, err := parseBillRunAmount(fact.amount)
-		if err != nil {
-			return nil, err
-		}
-		change := current.plus(previous, -1).String()
-		return &approvalPrevious{Currency: fact.currency, Amount: previous.String(), Change: &change}, nil
-	}
-	if len(sums) != 1 {
+	if len(matches) != 1 {
 		return nil, nil
 	}
-	for currency, previous := range sums {
-		return &approvalPrevious{Currency: currency, Amount: previous.String()}, nil
+	previous, err := parseBillRunAmount(matches[0].amount)
+	if err != nil {
+		return nil, err
 	}
-	return nil, nil
+	out := &approvalPrevious{Currency: matches[0].currency, Amount: previous.String()}
+	if matches[0].currency != fact.currency {
+		return out, nil
+	}
+	current, err := parseBillRunAmount(fact.amount)
+	if err != nil {
+		return nil, err
+	}
+	change := current.plus(previous, -1).String()
+	out.Change = &change
+	return out, nil
 }
 
 func approvalWithPrevious(rows []approvalRow, facts map[string]approvalChargeFact) error {
+	superseded := map[string]bool{}
+	for _, fact := range facts {
+		if fact.supersedes != "" {
+			superseded[fact.supersedes] = true
+		}
+	}
 	for i := range rows {
 		fact, ok := facts[rows[i].ID]
 		if !ok {
 			continue
 		}
-		previous, err := approvalPreviousOf(fact, facts)
+		previous, err := approvalPreviousOf(fact, facts, superseded)
 		if err != nil {
 			return errApprovalProjection
 		}

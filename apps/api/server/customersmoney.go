@@ -279,7 +279,7 @@ type customerStanding int
 
 const (
 	standingNone customerStanding = iota
-	standingSuspended
+	standingDormant
 	standingInForce
 )
 
@@ -314,26 +314,35 @@ func (s *Server) customerStandingOf(workspace, period string, list []*contractMe
 		if err != nil {
 			return standingNone, err
 		}
-		for _, g := range segments {
-			switch g.State {
-			case contracts.Active:
-				return standingInForce, nil
-			case contracts.Suspended:
-				out = standingSuspended
-			}
+		out = max(out, customerStandingOfSegments(segments))
+		if out == standingInForce {
+			return out, nil
 		}
 	}
 	return out, nil
 }
 
+func customerStandingOfSegments(segments []contracts.Segment) customerStanding {
+	out := standingNone
+	for _, g := range segments {
+		switch g.State {
+		case contracts.Active:
+			return standingInForce
+		case contracts.Suspended, contracts.Lapsed:
+			out = standingDormant
+		}
+	}
+	return out
+}
+
 func customerNextOf(p customerPeriodRows, customer string, standing customerStanding, rows []customerRunRow) *customerNextRead {
+	if p.closed {
+		return nil
+	}
 	if len(rows) == 0 && standing == standingNone {
 		return &customerNextRead{Code: nextStartContract, Target: customerNextTarget{Kind: "customer", ID: customer}}
 	}
-	if len(rows) == 0 && standing == standingSuspended {
-		return nil
-	}
-	if !p.exists || p.closed {
+	if len(rows) == 0 && standing == standingDormant || !p.exists {
 		return nil
 	}
 	if len(rows) == 0 {

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/contracts"
 	"github.com/myblueton-sw/hybrid_billing/modules/organizations"
 )
 
@@ -319,11 +320,53 @@ func TestCustomerStatusAndNextActionFollowTheRowStatus(t *testing.T) {
 	if got := customerNextOf(open, "c", standingInForce, nil); got.Code != nextAddToRun {
 		t.Fatalf("not in run %+v", got)
 	}
-	if got := customerNextOf(open, "c", standingSuspended, nil); got != nil {
+	if got := customerNextOf(open, "c", standingDormant, nil); got != nil {
 		t.Fatalf("a suspended contract is not a missing contract %+v", got)
 	}
-	if got := customerNextOf(customerPeriodRows{}, "c", standingSuspended, nil); got != nil {
+	if got := customerNextOf(customerPeriodRows{}, "c", standingDormant, nil); got != nil {
 		t.Fatalf("suspended without a run %+v", got)
+	}
+	closed := customerPeriodRows{period: "2026-10", exists: true, closed: true}
+	for _, standing := range []customerStanding{standingNone, standingDormant, standingInForce} {
+		if got := customerNextOf(closed, "c", standing, nil); got != nil {
+			t.Fatalf("a closed run is history %d %+v", standing, got)
+		}
+	}
+	if got := customerNextOf(customerPeriodRows{}, "c", standingNone, nil); got.Code != nextStartContract {
+		t.Fatalf("no run and no contract %+v", got)
+	}
+	day := func(y, m, d int) contracts.Day {
+		out, err := contracts.NewDay(y, m, d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	month, err := contracts.Between(day(2026, 11, 1), day(2026, 12, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		events []contracts.Event
+		want   customerStanding
+	}{
+		"lapsed for the whole month": {[]contracts.Event{{ID: "s", Kind: contracts.Start, From: day(2026, 1, 1), Revision: 1, TermEnd: day(2026, 6, 1)}}, standingDormant},
+		"lapses within the month":    {[]contracts.Event{{ID: "s", Kind: contracts.Start, From: day(2026, 1, 1), Revision: 1, TermEnd: day(2026, 11, 15)}}, standingInForce},
+		"ended":                      {[]contracts.Event{{ID: "s", Kind: contracts.Start, From: day(2026, 1, 1), Revision: 1}, {ID: "e", Kind: contracts.End, From: day(2026, 6, 1)}}, standingNone},
+	} {
+		segments, err := contracts.Segments(c.events, month)
+		if err != nil {
+			t.Fatal(err)
+		}
+		standing := customerStandingOfSegments(segments)
+		if standing != c.want {
+			t.Fatalf("%s: %d, want %d", name, standing, c.want)
+		}
+		if standing == standingDormant {
+			if got := customerNextOf(open, "c", standing, nil); got != nil {
+				t.Fatalf("%s has no next action %+v", name, got)
+			}
+		}
 	}
 	if got := customerNextOf(customerPeriodRows{exists: true, closed: true}, "c", standingInForce, rows(billRunHeld)); got != nil {
 		t.Fatalf("a closed run has no action %+v", got)
@@ -366,8 +409,8 @@ func TestCustomerNextActionCountsOnlyContractsInForceInThePeriod(t *testing.T) {
 		{"in force in the last month before the end", "2026-09", []string{"sample-contract-03"}, standingInForce},
 		{"starts after the period", "2026-12", []string{"sample-contract-05"}, standingNone},
 		{"starts on the first day of the period", "2027-01", []string{"sample-contract-05"}, standingInForce},
-		{"suspended for the whole period", "2026-11", []string{"sample-contract-02"}, standingSuspended},
-		{"suspended and ended", "2026-11", []string{"sample-contract-03", "sample-contract-02"}, standingSuspended},
+		{"suspended for the whole period", "2026-11", []string{"sample-contract-02"}, standingDormant},
+		{"suspended and ended", "2026-11", []string{"sample-contract-03", "sample-contract-02"}, standingDormant},
 		{"suspended and in force", "2026-11", []string{"sample-contract-02", "sample-contract-01"}, standingInForce},
 		{"one ended and one in force", "2026-11", []string{"sample-contract-03", "sample-contract-01"}, standingInForce},
 		{"no contract", "2026-11", nil, standingNone},

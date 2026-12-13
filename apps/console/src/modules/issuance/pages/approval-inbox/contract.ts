@@ -38,6 +38,13 @@ export type ApprovalRecord = {
   author: Principal | null;
   requester?: Principal;
   policy_revision?: number;
+  customer_name?: string | null;
+  previous_approved?: {
+    currency: string;
+    amount: string;
+    change: string | null;
+  } | null;
+  origin?: "live" | "sample";
   approver: Principal | null;
   updated_at: string;
   deadline: string | null;

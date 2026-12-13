@@ -1,8 +1,8 @@
 ---
 type: Design
 title: HYB-492 S6.4a FX on the charge (server)
-description: Design note for step S6.4a (HYB-528). It records why capture refuses FX on a v10 charge today, the smallest change that converts a v10 charge through a released FX snapshot and records the snapshot, where the FX step appears in the charge explanation, how cost, charge and FX difference stay separate, and the files and owner decisions the change needs. Revised after design review round 1 (PASS-WITH-CHANGES, findings F1 to F10 folded in); design only, bounded re-review pending.
-status: draft
+description: Design note for step S6.4a (HYB-528). It records why capture refuses FX on a v10 charge today, the smallest change that converts a v10 charge through a released FX snapshot and records the snapshot, where the FX step appears in the charge explanation, how cost, charge and FX difference stay separate, and the files and owner decisions the change needs. Design review round 1 (F1 to F10) and the bounded re-review finding B1 are folded in, and the owner decided Q1, Q2 and Q8 on 2026-12-13. Design only.
+status: stable
 ticket: HYB-528
 updated: 2026-12-13
 tags: [HYB-528, HYB-492, fx, capture, candidate-v10, charge-explanation]
@@ -103,7 +103,12 @@ The smallest change keeps the v10 label, adds the existing FX binding to the v10
   - The capture check of the counted document's currency against the policy currency stays as the backstop (`candidatecapture.go:160`).
 - **Mixed currencies (review F7).** Today a mixed set returns `errCandidateInvalid` (`fxcapture.go:261`). The commands map that to a generic `invalid_request` (`pricingpolicycommands.go:35`), which tells the user nothing.
   - D1 returns a dedicated sentinel instead. `pricingPolicyError` maps it to `prerequisite_failed` with the reason `source_currency_mixed`.
-  - The reason applies to `pricing_policy.propose`, `.approve` and `.capture`, because all three resolve the target. It is declared on `.capture` and added to the pinned capture reasons.
+  - The reason applies to `pricing_policy.propose`, `.approve` and `.capture`, because all three resolve the target.
+  - **Declared on all three (re-review B1).** The command framework keeps only declared reasons (`modules/commands/execute.go:420-421`, `modules/commands/reasons.go:37-47`). Today only capture declares any (`pricingpolicycommands.go:283-287`). D1 therefore:
+    - sets `Reasons: [source_currency_mixed]` on `pricing_policy.propose` and `.approve`;
+    - adds the reason to `captureReasons` on `.capture`.
+    - Each command's OpenAPI entry then lists its declared reasons; for propose and approve that list is new.
+  - **Mapping order.** In `pricingPolicyError`, the sentinel is tested before the `errCandidateInvalid` case (`pricingpolicycommands.go:35`). A wrapped error that matches both then still answers `source_currency_mixed`.
   - The legacy path produces the same reason for the same condition.
 - **Link index and locks (review F3).**
   - `Current` runs inside the pricing registry's lock (`modules/pricingpolicy/registry.go:69-77`, `journal.go:193-196`). It must not call `Links` or any other registry method, because the mutex is not reentrant.
@@ -258,7 +263,8 @@ Capture uses only a snapshot in state `released` (`fxcapture.go:101-103`, `:126`
 | `layers[].fx` object, for v9 and v10 converted candidates | `GET /api/v1/bill-runs/{period}/customers/{id}` and its `x-layers` rule (D8) | Yes; optional member, `schema` stays 1 |
 | Preview description sentence on the currencies of a converted v10 charge | `GET /financial-charges/{id}/preview` description (D7) | Yes; text only |
 | A v10 scope's pricing target currency follows its effective linked runs' source currency | `pricing_policy.propose`, `.approve`, `.capture` behaviour (D1) | No: behaviour change for scopes whose source and billing currencies differ; see Q2 |
-| New reason `source_currency_mixed` with `prerequisite_failed` | `pricing_policy.propose`, `.approve`, `.capture`; declared on `.capture` and pinned in `capturereasons_test.go:17-23` (D1) | Yes for the reason list. The condition used to answer `invalid_request`, so the code it answers changes |
+| New reason `source_currency_mixed` with `prerequisite_failed` | `pricing_policy.propose`, `.approve`, `.capture`; declared in `Reasons` on all three and pinned in `capturereasons_test.go` (D1) | Yes for the reason list. The condition used to answer `invalid_request`, so the code it answers changes |
+| Declared-reasons list on `pricing_policy.propose` and `.approve` (only `source_currency_mixed`) | command catalogue and each command's OpenAPI entry (D1, re-review B1) | Yes; a new list on commands that declared none |
 | Size refusal of a converted candidate | `prerequisite_failed` through `errCandidateLimit` (D9) | Unchanged mapping |
 | `fx_with_v10` | `captureReasons` (`candidatecapture.go:29-32`) | Stays declared, now unreachable; see Q3 |
 | New commands or rights | none | — |
@@ -342,7 +348,7 @@ Server tests use synthetic data: a USD source, a KRW profile and an installation
 11. **Size (F5).** A converted v10 candidate at 1,000 lines, with long exact fractions:
     - either it is stored and its envelope size is asserted under 1 MiB and recorded in the verification note,
     - or it refuses `prerequisite_failed` with no candidate, no record and no snapshot use stored.
-12. **Pins.** `capturereasons_test.go` gains `source_currency_mixed`. Note: the test already fails on `main` for unrelated declared reasons (`s6-1a.md`, residual R5).
+12. **Pins.** `capturereasons_test.go` gains `source_currency_mixed` for capture, and `pinnedCommandReasons` gains `pricing_policy.propose` and `pricing_policy.approve`, each pinned to exactly `[source_currency_mixed]`. The catalogue and OpenAPI comparison in `TestTheCaptureReasonsArePinnedInTheCatalogueAndDocument` then covers both (re-review B1). A mixed scope's propose and approve replies carry the reason in `fields`; test 4 asserts it. Note: the test already fails on `main` for unrelated declared reasons (`s6-1a.md`, residual R5).
 
 ## 10. Files
 
@@ -366,7 +372,7 @@ Server tests use synthetic data: a USD source, a KRW profile and an installation
 | `apps/api/server/approvalnormalized.go` | D1: the index field and its mutex, created in the constructor | every constructor must create the index (F3) |
 | `apps/api/server/financialsubject.go` | D7: one call in `billingEnvelope` | the v10 seal drops `FXResult` (`financialsubject.go:112`) |
 | `apps/api/server/chargebindingcommands.go`, `pricingjournal.go` | D1: index append after `RecordLink`; rebuild after replay | `Current` cannot call the registry under its lock |
-| `apps/api/server/pricingpolicycommands.go` | D1: map the mixed-currency sentinel to `source_currency_mixed` | the command error mapping lives here (`pricingpolicycommands.go:31-47`) |
+| `apps/api/server/pricingpolicycommands.go` | D1: map the mixed-currency sentinel to `source_currency_mixed`, tested before `errCandidateInvalid`; declare `Reasons` on `pricing_policy.propose` and `.approve` (re-review B1) | the command error mapping and the definitions live here (`pricingpolicycommands.go:31-47`, `:283-287`) |
 | `apps/api/server/billrunexplain.go`, `billrunexplainopenapi.go` | D8 `layers[].fx` and the `x-layers` sentence | the explanation read and its contract live here |
 | `apps/api/server/financialpreview.go` | D7: one description sentence | preview currency labels (F9) |
 | `apps/api/server/capturereasons_test.go`, `candidatebillinguse_test.go`, `candidatebilling_test.go`, `billrunexplain_test.go`, `financialsubject_test.go`, `financialpreview_test.go` | tests 3, 4, 8, 9, 12 | existing pins of the v10 FX refusal, the reasons, the explanation and the preview |
@@ -377,14 +383,14 @@ No module changes are needed: `modules/fx`, `modules/pricingpolicy` and `modules
 
 | ID | For | Question | Recommended default | State |
 |---|---|---|---|---|
-| Q1 | owner (HYB-501 money rules) | What does "the FX difference" reported beside cost and charge consist of? | S6.4a only records: per-line `AtQuoted`, `Amount`, `Fee`, and the group rounding differences. S9.3 reports the sales-rate spread, the FX fee and the target-side rounding difference as three separate signed components, never netted into one figure. S6.4a computes no new money figure. | awaiting owner |
-| Q2 | owner (HYB-501) and root | Should a v10 scope whose source and billing currencies differ price in its source currency (SP-03 rule 1)? An approved billing-currency policy of such a scope then stops resolving and needs a new four-eyes approval. | Price in the source currency, as legacy v9 does, under three conditions: (1) the currency comes from the journaled normalized run (D1, F1); (2) only the effective counted run counts (D1, F2); (3) mixed currencies refuse with `source_currency_mixed` (F7). The demo walkthrough gains a "link before proposing the policy" step. No demo scope is affected today. | awaiting owner |
+| Q1 | owner (HYB-501 money rules) | What does "the FX difference" reported beside cost and charge consist of? | S6.4a only records: per-line `AtQuoted`, `Amount`, `Fee`, and the group rounding differences. S9.3 reports the sales-rate spread, the FX fee and the target-side rounding difference as three separate signed components, never netted into one figure. S6.4a computes no new money figure. | resolved: owner decided 2026-12-13. Spread, fee and rounding are recorded separately; S9.3 reports them as three separate figures, not netted |
+| Q2 | owner (HYB-501) and root | Should a v10 scope whose source and billing currencies differ price in its source currency (SP-03 rule 1)? An approved billing-currency policy of such a scope then stops resolving and needs a new four-eyes approval. | Price in the source currency, as legacy v9 does, under three conditions: (1) the currency comes from the journaled normalized run (D1, F1); (2) only the effective counted run counts (D1, F2); (3) mixed currencies refuse with `source_currency_mixed` (F7). The demo walkthrough gains a "link before proposing the policy" step. No demo scope is affected today. | resolved: owner decided 2026-12-13. Price in the source currency, under F1, F2, `source_currency_mixed` and the link-before-propose walkthrough step |
 | Q3 | root | `fx_with_v10` becomes unreachable. Keep it declared (additive), or retire it (a contract removal the console maps, `HYB-481/step5b-design.md:311`)? | Keep it declared in S6.4a; retire it in a later contract cleanup. | open |
 | Q4 | root | Keep the v10 label for converted v10 charges (D4), or add v11? | Keep v10; existing bytes are unchanged and no consumer needs the label to tell. | open |
 | Q5 | root | Widen the step's allowed files to the section 10 list, or split D1 and D8 into their own steps? | Widen; each listed file changes by a few lines. | open |
 | Q6 | root | Correct the section 4.4 example order to "Base, Markup, Rounding (policy quantum), FX (target quantum)"? | Yes, in the HYB-492 design addendum. | open |
 | Q7 | root | Refuse `corrects` on v10 (D5)? | Resolved by review F4: refuse, as in D5. | resolved |
-| Q8 | owner | Bill-run `charge` is the rated total in the source currency, while the approval and the invoice use the billing currency. | Keep `charge` as the rated total (`billrunopenapi.go:19-22`). S6.4b shows the billed total as its own labelled figure with its currency, beside the charge and never summed with it. | awaiting owner |
+| Q8 | owner | Bill-run `charge` is the rated total in the source currency, while the approval and the invoice use the billing currency. | Keep `charge` as the rated total (`billrunopenapi.go:19-22`). S6.4b shows the billed total as its own labelled figure with its currency, beside the charge and never summed with it. | resolved: owner decided 2026-12-13. `charge` stays the rated total; S6.4b shows the billed total as a separate labelled figure (Rated USD / Billed KRW) |
 
 ## 12. Residuals
 
@@ -395,11 +401,20 @@ No module changes are needed: `modules/fx`, `modules/pricingpolicy` and `modules
 - **R5 two released snapshots.** No automatic preference between snapshots; recovery is a withdrawal (section 6).
 - **R6 size.** A maximal converted candidate may exceed 1 MiB and refuses without a dedicated reason (D9).
 
-## 13. Review record
+## 13. Owner decisions
+
+Decided by the owner on 2026-12-13 (recorded in section 11):
+- **Q1.** Spread, fee and rounding are recorded separately. S9.3 reports them as three separate figures, not netted.
+- **Q2.** A v10 scope with differing currencies prices in its source currency, under F1, F2, the `source_currency_mixed` reason and the link-before-propose walkthrough step.
+- **Q8.** The bill-run `charge` stays the rated total. The billed total is a separate labelled figure (Rated USD / Billed KRW) in S6.4b.
+
+## 14. Review record
 
 | Round | Reviewer | Scope | Outcome |
 |---|---|---|---|
 | 1 | independent financial and public-contract design reviewer (via root) | `b3fb7c8b` | PASS-WITH-CHANGES. Majors F1 (D1 currency not replay-safe) and F2 (accumulating links). Mediums F3 (locks and index construction), F4 (`corrects` on v10 is a contract change), F5 (`FXResult` size). Minors F6 to F10. |
 | 1 fold-in | author | this revision | F1, F2, F3, F7: D1 and tests 4 and 12. F4: D5, section 7 and test 10. F5: D9 and test 11. F6: section 6 and test 7. F8: D8 and test 9. F9: D7 and test 8. F10: section 5. Q1, Q2 and Q8 reframed with recommended defaults, awaiting owner. Bounded re-review of these corrections pending. |
+| 2 | bounded re-review (via root) | `8cfbd14d`, the round 1 corrections | FAIL on B1: `source_currency_mixed` is dropped on propose and approve, which declare no reasons. Non-blocking: test the sentinel before `errCandidateInvalid`. |
+| 2 fold-in | author | this revision | B1: D1 declares the reason on propose and approve, with section 7, section 10 and test 12. The non-blocking point is folded into D1's mapping order. Owner decisions Q1, Q2 and Q8 of 2026-12-13 are recorded in sections 11 and 13. Status set to `stable`. |
 
 Verification: UNVERIFIED. No code was changed or run for this note. The line references were read at `0efb8004`. The size estimate in D9 comes from encoding one synthetic line, not from the server.

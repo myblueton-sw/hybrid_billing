@@ -13,6 +13,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 	"github.com/myblueton-sw/hybrid_billing/modules/receivables"
+	"github.com/myblueton-sw/hybrid_billing/modules/reconcile"
 	"github.com/myblueton-sw/hybrid_billing/modules/termsauthority"
 )
 
@@ -206,12 +207,20 @@ func TestSettlementActionsTellUnavailableFromZero(t *testing.T) {
 	}
 
 	f2, requester, decider, digest := chargeWorld(t)
+	idle := settlementActionsOf(t, settlementOK(t, settlementGet(f2, decider, "")))[settlementApprovals]
+	if idle["state"] != settlementStateOK || idle["count"] == nil || whole(idle["count"]) != 0 {
+		t.Fatalf("an approver with nothing pending %v", idle)
+	}
 	p := chargeRequest(f2, requester, "charge-one", digest)
 	f2.ok(t, "request", p, approvals.StatePending, "")
 	waiting := settlementActionsOf(t, settlementOK(t, settlementGet(f2, decider, "")))
-	own := settlementActionsOf(t, settlementOK(t, settlementGet(f2, requester, "")))
-	if whole(waiting[settlementApprovals]["count"]) != 1 || whole(own[settlementApprovals]["count"]) != 0 {
-		t.Fatalf("waiting %v own %v", waiting[settlementApprovals], own[settlementApprovals])
+	if whole(waiting[settlementApprovals]["count"]) != 1 {
+		t.Fatalf("waiting %v", waiting[settlementApprovals])
+	}
+	for _, login := range []string{Admin2Login, Admin3Login} {
+		if item, ok := settlementActionsOf(t, settlementOK(t, settlementGet(f2, f2.as(login), "")))[settlementApprovals]; ok {
+			t.Fatalf("%s can never approve but sees %v", login, item)
+		}
 	}
 
 	held := f.s.reconciliation
@@ -275,22 +284,10 @@ func TestSettlementDueDatesKeepUnknownSeparate(t *testing.T) {
 	terms := f.s.financialIssuance.terms
 	now := f.s.clock().UTC()
 	f.s.domain.Lock()
-	_, err := terms.RecordTerm(SampleWorkspace, receivables.Term{ID: "net30", Revision: 1, NetDays: 30, Mode: receivables.ModeCalendar}, "clerk")
-	f.must(err)
-	_, err = terms.ApproveTerm(SampleWorkspace, "net30", 1, "lead")
-	f.must(err)
-	_, err = terms.Bind(SampleWorkspace, receivables.Binding{ID: "k-b", Contract: "k", Term: "net30", Revision: 1, Zone: "UTC", From: "2026-01-01", Reason: "initial"}, "clerk")
-	f.must(err)
-	_, err = terms.ApproveBinding(SampleWorkspace, "k-b", "lead")
-	f.must(err)
-	issue := func(document, entity, amount string, at time.Time) {
-		_, err := terms.Issue(SampleWorkspace, receivables.Receivable{Document: document, Customer: "cu", Entity: entity, Currency: "USD", Contract: "k", Amount: amount, IssuedAt: at, Obligation: receivables.ObligationPayable}, "clerk")
-		f.must(err)
-	}
-	issue("late-known", "en-a", "40", now.AddDate(0, 0, -45))
-	issue("late-unknown", "en-b", "7.5", now.AddDate(0, 0, -45))
-	issue("future", "en-a", "100", now.AddDate(0, 0, -5))
-	_, err = terms.Confirm(SampleWorkspace, "en-a", "USD", now, "sync")
+	settlementReceivable(t, f, SampleWorkspace, "late-known", "en-a", "40", now.AddDate(0, 0, -45))
+	settlementReceivable(t, f, SampleWorkspace, "late-unknown", "en-b", "7.5", now.AddDate(0, 0, -45))
+	settlementReceivable(t, f, SampleWorkspace, "future", "en-a", "100", now.AddDate(0, 0, -5))
+	_, err := terms.Confirm(SampleWorkspace, "en-a", "USD", now, "sync")
 	f.must(err)
 	f.s.domain.Unlock()
 	dues := readObject(t, settlementOK(t, settlementGet(f, f.as(AdminLogin), ""))["due_dates"])
@@ -329,14 +326,34 @@ func TestSettlementSummaryIsBoundToTheSessionWorkspace(t *testing.T) {
 	store.records[[2]string{closingReadOther, "other-candidate"}] = record
 	store.mu.Unlock()
 	f.s.financialCharges["other-charge"] = financialChargeBinding{Workspace: closingReadOther, Candidate: "other-candidate", CandidateDigest: record.digest, Requester: "x"}
+	held := f.s.reconciliation
+	f.s.reconciliation = settlementReconcileRegistry(t, f, closingReadOther)
+	settlementGrantTerms(t, f, SampleAdmin)
+	f.s.domain.Lock()
+	settlementReceivable(t, f, closingReadOther, "other-doc", "en", "9", f.s.clock().AddDate(0, 0, -45))
+	f.s.domain.Unlock()
 	after := settlementOK(t, settlementGet(f, a, "?period="+period))
+	f.s.reconciliation = held
 	delete(f.s.financialCharges, "other-charge")
+	if item := settlementActionsOf(t, after)[settlementReconciliations]; item["state"] != settlementStateOK || whole(item["count"]) != 0 {
+		t.Fatalf("a foreign reconciliation run contributed %v", item)
+	}
+	if dues := readObject(t, after["due_dates"]); dues["state"] != settlementStateOK || fmt.Sprint(dues["currencies"]) != "[]" {
+		t.Fatalf("a foreign receivable contributed %v", dues)
+	}
+	delete(after, "due_dates")
 	for _, key := range []string{"money", "bill_run"} {
 		if fmt.Sprint(before[key]) != fmt.Sprint(after[key]) {
 			t.Fatalf("%s changed with another workspace's data:\n%v\n%v", key, before[key], after[key])
 		}
 	}
-	if fmt.Sprint(settlementActionsOf(t, before)) != fmt.Sprint(settlementActionsOf(t, after)) || readObject(t, readObject(t, after["bill_run"])["previous"])["status"] != billRunNoRun {
+	beforeActions, afterActions := settlementActionsOf(t, before), settlementActionsOf(t, after)
+	if fmt.Sprint(beforeActions[settlementReconciliations]["count"]) != fmt.Sprint(afterActions[settlementReconciliations]["count"]) {
+		t.Fatalf("reconciliations %v %v", beforeActions, afterActions)
+	}
+	delete(beforeActions, settlementCloseDeadline)
+	delete(afterActions, settlementCloseDeadline)
+	if fmt.Sprint(beforeActions) != fmt.Sprint(afterActions) || readObject(t, readObject(t, after["bill_run"])["previous"])["status"] != billRunNoRun {
 		t.Fatalf("actions or previous changed %v", after)
 	}
 	run := billRunRun(t, billRunGet(f, a, "/"+period))
@@ -386,4 +403,109 @@ func TestSettlementSummaryIsPinnedInTheDocument(t *testing.T) {
 			t.Errorf("%s lacks %q", key, want)
 		}
 	}
+}
+
+func settlementReconcileRegistry(t *testing.T, f world, foreign string) *reconcile.Registry {
+	t.Helper()
+	r, err := reconcile.NewRegistry(reconcile.Limits{Runs: 10, Parts: 10, Lines: 10, Page: 10, Listed: 10, Workspaces: 4, TotalRuns: 10}, nil, f.s.chargeProducer.sourceProfile, f.s.clock)
+	if err == nil {
+		_, err = r.InstallProfile(reconcile.DefaultProfile())
+	}
+	if err == nil {
+		err = r.UseDocuments(fixedDocument{total: "10"})
+	}
+	f.must(err)
+	spec := documentRun("foreign-run", "aws", "inv-foreign", 1)
+	spec.WorkspaceID = foreign
+	if state, err := r.OpenDocument(spec, "2026-10"); err != nil || state != reconcile.Open {
+		t.Fatal(state, err)
+	}
+	if ids, err := r.RunIDs(foreign); err != nil || len(ids) != 1 {
+		t.Fatal("the foreign run", ids, err)
+	}
+	return r
+}
+
+func TestSettlementRowsMergeCurrenciesAndStateWhyAChangeIsAbsent(t *testing.T) {
+	current := []billRunMoney{{Currency: "EUR", Amount: "801"}, {Currency: "JPY", Amount: "5"}, {Currency: "KRW", Amount: "200.27"}, {Currency: "USD", Amount: "3"}}
+	previous := []billRunMoney{{Currency: "EUR", Amount: "800"}, {Currency: "GBP", Amount: "4"}, {Currency: "KRW", Amount: "200"}, {Currency: "USD", Amount: "0"}}
+	rows, err := settlementCharges(current, previous, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byCurrency := map[string]settlementCharge{}
+	order := []string{}
+	for _, row := range rows {
+		byCurrency[row.Currency] = row
+		order = append(order, row.Currency)
+	}
+	want := map[string]settlementCharge{
+		"EUR": {Currency: "EUR", Charge: "801", Previous: "800", Change: "1", ChangePercent: "0.12"},
+		"GBP": {Currency: "GBP", Previous: "4", ChangeAbsent: settlementNotInCurrent},
+		"JPY": {Currency: "JPY", Charge: "5", ChangeAbsent: settlementNotInPrevious},
+		"KRW": {Currency: "KRW", Charge: "200.27", Previous: "200", Change: "0.27", ChangePercent: "0.14"},
+		"USD": {Currency: "USD", Charge: "3", Previous: "0", Change: "3", PercentAbsent: settlementPreviousZero},
+	}
+	if strings.Join(order, ",") != "EUR,GBP,JPY,KRW,USD" || fmt.Sprint(byCurrency) != fmt.Sprint(want) {
+		t.Fatalf("rows %+v", rows)
+	}
+	encoded, err := json.Marshal(byCurrency["USD"])
+	f := string(encoded)
+	if err != nil || strings.Contains(f, "change_absent_reason") || !strings.Contains(f, `"change_percent_absent_reason":"previous_charge_zero"`) || !strings.Contains(f, `"change":"3"`) {
+		t.Fatalf("zero previous %s", f)
+	}
+	none, err := settlementCharges(current[:1], nil, false)
+	if err != nil || len(none) != 1 || none[0].ChangeAbsent != settlementNoPrevious || none[0].Change != "" {
+		t.Fatalf("no previous run %+v", none)
+	}
+	margins, err := settlementMargins(
+		[]billRunMargin{{Currency: "EUR", CostBasis: "billed", Charge: "801", Cost: "700", Margin: "101", Percent: "12.61"}, {Currency: "USD", CostBasis: "billed", Charge: "3", Absent: billRunMarginAbsent}},
+		[]billRunMargin{{Currency: "EUR", CostBasis: "billed", Charge: "800", Cost: "650", Margin: "150", Percent: "18.75"}, {Currency: "USD", CostBasis: "billed", Charge: "1", Cost: "1", Margin: "0", Percent: "0"}, {Currency: "GBP", CostBasis: "list", Charge: "4", Cost: "1", Margin: "3", Percent: "75"}},
+		true)
+	if err != nil || len(margins) != 3 {
+		t.Fatal(margins, err)
+	}
+	eur, gbp, usd := margins[0], margins[1], margins[2]
+	if eur.ChargeChange != "1" || eur.CostChange != "50" || eur.MarginChange != "-49" || eur.ChangeAbsent != "" ||
+		gbp.Current != nil || gbp.ChangeAbsent != settlementNotInCurrent || usd.ChargeChange != "2" || usd.MarginChange != "" || usd.ChangeAbsent != settlementMarginNotBoth {
+		t.Fatalf("margins %+v %+v %+v", eur, gbp, usd)
+	}
+}
+
+func TestSettlementMoneyReportsAWaivedRowSeparately(t *testing.T) {
+	f, id := closeFlowWorld(t)
+	a := f.as(AdminLogin)
+	_, rows := billRunWant(t, "before", f, closingPeriod, billRunOpen, nil)
+	charged := ""
+	for contract, row := range rows {
+		if fmt.Sprint(row["charge"]) != "[]" {
+			charged = contract
+		}
+	}
+	if charged == "" {
+		t.Fatal("a charged row")
+	}
+	closingWaive(t, f, id, charged)
+	run := billRunRun(t, billRunGet(f, a, "/"+closingPeriod))
+	money := readObject(t, settlementOK(t, settlementGet(f, a, "?period="+closingPeriod))["money"])
+	if fmt.Sprint(money["charge"], money["margin"]) != "[] []" || fmt.Sprint(money["waived"]) != fmt.Sprint(run["waived"]) || fmt.Sprint(money["waived"]) == "[]" || whole(money["customers_waived"]) != 1 || whole(money["customers"]) != 2 {
+		t.Fatalf("waived %v against %v", money, run)
+	}
+}
+
+func settlementReceivable(t *testing.T, f world, workspace, document, entity, amount string, at time.Time) {
+	t.Helper()
+	terms := f.s.financialIssuance.terms
+	if _, err := terms.BindingOf(workspace, "k-b"); err != nil {
+		_, err := terms.RecordTerm(workspace, receivables.Term{ID: "net30", Revision: 1, NetDays: 30, Mode: receivables.ModeCalendar}, "clerk")
+		f.must(err)
+		_, err = terms.ApproveTerm(workspace, "net30", 1, "lead")
+		f.must(err)
+		_, err = terms.Bind(workspace, receivables.Binding{ID: "k-b", Contract: "k", Term: "net30", Revision: 1, Zone: "UTC", From: "2026-01-01", Reason: "initial"}, "clerk")
+		f.must(err)
+		_, err = terms.ApproveBinding(workspace, "k-b", "lead")
+		f.must(err)
+	}
+	_, err := terms.Issue(workspace, receivables.Receivable{Document: document, Customer: "cu", Entity: entity, Currency: "USD", Contract: "k", Amount: amount, IssuedAt: at, Obligation: receivables.ObligationPayable}, "clerk")
+	f.must(err)
 }

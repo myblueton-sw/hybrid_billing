@@ -189,6 +189,14 @@ func (s *Server) settlementApprovalsItem(v settlementViewer) (settlementAction, 
 	if unavailable {
 		return settlementItem(settlementApprovals, settlementStateUnavailable, settlementAuthority, nil), true
 	}
+	probe := s.gate.CheckApproval(v.answer, v.user, gate.Request{Action: gate.Approve, Kind: "charge_approval", Resource: gate.Resource{WorkspaceID: v.workspace}})
+	switch probe.Code {
+	case gate.AuthorityUnavailable:
+		return settlementItem(settlementApprovals, settlementStateUnavailable, settlementAuthority, nil), true
+	case gate.SelfApprovalDenied:
+	default:
+		return settlementAction{}, false
+	}
 	if s.faulty("approvals") || s.approvals == nil || len(s.financialCharges) > approvalCap {
 		return settlementItem(settlementApprovals, settlementStateUnavailable, settlementDependency, nil), true
 	}

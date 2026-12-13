@@ -37,6 +37,7 @@ type settlementCharge struct {
 	Change        string `json:"change,omitzero"`
 	ChangePercent string `json:"change_percent,omitzero"`
 	ChangeAbsent  string `json:"change_absent_reason,omitzero"`
+	PercentAbsent string `json:"change_percent_absent_reason,omitzero"`
 }
 
 type settlementMargin struct {
@@ -204,10 +205,7 @@ func settlementCharges(current, previous []billRunMoney, havePrevious bool) ([]s
 			if err != nil {
 				return nil, err
 			}
-			row.Change, row.ChangePercent, row.ChangeAbsent = change, percent, ""
-			if absent != "" {
-				row.ChangeAbsent = absent
-			}
+			row.Change, row.ChangePercent, row.PercentAbsent = change, percent, absent
 		}
 		out = append(out, *row)
 	}

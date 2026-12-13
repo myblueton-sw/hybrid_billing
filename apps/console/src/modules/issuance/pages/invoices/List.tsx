@@ -89,7 +89,7 @@ export function ListTable({ l, docs, run, query, width, onRefresh }: { l: Locale
     ) },
     { key: "review", header: t(l, "colReview"), label: t(l, "colReview"), col: "i01-c-review", cell: (r) => <ReviewBadge l={l} row={r} /> },
     { key: "total", header: t(l, "colTotal"), label: t(l, "colTotal"), kind: "amount", col: "i01-c-money", cell: (r) => <Amount amount={r.total} currency={r.currency} /> },
-    { key: "run", header: t(l, "colRun"), label: t(l, "colRun"), col: "i01-c-run", cell: (r) => <RunCell l={l} link={runLinkOf(run, r.contract)} /> },
+    { key: "run", header: t(l, "colRun"), label: t(l, "colRun"), col: "i01-c-run", cell: (r) => <RunCell l={l} link={runLinkOf(run, r.contract)} short /> },
     { key: "charge", header: t(l, "colCharge"), label: t(l, "colCharge"), col: "i01-c-charge", cellClass: () => "i01-cell-wrap", cell: (r) => <ChargeLink l={l} row={r} query={query} /> },
   ];
   if (docs.count === 0) return <section className="i01-block" aria-labelledby="i01-empty-title"><h2 id="i01-empty-title">{t(l, "pageLabel")}</h2><p className="i01-text">{t(l, "noDocuments")}</p>{onRefresh && <div><Button onClick={onRefresh}>{t(l, "refresh")}</Button></div>}</section>;

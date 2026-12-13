@@ -65,7 +65,7 @@ function LineSums({ l, inspection }: { l: Locale; inspection: Inspection }) {
   const { t } = useInvoiceCopy();
   if (inspection.next) return <p className="i01-muted i01-text">{t(l, "sumsWait")}</p>;
   const sums = lineSums(inspection.lines, inspection.total);
-  const exact = (v: string) => <bdi dir="ltr" className="i01-amount">{v} {inspection.currency}</bdi>;
+  const exact = (v: string) => <Amount amount={v} currency={inspection.currency} />;
   return (
     <div className="i01-sums" aria-labelledby="i01-sums-title">
       <h4 id="i01-sums-title">{t(l, "sumsHead")}</h4>

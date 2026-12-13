@@ -30,7 +30,7 @@ The [I01 specification](spec.md) is the screen contract and [S7.1a](../../../fea
 | I01:scope:customer | Shown only when the month has more than one customer: "All customers ({n})" or one customer. With one customer the bar states it as text. |
 | I01:scope:refresh | Reads the documents and the bill run again. |
 | I01:list:customer | Customer name (or ID when the read has no name) linking to the document, with "Document {id}" under it. Rows sort by name, then document ID. |
-| I01:list:review | "Waiting for review", "In review", "Approval outcome unknown", "Approved", "Approved; issuance record does not match", "Refused in review", "Submission outcome unknown" or "Submission refused", as a badge with words. |
+| I01:list:review | "Waiting for review", "In review", "Approval outcome unknown", "Approved", "Approved; issuance record does not match", "Refused in review", "Submission outcome unknown" or "Submission refused", as a badge with words. In the list, the open bill-run state shows the short badge "Not recorded" with "Not recorded as issued yet" as its title and accessible text. Korean badge text does not break inside words. |
 | I01:list:total | The document total at currency precision, rounded half-even for display, with the exact decimal in the title. |
 | I01:list:run | The bill-run state of the document's contract: "Recorded as issued" (issue item done), "Not recorded as issued yet" (open), "Issue step on hold", "Waived in the bill run", "Not in this month's bill run", "No bill run for this month", or an unknown state with its reason. Unknown is never shown as not recorded. |
 | I01:list:charge | "Charge explanation" links to `#/billing-runs/<YYYY-MM>/<contract>` (the B08 charge explanation), with the contract ID under it. A row without a source contract says so. |
@@ -44,7 +44,7 @@ The [I01 specification](spec.md) is the screen contract and [S7.1a](../../../fea
 | I01:detail:run | The bill-run state, a link to the B08 month, and the record action. |
 | I01:detail:record | See the action table below. |
 | I01:detail:lines | Line number, description, amount, tax line and "Charge line" shown as an em dash with the words "Not traced to a charge line yet" for assistive technology and as a tooltip. One sentence above the table says the document traces to the charge as a whole and its lines are not yet traced to individual charge lines. "Show more lines" appends the next line page of the same snapshot. |
-| I01:detail:sums | Under the lines, exact decimal sums: "Lines that are not tax", "Tax lines" and "Document total", with a warning when the lines do not add up to the total. Until every line is loaded it says "Line sums appear when every line is loaded." |
+| I01:detail:sums | Under the lines, exact decimal sums: "Lines that are not tax", "Tax lines" and "Document total", each rounded half-even to the currency digits with the exact value in the title, and a warning when the exact line sum differs from the document total. Until every line is loaded it says "Line sums appear when every line is loaded." |
 | I01:detail:evidence | A closed disclosure with the document ID and digest, contract, charge candidate, final amount request and issuance configuration. |
 | I01:state:loading, I01:state:empty, I01:state:missing, I01:state:failed, I01:state:denied | Loading; "No documents yet … This is not a zero amount."; a missing document; a failure with "unknown, not zero", retry and a technical reference; denial with a recheck. A failed bill-run read is stated once above the table. |
 

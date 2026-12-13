@@ -276,10 +276,23 @@
 .i01-sum-total {
   font-weight: var(--weight-strong);
 }
-.i01-inline-link {
+.i01-text-link {
   display: inline;
   padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: var(--text-link);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 .i01-record .live-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-8);
+}
+.i01-screen:lang(ko) .status-badge-text {
+  word-break: keep-all;
 }

@@ -29,7 +29,7 @@ test("the list shows the latest month's documents with review state, total, bill
   const text = visible(html);
   assert.match(text, /Invoices, 2026-11/);
   assert.match(text, /Customer Review state Total Bill run Source charge/);
-  assert.match(text, /North Holdings \(sample\) Document draft-north-01 Approved 16\.00 USD Not recorded as issued yet Charge explanation sample-contract-01/);
+  assert.match(text, /North Holdings \(sample\) Document draft-north-01 Approved 16\.00 USD Not recorded Not recorded as issued yet Charge explanation sample-contract-01/);
   assert.match(text, /South Trading \(sample\) Document draft-south-01 In review 1,234\.56 EUR Recorded as issued/);
   assert.match(html, /title="1234\.565 EUR"/);
   assert.match(text, /sample-le-east Document draft-east-01 Waiting for review 50\.00 USD Unknown: no source contract Source charge not recorded on this document/);
@@ -82,7 +82,7 @@ test("the detail links the document to its charge, says lines are not traced yet
   assert.match(html, /href="#\/billing-runs\/2026-11\/sample-contract-01\?lang=en"/);
   assert.match(text, /The document traces to the charge as a whole\. Its lines are not yet traced to individual charge lines\./);
   assert.match(text, /Line Description Amount Tax line Charge line 1 Cloud usage, November 2026 15\.00 USD No — Not traced to a charge line yet 2 Synthetic tax 1\.00 USD Yes/);
-  assert.match(text, /Line sums Lines that are not tax 15 USD Tax lines 1 USD Document total 16\.00 USD/);
+  assert.match(text, /Line sums Lines that are not tax 15\.00 USD Tax lines 1\.00 USD Document total 16\.00 USD/);
   assert.doesNotMatch(text, /do not add up/);
   assert.match(text, /Charge Compare the total of lines that are not tax with the charge in the charge explanation\.|Compare the total of lines that are not tax/);
   assert.match(text, /All 2 lines shown/);

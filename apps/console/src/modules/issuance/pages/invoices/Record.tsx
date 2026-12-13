@@ -48,7 +48,7 @@ export function RecordIssued({ l, api, row, inspection, link, revision, query, o
       {gate.replace && !open && (
         <>
           <p className="i01-text"><Fill text={raw(l, "history")} values={{ link: <a href={monthHref(row.period, query)}>{t(l, "historyLink")}</a> }} /></p>
-          <p className="i01-text"><Fill text={raw(l, "recordedReplace")} values={{ link: <button id="i01-record" type="button" className="service-button-link i01-inline-link" onClick={() => setOpen(true)}>{t(l, "replaceLink")}</button> }} /></p>
+          <p className="i01-text"><Fill text={raw(l, "recordedReplace")} values={{ link: <button id="i01-record" type="button" className="i01-text-link" onClick={() => setOpen(true)}>{t(l, "replaceLink")}</button> }} /></p>
           <p className="i01-muted i01-text">{t(l, "recordRight")}</p>
         </>
       )}

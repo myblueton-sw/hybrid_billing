@@ -67,6 +67,7 @@ const text = {
   factTerm: ["Payment term", "지급 조건", "شرط الدفع"],
   netDays: ["Net {n} days", "{n}일 이내", "صافي {n} يومًا"],
   notRecorded: ["Not recorded", "기록되지 않음", "غير مسجّل"],
+  openShort: ["Not recorded", "기록 전", "غير مسجّل"],
   chargeHead: ["Source charge", "원천 청구", "الرسوم المصدر"],
   chargeText: ["This document was drafted from the {customer} charge for {period}.", "이 문서는 {period} {customer} 청구로 작성되었습니다.", "صيغ هذا المستند من رسوم {customer} لشهر {period}."],
   chargeOpen: ["Open the charge explanation", "청구 설명 열기", "فتح شرح الرسوم"],

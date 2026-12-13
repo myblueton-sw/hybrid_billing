@@ -26,10 +26,11 @@ export function ReviewBadge({ l, row }: { l: Locale; row: Pick<Summary, "submiss
   return <StatusBadge tone={reviewTones[r]}>{reviewLabel(l, r)}</StatusBadge>;
 }
 
-export function RunCell({ l, link }: { l: Locale; link: RunLink }) {
-  const { runLabel } = useInvoiceCopy();
+export function RunCell({ l, link, short = false }: { l: Locale; link: RunLink; short?: boolean }) {
+  const { t, runLabel } = useInvoiceCopy();
   const s = runStateOf(link);
   if (s === "loading") return <span className="i01-muted">{runLabel(l, s)}</span>;
+  if (short && s === "open") return <span title={runLabel(l, s)}><StatusBadge tone={runTones[s]}><span aria-hidden="true">{t(l, "openShort")}</span><span className="sr-only">{runLabel(l, s)}</span></StatusBadge></span>;
   return <StatusBadge tone={runTones[s]}>{runLabel(l, s)}</StatusBadge>;
 }
 

@@ -140,6 +140,7 @@ test("a missing bill run reads as no run, a denied read as unread, and draft ref
 test("line sums are exact, split tax from other lines and say when they do not reach the document total", () => {
   assert.deepEqual(lineSums([{ amount: "10.25", tax: false }, { amount: "0.25", tax: true }, { amount: "4.75", tax: false }, { amount: "0.75", tax: true }], "16.00"), { net: "15", tax: "1", total: "16.00", matches: true });
   assert.equal(lineSums([{ amount: "0.1", tax: false }], "0.2").matches, false);
+  assert.equal(lineSums([{ amount: "0.10", tax: false }, { amount: "-0.05", tax: true }], "0.050").matches, true);
   assert.deepEqual(lineSums([], "0"), { net: "0", tax: "0", total: "0", matches: true });
 });
 

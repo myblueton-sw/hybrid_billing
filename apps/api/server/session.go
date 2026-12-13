@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/identity"
+	"github.com/myblueton-sw/hybrid_billing/modules/organizations"
 )
 
 const (
@@ -307,3 +308,19 @@ func (s *Server) lookup(r *http.Request) (session, bool) {
 }
 
 func sameToken(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
+
+func (s *Server) workspaceProfile(workspace string) *string {
+	if s.orgs == nil || s.faulty("organizations") {
+		return nil
+	}
+	found, _, err := s.orgs.Workspace(workspace)
+	if err != nil {
+		return nil
+	}
+	switch found.Profile {
+	case organizations.ProfileMSP, organizations.ProfileSingleEnterprise, organizations.ProfileGroup:
+		profile := string(found.Profile)
+		return &profile
+	}
+	return nil
+}

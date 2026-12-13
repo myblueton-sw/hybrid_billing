@@ -46,11 +46,14 @@ func approvalHex(s string) bool {
 }
 func approvalQuery(q url.Values) bool {
 	for key, values := range q {
-		if len(values) != 1 || !contains([]string{"view", "kind", "q", "cursor", "snapshot", "permission_revision"}, key) {
+		if len(values) != 1 || !contains([]string{"view", "kind", "q", "cursor", "snapshot", "permission_revision", "origin"}, key) {
 			return false
 		}
 	}
 	if !contains([]string{"pending", "decisions", "history", "recognition", "delegation"}, q.Get("view")) || !contains([]string{"", "billing_result", "final_erp_amount", "adjustment", "policy", "monthly_recognition"}, q.Get("kind")) {
+		return false
+	}
+	if q.Has("origin") && !contains(approvalOrigins, q.Get("origin")) {
 		return false
 	}
 	term := q.Get("q")
@@ -125,6 +128,9 @@ func (s *Server) readApprovals(w http.ResponseWriter, r *http.Request) {
 		if q.Get("view") == "decisions" && (row.Approver == nil || row.Approver.ID != answer.User()) {
 			continue
 		}
+		if q.Has("origin") && row.Origin != q.Get("origin") {
+			continue
+		}
 		if term := strings.ToLower(q.Get("q")); !strings.Contains(strings.ToLower(row.ID+" "+row.Target.ID), term) {
 			continue
 		}
@@ -132,7 +138,11 @@ func (s *Server) readApprovals(w http.ResponseWriter, r *http.Request) {
 	}
 	scope := approvalDigest([]string{hex.EncodeToString(found.verifier[:]), answer.Workspace(), answer.User()})
 	permission := approvalDigest([]any{scope, s.admin.Generation(), s.identity.Subjects().Generation(), answer.Epoch(), answer.MembershipVersion()})
-	snapshot := approvalDigest([]any{scope, permission, s.Revision(), q.Get("view"), q.Get("kind"), q.Get("q"), filtered})
+	selection := []any{scope, permission, s.Revision(), q.Get("view"), q.Get("kind"), q.Get("q"), filtered}
+	if q.Has("origin") {
+		selection = append(selection, "origin", q.Get("origin"))
+	}
+	snapshot := approvalDigest(selection)
 	if (q.Has("snapshot") && q.Get("snapshot") != snapshot) || (q.Has("permission_revision") && q.Get("permission_revision") != permission) {
 		fail(w, http.StatusConflict, string(commands.RevisionConflict), request)
 		return

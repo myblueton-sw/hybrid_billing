@@ -66,6 +66,9 @@ type approvalRow struct {
 	ERP       approvalERP        `json:"erp"`
 	Evidence  approvalEvidence   `json:"evidence"`
 	Authority approvalAuthority  `json:"authority"`
+	Customer  *string            `json:"customer_name"`
+	Previous  *approvalPrevious  `json:"previous_approved"`
+	Origin    string             `json:"origin"`
 }
 
 var errApprovalProjection = errors.New("approval evidence cannot be represented")
@@ -84,6 +87,7 @@ func (s *Server) approvalRows(ws string) ([]approvalRow, error) {
 	}
 	rows := []approvalRow{}
 	seen := map[string]bool{}
+	facts := map[string]approvalChargeFact{}
 	for _, index := range s.approvalIndex {
 		if index.Workspace != ws {
 			continue
@@ -100,6 +104,7 @@ func (s *Server) approvalRows(ws string) ([]approvalRow, error) {
 		if err != nil {
 			return nil, err
 		}
+		row.Origin = approvalOriginSample
 		rows = append(rows, row)
 	}
 	for id, binding := range s.financialCharges {
@@ -110,7 +115,7 @@ func (s *Server) approvalRows(ws string) ([]approvalRow, error) {
 			return nil, errApprovalProjection
 		}
 		seen[id] = true
-		v, _, err := s.financialChargeRecord(ws, id)
+		v, b, err := s.financialChargeRecord(ws, id)
 		if err != nil {
 			return nil, err
 		}
@@ -118,6 +123,10 @@ func (s *Server) approvalRows(ws string) ([]approvalRow, error) {
 		if err != nil {
 			return nil, err
 		}
+		fact := s.approvalChargeFact(ws, b, v)
+		facts[id] = fact
+		row.Target.Customer, row.Target.Period = approvalString(fact.customer), approvalString(fact.period)
+		row.Customer, row.Origin = s.approvalCustomerName(ws, fact.customer), approvalOriginLive
 		rows = append(rows, row)
 	}
 	for id, binding := range s.financialFinals {
@@ -141,7 +150,11 @@ func (s *Server) approvalRows(ws string) ([]approvalRow, error) {
 		if err != nil {
 			return nil, err
 		}
+		row.Origin = approvalOriginLive
 		rows = append(rows, row)
+	}
+	if err := approvalWithPrevious(rows, facts); err != nil {
+		return nil, err
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i].ID < rows[j].ID })
 	return rows, nil

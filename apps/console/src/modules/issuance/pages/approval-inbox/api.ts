@@ -90,9 +90,23 @@ function principal(v: unknown) {
     text((v as Data["actor"]).label, 256)
   );
 }
+function contextValid(r: ApprovalRecord) {
+  if (Object.hasOwn(r, "customer_name") && !nullable(r.customer_name, 512)) return false;
+  if (Object.hasOwn(r, "origin") && !["live", "sample"].includes(r.origin as string)) return false;
+  if (!Object.hasOwn(r, "previous_approved") || r.previous_approved === null) return true;
+  const p = r.previous_approved;
+  return (
+    exact(p, ["currency", "amount", "change"]) &&
+    /^[A-Z]{3}$/.test(p!.currency) &&
+    validDecimal(p!.amount) &&
+    (p!.change === null || validDecimal(p!.change))
+  );
+}
 function record(r: ApprovalRecord) {
   const hasProvenance = !!r && Object.hasOwn(r, "requester") && Object.hasOwn(r, "policy_revision");
   if (hasProvenance && (!principal(r.requester) || !Number.isSafeInteger(r.policy_revision) || Number(r.policy_revision) < 1)) return false;
+  const context = ["customer_name", "previous_approved", "origin"].filter((k) => !!r && Object.hasOwn(r, k));
+  if (context.length > 0 && !contextValid(r)) return false;
   if (
     !exact(r, [
       "id",
@@ -109,6 +123,7 @@ function record(r: ApprovalRecord) {
       "evidence",
       "authority",
       ...(hasProvenance ? ["requester", "policy_revision"] : []),
+      ...context,
     ]) ||
     !id(r.id) ||
     !kinds.includes(r.kind) ||

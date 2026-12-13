@@ -468,6 +468,31 @@ test("accepts paired historical requester/policy and rated candidate totals whil
   assert.equal(valid(bad, q()), false);
 });
 
+test("accepts the customer name, previous approved amount and origin row context", () => {
+  const d = fixture();
+  Object.assign(d.records[0], {
+    customer_name: "North Holdings (sample)",
+    previous_approved: { currency: "USD", amount: "15", change: "5.5" },
+    origin: "live",
+  });
+  assert.equal(valid(d, q()), true);
+  const nulls = fixture();
+  Object.assign(nulls.records[0], { customer_name: null, previous_approved: null, origin: "sample" });
+  assert.equal(valid(nulls, q()), true);
+  for (const fields of [
+    { origin: "seed" },
+    { customer_name: 7 },
+    { previous_approved: { currency: "usd", amount: "15", change: null } },
+    { previous_approved: { currency: "USD", amount: "1.5e3", change: null } },
+    { previous_approved: { currency: "USD", amount: "15" } },
+    { previous_approved: 0 },
+  ]) {
+    const bad = fixture();
+    Object.assign(bad.records[0], fields);
+    assert.equal(valid(bad, q()), false, JSON.stringify(fields));
+  }
+});
+
 test("accepts only the explicit governed financial decision capability alongside legacy read-only payloads", () => {
   const d = fixture();
   d.commands = "financial_charge_v1";

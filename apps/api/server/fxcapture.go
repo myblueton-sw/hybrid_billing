@@ -313,7 +313,7 @@ func (p *normalizedCharges) linkedSourceCurrencies(scope pricingpolicy.Scope, fr
 		if err != nil {
 			return err
 		}
-		if effective.Run != fact.Run || (effective.Standing != normalize.Counted && effective.Standing != normalize.OriginalsUnavailable) {
+		if effective.Run != fact.Run || (effective.Standing != normalize.Counted && effective.Standing != normalize.StandingUnavailable) {
 			continue
 		}
 		field := ""

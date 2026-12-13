@@ -144,3 +144,26 @@ func TestAnApprovedConvertedV10ChargeFollowsALaterSnapshotChange(t *testing.T) {
 	ok(t, "release", v.fw.onSnapshot(v.fw.c, fxSnapshotRelease, "self", "digest", digest))
 	v.captured(t, "c-dec-3")
 }
+
+func TestWithdrawingOnlyTheFirstOfTwoSnapshotsAdmitsARecaptureOnTheSecond(t *testing.T) {
+	v := fxV10World(t, "1350")
+	v.release(t, "snap-dec")
+	got := v.take("c-dec")
+	v.ok(t, "captured", got, "captured", "")
+	v.cycle(t)
+	v.chargeSetup(t)
+	v.ok(t, "approved", v.approveCharge(t, "charge-dec", "c-dec", field(got, "digest")), approvals.StateApproved, "")
+	v.release(t, "snap-dec-2")
+	ok(t, "withdraw the first", v.fw.onSnapshot(v.fw.c, fxSnapshotWithdraw, "snap-dec", "reason", "stopped"))
+	if err := fxChargeEvidence(v.world, "charge-dec"); !fxStaleCode(err) {
+		t.Fatalf("the approved request passed with its snapshot withdrawn: %v", err)
+	}
+	row := v.row(t)
+	if row["status"] != billRunNotCalculated || !strings.Contains(billRunBlockers(row), "changed_after_calculation") {
+		t.Fatalf("the row after the first snapshot was withdrawn: %v", row)
+	}
+	again := v.captured(t, "c-dec-2")
+	if again.Envelope.Input.FX.Snapshot != "snap-dec-2" || again.Envelope.FXResult.Total != "20250" {
+		t.Fatalf("the recapture bound %+v", again.Envelope.Input.FX)
+	}
+}

@@ -115,7 +115,7 @@ The smallest change keeps the v10 label, adds the existing FX binding to the v10
 - **Link index and locks (review F3).**
   - `Current` runs inside the pricing registry's lock (`modules/pricingpolicy/registry.go:69-77`, `journal.go:193-196`). It must not call `Links` or any other registry method, because the mutex is not reentrant.
   - D1 therefore reads a server-side link index. The index maps the pricing scope (workspace included) to `{run, from, to}`. It holds no currency or standing; both are read live from the normalize registry.
-  - **Lock order:** domain lock, then pricing registry, then normalize registry or index. The index has its own mutex, held only to copy entries out, and never held while calling anything else. The normalize registry never calls into pricing.
+  - **Lock order:** domain lock, then pricing registry, then normalize registry or index. The index has its own mutex, held only to copy entries out, and never held while calling anything else. The normalize registry never calls into pricing. Reading a run's effective standing inside `Current` may record `OpSupersede` in the normalize journal; the locks are still always taken pricing first, then normalize, and nothing calls back into pricing.
   - **Serialization:** every command runs under the domain write lock (`commands.go:225-227`). Index writes therefore never race a capture or a propose. Reads that resolve pricing evidence also take the exclusive domain lock (S2.2 addendum, `design.md:1252`).
   - **Construction:** every `normalizedCharges` constructor creates the index empty (`approvalnormalized.go:158`). `newPricingPolicies` (`candidatepricing.go:104-114`) and the pricing journal open rebuild it from `Links` once replay ends (`server.go:516`). Replay takes targets from the journal, not from `Current` (`journal.go:194-200`). After a successful `RecordLink` (`chargebindingcommands.go:298-306`), the `charge_link.record` handler appends the new link.
   - The index is derived and is not journaled.
@@ -249,7 +249,9 @@ Capture uses only a snapshot in state `released` (`fxcapture.go:101-103`, `:126`
   - the evidence check refuses, and an approved row shows `approval_stale`;
   - the seal re-check of D7 refuses;
   - a recapture is refused, by R23 (`revision_conflict`) and by `fx_snapshot_ambiguous`.
-  - The charge is stuck until one of the two snapshots is withdrawn, which is a recorded `fx.snapshot_withdraw` with a reason (`fxsnapshot.go:136-150`).
+  - The charge is stuck until one of the two snapshots is withdrawn, which is a recorded `fx.snapshot_withdraw` with a reason (`fxsnapshot.go:136-150`):
+    - withdrawing the second snapshot unblocks the charge without a recapture: the candidate's own snapshot is again the only released one, so the evidence check and the seal pass;
+    - withdrawing the first makes the candidate non-current, and a recapture then binds the remaining snapshot.
   - Legacy v9 behaves the same way. The recovery path is documented here and tested (test 7); automatic preference between snapshots is not added.
 - **Corrected.** A correction that keeps the original rate (`Corrects`, `fx.UseCorrection`, `fxcorrection.go:18-52`) is not offered for v10: D3 and D5 refuse `corrects` on v10. Corrections of converted v10 charges are residual R2.
 - **Issued documents** are sealed and never re-rated to a later rate (SP-03 rule 6).
@@ -333,7 +335,7 @@ Server tests use synthetic data: a USD source, a KRW profile and an installation
    - **Withdrawn snapshot:** withdraw it after capture. The candidate leaves the bill run, and the row shows `changed_after_calculation`. The pending charge request cannot be approved (`evidence_stale`, `fx_snapshot`). R23 admits a recapture.
    - **Stale snapshot:** the same outcomes.
    - **Approved, then withdrawn:** approve the charge, then withdraw the snapshot. The candidate is no longer current, and the approved request no longer passes its evidence check.
-   - **Second released snapshot (F6):** after capture and approval, release a second snapshot holding the same need. The row shows `approval_stale`; the seal and a recapture both refuse. Withdrawing either snapshot unblocks a recapture.
+   - **Second released snapshot (F6):** after capture and approval, release a second snapshot holding the same need. The row shows `approval_stale`; the seal and a recapture both refuse. Withdrawing only the second restores the seal without a recapture. Withdrawing only the first makes the candidate non-current, and a recapture binds the second.
    - **Self-release:** snapshot release by its preparer refuses `self_approval_denied`.
 8. **Seal, document and preview (F9).**
    - `sealable` accepts the converted v10 envelope and refuses it if any of these changed: a converted total, the snapshot digest, a missing `FXResult`, or a withdrawn snapshot.
@@ -401,7 +403,9 @@ No module changes are needed: `modules/fx`, `modules/pricingpolicy` and `modules
 - **R3 single FX workspace.** FX serves only the boot workspace (unchanged).
 - **R4 candidate persistence.** Candidates are still in memory (F4 of HYB-205).
 - **R5 two released snapshots.** No automatic preference between snapshots; recovery is a withdrawal (section 6).
-- **R6 size.** A maximal converted candidate may exceed 1 MiB and refuses without a dedicated reason (D9).
+- **R6 size.** A converted v10 candidate at 1,000 lines measured 1,152,676 bytes, over the 1 MiB bound, and refuses `prerequisite_failed` as a whole (D9, test 11). The threshold is about 900 lines. The size refusal carries no reason.
+- **R7 restart and conflicts (M2).** After a restart, a count key whose standing is in conflict also shows as `originals_unavailable`, so D1 counts its effective run.
+- **R8 prepare read.** The `pricing_policy.prepare` read refuses a mixed scope `prerequisite_failed` without a reason; reads declare no reasons. Propose, approve and capture carry `source_currency_mixed`.
 
 ## 13. Owner decisions
 
@@ -420,5 +424,6 @@ Decided by the owner on 2026-12-13 (recorded in section 11):
 | 2 fold-in | author | this revision | B1: D1 declares the reason on propose and approve, with section 7, section 10 and test 12. The non-blocking point is folded into D1's mapping order. Owner decisions Q1, Q2 and Q8 of 2026-12-13 are recorded in sections 11 and 13. Status set to `stable`. |
 
 | 3 | author, root decision | implementation probe | D1 rule amended after the implementation probe; root decision (b): a linked run counts when it is the effective run and its standing is `Counted` or `OriginalsUnavailable`. D1, "D1 inputs after restart" and test 4 updated. Test 12's note corrected: the pin test passes on `main`. Bounded re-review pending. |
+| 3 change review | independent reviewer (via root) | `fe4e3f3d` | PASS with minors. M1 (standing constant), M3 (`OpSupersede` note) and the section 6 second-snapshot wording fixed; M2, the prepare read and R6 measurements recorded as R6 to R8. M4 needs no fix. |
 
 Verification: UNVERIFIED. No code was changed or run for this note. The line references were read at `0efb8004`. The size estimate in D9 comes from encoding one synthetic line, not from the server.

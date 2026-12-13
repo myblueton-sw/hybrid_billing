@@ -52,7 +52,7 @@ func TestAV10ScopePricesInItsLinkedRunCurrencyAcrossARestart(t *testing.T) {
 	view, err := p.normal.Run(SampleWorkspace, "run-dec")
 	g.must(err)
 	effective, err := p.normal.Effective(SampleWorkspace, normalize.CountKey{Provider: view.Spec.Mapping.Provider, Scope: view.Spec.Input.Scope, Period: view.Spec.Input.Period, Target: view.Spec.Mapping.Target})
-	if err != nil || effective.Run != "run-dec" || effective.Standing != normalize.OriginalsUnavailable {
+	if err != nil || effective.Run != "run-dec" || effective.Standing != normalize.StandingUnavailable {
 		t.Fatalf("the restart did not leave the run without its originals: %+v %v", effective, err)
 	}
 	if facts := p.linkIndex.of(fxV10Scope()); len(facts) != 1 || facts[0].Run != "run-dec" {

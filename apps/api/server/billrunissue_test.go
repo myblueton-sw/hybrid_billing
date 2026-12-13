@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -93,6 +94,11 @@ func TestBillRunIssueCompletesTheClosingItemWithTheApprovedDocument(t *testing.T
 	inspected := documentRead(f, admin, "issuance_draft.inspect", w.draft, map[string]string{})
 	if listed.status != 200 || field(listed, "count") != "1" || inspected.status != 200 || field(inspected, "draft") != w.draft || field(inspected, "period") != w.period || field(inspected, "line_00") == "" {
 		t.Fatalf("the administrator does not read the draft: %s %s", listed.raw, inspected.raw)
+	}
+	var row map[string]string
+	f.must(json.Unmarshal([]byte(field(listed, "row_00")), &row))
+	if row["contract"] != w.contract || row["candidate"] != "document-candidate" || row["customer_id"] == "" || field(inspected, "contract") != "" || field(inspected, "candidate") != "" {
+		t.Fatalf("the list row does not trace to the charge, or inspection changed: %v %s", row, inspected.raw)
 	}
 	f.code(t, "without a closing right", issueRun(f, f.as(Admin3Login), w.cycle, fields), 403, string(commands.PermissionDenied))
 	wantReasons(t, "a submitted draft is not issued", issueRun(f, admin, w.cycle, fields), reasonDocumentNotIssued)

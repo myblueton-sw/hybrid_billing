@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { draftReadClient } from "./client";
-import { DraftError, fixedMoney } from "./contract";
+import { DraftError, fixedMoney, listPage } from "./contract";
 const session={user:"reviewer",workspace:"workspace",csrf:"synthetic-csrf",role:"member",login:"reviewer"};
 const hash="a".repeat(64);
 const empty={mode:"synthetic",current_eligibility:"unchecked",snapshot:hash,next:"",count:"0"};
@@ -57,4 +57,13 @@ test("initial list cannot hide retained rows as an empty or truncated page",asyn
   const s=server(r=>{r.fields={...empty,count};});
   await assert.rejects(draftReadClient(session,s.fetcher).list(),DraftError);
  }
+});
+test("draft list rows carry the source contract and candidate when present",()=>{
+ const row={draft:"draft-a",digest:hash,customer_id:"customer",period:"2026-10",currency:"USD",scale:"2",total:"16",submitter:"member",submission_state:"submitted",review_state:"none",module_observation:"matching_unapproved"};
+ const page=(r:Record<string,string>)=>listPage({revision:"r1",at:"2026-11-23T00:00:00Z",fields:{mode:"synthetic",current_eligibility:"unchecked",snapshot:hash,next:"",count:"1",row_00:JSON.stringify(r)}});
+ assert.equal(page(row).rows[0].contract,undefined);
+ const traced=page({...row,contract:"sample-contract-01",candidate:"document-candidate"}).rows[0];
+ assert.equal(traced.contract,"sample-contract-01");
+ assert.equal(traced.candidate,"document-candidate");
+ assert.throws(()=>page({...row,contract:"not a contract"}),DraftError);
 });

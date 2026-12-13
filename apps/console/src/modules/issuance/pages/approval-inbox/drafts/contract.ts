@@ -30,7 +30,7 @@ export const reviews=["prepared","approval_unknown","approved","refused"] as con
 export const observations=["missing","matching_unapproved","matching_approved","conflict","unavailable"] as const;
 export const permissions=["allowed","denied","unavailable"] as const;
 export const actions=["ready","permission_denied","authority_unavailable","installation_held","reauthentication_required","authentication_policy_unsatisfied","source_ineligible","setup_missing","setup_ambiguous","evidence_unavailable","existing_draft","draft_required","independent_reviewer_required","owned_by_other","unresolved_operation","review_required","recheck_required","completed","legacy_read_only"] as const;
-export type Summary=Readonly<{draft:string;digest:string;customer_id:string;customer_name?:string;period:string;currency:string;scale:number;total:string;submitter:string;submission_state:typeof submissions[number];review_state:"none"|typeof reviews[number];review_actor?:string;module_observation:typeof observations[number];submitted_at?:string}>;
+export type Summary=Readonly<{draft:string;digest:string;customer_id:string;customer_name?:string;period:string;currency:string;scale:number;total:string;submitter:string;submission_state:typeof submissions[number];review_state:"none"|typeof reviews[number];review_actor?:string;module_observation:typeof observations[number];submitted_at?:string;contract?:string;candidate?:string}>;
 export const summaryKeys=["draft","digest","customer_id","period","currency","scale","total","submitter","submission_state","review_state","module_observation"];
 export function money(raw:Record<string,unknown>,maxScale=8) {
  const scale=integer(raw.scale,maxScale);
@@ -39,9 +39,9 @@ export function money(raw:Record<string,unknown>,maxScale=8) {
  return {scale,total:raw.total,currency:raw.currency,customer_id:raw.customer_id,period:raw.period,...(raw.customer_name!==undefined?{customer_name:raw.customer_name as string}:{})};
 }
 export function summary(raw:unknown):Summary {
- shape(raw,summaryKeys,["customer_name","review_actor","submitted_at"]);
+ shape(raw,summaryKeys,["customer_name","review_actor","submitted_at","contract","candidate"]);
  const m=money(raw,6),state=choice(raw.review_state,["none",...reviews]);
- if(!id(raw.draft)||!digest(raw.digest)||!id(raw.submitter)||(state==="none"?raw.review_actor!==undefined:!id(raw.review_actor))||raw.submitted_at!==undefined&&!timestamp(raw.submitted_at))return invalid();
+ if(!id(raw.draft)||!digest(raw.digest)||!id(raw.submitter)||(state==="none"?raw.review_actor!==undefined:!id(raw.review_actor))||raw.submitted_at!==undefined&&!timestamp(raw.submitted_at)||[raw.contract,raw.candidate].some(v=>v!==undefined&&!id(v)))return invalid();
  return freeze({...raw,...m,submission_state:choice(raw.submission_state,submissions),review_state:state,module_observation:choice(raw.module_observation,observations)}) as Summary;
 }
 export function fixedMoney(total:string,scale:number):string {

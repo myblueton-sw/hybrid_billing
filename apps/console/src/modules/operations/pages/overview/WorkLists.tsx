@@ -23,7 +23,7 @@ export function ActionItem({ l, action, period, query }: { l: Locale; action: Ac
   if (line.kind === "unavailable") {
     return (
       <li className="u01-action u01-action-compact" data-state="unavailable" data-kind={action.kind}>
-        <span className="u01-action-title">{link(actionNoun(l, action.kind))} <span className="u01-reason-inline">{reasonLabel(l, line.reason)}</span></span>
+        <span className="u01-action-title">{link(actionNoun(l, action.kind))}{" — "}<span className="u01-reason-inline">{reasonLabel(l, line.reason)}</span></span>
         <Who l={l} action={action} />
       </li>
     );

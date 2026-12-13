@@ -49,8 +49,8 @@ test("actions are ranked as served, link to their filtered targets, say who can 
   const text = visible(html);
   assert.match(html, /<a href="#\/approvals\?lang=en&amp;view=pending&amp;approval-kind=billing_result">2 approvals waiting for you<\/a>/);
   assert.doesNotMatch(text, /Who can act: charge approvers/);
-  assert.match(text, /Not counted yet Accounts with data but no charge This count is not built yet\. Who can act: pricing operators/);
-  assert.match(text, /Open inquiries This count is not built yet\. Who can act: not defined yet/);
+  assert.match(text, /Not counted yet Accounts with data but no charge — This count is not built yet\. Who can act: pricing operators/);
+  assert.match(text, /Open inquiries — This count is not built yet\. Who can act: not defined yet/);
   assert.match(html, /<a href="#\/credits-cases\?lang=en&amp;view=cases&amp;state=open">Open inquiries<\/a>/);
   assert.match(text, /Close deadline in 5 days Due 2027-01-25 00:00 UTC Who can act: closing operators, close approvers/);
   assert.doesNotMatch(text, /Not available yet/);

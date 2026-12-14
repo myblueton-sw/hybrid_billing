@@ -5,6 +5,7 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/modules/closing"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 )
 
 type correctionLive interface {
@@ -112,4 +113,25 @@ func (l serverCorrectionLive) evidence(workspace string, d correctionDoc) (bool,
 	}
 	evidence, done := lastCompletion(v)
 	return done && evidence.Reference == d.Draft, nil
+}
+
+var correctionProposalStores = []fallibleProposalStore{{name: "correction_requests", prefix: "correction", rechecked: true, tally: correctionRequestTally}}
+
+func correctionRequestTally(s *Server) (map[string]int, error) {
+	out := map[string]int{}
+	h := s.corrections
+	if h == nil {
+		return out, nil
+	}
+	if !h.usable() || s.faulty("corrections-impact") {
+		return nil, gate.ErrUnavailable
+	}
+	if sp := h.spaces[s.bootWorkspace]; sp != nil {
+		for _, e := range sp.entries {
+			if e.state == correctionStateRequested {
+				out[e.request.Actor]++
+			}
+		}
+	}
+	return out, nil
 }

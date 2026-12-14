@@ -1,7 +1,7 @@
 ---
 type: Design
 title: HYB-492 S9.3 R01 reports (cost, charge, margin and FX difference)
-description: Design note for step S9.3 (HYB-535). It defines one read-only report route that aggregates cost, charge and margin by month, customer and provider from recorded charge candidates, keeps closed (final) and open (provisional) months apart, reports the FX difference as spread, FX fee and line rounding in the billing currency, and specifies the R01 screen in the three navigation modes and three languages. Design only; independent financial, public-contract and screen review pending.
+description: Design note for step S9.3 (HYB-535). It defines one read-only report route that aggregates cost, charge and margin by month, customer and provider from recorded charge candidates, keeps closed (final) and open (provisional) months apart, reports the FX difference as spread, FX fee and line rounding in the billing currency, and specifies the R01 screen in the three navigation modes and three languages. The owner and root decided all open questions on 2026-12-13 as recommended. Design only; independent financial, public-contract and screen review pending.
 status: draft
 ticket: HYB-535
 updated: 2026-12-13
@@ -412,30 +412,32 @@ The ui-designer reviews the screen before implementation. The owner performs scr
 
 No module changes. Each file stays under 1,500 lines. `boundary.go` and `openapi.go` are also touched by the concurrent HYB-534 (S8.1a); whichever merges second rebases (ROOT-8).
 
-## 10. Open questions
+## 10. Questions and decisions
+
+All OWNER and ROOT questions were decided on 2026-12-13, each as recommended. The owner decided OWNER-1 to OWNER-4 and root decided ROOT-1 to ROOT-9 (relayed by the coordinator). The decisions bind the implementation; section 9's outside-the-allowed-files list is accepted under ROOT-1.
 
 ### OWNER (money and reporting rules)
 
-| ID | Question | Recommendation |
-|---|---|---|
-| OWNER-1 | Which figures count? | Closed months: exactly the candidates the close record approved (Final, frozen). Open or close-pending months: the live current candidates as in B08 run totals (Provisional). The two are always separate rows and totals and are never summed. |
-| OWNER-2 | Should R01 also show a margin in the billing currency by converting cost at the charge's recorded snapshot rate? That would create a cost conversion basis and a cost FX component. | No. Margin stays in the rating (source) currency, where cost already is (SP-03 rule 1). The FX difference is the selling side only: spread, FX fee and line rounding in the billing currency. Cost FX reads "Not applicable: cost is not converted". Revisit when a contract defines a cost conversion stage. |
-| OWNER-3 | Does margin apply to internal chargeback? | No (P-5). A group whose billing profile path is `internal_chargeback` shows Cost and Charged back, and margin "Not applicable". S9.3 adds no "uncharged remainder" figure; that needs a definition of uncharged cost first. |
-| OWNER-4 | Presentation of the three FX components (Q1). | Show "Converted at quoted rate + Spread + FX fee = Billed total" as an exact identity. Line rounding is shown as a third separate figure marked "included", never added again (glossary line 53). The spread amount is derived per line as `Amount − AtQuoted` from the recorded conversion. |
+| ID | Question | Recommendation | Decision |
+|---|---|---|---|
+| OWNER-1 | Which figures count? | Closed months: exactly the candidates the close record approved (Final, frozen). Open or close-pending months: the live current candidates as in B08 run totals (Provisional). The two are always separate rows and totals and are never summed. | decided 2026-12-13 by the owner, as recommended |
+| OWNER-2 | Should R01 also show a margin in the billing currency by converting cost at the charge's recorded snapshot rate? That would create a cost conversion basis and a cost FX component. | No. Margin stays in the rating (source) currency, where cost already is (SP-03 rule 1). The FX difference is the selling side only: spread, FX fee and line rounding in the billing currency. Cost FX reads "Not applicable: cost is not converted". Revisit when a contract defines a cost conversion stage. | decided 2026-12-13 by the owner, as recommended |
+| OWNER-3 | Does margin apply to internal chargeback? | No (P-5). A group whose billing profile path is `internal_chargeback` shows Cost and Charged back, and margin "Not applicable". S9.3 adds no "uncharged remainder" figure; that needs a definition of uncharged cost first. | decided 2026-12-13 by the owner, as recommended |
+| OWNER-4 | Presentation of the three FX components (Q1). | Show "Converted at quoted rate + Spread + FX fee = Billed total" as an exact identity. Line rounding is shown as a third separate figure marked "included", never added again (glossary line 53). The spread amount is derived per line as `Amount − AtQuoted` from the recorded conversion. | decided 2026-12-13 by the owner, as recommended |
 
 ### ROOT (build-out choices)
 
-| ID | Question | Recommendation |
-|---|---|---|
-| ROOT-1 | Widen the allowed files to the section 9 list? | Yes, the same set HYB-527 (I01) touched, plus the glossary and the design.md addendum. |
-| ROOT-2 | Rights for the report? | `closingReadRights`, as B08 and the O04 money section use. No `view_cost`, because there is no line detail. |
-| ROOT-3 | Tabs? | In-screen tabs By month, By customer and By provider. Every legacy key stays routable and lands on By month, with the pointers in section 7.3. `screens.json` stays unchanged. |
-| ROOT-4 | Range bound and default? | At most 12 months. Default: six months ending at the newest bill-run period. Each extra month is one more cycle scan under the domain lock. |
-| ROOT-5 | A closed month with a missing or changed candidate? | The whole month is `unavailable` (`candidates_not_retained`). It is never partly summed and never falls back to live figures. |
-| ROOT-6 | Cost pools in R01? | Not in S9.3. Pool cost reaches customers only through allocation and candidates, so adding pool totals would count cost twice or show unattributed cost as customer cost. Record as residual R4. |
-| ROOT-7 | Customer of a candidate? | `billRunCustomer` (contract revision 1), for parity with B08 and O04. Recorded as residual R8. |
-| ROOT-8 | Merge order with HYB-534, which also edits `boundary.go` and `openapi.go`? | Whichever lands second rebases. Both edits are single additive lines. |
-| ROOT-9 | Response naming: a `margin[]` group carrying `kind`, or a separate `chargeback[]` list? | `margin[]` with `kind`, mirroring the bill-run margin group, so one parser serves both. |
+| ID | Question | Recommendation | Decision |
+|---|---|---|---|
+| ROOT-1 | Widen the allowed files to the section 9 list? | Yes, the same set HYB-527 (I01) touched, plus the glossary and the design.md addendum. | decided 2026-12-13 by root, as recommended |
+| ROOT-2 | Rights for the report? | `closingReadRights`, as B08 and the O04 money section use. No `view_cost`, because there is no line detail. | decided 2026-12-13 by root, as recommended |
+| ROOT-3 | Tabs? | In-screen tabs By month, By customer and By provider. Every legacy key stays routable and lands on By month, with the pointers in section 7.3. `screens.json` stays unchanged. | decided 2026-12-13 by root, as recommended |
+| ROOT-4 | Range bound and default? | At most 12 months. Default: six months ending at the newest bill-run period. Each extra month is one more cycle scan under the domain lock. | decided 2026-12-13 by root, as recommended |
+| ROOT-5 | A closed month with a missing or changed candidate? | The whole month is `unavailable` (`candidates_not_retained`). It is never partly summed and never falls back to live figures. | decided 2026-12-13 by root, as recommended |
+| ROOT-6 | Cost pools in R01? | Not in S9.3. Pool cost reaches customers only through allocation and candidates, so adding pool totals would count cost twice or show unattributed cost as customer cost. Record as residual R4. | decided 2026-12-13 by root, as recommended |
+| ROOT-7 | Customer of a candidate? | `billRunCustomer` (contract revision 1), for parity with B08 and O04. Recorded as residual R8. | decided 2026-12-13 by root, as recommended |
+| ROOT-8 | Merge order with HYB-534, which also edits `boundary.go` and `openapi.go`? | Whichever lands second rebases. Both edits are single additive lines. | decided 2026-12-13 by root, as recommended |
+| ROOT-9 | Response naming: a `margin[]` group carrying `kind`, or a separate `chargeback[]` list? | `margin[]` with `kind`, mirroring the bill-run margin group, so one parser serves both. | decided 2026-12-13 by root, as recommended |
 
 ## 11. Residuals
 
@@ -454,6 +456,7 @@ No module changes. Each file stays under 1,500 lines. `boundary.go` and `openapi
 
 | Round | Reviewer | Scope | Outcome |
 |---|---|---|---|
-| — | independent financial, public-contract and screen design review | this revision | pending |
+| 0 | owner and root decisions | `d3503a2a` | OWNER-1 to OWNER-4 decided by the owner and ROOT-1 to ROOT-9 by root on 2026-12-13, all as recommended; recorded in section 10. No design content changed. |
+| 1 | independent financial, public-contract and screen design review | this revision | pending |
 
 Verification: UNVERIFIED. No code was changed or run for this note. The line references were read at `36f598a4`.

@@ -34,7 +34,7 @@ test("ready documents offer Generate file and the files table shows state, docum
   const text = visible(html);
   assert.match(text, /Files, 2026-11/);
   assert.match(text, /Customer Total Rows State Generated \/ confirmed Actions/);
-  assert.match(text, /North Holdings \(sample\) issue-draft .*USD 16\.00 2 Awaiting confirmation Issued sample-admin 2026-11-20 09:00 Not confirmed/);
+  assert.match(text, /North Holdings \(sample\) issue-draft .*USD 16\.00 2 Awaiting confirmation Issued sample-admin 2026-11-20 09:00 UTC Not confirmed/);
   assert.match(text, /Show 1 unconfirmed files whose document was replaced or is not loaded/);
   assert.doesNotMatch(text, /issue-draft-04/);
   assert.match(text, /Document replaced in the bill run/);

@@ -138,13 +138,22 @@
 .i03-table .dt-table col.i03-f-action {
   inline-size: 18%;
 }
-.i03-table .dt-table .amount,
 .i03-nowrap {
   white-space: nowrap;
 }
 .i03-table .dt-table td:has(.i03-money) {
   overflow-wrap: normal;
+}
+.i03-table .dt-table .i03-money .amount-figure {
+  white-space: normal;
+}
+.i03-table .dt-table .i03-money :is(.amount-value, .amount-currency) {
   white-space: nowrap;
+}
+@media (min-width: 1024px) {
+  .i03-table .table-wrap {
+    overflow: visible;
+  }
 }
 .i03-panel {
   display: flex;

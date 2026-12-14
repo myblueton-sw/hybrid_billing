@@ -71,7 +71,7 @@ test("every refusal code has copy in three languages and every text has three no
   assert.equal(handoffCopy("msp").t("en", "colCustomer"), "Customer");
   assert.equal(handoffCopy("msp").t("ko", "confirmedGate", { who: "sample-admin-2" }), "확인자: sample-admin-2");
   assert.match(handoffCopy("msp").t("en", "held"), /^Downloads are paused: the installation is on hold or the file service is unavailable\. Nothing was saved\.$/);
-  assert.equal(shortTime("2026-11-20T09:05:07.123Z"), "2026-11-20 09:05");
+  assert.equal(shortTime("2026-11-20T09:05:07.123Z"), "2026-11-20 09:05 UTC");
   assert.equal(shortTime("t"), "t");
   assert.deepEqual(customerOptions(new Map([["b", "Beta"], ["a", "Alpha"]]), "").map((c) => c.id), ["a", "b"]);
   assert.deepEqual(customerOptions(new Map([["a", "Alpha"]]), "z").map((c) => c.id), ["z", "a"]);

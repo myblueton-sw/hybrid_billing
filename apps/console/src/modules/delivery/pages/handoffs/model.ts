@@ -99,7 +99,7 @@ export function generatedOutcome(fields: Record<string, string>): { export: stri
 
 export function shortTime(at: string): string {
   const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(at);
-  return m ? `${m[1]} ${m[2]}` : at;
+  return m ? `${m[1]} ${m[2]} UTC` : at;
 }
 
 export function customerOptions(names: ReadonlyMap<string, string>, chosen: string): { id: string; name: string }[] {

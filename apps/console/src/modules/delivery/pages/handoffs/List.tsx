@@ -93,7 +93,7 @@ export function FilesTable({ ctx, list, period, width, onDone }: { ctx: Context;
   const hidden = orphanCount(list.exports);
   const actions = (r: ExportRow) => <FileActions l={l} api={ctx.api} row={r} user={ctx.user} csrf={ctx.csrf} query={query} place="list" revision={ctx.revision} onDone={onDone} />;
   const who = (by: string | null, at: string | null) => by
-    ? <span className="i03-lines"><Ltr v={by} /><span className="i03-muted i03-nowrap"><Ltr v={shortTime(at ?? "")} /></span></span>
+    ? <span className="i03-lines"><Ltr v={by} /><span className="i03-muted"><Ltr v={shortTime(at ?? "")} /></span></span>
     : <span className="i03-muted">{t(l, "notConfirmed")}</span>;
   const columns: Column<ExportRow>[] = [
     { key: "customer", header: t(l, "colCustomer"), label: t(l, "colCustomer"), rowHeader: true, col: "i03-f-name", cell: (r) => (

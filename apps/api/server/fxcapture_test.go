@@ -511,7 +511,7 @@ func TestAHistoricRunInAnotherCurrencyDoesNotPoisonANewPeriod(t *testing.T) {
 			t.Errorf("%s: %q %v", c.name, got, err)
 		}
 	}
-	if got, err := p.scopeSourceCurrency(spec.Scope, september, spec.To, "KRW"); !errors.Is(err, errCandidateInvalid) {
+	if got, err := p.scopeSourceCurrency(spec.Scope, september, spec.To, "KRW"); !errors.Is(err, errSourceCurrencyMixed) {
 		t.Fatalf("a span over both currencies: %q %v", got, err)
 	}
 	for _, c := range []struct {
@@ -528,7 +528,7 @@ func TestAHistoricRunInAnotherCurrencyDoesNotPoisonANewPeriod(t *testing.T) {
 		}
 		p.captureBindings[[2]string{SampleWorkspace, "historic-binding"}] = body
 		got, err := p.scopeSourceCurrency(spec.Scope, spec.From, spec.To, "KRW")
-		if c.counted && !errors.Is(err, errCandidateInvalid) || !c.counted && (err != nil || got != "USD") {
+		if c.counted && !errors.Is(err, errSourceCurrencyMixed) || !c.counted && (err != nil || got != "USD") {
 			t.Errorf("a binding from %s to %s against [%s, %s): %q %v", c.from, c.to, spec.From.Format(time.DateOnly), spec.To.Format(time.DateOnly), got, err)
 		}
 	}

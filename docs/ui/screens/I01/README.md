@@ -1,15 +1,16 @@
 ---
 type: ScreenImplementation
 title: I01 Invoices on the issuance reads
-description: I01 invoices built by HYB-527 (HYB-492 step S7.1b) on the S7.1a issuance draft reads and the bill_run.issue_complete command, with its items, states, copy status and residuals.
+description: I01 invoices built by HYB-527 (HYB-492 step S7.1b) on the S7.1a issuance draft reads and the bill_run.issue_complete command, and its corrections built by HYB-536 (step S7.2a-2) on the S7.2a corrections read and commands, with items, states, copy status and residuals.
 status: draft
-ticket: HYB-527
-updated: 2026-12-13
-tags: [HYB-492, HYB-527, I01, issuance, invoices]
+ticket: HYB-536
+updated: 2026-12-14
+tags: [HYB-492, HYB-527, HYB-536, I01, issuance, invoices, corrections]
 sources:
   - resource: spec.md
   - resource: ../../../features/HYB-492/design.md
   - resource: ../../../features/HYB-492/s7-1a.md
+  - resource: ../../../features/HYB-492/s7-2a-design.md
 ---
 
 # Current implementation
@@ -72,6 +73,37 @@ The command panel (`CommandPanel`) states the customer, month, document, contrac
 
 Each refusal also says nothing was recorded. Other codes use the B08 refusal words.
 
+## Corrections (HYB-536)
+
+Built on the S7.2a corrections read and commands ([design](../../../features/HYB-492/s7-2a-design.md), including section 15). Source: `corrections-api.ts` (strict read parser, paging), `corrections-model.ts` (exact BigInt decimals, gates, line validation, separation checks), `corrections-copy.ts` (EN, KO, AR and mode nouns), `CorrectionParts.tsx`, `Corrections.tsx` (detail section) and `CorrectionsMonth.tsx` (Corrections tab). `correction.request`, `correction.approve` and `correction.withdraw` were added to `CommandId`; `ScreenBody.tsx` passes the selected tab to I01.
+
+| Item | Behavior |
+| --- | --- |
+| I01:detail:corrections | A Corrections section after Bill run: corrections exist only after close and never reopen the run; every correction needs a second person; the rights line (request and withdraw need the closing-operator right, approve the closing-approver right). Unknown corrections are never shown as none; a failed read states "unknown, not none" and offers no action. |
+| I01:corrections:chain | Document chain table: Document (Original, Reissue n, with "This document"), Document total, Credited, Net of credits, State (Current document or Replaced by …). Other documents link to their detail. |
+| I01:corrections:totals | Chain totals by currency: Invoiced, Reissued, Credited, Net invoiced after corrections, each document counted once, with the counting note. |
+| I01:corrections:credit | "Request a credit note": per line an amount input with "Whole line", capped at what is left of the line (exact decimal, document scale, never zero), tax lines credited explicitly, total; "Continue" locks the lines, then the command panel. The credit note states its date and that it belongs to the original's bill-run month and is not applied to a receivable yet. |
+| I01:corrections:reissue | "Request a reissue": replacement choices are approved, unused documents of the same contract, month and currency (from `unlinked`); the replacement may exceed the original; once chosen it is locked with "Change the replacement". |
+| I01:corrections:approve | "Approve correction" sends the read correction digest. Blocked, with the reason, for the requester, the original's approver and the replacement's submitter or approver. |
+| I01:corrections:withdraw | "Withdraw correction" for the requester only; others see who can. |
+| I01:corrections:list | Corrections of this document, newest pending first: kind, ID, state badge, reason, evidence reference, change, amount after, requester and approver with times, requested lines or replacement, credit note lines with tax marks, digest while pending; "{n} shown; end of list" or "more may exist". |
+| I01:list:corrected | In the list review cell and stacked list, a "Correction: pending / credited / replaced / replacement" marker for closed runs. |
+| I01:corrections:month | The Corrections tab (`view=corrections`): month choice, closed-month chains and totals, every correction with a link to its document; an open or missing run says why there is nothing to correct. |
+| I01:corrections:suggested, I01:corrections:unlinked | Charges that changed after close (`suggested`) and approved documents not yet used (`unlinked`); when the server marks them `partial`, they are stated as unknown, not none. |
+
+Every blocked action keeps a focusable button with `aria-disabled` and a visible reason with its remedy: loading, unread, not issued, run open ("Corrections exist only after close"), run unknown, not recorded as issued, already replaced, a pending correction, credit note already used, nothing left to credit. Approve and withdraw are pre-checked here and checked again by the server. Money is shown through the shared `Amount` component from decimal strings; the amount meaning label is hidden in the corrections section.
+
+| Refusal | Words (summary) |
+| --- | --- |
+| `run_not_closed`, `document_not_evidence`, `document_not_issued` | Only an issued document of a closed bill run can be corrected. |
+| `original_replaced`, `correction_pending`, `credit_used`, `correction_applied`, `not_requested` | The document or correction changed state; Reload. |
+| `line_unknown`, `line_exceeds_remaining`, `scale_mismatch` | A line is unknown, exceeds what is left, or uses another number of decimals. |
+| `replacement_not_issued`, `replacement_not_current`, `replacement_in_use`, `replacement_mismatch` | The replacement must be approved, current, unused and of the same contract, month and currency. |
+| `not_requester`, `self_approval_denied` | Only the requester withdraws; another person approves. |
+| `evidence_stale`, `revision_conflict`, `invalid_stage`, `limit`, `permission_denied`, `dependency_unavailable` | Reload, retry or the needed right. |
+
+Each refusal says nothing was recorded; unknown codes are shown with the code. Enterprise and group workspaces get their run and party nouns.
+
 ## "Invoiced n of N" on B08 and U01
 
 B08 and U01 already show it from `counts.invoiced` of the bill-run reads: the B08 list column "Invoiced" ("Invoiced {n} of {total}") and the U01 previous-month line, both for closed runs, and the B08 month counts ("Invoiced {n}"). No B08 or U01 change was needed.
@@ -91,6 +123,17 @@ The HYB-527 correction pass re-rendered the list at 1024 px in EN, KO and AR and
 
 These are automated checks and implementer renders. They are not owner screen acceptance.
 
+## Verification (HYB-536)
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | PASS |
+| `npm test` | PASS; adds `corrections.test.ts` (8) and `corrections-render.test.tsx` (7) |
+| `npm run build` | PASS |
+| Renders | Static renders of the detail section and the Corrections tab with synthetic reads, in headless Chromium at 1024 px (EN, AR) and 390 px (KO): no overflow; tables fit. Not against a live server. |
+
+These are automated checks and implementer renders, not owner screen acceptance.
+
 # Residuals
 
 - **Line trace.** Lines are not traced to individual charge lines (S7.1a R1); the screen says so per line.
@@ -100,5 +143,8 @@ These are automated checks and implementer renders. They are not owner screen ac
 - **Mode nouns in sentences.** Gate and refusal sentences use MSP nouns ("customer", "bill run") in every mode; headings, columns, the action and its notes follow the mode.
 - **Copy review.** KO and AR are AI drafts pending native-language and technical-writing review.
 - **Design review.** No ui-designer composition review has been run for this screen.
-- **Corrections, delivery, payment terms.** The other routable I01 keys (`body`, `corrections`, `history`, `payment-terms`, `recognition`) land on the list until steps S7.2a and later.
+- **Delivery, payment terms.** The other routable I01 keys (`body`, `history`, `payment-terms`, `recognition`) land on the list until later steps.
+- **Corrections live run.** The corrections UI was not exercised against a running server with a closed run. The fields sent by `correction.request`, `correction.approve` and `correction.withdraw` were checked by source against the server contract, not by a console test that sends them.
+- **Credit lines size.** All credit lines travel in one command field limited to 4096 bytes; a document with many lines is told to credit fewer lines per request.
+- **Corrections copy and design.** KO and AR are AI drafts; TW, native-language and ui-designer reviews are pending.
 - **Closed-run render.** "Invoiced n of N" on the B08 list and U01 appears only for closed runs; it was verified by source and existing tests, not rendered on a closed run.

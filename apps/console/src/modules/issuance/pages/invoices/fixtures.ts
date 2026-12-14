@@ -48,3 +48,18 @@ export function run(status: Run["status"] = "approved"): Run {
 export function loadedRun(rows: Row[], status: Run["status"] = "approved"): RunRead {
   return { kind: "loaded", run: run(status), rows, partial: false };
 }
+
+export function correctionRow(over: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: "cor-1", kind: "credit", state: "requested", original: "draft-north-01", contract: "sample-contract-01", customer: "sample-le-north", period: "2026-11", currency: "USD",
+    reason: "price_error", evidence: "case-1", difference: "-5", target: "11", lines: [{ line: 0, amount: "5" }], credit_note: null, replacement: null, requester: "sample-admin",
+    requested_at: "2026-12-02T09:00:00Z", approver: "", approved_at: "", withdrawn_at: "", digest: digest("9"), ...over,
+  };
+}
+
+export function listBody(over: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    corrections: [correctionRow()], chains: [{ root: "draft-north-01", head: "draft-north-01", currency: "USD", documents: [{ draft: "draft-north-01", total: "16", credited: "0", effective: "16", replaced_by: "" }], open: "cor-1" }],
+    totals: [{ currency: "USD", invoiced: "16", reissued: "0", credited: "0", net: "16" }], suggested: [], unlinked: [], partial: false, next: "", ...over,
+  };
+}

@@ -9,8 +9,9 @@ import { useInvoiceCopy } from "./copy";
 import { Amount, ChargeLink, Ltr, ReviewBadge, RunCell } from "./Parts";
 import { ListProblem } from "./List";
 import { RecordIssued } from "./Record";
+import { CorrectionsSection } from "./Corrections";
 
-export type DetailPhase = { kind: "loading" } | { kind: "loaded"; row: Summary; inspection: Inspection; revision: string } | { kind: "problem"; problem: Problem };
+export type DetailPhase = { kind: "loading" } | { kind: "loaded"; row: Summary; inspection: Inspection; revision: string; docs: readonly Summary[] } | { kind: "problem"; problem: Problem };
 
 const stamp = (v: string | undefined) => (v ? v.replace("T", " ").replace(/(\.\d+)?Z$/, " UTC") : "");
 
@@ -93,8 +94,8 @@ function Evidence({ l, row, inspection }: { l: Locale; row: Summary; inspection:
   );
 }
 
-export function DocumentBody({ l, row, inspection, link, query, more, onMore, action }: {
-  l: Locale; row: Summary; inspection: Inspection; link: RunLink; query: URLSearchParams; more: "idle" | "busy" | "failed"; onMore: () => void; action: ReactNode;
+export function DocumentBody({ l, row, inspection, link, query, more, onMore, action, corrections }: {
+  l: Locale; row: Summary; inspection: Inspection; link: RunLink; query: URLSearchParams; more: "idle" | "busy" | "failed"; onMore: () => void; action: ReactNode; corrections?: ReactNode;
 }) {
   const { t } = useInvoiceCopy();
   return (
@@ -125,14 +126,15 @@ export function DocumentBody({ l, row, inspection, link, query, more, onMore, ac
           {action}
         </section>
       </div>
+      {corrections}
       <Lines l={l} inspection={inspection} more={more} onMore={onMore} />
       <Evidence l={l} row={row} inspection={inspection} />
     </>
   );
 }
 
-export function DetailPage({ l, client, reader, api, id, query, names, onPhase }: {
-  l: Locale; client: DraftReader; reader: Reader; api: AdminClient; id: string; query: URLSearchParams; names: ReadonlyMap<string, string>; onPhase: (p: DetailPhase, run: RunRead | null) => void;
+export function DetailPage({ l, client, reader, api, id, query, names, user, onPhase }: {
+  l: Locale; client: DraftReader; reader: Reader; api: AdminClient; id: string; query: URLSearchParams; names: ReadonlyMap<string, string>; user: string; onPhase: (p: DetailPhase, run: RunRead | null) => void;
 }) {
   const { t } = useInvoiceCopy();
   const [phase, setPhase] = useState<DetailPhase>({ kind: "loading" });
@@ -151,7 +153,7 @@ export function DetailPage({ l, client, reader, api, id, query, names, onPhase }
         if (mine !== seq.current) return;
         const row = docs.rows.find((r) => r.draft === id);
         if (!row) { setPhase({ kind: "problem", problem: { kind: "missing" } }); return; }
-        setPhase({ kind: "loaded", row, inspection, revision });
+        setPhase({ kind: "loaded", row, inspection, revision, docs: docs.rows });
         const r = await loadRunRows(reader, row.period);
         if (mine === seq.current) setRun(r);
       },
@@ -188,6 +190,8 @@ export function DetailPage({ l, client, reader, api, id, query, names, onPhase }
           return (
             <DocumentBody l={l} row={row} inspection={phase.inspection} link={link} query={query} more={more} onMore={loadMore}
               action={<RecordIssued key={phase.inspection.digest + (run?.kind ?? "")} l={l} api={api} row={row} inspection={phase.inspection} link={link} revision={phase.revision} query={query}
+                onDone={(message) => { setNotice(message); reload(); }} onReload={() => { setNotice(""); reload(); }} />}
+              corrections={<CorrectionsSection key={phase.inspection.digest + (run?.kind ?? "")} l={l} api={api} reader={reader} row={row} inspection={phase.inspection} link={link} docs={phase.docs} user={user} query={query}
                 onDone={(message) => { setNotice(message); reload(); }} onReload={() => { setNotice(""); reload(); }} />} />
           );
         })()}

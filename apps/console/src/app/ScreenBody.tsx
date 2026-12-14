@@ -60,7 +60,7 @@ export default function ScreenBody({ live, screen, l, params, tab, audience, mod
   ) : liveMeters ? (
     <VMHistory key={`${serviceSession?.session.workspace}:${serviceSession?.session.user}`} locale={l} params={params} onState={onState} />
   ) : liveInvoices ? (
-    <Invoices locale={l} params={params} objectId={objectId} onState={onState} onDirty={setDirty} />
+    <Invoices locale={l} params={params} objectId={objectId} view={tab} onState={onState} onDirty={setDirty} />
   ) : liveReports ? (
     <Reports locale={l} params={params} onState={onState} onDirty={setDirty} />
   ) : remaining ? (

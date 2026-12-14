@@ -1246,3 +1246,22 @@ R01 wording choices recorded by the HYB-535 screen review (2026-12-13):
 - **FX records link.** "FX records › Converted charges" / "환율 운영 기록 › 환산된 청구 후보" / "سجلات الصرف › الرسوم المحوّلة", the B05 title and tab names.
 - **Group noun.** AR uses شركة المجموعة for the group company.
 - **Provisional.** The totals and group headings read "Provisional · can still change". The shared amount meaning "Sales, planned" is not used, because it reads as a forecast.
+
+## I01 corrections (HYB-536, HYB-492 step S7.2a)
+
+Terms for corrections of an issued document after its bill run closes, per [S7.2a design](../../features/HYB-492/s7-2a-design.md). KO and AR are AI drafts pending the separate read-only TW review and native-language review (`../design-system/terminology.md`, rule 7).
+
+| Concept ID / screen | Preferred KO | Preferred EN | AR candidate | Definition and forbidden implications | Current scope |
+| --- | --- | --- | --- | --- | --- |
+| correction | 정정 | Correction | تصحيح | A change to an issued document of a closed bill run: one credit note or one reissue, each approved by a second person. It never reopens the run. Not an edit of the original document. | I01 detail Corrections section, Corrections tab, list marker |
+| credit note / `kind=credit` | 크레딧 노트 | Credit note | إشعار دائن | A document that credits part or all of an issued document, line by line, each line capped at what is left. Tax lines are credited explicitly, never derived. Dated when approved, it belongs to the original's bill-run month. One per document. Not a refund, payment or receivable entry; not numbered or sent yet. | I01 |
+| reissue / `kind=reissue` | 재발행 | Reissue | إعادة إصدار | A correction that names an approved, unused replacement document of the same contract, month and currency; the replacement may exceed the original. Not a new bill run. | I01 |
+| document chain | 문서 체인 | Document chain | سلسلة المستندات | The original and each replacement, in order, with each document's total, credits and net of credits. | I01 |
+| net of credits | 크레딧 반영 후 금액 | Net of credits | الصافي بعد الإشعارات الدائنة | A document's total minus its applied credit notes. Not a balance due. | I01 chain table |
+| net invoiced after corrections | 정정 후 순 청구액 | Net invoiced after corrections | صافي المفوتر بعد التصحيحات | The current document of a chain after its credits, per currency; each document counts once. Never added across currencies. Not revenue or cash. | I01 chain totals, Corrections tab |
+| invoiced / net, enterprise | 내부 청구액 / 정정 후 순 내부 청구액 | Charged back / Net charged back after corrections | المُحمَّل داخليًا / صافي التحميل الداخلي بعد التصحيحات | The chain totals "Invoiced" and "Net invoiced after corrections" in an enterprise chargeback workspace, where no invoice is issued. Same figures. | I01 chain totals |
+| corrections tab / I01 | 정정 | Corrections | التصحيحات | The I01 tab of one closed month's corrections (`view=corrections`); the KO label was "원문·정정" and now matches the section noun. | I01 tab |
+| not applied to a receivable | 아직 매출채권에 적용되지 않음 | Not applied to a receivable yet | لم يُطبَّق على ذمة مدينة بعد | A credit note is recorded but not posted against a receivable. Enterprise: "Not applied to a chargeback balance yet" (아직 내부 비용 청구 잔액에 적용되지 않음). | I01 credit note line |
+| correction states | 승인 대기 / 적용됨 / 철회됨 | Waiting for approval / Applied / Withdrawn | بانتظار الاعتماد / مُطبَّق / مسحوب | `requested`, `applied`, `withdrawn`. Applied means approved and recorded, not delivered. | I01 |
+
+In enterprise workspaces the run noun is "chargeback run" and the document noun "statement" in the section sentences; the credit-note and reissue nouns are unchanged.

@@ -9,6 +9,17 @@ import { loadDocuments, loadRunRows, problemOf, type DraftReader, type Documents
 import { approvedTotals, chosenPeriod, customerName, customersOf, detailHref, listHref, periodsOf, runLinkOf, scopeOf, shownRows, withName } from "./model";
 import { useInvoiceCopy } from "./copy";
 import { Amount, ChargeLink, ReviewBadge, RunCell } from "./Parts";
+import { loadCorrections, type CorrectionRead } from "./corrections-api";
+import { correctionsHref, markerOf } from "./corrections-model";
+import { useCorrectionCopy } from "./corrections-copy";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
+
+function Marker({ l, read, draft }: { l: Locale; read: CorrectionRead | null | undefined; draft: string }) {
+  const { marker } = useCorrectionCopy();
+  const m = markerOf(read ?? null, draft);
+  if (!m) return null;
+  return m === "pending" ? <StatusBadge tone="info"><span data-i01-marker={m}>{marker(l, m)}</span></StatusBadge> : <span className="i01-corr-marker" data-i01-marker={m}>{marker(l, m)}</span>;
+}
 
 export type ListPhase = { kind: "loading" } | { kind: "loaded"; docs: Documents } | { kind: "problem"; problem: Problem };
 export type ListWidth = "wide" | "narrow";
@@ -51,7 +62,7 @@ export function ScopeBar({ l, query, docs, busy, onRefresh }: { l: Locale; query
   );
 }
 
-function Stacked({ l, rows, run, query }: { l: Locale; rows: Summary[]; run: RunRead | null; query: URLSearchParams }) {
+function Stacked({ l, rows, run, query, corrections }: { l: Locale; rows: Summary[]; run: RunRead | null; query: URLSearchParams; corrections?: CorrectionRead | null }) {
   const { t } = useInvoiceCopy();
   return (
     <ul className="i01-stack">
@@ -63,6 +74,7 @@ function Stacked({ l, rows, run, query }: { l: Locale; rows: Summary[]; run: Run
             <ReviewBadge l={l} row={r} />
             <Amount amount={r.total} currency={r.currency} />
           </div>
+          <Marker l={l} read={corrections} draft={r.draft} />
           <div className="i01-stack-line">
             <RunCell l={l} link={runLinkOf(run, r.contract)} />
           </div>
@@ -73,8 +85,9 @@ function Stacked({ l, rows, run, query }: { l: Locale; rows: Summary[]; run: Run
   );
 }
 
-export function ListTable({ l, docs, run, query, width, onRefresh }: { l: Locale; docs: Documents; run: RunRead | null; query: URLSearchParams; width: ListWidth; onRefresh?: () => void }) {
+export function ListTable({ l, docs, run, query, width, onRefresh, corrections }: { l: Locale; docs: Documents; run: RunRead | null; query: URLSearchParams; width: ListWidth; onRefresh?: () => void; corrections?: CorrectionRead | null }) {
   const { t } = useInvoiceCopy();
+  const { c: cc } = useCorrectionCopy();
   const scope = scopeOf(query);
   const period = chosenPeriod(scope, docs.rows);
   const customer = customersOf(docs.rows, period).some((c) => c.id === scope.customer) ? scope.customer : "";
@@ -87,7 +100,7 @@ export function ListTable({ l, docs, run, query, width, onRefresh }: { l: Locale
         <span className="i01-id">{t(l, "documentId", { id: r.draft })}</span>
       </span>
     ) },
-    { key: "review", header: t(l, "colReview"), label: t(l, "colReview"), col: "i01-c-review", cell: (r) => <ReviewBadge l={l} row={r} /> },
+    { key: "review", header: t(l, "colReview"), label: t(l, "colReview"), col: "i01-c-review", cell: (r) => <span className="i01-lines"><ReviewBadge l={l} row={r} /><Marker l={l} read={corrections} draft={r.draft} /></span> },
     { key: "total", header: t(l, "colTotal"), label: t(l, "colTotal"), kind: "amount", col: "i01-c-money", cell: (r) => <Amount amount={r.total} currency={r.currency} /> },
     { key: "run", header: t(l, "colRun"), label: t(l, "colRun"), col: "i01-c-run", cell: (r) => <RunCell l={l} link={runLinkOf(run, r.contract)} short /> },
     { key: "charge", header: t(l, "colCharge"), label: t(l, "colCharge"), col: "i01-c-charge", cellClass: () => "i01-cell-wrap", cell: (r) => <ChargeLink l={l} row={r} query={query} /> },
@@ -97,8 +110,10 @@ export function ListTable({ l, docs, run, query, width, onRefresh }: { l: Locale
     <section className="i01-block i01-table-area" aria-labelledby="i01-table-title">
       <h2 id="i01-table-title">{t(l, "tableLabel", { period })}</h2>
       {run?.kind === "failed" || run?.kind === "denied" ? <p className="i01-muted i01-text">{t(l, "runReadFailed")}</p> : null}
+      {corrections && corrections.kind !== "loaded" ? <p className="i01-muted i01-text" data-i01-markers="unknown">{cc(l, "markersUnknown")}</p> : null}
+      {corrections?.kind === "loaded" && period ? <p><a href={correctionsHref(query, period)}>{cc(l, "monthLink", { period })}</a></p> : null}
       {rows.length === 0 ? <p>{t(l, "noRows")}</p> : width === "narrow" ? (
-        <Stacked l={l} rows={rows} run={run} query={query} />
+        <Stacked l={l} rows={rows} run={run} query={query} corrections={corrections} />
       ) : (
         <DataTable id="i01-documents" l={l} label={t(l, "tableLabel", { period })} columns={columns} rows={rows} rowKey={(r) => r.draft} className="i01-table" />
       )}
@@ -135,6 +150,7 @@ export function ListView({ l, client, reader, query, width, names, onPhase }: { 
   const { t } = useInvoiceCopy();
   const [phase, setPhase] = useState<ListPhase>({ kind: "loading" });
   const [run, setRun] = useState<RunRead | null>(null);
+  const [corrections, setCorrections] = useState<CorrectionRead | null>(null);
   const [turn, setTurn] = useState(0);
   const seq = useRef(0);
   useEffect(() => {
@@ -149,9 +165,14 @@ export function ListView({ l, client, reader, query, width, names, onPhase }: { 
   const period = phase.kind === "loaded" ? chosenPeriod(scopeOf(query), phase.docs.rows) : "";
   useEffect(() => {
     setRun(null);
+    setCorrections(null);
     if (!period) return;
     let live = true;
-    loadRunRows(reader, period).then((r) => { if (live) setRun(r); });
+    loadRunRows(reader, period).then((r) => {
+      if (!live) return;
+      setRun(r);
+      if (r.kind === "loaded" && r.run.status === "closed") loadCorrections(reader, { period }).then((c) => { if (live) setCorrections(c); });
+    });
     return () => { live = false; };
   }, [reader, period, turn]);
   useEffect(() => onPhase(phase, period, run), [onPhase, phase, period, run]);
@@ -164,7 +185,7 @@ export function ListView({ l, client, reader, query, width, names, onPhase }: { 
       {head}
       {phase.kind === "loading" ? <StateView l={l} evidence={{ kind: "loading" }} note={t(l, "loading")} />
         : phase.kind === "problem" ? <ListProblem l={l} problem={phase.problem} onRetry={() => setTurn((n) => n + 1)} />
-        : <ListTable l={l} docs={named ?? phase.docs} run={run} query={query} width={width} onRefresh={refresh} />}
+        : <ListTable l={l} docs={named ?? phase.docs} run={run} query={query} width={width} onRefresh={refresh} corrections={corrections} />}
     </>
   );
 }

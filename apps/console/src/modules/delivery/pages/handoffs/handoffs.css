@@ -150,9 +150,27 @@
 .i03-table .dt-table .i03-money :is(.amount-value, .amount-currency) {
   white-space: nowrap;
 }
+#content .i03-table .data-table {
+  table-layout: fixed;
+}
+#content .i03-table .data-table tbody :is(th, td) bdi[dir="ltr"] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#content .i03-table .data-table tbody .i03-money :is(.amount-value, .amount-currency) {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
 @media (min-width: 1024px) {
   .i03-table .table-wrap {
     overflow: visible;
+  }
+}
+@media (max-width: 1023px) {
+  .i03-menu-body {
+    position: static;
+    margin-block-start: var(--space-8);
+    min-inline-size: 0;
   }
 }
 .i03-panel {
@@ -306,11 +324,6 @@
   }
 }
 @media (max-width: 767px) {
-  .i03-menu-body {
-    position: static;
-    margin-block-start: var(--space-8);
-    min-inline-size: 0;
-  }
   .i03-scope,
   .i03-block {
     padding: var(--space-12);

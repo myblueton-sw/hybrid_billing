@@ -235,7 +235,7 @@
 .fx-charge-table col.col-money {
   inline-size: 18ch;
 }
-.fx-charge-table .cell-num {
+.fx-charge-table td.cell-num {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }

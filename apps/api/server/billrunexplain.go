@@ -47,6 +47,7 @@ type explainLayer struct {
 	Currency string           `json:"currency"`
 	Held     bool             `json:"has_held_rule"`
 	Traces   []candidateTrace `json:"traces"`
+	FX       map[string]any   `json:"fx,omitempty"`
 }
 
 type explainSourceDigests struct {
@@ -152,7 +153,7 @@ func explainOrdered(current []closingCandidateRef) []closingCandidateRef {
 func explainSections(ref closingCandidateRef, account explainCandidateRef, approval string) (explainLayer, explainEvidence) {
 	detail, result := detailCandidate(ref.view, candidateSummary{}), ref.view.Envelope.Result
 	p := detail.Provenance
-	layer := explainLayer{explainCandidateRef: account, Currency: result.Currency, Held: !result.NoRuleHeld, Traces: detail.Traces}
+	layer := explainLayer{explainCandidateRef: account, Currency: result.Currency, Held: !result.NoRuleHeld, Traces: detail.Traces, FX: explainFXFacts(ref.view)}
 	evidence := explainEvidence{explainCandidateRef: account, Digest: ref.digest, Approval: approval, Run: p.Run, SourceVersion: p.SourceVersion, Target: p.Target, MappingRevision: p.MappingRevision,
 		Manifest: p.Manifest, Profile: p.Profile, ProfileRevision: p.ProfileRevision, MappingDigest: p.MappingDigest, TargetDigest: p.TargetDigest,
 		Source: explainSourceDigests{Manifest: p.Source.Manifest, Content: p.Source.Content, Attribution: p.Source.Attribution}, Input: p.InputEligibility, Binding: p.Binding}

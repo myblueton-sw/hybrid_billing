@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"time"
 
+	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/contracts"
 	"github.com/myblueton-sw/hybrid_billing/modules/organizations"
 	"github.com/myblueton-sw/hybrid_billing/modules/pricingpolicy"
@@ -110,6 +111,7 @@ func (p *normalizedCharges) newPricingPolicies(limit int, authority pricingpolic
 		return nil, err
 	}
 	p.pricingPolicies = registry
+	p.linkIndex.reset(nil)
 	return registry, nil
 }
 func (p *normalizedCharges) captureGoverned(policies *pricingpolicy.Registry, scope pricingpolicy.Scope, policyID, digest, actor, runID, candidateID string, b normalizedBinding) (chargeCandidate, error) {
@@ -156,8 +158,13 @@ func (p *normalizedCharges) captureBillingLocked(policies *pricingpolicy.Registr
 		switch {
 		case len(policyFormulaRefs(input.Policy)) > 0:
 			return chargeCandidate{}, billingRefused(billingFormula)
-		case fxConverts(input):
-			return chargeCandidate{}, billingRefused(billingFX)
+		case corrects != "" && fxConverts(input):
+			return chargeCandidate{}, fxRefusal(commands.PrerequisiteFailed, fxCorrectionUnknown)
+		case corrects != "":
+			return chargeCandidate{}, fxRefusal(commands.PrerequisiteFailed, fxCorrectionUnconverted)
+		}
+		if input.FX, err = p.candidates.bindFX(input); err != nil {
+			return chargeCandidate{}, err
 		}
 		return p.candidates.capture(input)
 	}

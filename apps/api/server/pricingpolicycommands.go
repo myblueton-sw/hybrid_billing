@@ -32,6 +32,8 @@ func pricingPolicyError(err error) error {
 	switch {
 	case errors.Is(err, errInclusionOverlap):
 		return refuse(commands.InvalidRequest, "inclusion_overlap")
+	case errors.Is(err, errSourceCurrencyMixed):
+		return refuse(commands.PrerequisiteFailed, sourceCurrencyMixed)
 	case errors.Is(err, pricingpolicy.ErrInvalid), errors.Is(err, errCandidateInvalid), errors.Is(err, organizations.ErrInvalid), errors.Is(err, contracts.ErrInvalid):
 		return commands.Fail(commands.InvalidRequest)
 	case errors.Is(err, pricingpolicy.ErrNotFound), errors.Is(err, pricingpolicy.ErrRejected), errors.Is(err, organizations.ErrNotFound), errors.Is(err, contracts.ErrNotFound):
@@ -281,8 +283,11 @@ func (s *Server) pricingPolicyDefinitions() []commands.Definition {
 			refusals = append(refusals, commands.SelfApprovalDenied)
 		}
 		var reasons []string
-		if kind == "capture" {
+		switch kind {
+		case "capture":
 			reasons = captureReasons
+		case "propose", "approve":
+			reasons = []string{sourceCurrencyMixed}
 		}
 		out = append(out, commands.Definition{ID: "pricing_policy." + kind, Permission: permission, Mutating: mutation, Rationale: mutation, Fields: fields, Refusals: refusals, Reasons: reasons, Handler: pricingPolicyCommand{s: s, kind: kind}})
 	}

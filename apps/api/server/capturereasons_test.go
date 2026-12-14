@@ -19,7 +19,7 @@ var pinnedCaptureReasons = []string{
 	"flat_without_lines", "formula_not_effective", "formula_unavailable", "formula_with_v10", "fx_correction_unconverted", "fx_correction_unknown",
 	"fx_correction_voided", "fx_currency_quanta", "fx_line_held", "fx_not_converted", "fx_snapshot_ambiguous", "fx_unavailable", "fx_with_formula",
 	"fx_with_v10", "input_review_mismatch", "input_review_not_eligible", "link_missing", "no_rule", "price_not_effective", "quantity_not_known",
-	"quarterly_cycle", "rule_held", "sellable_missing", "several_runs", "template_revoked", "unapproved_feed_rate",
+	"quarterly_cycle", "rule_held", "sellable_missing", "several_runs", "source_currency_mixed", "template_revoked", "unapproved_feed_rate",
 }
 
 var pinnedClosingReasons = []string{
@@ -40,6 +40,8 @@ var pinnedSharedPoolReasons = []string{
 func pinnedCommandReasons() map[string][]string {
 	pinned := map[string][]string{
 		"pricing_policy.capture":         pinnedCaptureReasons,
+		"pricing_policy.propose":         {"source_currency_mixed"},
+		"pricing_policy.approve":         {"source_currency_mixed"},
 		"onboarding.connection_check":    {"reader_not_configured"},
 		"onboarding.connection_register": {"account_missing", "connection_limit", "overlap_organization_scope", "overlap_same_account"},
 	}

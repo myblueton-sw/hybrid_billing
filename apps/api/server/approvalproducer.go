@@ -408,7 +408,7 @@ func billingRefused(reasons ...string) error {
 
 func billingUse(in chargeInput) bool {
 	b, use, pricing := in.Normalized.Binding, in.Binding, in.Normalized.Pricing
-	if in.Period == nil || use == nil || pricing == nil || in.FX != nil || len(in.Formulas) > 0 || !validRequestID(use.Binding.ID) || use.Binding.Number < 1 || len(use.Binding.Digest) != 64 {
+	if in.Period == nil || use == nil || pricing == nil || in.FX != nil && (in.FX.Corrects != "" || !fxConverts(in)) || len(in.Formulas) > 0 || !validRequestID(use.Binding.ID) || use.Binding.Number < 1 || len(use.Binding.Digest) != 64 {
 		return false
 	}
 	last, err := time.Parse(time.DateOnly, in.To)

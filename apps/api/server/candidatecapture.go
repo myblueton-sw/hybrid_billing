@@ -29,7 +29,7 @@ const (
 var captureReasons = []string{captureInputNotEligible, captureInputMismatch, formulaCaptureUnavailable, formulaCaptureNotEffective,
 	billingLink, billingInForce, billingPeriod, billingQuarterly, billingRuns, billingSellable, billingQuanta, billingTemplate, billingFields, billingFX, billingFormula, billingCredit, billingFlat,
 	rating.ClassNotEligible, rating.NoRule, rating.CostNotKnown, rating.QuantityNotKnown, rating.AliasNotEffective, rating.PriceNotEffective, rating.RuleHeld,
-	fxCaptureUnavailable, fxCaptureFormula, fxCaptureAmbiguous, fxCaptureHeld, fxCaptureUnconverted, fxUnapproved, fxCorrectionUnknown, fxCorrectionUnconverted, fxCorrectionVoided}
+	fxCaptureUnavailable, fxCaptureFormula, fxCaptureAmbiguous, fxCaptureHeld, fxCaptureUnconverted, fxUnapproved, fxCorrectionUnknown, fxCorrectionUnconverted, fxCorrectionVoided, sourceCurrencyMixed}
 
 type candidateCaptureBinding struct {
 	Scope     pricingpolicy.Scope
@@ -272,17 +272,25 @@ func (h pricingPolicyCommand) captureVersioned(ctx commands.Context, policy pric
 		if failure != nil {
 			return commands.Outcome{}, failure
 		}
-		candidate, err = p.captureBillingLocked(r, owned.Scope, ctx.Fields["policy"], ctx.Fields["policy_digest"], ctx.User, owned.SourceRun, ctx.Target, owned.Binding, input, ctx.User, "", use)
+		candidate, err = p.captureBillingLocked(r, owned.Scope, ctx.Fields["policy"], ctx.Fields["policy_digest"], ctx.User, owned.SourceRun, ctx.Target, owned.Binding, input, ctx.User, ctx.Fields["corrects"], use)
 	}
 	if err != nil {
 		var refused *billingRefusal
-		if errors.As(err, &refused) {
+		var converting *fxCaptureError
+		switch {
+		case errors.As(err, &refused):
 			s.log.Info("billing_capture_refused", "code", string(refused.code), "reasons", strings.Join(refused.reasons, ","), "candidate", ctx.Target, "user", ctx.User)
+		case errors.As(err, &converting):
+			s.log.Info("fx_capture_refused", "reason", converting.reason, "candidate", ctx.Target, "user", ctx.User)
+			return commands.Outcome{}, refuse(converting.code, converting.reason)
 		}
 		return commands.Outcome{}, billingError(err)
 	}
 	fields := map[string]string{"mode": "synthetic", "candidate": ctx.Target, "digest": candidate.Digest, "receipt": "historical_capture", "schema": candidate.Envelope.Schema,
 		"binding": use.Binding.ID, "binding_version": strconv.Itoa(use.Binding.Number), "binding_digest": use.Binding.Digest, "run": use.Run}
+	if bound, converted := candidate.Envelope.Input.FX, candidate.Envelope.FXResult; bound != nil && converted != nil {
+		fields["fx_snapshot"], fields["fx_snapshot_digest"], fields["converted_total"], fields["converted_currency"] = bound.Snapshot, bound.Digest, converted.Total, converted.Currency
+	}
 	if err := notSoldFields(candidate.Envelope.Input, candidate.Envelope.Result, fields); err != nil {
 		return commands.Outcome{}, commands.Fail(commands.DependencyUnavailable)
 	}

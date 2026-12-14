@@ -149,26 +149,31 @@ func correctionTotals(sp *correctionSpace, chains []correctionChainRead) []corre
 	}
 	by := map[string]*sums{}
 	for _, c := range chains {
-		root := sp.docs[c.Root]
-		t := by[c.Currency]
-		if t == nil {
-			t = &sums{invoiced: new(big.Int), reissued: new(big.Int), credited: new(big.Int), net: new(big.Int), scale: root.doc.Scale}
-			by[c.Currency] = t
+		for _, d := range c.Documents {
+			scale := sp.docs[d.Draft].doc.Scale
+			if t := by[c.Currency]; t == nil {
+				by[c.Currency] = &sums{invoiced: new(big.Int), reissued: new(big.Int), credited: new(big.Int), net: new(big.Int), scale: scale}
+			} else if scale > t.scale {
+				t.scale = scale
+			}
 		}
+	}
+	for _, c := range chains {
+		t := by[c.Currency]
 		for index, d := range c.Documents {
 			st := sp.docs[d.Draft]
+			up := func(v *big.Int) *big.Int { return new(big.Int).Mul(v, correctionPow(t.scale, st.doc.Scale)) }
 			total, _ := correctionParse(st.doc.Total, st.doc.Scale)
-			scaled := new(big.Int).Mul(total, correctionPow(t.scale, st.doc.Scale))
 			if index == 0 {
-				t.invoiced.Add(t.invoiced, scaled)
+				t.invoiced.Add(t.invoiced, up(total))
 			} else {
-				t.reissued.Add(t.reissued, scaled)
+				t.reissued.Add(t.reissued, up(total))
 			}
 			for _, amount := range st.credited {
-				t.credited.Add(t.credited, new(big.Int).Mul(amount, correctionPow(t.scale, st.doc.Scale)))
+				t.credited.Add(t.credited, up(amount))
 			}
 			if index == len(c.Documents)-1 {
-				t.net.Add(t.net, new(big.Int).Mul(st.effective(), correctionPow(t.scale, st.doc.Scale)))
+				t.net.Add(t.net, up(st.effective()))
 			}
 		}
 	}

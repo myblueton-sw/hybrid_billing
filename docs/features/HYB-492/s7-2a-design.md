@@ -553,6 +553,7 @@ These decisions permit the money rules above for corrections after close. They g
 - **R4.** No receivables effect: a credit note does not reduce an outstanding receivable until S7.3a (`../HB-231/plan.md:57`).
 - **R5.** Follow-ups F-U1 ("Closed charge") and F-U2 (B08 and U01 "Credited after close") are outside S7.2a.
 - **R6.** There is still no line-level trace to charge lines (`s7-1a.md:103`).
+- **R7.** Corrections inherit the sample-seed requirement of issuance drafts (section 15) and are not available on a non-sample installation until issuance is.
 
 ## 14. Review record
 
@@ -570,3 +571,7 @@ The server step is in `apps/api/server/corrections*.go`. It differs from the sec
 - **Dropped reasons.** `key_reused`, `base_changed`, `original_approver` and `not_found` are not in the pin. An unknown correction resolves as not found, which the framework answers `403 permission_denied`; a stale original or replacement answers `evidence_stale`.
 - **Pinned reasons.** `correction_applied`, `correction_pending`, `credit_used`, `document_not_evidence`, `document_not_issued`, `limit`, `line_exceeds_remaining`, `line_unknown`, `not_requested`, `not_requester`, `original_replaced`, `replacement_in_use`, `replacement_mismatch`, `replacement_not_current`, `replacement_not_issued`, `run_not_closed`, `scale_mismatch`.
 - **Trust hold.** `correction.request` and `correction.approve` are refused under a hold; `correction.withdraw` is allowed.
+- **Recorded document facts.** The journaled `original` and `replacement` (section 6) omit `class`, `region`, `tax`, `statutory` and `cycle`. The record holds `draft`, `draft_digest`, `kind`, `customer`, `entity`, `contract`, `currency`, `scale`, `total`, `lines[{amount, tax}]`, `submitter`, `approver`, `period`, `candidate`, `candidate_digest` and `fx_snapshot`; the cycle is derived as `bill-run-<period>`.
+- **Outcome fields.** The command outcome carries `target` (the module target after the correction) instead of `effective`, plus `credit_total` beside `credit_note`. The read keeps `effective` per chain document.
+- **Sample seed.** Corrections read originals and replacements through issuance drafts, which exist only under the sample seed (`financialissuancedraftaccess.go`). Without it, every request answers `unsupported_capability`; journaled corrections still replay.
+- **Totals scale.** Totals per currency use the largest document scale among that currency's chains and rescale every amount to it.

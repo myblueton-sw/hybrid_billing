@@ -472,7 +472,7 @@ func correctionModuleRefusal(err error) error {
 		switch refusal.Reason {
 		case corrections.RefusalSelfApproval:
 			return refuse(commands.SelfApprovalDenied)
-		case corrections.RefusalDigestChanged:
+		case corrections.RefusalDigestChanged, corrections.RefusalBaseChanged:
 			return refuse(commands.EvidenceStale)
 		case corrections.RefusalPending:
 			return correctionRefuse(reasonCorrectionPending)

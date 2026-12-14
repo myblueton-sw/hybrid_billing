@@ -8,9 +8,9 @@ import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import { DataTable, type Column } from "../../../../shared/table/DataTable";
 import { Fill } from "../../../calculation/pages/billing-runs/RunParts";
 import { loadExports, loadPeriods, problemOf, type ExportList, type ExportRow, type Problem, type Reader, type ReadyRow } from "./api";
-import { chosenPeriod, fileHref, invoicesHref, listHref, orphanCount, scopeOf, shownExports } from "./model";
+import { chosenPeriod, customerOptions, fileHref, invoicesHref, listHref, orphanCount, scopeOf, shortTime, shownExports } from "./model";
 import { useHandoffCopy } from "./copy";
-import { ConfirmAction, DownloadMenu, GenerateAction } from "./Actions";
+import { FileActions, GenerateButton, GeneratePanel, generateId } from "./Actions";
 import { DocumentBadge, Ltr, Money, StateBadge } from "./Parts";
 
 export type ListPhase = { kind: "loading" } | { kind: "no_run" } | { kind: "loaded"; period: string; list: ExportList } | { kind: "problem"; problem: Problem };
@@ -22,9 +22,10 @@ export type Context = { l: Locale; api: AdminClient; csrf: string; user: string;
 
 const nameOf = (names: ReadonlyMap<string, string>, id: string) => names.get(id) ?? id;
 
-export function ScopeBar({ l, query, periods, busy, onRefresh }: { l: Locale; query: URLSearchParams; periods: string[]; busy: boolean; onRefresh: () => void }) {
+export function ScopeBar({ l, query, periods, names, busy, onRefresh }: { l: Locale; query: URLSearchParams; periods: string[]; names: ReadonlyMap<string, string>; busy: boolean; onRefresh: () => void }) {
   const { t } = useHandoffCopy();
   const scope = scopeOf(query);
+  const customers = customerOptions(names, scope.customer);
   return (
     <div className="i03-scope" role="group" aria-label={t(l, "scopeLabel")}>
       {periods.length > 0 && (
@@ -33,6 +34,15 @@ export function ScopeBar({ l, query, periods, busy, onRefresh }: { l: Locale; qu
           <select value={scope.period && periods.includes(scope.period) ? scope.period : ""} onChange={(e) => go(listHref(query, { period: e.target.value || null, customer: null }))}>
             <option value="">{t(l, "latestMonth", { period: periods[0] })}</option>
             {periods.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+        </label>
+      )}
+      {customers.length > 0 && (
+        <label className="i03-field">
+          <span>{t(l, "customerFilter")}</span>
+          <select value={scope.customer} onChange={(e) => go(listHref(query, { customer: e.target.value || null }))}>
+            <option value="">{t(l, "allCustomers")}</option>
+            {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </label>
       )}
@@ -46,12 +56,19 @@ export function ScopeBar({ l, query, periods, busy, onRefresh }: { l: Locale; qu
 export function ReadyTable({ ctx, list, period, onDone }: { ctx: Context; list: ExportList; period: string; onDone: (message: string, id: string) => void }) {
   const { l, names, query } = ctx;
   const { t, raw, readyNote } = useHandoffCopy();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const picked = list.ready.find((r) => r.document === chosen) ?? null;
+  const close = () => {
+    const back = chosen;
+    setChosen(null);
+    if (back) setTimeout(() => document.getElementById(generateId(back))?.focus(), 0);
+  };
   const columns: Column<ReadyRow>[] = [
-    { key: "customer", header: t(l, "colCustomer"), label: t(l, "colCustomer"), rowHeader: true, col: "i03-c-name", cell: (r) => <span dir="auto">{nameOf(names, r.customer)}</span> },
-    { key: "document", header: t(l, "colDocument"), label: t(l, "colDocument"), col: "i03-c-id", cell: (r) => <span className="i03-id"><Ltr v={r.document} /></span> },
-    { key: "total", header: t(l, "colTotal"), label: t(l, "colTotal"), kind: "amount", col: "i03-c-money", cell: (r) => <Money l={l} amount={r.total} currency={r.currency} /> },
-    { key: "action", header: t(l, "colActions"), label: t(l, "colActions"), col: "i03-c-action", cell: (r) => (
-      <GenerateAction l={l} api={ctx.api} row={r} revision={ctx.revision} customer={nameOf(names, r.customer)} onDone={onDone} />
+    { key: "customer", header: t(l, "colCustomer"), label: t(l, "colCustomer"), rowHeader: true, col: "i03-r-name", cell: (r) => <span dir="auto">{nameOf(names, r.customer)}</span> },
+    { key: "document", header: t(l, "colDocument"), label: t(l, "colDocument"), col: "i03-r-id", cell: (r) => <span className="i03-id"><Ltr v={r.document} /></span> },
+    { key: "total", header: t(l, "colTotal"), label: t(l, "colTotal"), kind: "amount", col: "i03-r-money", cell: (r) => <Money l={l} amount={r.total} currency={r.currency} /> },
+    { key: "action", header: t(l, "colGenerate"), label: t(l, "colGenerate"), col: "i03-r-action", cell: (r) => (
+      <GenerateButton l={l} row={r} open={chosen === r.document} onOpen={() => setChosen(r.document)} />
     ) },
   ];
   return (
@@ -60,6 +77,10 @@ export function ReadyTable({ ctx, list, period, onDone }: { ctx: Context; list: 
       {list.ready_state !== "available" ? <p className="i03-text">{readyNote(l, list.ready_state)}</p>
         : list.ready.length === 0 ? <p className="i03-text"><Fill text={raw(l, "noReady")} values={{ link: <a href={invoicesHref(query)}>{t(l, "invoicesLink")}</a> }} /></p>
         : <DataTable id="i03-ready" l={l} label={t(l, "readyTitle", { period })} columns={columns} rows={list.ready} rowKey={(r) => r.document} className="i03-table" />}
+      {picked && (
+        <GeneratePanel key={picked.document} l={l} api={ctx.api} row={picked} revision={ctx.revision} customer={nameOf(names, picked.customer)} onClose={close}
+          onDone={(message, id) => { setChosen(null); onDone(message, id); }} />
+      )}
     </section>
   );
 }
@@ -70,27 +91,24 @@ export function FilesTable({ ctx, list, period, width, onDone }: { ctx: Context;
   const [showOrphaned, setShowOrphaned] = useState(false);
   const rows = shownExports(list.exports, showOrphaned);
   const hidden = orphanCount(list.exports);
-  const actions = (r: ExportRow) => (
-    <span className="i03-actions">
-      {!r.orphaned && <ConfirmAction l={l} api={ctx.api} row={r} user={ctx.user} revision={ctx.revision} onDone={onDone} />}
-      <DownloadMenu l={l} row={r} csrf={ctx.csrf} />
-    </span>
-  );
+  const actions = (r: ExportRow) => <FileActions l={l} api={ctx.api} row={r} user={ctx.user} csrf={ctx.csrf} query={query} place="list" revision={ctx.revision} onDone={onDone} />;
+  const who = (by: string | null, at: string | null) => by
+    ? <span className="i03-lines"><Ltr v={by} /><span className="i03-muted i03-nowrap"><Ltr v={shortTime(at ?? "")} /></span></span>
+    : <span className="i03-muted">{t(l, "notConfirmed")}</span>;
   const columns: Column<ExportRow>[] = [
-    { key: "customer", header: t(l, "colCustomer"), label: t(l, "colCustomer"), rowHeader: true, col: "i03-c-name", cell: (r) => (
+    { key: "customer", header: t(l, "colCustomer"), label: t(l, "colCustomer"), rowHeader: true, col: "i03-f-name", cell: (r) => (
       <span className="i03-lines">
         <a href={fileHref(r.export, query)} dir="auto">{nameOf(names, r.customer)}</a>
         <span className="i03-id"><Ltr v={r.document} /></span>
       </span>
     ) },
-    { key: "total", header: t(l, "colTotal"), label: t(l, "colTotal"), kind: "amount", col: "i03-c-money", cell: (r) => <Money l={l} amount={r.total} currency={r.currency} /> },
-    { key: "rows", header: t(l, "colRows"), label: t(l, "colRows"), kind: "num", col: "i03-c-rows", cell: (r) => <Ltr v={r.rows} /> },
-    { key: "state", header: t(l, "colState"), label: t(l, "colState"), col: "i03-c-state", cell: (r) => <StateBadge l={l} state={r.state} /> },
-    { key: "generated", header: t(l, "colGenerated"), label: t(l, "colGenerated"), col: "i03-c-who", cell: (r) => <span className="i03-lines"><Ltr v={r.generated_by} /><span className="i03-muted"><Ltr v={r.generated_at} /></span></span> },
-    { key: "confirmed", header: t(l, "colConfirmed"), label: t(l, "colConfirmed"), col: "i03-c-who", cell: (r) => r.confirmed_by ? <span className="i03-lines"><Ltr v={r.confirmed_by} /><span className="i03-muted"><Ltr v={r.confirmed_at ?? ""} /></span></span> : <span className="i03-muted">{t(l, "notConfirmed")}</span> },
-    { key: "document", header: t(l, "colDocState"), label: t(l, "colDocState"), col: "i03-c-doc", cell: (r) => <DocumentBadge l={l} state={r.document_state} /> },
-    { key: "actions", header: t(l, "colActions"), label: t(l, "colActions"), col: "i03-c-action", cell: actions },
+    { key: "total", header: t(l, "colTotal"), label: t(l, "colTotal"), kind: "amount", col: "i03-f-money", cell: (r) => <Money l={l} amount={r.total} currency={r.currency} /> },
+    { key: "rows", header: t(l, "colRows"), label: t(l, "colRows"), kind: "num", col: "i03-f-rows", cell: (r) => <Ltr v={r.rows} /> },
+    { key: "state", header: t(l, "colState"), label: t(l, "colState"), col: "i03-f-state", cell: (r) => <span className="i03-lines"><StateBadge l={l} state={r.state} /><DocumentBadge l={l} state={r.document_state} /></span> },
+    { key: "who", header: t(l, "colWho"), label: t(l, "colWho"), col: "i03-f-who", cell: (r) => <span className="i03-lines">{who(r.generated_by, r.generated_at)}{who(r.confirmed_by, r.confirmed_at)}</span> },
+    { key: "actions", header: t(l, "colActions"), label: t(l, "colActions"), col: "i03-f-action", cell: actions },
   ];
+
   return (
     <section className="i03-block i03-table-area" aria-labelledby="i03-files-title">
       <h2 id="i03-files-title">{t(l, "filesTitle", { period })}</h2>
@@ -168,7 +186,7 @@ export function ListView({ ctx, reader, width, onPhase }: { ctx: Context; reader
   return (
     <>
       <p className="i03-rights i03-text">{t(l, "rights")}</p>
-      <ScopeBar l={l} query={query} periods={periods ?? []} busy={phase.kind === "loading"} onRefresh={refresh} />
+      <ScopeBar l={l} query={query} periods={periods ?? []} names={ctx.names} busy={phase.kind === "loading"} onRefresh={refresh} />
       {notice && <p className="i03-notice" role="status">{notice}</p>}
       {phase.kind === "loading" ? <StateView l={l} evidence={{ kind: "loading" }} note={t(l, "loading")} />
         : phase.kind === "problem" ? <ListProblem l={l} problem={phase.problem} onRetry={refresh} />

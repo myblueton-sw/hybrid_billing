@@ -4,9 +4,9 @@ import { StateView } from "../../../../shared/state-view/StateView";
 import { Fill } from "../../../calculation/pages/billing-runs/RunParts";
 import { DataTable, type Column } from "../../../../shared/table/DataTable";
 import { loadExport, problemOf, type ExportDetail, type ExportLine, type Problem, type Reader } from "./api";
-import { fileRole, listHref, roleOrder } from "./model";
+import { fileRole, listHref, roleOrder, shortTime } from "./model";
 import { useHandoffCopy } from "./copy";
-import { ConfirmAction, DownloadMenu } from "./Actions";
+import { FileActions } from "./Actions";
 import { ListProblem, type Context } from "./List";
 import { Digest, DocumentBadge, Ltr, Money, StateBadge } from "./Parts";
 
@@ -25,8 +25,8 @@ export function FileFacts({ ctx, d, onDone }: { ctx: Context; d: ExportDetail; o
     [t(l, "colTotal"), <Money l={l} amount={d.total} currency={d.currency} />],
     [t(l, "colState"), <StateBadge l={l} state={d.state} />],
     [t(l, "colDocState"), <DocumentBadge l={l} state={d.document_state} />],
-    [t(l, "factGenerated"), <><Ltr v={d.generated_by} /> · <Ltr v={d.generated_at} /></>],
-    [t(l, "factConfirmed"), d.confirmed_by ? <><Ltr v={d.confirmed_by} /> · <Ltr v={d.confirmed_at ?? ""} /></> : t(l, "notConfirmed")],
+    [t(l, "factGenerated"), <><Ltr v={d.generated_by} /> · <Ltr v={shortTime(d.generated_at)} /></>],
+    [t(l, "factConfirmed"), d.confirmed_by ? <><Ltr v={d.confirmed_by} /> · <Ltr v={shortTime(d.confirmed_at ?? "")} /></> : t(l, "notConfirmed")],
   ];
   const files = roleOrder.map((role) => ({ role, file: d.files.find((f) => fileRole(d.export, f.name) === role) })).filter((x) => x.file);
   return (
@@ -34,10 +34,7 @@ export function FileFacts({ ctx, d, onDone }: { ctx: Context; d: ExportDetail; o
       <section className="i03-block" aria-labelledby="i03-facts-title">
         <h2 id="i03-facts-title"><Fill text={raw(l, "factsTitle")} values={{ id: <Ltr v={d.export} /> }} /></h2>
         <dl className="i03-facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-        <div className="i03-actions">
-          <ConfirmAction l={l} api={ctx.api} row={d} user={ctx.user} revision={ctx.revision} onDone={onDone} />
-          <DownloadMenu l={l} row={d} csrf={ctx.csrf} />
-        </div>
+        <FileActions l={l} api={ctx.api} row={d} user={ctx.user} csrf={ctx.csrf} query={ctx.query} place="file" revision={ctx.revision} onDone={onDone} />
       </section>
       <section className="i03-block" aria-labelledby="i03-filelist-title">
         <h2 id="i03-filelist-title">{t(l, "filesHead")}</h2>

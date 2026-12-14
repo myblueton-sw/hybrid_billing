@@ -96,3 +96,13 @@ export const knownRefusal = (code: string): code is RefusalCode => (refusalCodes
 export function generatedOutcome(fields: Record<string, string>): { export: string; existing: boolean } {
   return { export: fields.export ?? "", existing: fields.outcome === "existing" };
 }
+
+export function shortTime(at: string): string {
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(at);
+  return m ? `${m[1]} ${m[2]}` : at;
+}
+
+export function customerOptions(names: ReadonlyMap<string, string>, chosen: string): { id: string; name: string }[] {
+  const out = [...names].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  return chosen && !names.has(chosen) ? [{ id: chosen, name: chosen }, ...out] : out;
+}

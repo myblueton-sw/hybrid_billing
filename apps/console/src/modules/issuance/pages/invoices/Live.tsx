@@ -3,7 +3,7 @@ import type { Locale } from "../../../../shared/types";
 import { useAdminClient, useService } from "../../../../service/context";
 import { SignedOut } from "../../../../shared/state-view/SignedOut";
 import { draftReadClient } from "../approval-inbox/drafts/client";
-import { useNarrowList } from "./narrow";
+import { useNarrowList } from "../../../../shared/narrow-list";
 import { validId, type DraftReader, type Reader, type RunRead } from "./api";
 import { listHref, runLinkOf, runStateOf } from "./model";
 import { useInvoiceCopy } from "./copy";

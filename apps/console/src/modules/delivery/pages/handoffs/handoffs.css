@@ -108,27 +108,59 @@
   vertical-align: top;
   overflow-wrap: anywhere;
 }
-.i03-table .dt-table col.i03-c-name {
+.i03-table .dt-table col.i03-r-name {
+  inline-size: 30%;
+}
+.i03-table .dt-table col.i03-r-id {
+  inline-size: 32%;
+}
+.i03-table .dt-table col.i03-r-money {
+  inline-size: 20%;
+}
+.i03-table .dt-table col.i03-r-action {
   inline-size: 18%;
 }
-.i03-table .dt-table col.i03-c-id {
-  inline-size: 22%;
+.i03-table .dt-table col.i03-f-name {
+  inline-size: 24%;
 }
-.i03-table .dt-table col.i03-c-money {
-  inline-size: 13%;
+.i03-table .dt-table col.i03-f-money {
+  inline-size: 18%;
 }
-.i03-table .dt-table col.i03-c-rows {
+.i03-table .dt-table col.i03-f-rows {
   inline-size: 6%;
 }
-.i03-table .dt-table col.i03-c-state,
-.i03-table .dt-table col.i03-c-doc {
-  inline-size: 11%;
+.i03-table .dt-table col.i03-f-state {
+  inline-size: 18%;
 }
-.i03-table .dt-table col.i03-c-who {
-  inline-size: 11%;
+.i03-table .dt-table col.i03-f-who {
+  inline-size: 16%;
 }
-.i03-table .dt-table col.i03-c-action {
-  inline-size: 19%;
+.i03-table .dt-table col.i03-f-action {
+  inline-size: 18%;
+}
+.i03-table .dt-table .amount,
+.i03-nowrap {
+  white-space: nowrap;
+}
+.i03-table .dt-table td:has(.i03-money) {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+.i03-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding-block-start: var(--space-12);
+  border-block-start: 1px solid var(--border-divider);
+}
+.i03-panel > h3:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.i03-buttons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
 }
 .i03-actions {
   display: flex;
@@ -154,10 +186,13 @@
   display: none;
 }
 .i03-menu-body {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-4));
+  inset-inline-end: 0;
+  z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
-  margin-block-start: var(--space-8);
   padding: var(--space-12);
   min-inline-size: 18rem;
   background: var(--surface-base);
@@ -262,6 +297,11 @@
   }
 }
 @media (max-width: 767px) {
+  .i03-menu-body {
+    position: static;
+    margin-block-start: var(--space-8);
+    min-inline-size: 0;
+  }
   .i03-scope,
   .i03-block {
     padding: var(--space-12);

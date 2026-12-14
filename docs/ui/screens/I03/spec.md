@@ -26,7 +26,7 @@ Turn each issued document of a month into a settlement file that a second person
 
 | Route | Shows |
 | --- | --- |
-| `#/handoffs` | Tab `handoffs`: Ready to hand off and Files for the month. Query keys `period` (YYYY-MM, default the latest bill-run month) and `customer`. The `files` and `reconciliation` tabs say "Select a file in Handoffs". |
+| `#/handoffs` | Tab `handoffs`: Ready to hand off and Files for the month. Query keys `period` (YYYY-MM, default the latest bill-run month) and `customer`. The scope bar offers a month select and a customer select built from the organizations the console has already loaded. The `files` and `reconciliation` tabs say "Select a file in Handoffs". |
 | `#/handoffs/<export>/files` | The file view: facts, the three files with size and SHA-256, and the evidence. `#/handoffs/<export>` shows the same. |
 | `#/handoffs/<export>/reconciliation` | The file's rows with per-tax-code and overall totals. |
 
@@ -36,9 +36,18 @@ The `outcomes` tab states that external results are registered in a later step a
 
 | Action | Behavior |
 | --- | --- |
-| Generate file | On a ready document. A panel shows the customer, document and total and needs a reason. Success opens the new file; "This file already exists" opens the existing one. |
-| Confirm file | Shows the totals and the data digest and needs a reason. When it cannot be used it stays focusable with `aria-disabled="true"` and a visible reason: the user generated the file, the document was replaced, or the source document is not loaded. |
-| Download | One menu with "Workbook (exact)", "Viewing copy (CSV, may round in spreadsheets)" and "Machine copy (CSV, exact)". Before confirmation the button is `aria-disabled` with "Available after another person confirms the file." A confirmed file whose document was replaced shows a "Document replaced" warning in the menu. The console checks the SHA-256 against `X-Content-SHA256` before saving; a mismatch saves nothing. A trust hold shows "Downloads are paused while the installation is on hold." |
+| Generate file | On a ready document. The panel opens full width under the Ready to hand off table, never inside a table cell. It shows the customer, document and total and needs a reason. Focus moves to the panel heading and returns to the row's button when the panel closes. Success opens the new file; "This file already exists" opens the existing one. |
+| Confirm file | In the Files list it is a link to `#/handoffs/<export>/files`; the file view hosts the panel, which shows the totals and the data digest and needs a reason. When it cannot be used it stays focusable with `aria-disabled="true"` and a visible reason: the document was replaced, or the source document is not loaded. For the user who generated the file, Confirm and Download share one reason: "You generated this file. Another person confirms it; then it can be downloaded." |
+| Download | One menu with "Workbook (exact)", "Viewing copy (CSV, may round in spreadsheets)" and "Machine copy (CSV, exact)". Before confirmation the button is `aria-disabled` with "Available after another person confirms the file." A confirmed file whose document was replaced shows a "Document replaced" warning in the menu. The console checks the SHA-256 against `X-Content-SHA256` before saving; a mismatch saves nothing. The menu is a popover anchored at the inline end; Escape closes it and returns focus to the button. A `dependency_unavailable` answer shows "Downloads are paused: the installation is on hold or the file service is unavailable. Nothing was saved."; the server does not say which. |
+
+## Layout
+
+At 1024 px and wider:
+
+- **Ready to hand off**, four columns: Customer 30%, Document 32%, Total 20% (no wrap), Generate 18%.
+- **Files**, six columns: Customer and document on two lines 24%, Total 18% (no wrap), Rows 6%, State with the file and document badges stacked 18%, Generated / confirmed (person over `YYYY-MM-DD HH:MM`) 16%, Actions 18%.
+
+Below 768 px the Files list stacks each file.
 
 Refusals map each reason to plain copy and stay visible. `limit`, `evidence_stale` and `dependency_unavailable` never show as success.
 

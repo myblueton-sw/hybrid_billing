@@ -7,11 +7,12 @@ import type { Session } from "../../../../service/api";
 import type { AdminClient } from "../../../../service/admin";
 import { ServiceContext } from "../../../../service/context";
 import { exportDetail, exportList, exportRow } from "./fixtures";
+import { handoffCopy } from "./copy";
 
 const assetStub = /\.(css|svg)(\?.*)?$/;
 if (typeof nodeModule.registerHooks === "function") nodeModule.registerHooks({ load: (url, context, next) => (assetStub.test(url) ? { format: "module", source: "export default ''", shortCircuit: true } : next(url, context)) });
 else nodeModule.register("data:text/javascript," + encodeURIComponent(`export async function load(url, context, next) { return ${assetStub}.test(url) ? { format: "module", source: "export default ''", shortCircuit: true } : next(url, context); }`));
-const { FilesTable, ReadyTable } = await import("./List");
+const { FilesTable, ReadyTable, ScopeBar } = await import("./List");
 const { FileFacts, Reconciliation } = await import("./FileView");
 const { default: HandoffsLive } = await import("./Live");
 
@@ -26,12 +27,14 @@ test("ready documents offer Generate file and the files table shows state, docum
   const list = exportList();
   const ready = visible(within("msp", <ReadyTable ctx={ctx("en")} list={list} period="2026-11" onDone={noop} />));
   assert.match(ready, /Ready to hand off, 2026-11/);
-  assert.match(ready, /Customer Document Total Actions/);
+  assert.match(ready, /Customer Document Total Generate/);
   assert.match(ready, /sample-le-south issue-draft-02 .*EUR 1234\.56 Generate file/);
+  assert.doesNotMatch(ready, /The file is built from the issued document/);
   const html = within("msp", <FilesTable ctx={ctx("en")} list={list} period="2026-11" width="wide" onDone={noop} />);
   const text = visible(html);
   assert.match(text, /Files, 2026-11/);
-  assert.match(text, /North Holdings \(sample\) issue-draft .*USD 16\.00 2 Awaiting confirmation sample-admin/);
+  assert.match(text, /Customer Total Rows State Generated \/ confirmed Actions/);
+  assert.match(text, /North Holdings \(sample\) issue-draft .*USD 16\.00 2 Awaiting confirmation Issued sample-admin 2026-11-20 09:00 Not confirmed/);
   assert.match(text, /Show 1 unconfirmed files whose document was replaced or is not loaded/);
   assert.doesNotMatch(text, /issue-draft-04/);
   assert.match(text, /Document replaced in the bill run/);
@@ -41,17 +44,20 @@ test("ready documents offer Generate file and the files table shows state, docum
 test("blocked controls stay focusable with aria-disabled and a visible reason", () => {
   const html = within("msp", <FilesTable ctx={ctx("en")} list={exportList()} period="2026-11" width="wide" onDone={noop} />);
   const id = "xp-" + "a".repeat(40);
-  assert.match(html, new RegExp(`id="i03-confirm-${id}"[^>]*aria-disabled="true"[^>]*aria-describedby="i03-confirm-why-${id}"`));
-  assert.match(html, new RegExp(`id="i03-confirm-why-${id}"[^>]*>You generated this file\\. Another person confirms it\\.<`));
-  assert.match(html, new RegExp(`id="i03-download-${id}"[^>]*aria-disabled="true"[^>]*aria-describedby="i03-download-why-${id}"`));
-  assert.match(html, /Available after another person confirms the file\./);
+  assert.match(html, new RegExp(`id="i03-confirm-${id}"[^>]*aria-disabled="true"[^>]*aria-describedby="i03-why-${id}"`));
+  assert.match(html, new RegExp(`id="i03-download-${id}"[^>]*aria-disabled="true"[^>]*aria-describedby="i03-why-${id}"`));
+  assert.match(html, new RegExp(`id="i03-why-${id}"[^>]*>You generated this file\\. Another person confirms it; then it can be downloaded\\.<`));
+  assert.equal((html.match(/You generated this file/g) ?? []).length, 1);
   assert.doesNotMatch(html, new RegExp(`id="i03-confirm-${id}"[^>]*disabled=""`));
   const other = within("msp", <FilesTable ctx={ctx("en", "sample-admin-2")} list={exportList({ exports: [exportRow({ document_state: "not_current" }), exportRow({ export: "xp-" + "u".repeat(40), document_state: "unavailable" })] })} period="2026-11" width="wide" onDone={noop} />);
   assert.match(visible(other), /This file's document was replaced in the bill run, so the file cannot be confirmed\./);
   assert.match(visible(other), /The source document is not loaded on the server, so the file cannot be confirmed\./);
   const ready = within("msp", <FilesTable ctx={ctx("en", "sample-admin-2")} list={exportList({ exports: [exportRow()] })} period="2026-11" width="wide" onDone={noop} />);
-  assert.match(ready, /id="i03-confirm-xp-a{40}"[^>]*data-variant="primary"/);
+  assert.match(ready, /<a id="i03-confirm-xp-a{40}" class="button" data-variant="primary" data-size="compact" href="#\/handoffs\/xp-a{40}\/files\?lang=en">Confirm file<\/a>/);
   assert.doesNotMatch(ready, /id="i03-confirm-xp-a{40}"[^>]*aria-disabled/);
+  assert.match(ready, /Available after another person confirms the file\./);
+  const page = within("msp", <FileFacts ctx={ctx("en", "sample-admin-2")} d={exportDetail()} onDone={noop} />);
+  assert.match(page, /<button[^>]*id="i03-confirm-xp-a{40}"[^>]*data-variant="primary"/);
   const confirmed = visible(within("msp", <FilesTable ctx={ctx("en")} list={exportList({ exports: [exportRow({ state: "confirmed", confirmed_by: "sample-admin-2", confirmed_at: "t", document_state: "not_current" })] })} period="2026-11" width="wide" onDone={noop} />));
   assert.match(confirmed, /Download Document replaced This confirmed file is still valid evidence/);
   assert.match(confirmed, /Workbook \(exact\).*Viewing copy \(CSV, may round in spreadsheets\).*Machine copy \(CSV, exact\)/);
@@ -81,6 +87,32 @@ test("the list route shows Select a file on the file tabs, in three languages wi
   const ar = within("msp", <FileFacts ctx={ctx("ar")} d={exportDetail()} onDone={noop} />);
   assert.match(ar, /<bdi dir="ltr">xp-a{40}<\/bdi>/);
   assert.match(ar, /<bdi dir="ltr" class="amount-value">16\.00<\/bdi>/);
+});
+
+test("the scope bar offers the loaded organizations as a customer filter, worded per mode", () => {
+  const names = new Map([["sample-le-north", "North Holdings (sample)"], ["sample-le-east", "East Trading (sample)"]]);
+  const bar = (mode: string, q = "lang=en") => visible(within(mode, <ScopeBar l="en" query={new URLSearchParams(q)} periods={["2026-11"]} names={names} busy={false} onRefresh={noop} />));
+  assert.match(bar("msp"), /Customer All customers East Trading \(sample\) North Holdings \(sample\)/);
+  assert.match(bar("single_enterprise"), /Department All departments/);
+  assert.match(bar("group"), /Group company All group companies/);
+  assert.match(bar("msp", "customer=sample-le-gone"), /All customers sample-le-gone East/);
+});
+
+test("enterprise mode words every bill-run, invoice and customer string for chargeback", () => {
+  const list = exportList({ exports: [exportRow({ document_state: "not_current" }), exportRow({ export: "xp-" + "u".repeat(40), document_state: "unavailable" }),
+    exportRow({ export: "xp-" + "e".repeat(40), state: "confirmed", confirmed_by: "sample-admin", confirmed_at: "t", document_state: "not_current" })], next: "xp-x" });
+  const text = visible(within("single_enterprise", <FilesTable ctx={ctx("en", "sample-admin-2")} list={list} period="2026-11" width="wide" onDone={noop} />));
+  assert.match(text, /statement was replaced in the chargeback run/);
+  assert.match(text, /Record the statement as issued again in Chargeback statements/);
+  assert.match(text, /Statement replaced This confirmed file is still valid evidence for the statement/);
+  assert.match(text, /Narrow the list with a department/);
+  assert.doesNotMatch(text, /bill run|Invoices|customer/i);
+  const c = handoffCopy("single_enterprise");
+  assert.match(c.refusalLabel("en", "document_not_current"), /chargeback run/);
+  assert.match(c.refusalLabel("en", "issue_not_recorded"), /Chargeback statements/);
+  assert.match(c.t("en", "rights"), /chargeback statement read access/);
+  assert.match(handoffCopy("group").refusalLabel("en", "issue_not_recorded"), /Invoices and internal statements/);
+  assert.match(handoffCopy("msp").refusalLabel("en", "issue_not_recorded"), /Record it in Invoices first/);
 });
 
 test("modes change the customer label only; amounts, columns and actions stay the same", () => {

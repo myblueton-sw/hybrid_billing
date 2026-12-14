@@ -1,0 +1,196 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { Locale } from "../../../../shared/types";
+import type { AdminClient } from "../../../../service/admin";
+import { Button } from "../../../../shared/controls/Button";
+import { StateView } from "../../../../shared/state-view/StateView";
+import { loadDocuments, loadLines, loadRunRows, problemOf, type DraftReader, type Inspection, type Problem, type Reader, type RunRead, type Summary } from "./api";
+import { customerName, lineSums, listHref, monthHref, runLinkOf, withName, type RunLink } from "./model";
+import { useInvoiceCopy } from "./copy";
+import { Amount, ChargeLink, Ltr, ReviewBadge, RunCell } from "./Parts";
+import { ListProblem } from "./List";
+import { RecordIssued } from "./Record";
+
+export type DetailPhase = { kind: "loading" } | { kind: "loaded"; row: Summary; inspection: Inspection; revision: string } | { kind: "problem"; problem: Problem };
+
+const stamp = (v: string | undefined) => (v ? v.replace("T", " ").replace(/(\.\d+)?Z$/, " UTC") : "");
+
+function Facts({ l, row, inspection }: { l: Locale; row: Summary; inspection: Inspection }) {
+  const { t } = useInvoiceCopy();
+  const review = inspection.review;
+  const due = inspection.coverage;
+  const facts: [string, ReactNode][] = [
+    [t(l, "factCustomer"), <span dir="auto">{customerName(row)}</span>],
+    [t(l, "factMonth"), <Ltr v={row.period} />],
+    [t(l, "factTotal"), <Amount amount={inspection.total} currency={inspection.currency} />],
+    [t(l, "factReview"), <ReviewBadge l={l} row={row} />],
+    [t(l, "factSubmitter"), <Ltr v={inspection.submitter} />],
+    [t(l, "factSubmitted"), inspection.submitted_at ? <Ltr v={stamp(inspection.submitted_at)} /> : <span className="i01-muted">{t(l, "notRecorded")}</span>],
+  ];
+  if (review) facts.push([t(l, "factReviewer"), <Ltr v={review.actor} />], [t(l, "factReviewed"), <Ltr v={stamp(review.reviewed_at)} />]);
+  if (due) facts.push([t(l, "factIssue"), <Ltr v={due.issue_date} />], [t(l, "factDue"), <Ltr v={due.due_date} />], [t(l, "factTerm"), t(l, "netDays", { n: due.net_days })]);
+  return <dl className="i01-facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
+}
+
+function Lines({ l, inspection, more, onMore }: { l: Locale; inspection: Inspection; more: "idle" | "busy" | "failed"; onMore: () => void }) {
+  const { t } = useInvoiceCopy();
+  return (
+    <section className="i01-block" aria-labelledby="i01-lines-title">
+      <h3 id="i01-lines-title">{t(l, "linesHead")}</h3>
+      <p className="i01-text">{t(l, "traceNote")}</p>
+      <div className="table-wrap i01-lines-wrap" tabIndex={0} role="region" aria-labelledby="i01-lines-title">
+        <table className="data-table row-list i01-lines-table">
+          <thead><tr><th scope="col">{t(l, "colLine")}</th><th scope="col">{t(l, "colDescription")}</th><th scope="col" className="cell-num">{t(l, "colAmount")}</th><th scope="col">{t(l, "colTax")}</th><th scope="col">{t(l, "colTrace")}</th></tr></thead>
+          <tbody>
+            {inspection.lines.map((line) => (
+              <tr key={line.index}>
+                <td data-label={t(l, "colLine")}><Ltr v={line.index + 1} /></td>
+                <th scope="row" data-label={t(l, "colDescription")} dir="auto">{line.text}</th>
+                <td className="cell-num" data-label={t(l, "colAmount")}><Amount amount={line.amount} currency={inspection.currency} /></td>
+                <td data-label={t(l, "colTax")}>{line.tax ? t(l, "yes") : t(l, "no")}</td>
+                <td data-label={t(l, "colTrace")} className="i01-muted" title={t(l, "lineTrace")}><span aria-hidden="true">—</span><span className="sr-only">{t(l, "lineTrace")}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <LineSums l={l} inspection={inspection} />
+      <p className="i01-count" role="status">{inspection.next ? t(l, "linesOf", { n: inspection.lines.length, total: inspection.count }) : t(l, "linesAll", { total: inspection.count })}</p>
+      {more === "failed" && <p className="i01-error" role="alert">{t(l, "moreFailed")}</p>}
+      {inspection.next && <Button busy={more === "busy"} onClick={onMore}>{t(l, "moreLines")}</Button>}
+    </section>
+  );
+}
+
+function LineSums({ l, inspection }: { l: Locale; inspection: Inspection }) {
+  const { t } = useInvoiceCopy();
+  if (inspection.next) return <p className="i01-muted i01-text">{t(l, "sumsWait")}</p>;
+  const sums = lineSums(inspection.lines, inspection.total);
+  const exact = (v: string) => <Amount amount={v} currency={inspection.currency} />;
+  return (
+    <div className="i01-sums" aria-labelledby="i01-sums-title">
+      <h4 id="i01-sums-title">{t(l, "sumsHead")}</h4>
+      <dl className="i01-sum-list">
+        <div><dt>{t(l, "sumNet")}</dt><dd>{exact(sums.net)}</dd></div>
+        <div><dt>{t(l, "sumTax")}</dt><dd>{exact(sums.tax)}</dd></div>
+        <div className="i01-sum-total"><dt>{t(l, "sumTotal")}</dt><dd>{exact(sums.total)}</dd></div>
+      </dl>
+      {!sums.matches && <p className="i01-unknown">{t(l, "sumMismatch")}</p>}
+    </div>
+  );
+}
+
+function Evidence({ l, row, inspection }: { l: Locale; row: Summary; inspection: Inspection }) {
+  const { t } = useInvoiceCopy();
+  const facts: [string, string | undefined][] = [
+    [t(l, "evDocument"), row.draft], [t(l, "evDigest"), inspection.digest], [t(l, "evContract"), row.contract], [t(l, "evCandidate"), row.candidate],
+    [t(l, "evFinal"), inspection.final_request], [t(l, "evConfiguration"), inspection.configuration],
+  ];
+  return (
+    <details className="i01-block i01-evidence">
+      <summary>{t(l, "evidence")}</summary>
+      <dl className="i01-facts">{facts.filter(([, v]) => !!v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd><Ltr v={v!} /></dd></div>)}</dl>
+    </details>
+  );
+}
+
+export function DocumentBody({ l, row, inspection, link, query, more, onMore, action }: {
+  l: Locale; row: Summary; inspection: Inspection; link: RunLink; query: URLSearchParams; more: "idle" | "busy" | "failed"; onMore: () => void; action: ReactNode;
+}) {
+  const { t } = useInvoiceCopy();
+  return (
+    <>
+      <section className="i01-block" aria-labelledby="i01-title">
+        <h2 id="i01-title" className="i01-title" tabIndex={-1} dir="auto">{t(l, "detailTitle", { id: row.draft, customer: customerName(row) })}</h2>
+        <Facts l={l} row={row} inspection={inspection} />
+        <p className="i01-muted i01-text">{t(l, "synthetic")}</p>
+      </section>
+      <div className="i01-two">
+        <section className="i01-block" aria-labelledby="i01-charge-title">
+          <h3 id="i01-charge-title">{t(l, "chargeHead")}</h3>
+          {row.contract ? (
+            <>
+              <p className="i01-text">{t(l, "chargeText", { customer: customerName(row), period: row.period })}</p>
+              {link.kind === "item" && link.row.charge.length > 0 && (
+                <p className="i01-charge-amount">{t(l, "chargeAmount")} {link.row.charge.map((m) => <Amount key={m.currency} amount={m.amount} currency={m.currency} />)}</p>
+              )}
+              <p><ChargeLink l={l} row={row} query={query} /></p>
+              <p className="i01-text i01-muted">{t(l, "compare")}</p>
+            </>
+          ) : <p className="i01-unknown">{t(l, "noCharge")}</p>}
+        </section>
+        <section className="i01-block" aria-labelledby="i01-run-title" data-i01-section="run">
+          <h3 id="i01-run-title">{t(l, "runHead")}</h3>
+          <p><RunCell l={l} link={link} /></p>
+          {link.kind !== "no_run" && <p><a href={monthHref(row.period, query)}>{t(l, "runMonth", { period: row.period })}</a></p>}
+          {action}
+        </section>
+      </div>
+      <Lines l={l} inspection={inspection} more={more} onMore={onMore} />
+      <Evidence l={l} row={row} inspection={inspection} />
+    </>
+  );
+}
+
+export function DetailPage({ l, client, reader, api, id, query, names, onPhase }: {
+  l: Locale; client: DraftReader; reader: Reader; api: AdminClient; id: string; query: URLSearchParams; names: ReadonlyMap<string, string>; onPhase: (p: DetailPhase, run: RunRead | null) => void;
+}) {
+  const { t } = useInvoiceCopy();
+  const [phase, setPhase] = useState<DetailPhase>({ kind: "loading" });
+  const [run, setRun] = useState<RunRead | null>(null);
+  const [more, setMore] = useState<"idle" | "busy" | "failed">("idle");
+  const [turn, setTurn] = useState(0);
+  const [notice, setNotice] = useState("");
+  const seq = useRef(0);
+  useEffect(() => {
+    const mine = ++seq.current;
+    setPhase({ kind: "loading" });
+    setRun(null);
+    setMore("idle");
+    Promise.all([loadDocuments(client), client.inspect(id), api.retention().then((r) => r.revision, () => "")]).then(
+      async ([docs, inspection, revision]) => {
+        if (mine !== seq.current) return;
+        const row = docs.rows.find((r) => r.draft === id);
+        if (!row) { setPhase({ kind: "problem", problem: { kind: "missing" } }); return; }
+        setPhase({ kind: "loaded", row, inspection, revision });
+        const r = await loadRunRows(reader, row.period);
+        if (mine === seq.current) setRun(r);
+      },
+      (error) => { if (mine === seq.current) setPhase({ kind: "problem", problem: problemOf(error) }); },
+    );
+    return () => { seq.current++; };
+  }, [client, reader, api, id, turn]);
+  useEffect(() => onPhase(phase, run), [onPhase, phase, run]);
+  const loadMore = () => {
+    if (phase.kind !== "loaded" || !phase.inspection.next || more === "busy") return;
+    const mine = seq.current;
+    setMore("busy");
+    loadLines(client, phase.inspection).then(
+      (inspection) => { if (mine === seq.current) { setPhase({ ...phase, inspection }); setMore("idle"); } },
+      () => { if (mine === seq.current) setMore("failed"); },
+    );
+  };
+  const reload = () => setTurn((n) => n + 1);
+  const back = <p className="i01-back"><a href={listHref(query)}>{t(l, "back")}</a></p>;
+  return (
+    <>
+      {back}
+      <p className="i01-notice" role="status" data-i01-notice={notice ? "done" : undefined}>{notice}</p>
+      {phase.kind === "loading" ? <StateView l={l} evidence={{ kind: "loading" }} note={t(l, "loadingOne")} />
+        : phase.kind === "problem" ? (phase.problem.kind === "missing" ? (
+          <section className="i01-block" role="alert" aria-labelledby="i01-missing-title">
+            <h2 id="i01-missing-title">{t(l, "missingTitle")}</h2>
+            <p>{t(l, "missingText")}</p>
+          </section>
+        ) : <ListProblem l={l} problem={phase.problem} onRetry={reload} />)
+        : (() => {
+          const link = runLinkOf(run, phase.row.contract);
+          const row = withName(phase.row, names);
+          return (
+            <DocumentBody l={l} row={row} inspection={phase.inspection} link={link} query={query} more={more} onMore={loadMore}
+              action={<RecordIssued key={phase.inspection.digest + (run?.kind ?? "")} l={l} api={api} row={row} inspection={phase.inspection} link={link} revision={phase.revision} query={query}
+                onDone={(message) => { setNotice(message); reload(); }} onReload={() => { setNotice(""); reload(); }} />} />
+          );
+        })()}
+    </>
+  );
+}

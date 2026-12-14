@@ -53,6 +53,7 @@ export function liveScreens(screen: PlanningScreen | null | undefined, audience:
   const liveInbox = screen?.id === "B09" && audience === "admin";
   const liveBilling = screen?.id === "B08" && audience === "admin";
   const liveCustomers = screen?.id === "O04" && audience === "admin";
+  const liveInvoices = screen?.id === "I01" && audience === "admin";
   const liveMarketplace = screen?.id === "B07" && audience === "admin";
   const liveCommitments = screen?.id === "B06" && audience === "admin";
   const liveFx = screen?.id === "B05" && audience === "admin";
@@ -80,7 +81,7 @@ export function liveScreens(screen: PlanningScreen | null | undefined, audience:
     !route.objectId &&
     audience === "admin";
   const remaining = screen
-    ? remainingIds.has(screen.id) && !liveImports && !liveMeters
+    ? remainingIds.has(screen.id) && !liveImports && !liveMeters && !liveInvoices
     : false;
   const liveReadWorkbench =
     livePricing || liveBilling || liveInbox || liveClaims || liveCredits;
@@ -90,6 +91,7 @@ export function liveScreens(screen: PlanningScreen | null | undefined, audience:
     liveCollectedSource ||
     liveOverview ||
     liveCustomers ||
+    liveInvoices ||
     liveImports ||
     liveInputReview ||
     liveReconcile ||
@@ -103,7 +105,7 @@ export function liveScreens(screen: PlanningScreen | null | undefined, audience:
     liveConnections ||
     connectionInspection ||
     liveOnboarding;
-  return { liveImports, liveInputReview, liveReconcile, liveMeters, liveReconciliation, liveSourceData, liveEvidence, livePreservation, liveConnections, liveOnboarding, liveNormalized, liveRoles, liveCollectedSource, liveCredits, liveClaims, liveInbox, liveBilling, liveCustomers, liveMarketplace, liveCommitments, liveFx, liveRates, liveAllocation, livePricing, liveOverview, liveIntake, receiptInspection, connectionInspection, remaining, liveReadWorkbench, liveService };
+  return { liveImports, liveInputReview, liveReconcile, liveMeters, liveReconciliation, liveSourceData, liveEvidence, livePreservation, liveConnections, liveOnboarding, liveNormalized, liveRoles, liveCollectedSource, liveCredits, liveClaims, liveInbox, liveBilling, liveCustomers, liveInvoices, liveMarketplace, liveCommitments, liveFx, liveRates, liveAllocation, livePricing, liveOverview, liveIntake, receiptInspection, connectionInspection, remaining, liveReadWorkbench, liveService };
 }
 
 export type LiveScreens = ReturnType<typeof liveScreens>;

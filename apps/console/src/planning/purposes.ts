@@ -20,7 +20,7 @@ const purposes: Record<string, Tr> = {
   B07: ["Marketplace 거래와 청구 반영 방식을 확인합니다.", "Review marketplace transactions and how they enter billing.", "راجع معاملات السوق وكيفية دخولها في الفوترة."],
   B08: ["월별로 모든 고객의 청구 금액, 승인과 마감 준비 상태를 확인하고, 다른 사람의 승인을 받아 그 달을 마감합니다.", "Review each month's charges, approvals and close readiness for every customer, then close the month with a second person's approval.", "راجع لكل شهر رسوم كل عميل واعتماداته وجاهزيته للإقفال، ثم أقفل الشهر باعتماد شخص ثانٍ."],
   B09: ["승인이 필요한 요청을 검토하고 결정을 기록합니다.", "Review requests that need approval and record your decision.", "راجع الطلبات التي تحتاج إلى موافقة وسجّل قرارك."],
-  I01: ["기간·법인별로 발행된 인보이스와 내부 명세를 조회합니다.", "Look up issued invoices and internal statements by period and entity.", "ابحث عن الفواتير الصادرة والبيانات الداخلية حسب الفترة والكيان."],
+  I01: ["월·고객별 청구서를 조회합니다.", "Look up invoices by month and customer.", "ابحث عن الفواتير حسب الشهر والعميل."],
   M01: ["사용자를 만들고 초대를 관리하며 접근을 회수합니다.", "Create users, manage invitations and revoke access.", "أنشئ المستخدمين وأدر الدعوات وألغِ الوصول."],
   P02: ["이 업무 공간의 API 클라이언트, 모듈, 전달 채널을 관리합니다.", "Manage API clients, modules and delivery channels for this workspace.", "أدر عملاء واجهة البرمجة والوحدات وقنوات التسليم لمساحة العمل هذه."],
   P04: ["증빙 보존 조치, 보관 기간, 삭제 요청을 관리합니다.", "Manage evidence holds, retention and deletion requests.", "أدر حجوزات الأدلة والاحتفاظ وطلبات الحذف."],
@@ -57,9 +57,11 @@ const purposes: Record<string, Tr> = {
 
 const modePurposes: Partial<Record<OperatingProfile, Record<string, Tr>>> = {
   single_enterprise: {
+    I01: ["월·부서별 내부 비용 청구 명세서를 조회합니다.", "Look up chargeback statements by month and department.", "ابحث عن كشوف التحميل الداخلي للتكاليف حسب الشهر والقسم."],
     O04: ["부서별 계정, 계약, 요금, 월별 청구와 승인을 한곳에서 조회하고, 변경은 각 담당 화면에서 합니다.", "See each department's accounts, contract, pricing, monthly charges and approvals in one place; each change opens on its own screen.", "اطّلع في مكان واحد على حسابات كل قسم وعقده وتسعيره ورسومه الشهرية وموافقاته؛ يُفتح كل تغيير في شاشته الخاصة."],
   },
   group: {
+    I01: ["월·계열사별 청구서·내부 명세서를 조회합니다.", "Look up invoices and internal statements by month and group company.", "ابحث عن الفواتير والكشوف الداخلية حسب الشهر والشركة."],
     O04: ["계열사별 계정, 계약, 요금, 월별 청구와 승인을 한곳에서 조회하고, 변경은 각 담당 화면에서 합니다.", "See each group company's accounts, contract, pricing, monthly charges and approvals in one place; each change opens on its own screen.", "اطّلع في مكان واحد على حسابات كل شركة في المجموعة وعقدها وتسعيرها ورسومها الشهرية وموافقاتها؛ يُفتح كل تغيير في شاشته الخاصة."],
   },
 };

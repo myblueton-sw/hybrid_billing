@@ -2,7 +2,7 @@
 type: Design
 title: HYB-492 S8.1a XLSX exports and I03 file handoff
 description: Design note for step S8.1a (HYB-534). It wires the exports module into the API server so an issued document of a bill run becomes an immutable, digest-pinned settlement workbook (XLSX plus two CSV files) with exact frozen amounts, confirmed by a second person before download, and makes I03 File handoff live in MSP, enterprise and group modes in English, Korean and Arabic. Owner and root decisions of 2026-12-13 are recorded. Design only. It needs independent financial, tenant, security, public-contract and screen review before code.
-status: draft
+status: stable
 ticket: HYB-534
 updated: 2026-12-13
 tags: [HYB-534, HYB-492, exports, xlsx, handoff, I03, public-contract]
@@ -164,6 +164,7 @@ All routes take the workspace from the session. Commands run through `POST /api/
 | 11 | `Generate` refuses `ErrLimit` (should be unreachable after row 10) | `prerequisite_failed` / `limit` |
 | 12 | `Generate` succeeds but the append returns an error (section 7.2) | `dependency_unavailable`; the host marks itself failed |
 
+- **Order of rows 3 and 4 (accepted at re-review).** The cycle lookup (row 3) runs before `issuedDocument`'s own seed and right checks (row 4). It only runs after row 2 has established that the draft exists in the caller's workspace, so it reveals nothing new.
 - **Capacity source.** `appendjournal` exposes `Size()` (`modules/appendjournal/journal.go:307-311`) but not the remaining capacity. The host keeps the `MaxBytes` value it passed to `Open` and computes remaining capacity as cap − `Size()`. Real digests have the same length as the placeholders and real sizes never exceed 20 digits, so the real line is never longer than the estimate. A full journal therefore answers `limit` and never fails the host.
 - **Idempotency.** Row 8 makes a repeat by any operator return the stored export. The module's actor-bound repeat rule (`artifacts.go:271-276`) is never reached, so a second operator never sees `ErrConflict`.
 - **Write.** Build the request (section 5), set the host's `at` (section 7.2), call `Generate` as `Actor{ID: user, Kind: human}`, append one journal record, then answer.
@@ -336,7 +337,7 @@ The one-line registrations decided under ROOT-1 complete the list. `boundary.go`
 
 ### 7.2 Journal
 
-- **Store.** One append journal `exports/exports.jsonl` through `appendjournal`, with a 256 MiB cap and the torn final line dropped, as in `closinghost.go:152-180`. Records are written with `AppendPlain`, so JSON escapes only quotes and backslashes; control characters are refused at row 9.
+- **Store.** One append journal `exports/exports.jsonl` through `appendjournal`, with a 256 MiB cap and the torn final line dropped, as in `closinghost.go:152-180`. Records are encoded with `json.Encoder` and `SetEscapeHTML(false)` and written with `AppendPlain`, so JSON escapes only quotes and backslashes (and never `<`, `>`, `&`); control characters are refused at row 9. `encoding/json` always escapes U+2028 and U+2029 as `\u2028` and `\u2029` (6 bytes for 3 input bytes), which stays within the 2-bytes-per-byte estimate.
 - **Records.**
   - `{v:1, op:"generate", workspace, actor, at, rationale, export, document, document_digest, review_digest, document_total, contract, request, generator, schema, profile, profile_revision, data, inputs, files:[{name, sha256, bytes}]}`
   - `{v:1, op:"confirm", workspace, actor, at, rationale, export, data}`
@@ -535,7 +536,7 @@ Server tests use synthetic data from the sample seed path that S7.1a tests alrea
 9. **Capacity:**
    - with a small test cap, the first generate that would overflow answers `limit`, the host stays usable, and nothing is written;
    - the 301st export in a workspace answers `limit`;
-   - a maximal record (100 rows, 512-byte texts of quotes and backslashes, a 2,000-byte rationale of control characters) encodes under the section 7.2 estimate and under `MaxLine`.
+   - a maximal record (100 rows, 512-byte texts mixing quotes, backslashes, `<`, `>`, `&` and U+2028, a 2,000-byte rationale of control characters) encodes under the section 7.2 estimate and under `MaxLine`.
 10. **Reads:**
     - the list filters by period and customer, and paging works with `after`;
     - `ready` excludes exported documents;
@@ -618,3 +619,4 @@ Verification for this note: UNVERIFIED. No code was written or run. The line ref
 | — | owner and root | OWNER-1, OWNER-2, ROOT-1 to ROOT-11 | decided 2026-12-13 as recommended (section 12.3) |
 | 1 | independent financial, tenant, security, public-contract and screen design review (via root) | `387661f0` | FAIL: no blockers, 7 REQUIRED (R-1 to R-7), plus recommendations |
 | 1 fold-in | author | this revision | R-1: sections 4.1 row 10, 7.2, test 9. R-2: section 4.2 row 5, test 6. R-3: section 4.4, test 10. R-4: section 4.2 row 7b, test 6. R-5: section 4.1 rows 3 to 6, section 4.3, test 2. R-6: section 4.5, test 7. R-7: section 9.2, tests C6 and C7. Root decisions and recommendations: sections 4.1, 4.2, 4.5, 5, 6, 7.2, 9, 10, 11, 12.3 and 13. Bounded re-review pending. |
+| 2 | bounded re-review (via root) | `6a94ad7b` | PASS, with two recommendations: encode with `SetEscapeHTML(false)` and add `<`, `>`, `&` and U+2028 to test 9's maximal record; record that the order of generate rows 3 and 4 is accepted. Both folded in. Status set to `stable`. |

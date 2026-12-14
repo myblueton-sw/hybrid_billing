@@ -87,7 +87,7 @@ export function suggestedId(kind: Kind, now: Date, random: () => number = Math.r
   return `${kind}-${stamp}-${tail}`;
 }
 
-export type Refusal = "invalid" | "overlap" | "stale" | "denied" | "self" | "prerequisite" | "busy" | "conflict" | "unsupported" | "";
+export type Refusal = "invalid" | "overlap" | "stale" | "denied" | "self" | "mixed" | "prerequisite" | "busy" | "conflict" | "unsupported" | "";
 
 export function refusalOf(err: unknown): Refusal {
   if (!(err instanceof AdminError)) return "";
@@ -96,7 +96,7 @@ export function refusalOf(err: unknown): Refusal {
     case "evidence_stale": return "stale";
     case "permission_denied": return "denied";
     case "self_approval_denied": return "self";
-    case "prerequisite_failed": return "prerequisite";
+    case "prerequisite_failed": return err.fields.includes("source_currency_mixed") ? "mixed" : "prerequisite";
     case "dependency_unavailable": return "busy";
     case "revision_conflict": return "conflict";
     case "unsupported_capability": return "unsupported";

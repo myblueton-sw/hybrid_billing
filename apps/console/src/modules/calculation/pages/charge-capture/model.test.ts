@@ -11,7 +11,7 @@ const pinnedCaptureReasons = [
   "flat_without_lines", "formula_not_effective", "formula_unavailable", "formula_with_v10", "fx_correction_unconverted", "fx_correction_unknown",
   "fx_correction_voided", "fx_currency_quanta", "fx_line_held", "fx_not_converted", "fx_snapshot_ambiguous", "fx_unavailable", "fx_with_formula",
   "fx_with_v10", "input_review_mismatch", "input_review_not_eligible", "link_missing", "no_rule", "price_not_effective", "quantity_not_known",
-  "quarterly_cycle", "rule_held", "sellable_missing", "several_runs", "template_revoked", "unapproved_feed_rate",
+  "quarterly_cycle", "rule_held", "sellable_missing", "several_runs", "source_currency_mixed", "template_revoked", "unapproved_feed_rate",
 ];
 const pinnedPreviewReasons = ["candidate_not_sealable", "charge_evidence_changed", "charge_not_current", "document_shape", "seal_missing"];
 const langs = ["en", "ko", "ar"] as const;
@@ -19,15 +19,21 @@ const err = (code: string, fields: string[] = []) => new AdminError("invalid", f
 const digest = "a".repeat(64);
 
 test("every pinned capture reason has its own next action in en, ko and ar", () => {
-  assert.equal(pinnedCaptureReasons.length, 33);
+  assert.equal(pinnedCaptureReasons.length, 34);
   assert.deepEqual(Object.keys(captureReasons).sort(), pinnedCaptureReasons);
   for (const r of pinnedCaptureReasons) {
     const texts = langs.map((l) => reasonText(l, r));
     assert.equal(new Set(texts).size, 3, r);
     assert.ok(texts.every((x) => x.length > 20), r);
   }
-  assert.equal(new Set(pinnedCaptureReasons.map((r) => reasonText("en", r))).size, 33);
+  assert.equal(new Set(pinnedCaptureReasons.map((r) => reasonText("en", r))).size, 34);
   assert.equal(reasonText("en", "unknown_reason"), "");
+});
+
+test("the mixed-currency capture refusal names the cause and the next step", () => {
+  assert.match(reasonText("en", "source_currency_mixed"), /more than one currency/);
+  assert.match(reasonText("en", "source_currency_mixed"), /Next: give each source currency its own pricing scope/);
+  assert.deepEqual(captureRefusal(err("prerequisite_failed", ["source_currency_mixed"])).reasons, ["source_currency_mixed"]);
 });
 
 test("an unusable input review is called not usable, never not confirmed (5c R4)", () => {

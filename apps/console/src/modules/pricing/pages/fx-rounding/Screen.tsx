@@ -770,7 +770,7 @@ export default function Screen({
                     [
                       ["policies", "Rate policies and their approvals", "환율 정책과 승인", "سياسات الأسعار واعتماداتها"],
                       ["snapshots", "Rate snapshots and their release", "환율 스냅샷과 배포", "لقطات الأسعار وإصدارها"],
-                      ["charges", "Charges converted with a released snapshot", "배포된 스냅샷으로 환산된 청구", "الرسوم المحوّلة بلقطة مُصدرة"],
+                      ["charges", "Charges converted with a released snapshot", "배포된 스냅샷으로 환산된 청구 후보", "الرسوم المحوّلة بلقطة مُصدرة"],
                     ] as const
                   ).map(([fx, en, ko, ar]) => (
                     <li key={fx}>

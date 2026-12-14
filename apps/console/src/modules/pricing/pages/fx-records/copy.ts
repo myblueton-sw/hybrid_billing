@@ -7,7 +7,7 @@ const pick = (l: Locale, w: W | undefined, raw: string) => (w ? t(l, w[0], w[1],
 
 const viewWords: Record<View, W> = {
   overview: ["Status and settings", "상태·설정", "الحالة والإعدادات"],
-  charges: ["Converted charges", "환산된 청구", "الرسوم المحوّلة"],
+  charges: ["Converted charges", "환산된 청구 후보", "الرسوم المحوّلة"],
   rates: ["Exchange rates", "환율", "أسعار الصرف"],
   fetches: ["Rate fetches", "환율 수집", "جلب الأسعار"],
   policies: ["Rate policies", "환율 정책", "سياسات الأسعار"],
@@ -88,7 +88,7 @@ const problemWords: Record<Problem, W> = {
 
 const emptyWords: Record<View, W> = {
   overview: ["No status was read. Try again.", "상태를 조회하지 못했습니다. 다시 시도하세요.", "لم تُقرأ الحالة. أعد المحاولة."],
-  charges: ["No charge has been converted yet. Follow the steps above to convert a charge.", "아직 환산된 청구가 없습니다. 위 순서를 따라 청구 금액을 환산하세요.", "لم تُحوَّل أي رسوم بعد. اتبع الخطوات أعلاه لتحويل الرسوم."],
+  charges: ["No charge candidate has been converted yet. Follow the steps below to convert a charge.", "아직 환산된 청구 후보가 없습니다. 아래 순서를 따라 청구 금액을 환산하세요.", "لم يُحوَّل أي مرشّح رسوم بعد. اتبع الخطوات أدناه لتحويل الرسوم."],
   rates: ["No exchange rates are recorded. Rates appear after a fetch or a manual record; check Rate fetches and the rate provider in Status and settings.", "기록된 환율이 없습니다. 환율은 수집되거나 수동으로 기록된 뒤 나타납니다. 환율 수집과 상태·설정의 환율 제공기관을 확인하세요.", "لا توجد أسعار صرف مسجّلة. تظهر الأسعار بعد جلبها أو تسجيلها يدويًا؛ افحص جلب الأسعار ومزوّد الأسعار في الحالة والإعدادات."],
   fetches: ["No fetches are recorded. With the rate provider off nothing is fetched; check Status and settings.", "기록된 수집이 없습니다. 환율 제공기관이 꺼져 있으면 수집하지 않습니다. 상태·설정을 확인하세요.", "لا توجد عمليات جلب مسجّلة. لا يُجلب شيء عندما يكون مزوّد الأسعار متوقفًا؛ افحص الحالة والإعدادات."],
   policies: ["No rate policies are recorded. Charges in another currency hold until a policy is recorded and approved by a second person.", "기록된 환율 정책이 없습니다. 정책이 기록되고 다른 한 사람이 승인할 때까지 다른 통화의 청구는 보류됩니다.", "لا توجد سياسات أسعار مسجّلة. تبقى الرسوم بعملة أخرى معلّقة حتى تُسجّل سياسة ويعتمدها شخص ثانٍ."],
@@ -140,7 +140,7 @@ export const f = {
   colVersion: (l: Locale) => t(l, "Version", "버전", "الإصدار"),
   colEffective: (l: Locale) => t(l, "Effective from", "적용 시작일", "يسري من"),
   colMethod: (l: Locale) => t(l, "Rate method", "환율 방식", "طريقة السعر"),
-  colSpread: (l: Locale) => t(l, "Spread", "스프레드", "الهامش"),
+  colSpread: (l: Locale) => t(l, "Spread", "스프레드", "فارق سعر الصرف"),
   colFee: (l: Locale) => t(l, "Fee rate", "수수료율", "نسبة الرسوم"),
   colQuantum: (l: Locale) => t(l, "Amount rounding increment", "금액 처리 단위", "وحدة تقريب المبلغ"),
   colAmountMode: (l: Locale) => t(l, "Amount rounding", "금액 반올림", "تقريب المبلغ"),

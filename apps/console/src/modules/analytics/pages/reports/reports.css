@@ -29,6 +29,7 @@
 .r01-scope,
 .r01-block,
 .r01-totals,
+.r01-months,
 .r01-detail {
   display: flex;
   flex-direction: column;
@@ -78,10 +79,7 @@
 }
 @media (min-width: 1280px) {
   .r01-screen[data-detail] .r01-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(20rem, 28rem);
-  }
-  .r01-back {
-    display: none;
+    grid-template-columns: minmax(0, 1fr) 24rem;
   }
 }
 @media (max-width: 1279.98px) {
@@ -130,14 +128,6 @@
 .r01-open[aria-current] {
   font-weight: var(--weight-strong);
 }
-.r01-table .amount-meaning {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 .r01-table .amount {
   justify-content: flex-end;
 }
@@ -157,8 +147,6 @@
   flex-wrap: wrap;
   gap: var(--space-4) var(--space-12);
 }
-.r01-month-notes,
-.r01-month-facts,
 .r01-drill {
   margin: 0;
   padding-inline-start: var(--space-20);
@@ -190,4 +178,70 @@
 }
 .r01-empty {
   font-weight: var(--weight-strong);
+}
+.r01-screen .amount-meaning {
+  display: none;
+}
+.r01-sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.r01-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  gap: var(--container-gap);
+}
+.r01-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12) var(--space-24);
+  margin: 0;
+}
+.r01-figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+.r01-figure dt {
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+  font-weight: var(--weight-strong);
+  color: var(--text-muted);
+}
+.r01-figure dd {
+  margin: 0;
+  font-size: var(--text-20);
+  line-height: var(--text-20-lh);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+.r01-figure .amount-value {
+  font-size: var(--text-20);
+}
+.r01-figure .r01-note {
+  font-size: var(--text-12);
+}
+.r01-table .r01-group th {
+  font-weight: var(--weight-strong);
+  background: var(--surface-muted);
+}
+.r01-block-note,
+.r01-id {
+  display: block;
+}
+.r01-months ol {
+  margin: 0;
+  padding-inline-start: var(--space-20);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.r01-detail h3:focus {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }

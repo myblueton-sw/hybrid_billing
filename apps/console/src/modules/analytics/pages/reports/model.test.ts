@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { reportOf, reportPath, providerNone } from "./api";
-import { amountInput, chargeKey, drillHref, fxLines, legacyOf, marginShown, monthLines, scopeOf, shiftMonth, tabOf } from "./model";
+import { amountInput, chargeKey, drillHref, fxLines, fxRecordsHref, totalsLines, legacyOf, marginShown, monthLines, scopeOf, shiftMonth, tabOf } from "./model";
 import { body } from "./fixtures";
 import { copyKeys, modeKeys, reportCopy } from "./copy";
 
@@ -35,6 +35,8 @@ test("the response parses without arithmetic: amounts stay the exact server text
   const input = amountInput("12.005", "USD", "final", "cost", "billed");
   assert.deepEqual(input, { meaning: "provider-final", costBasis: "billed", currency: "USD", value: { kind: "decimal", display: "12.00", rounded: true }, exactPermitted: true, exact: "12.005" });
   assert.equal(amountInput("0", "KRW", "provisional", "sale").value.kind, "verified-zero");
+  assert.equal(amountInput("5", "USD", "provisional", "sale").meaning, undefined, "provisional never reads as planned");
+  assert.equal(amountInput("5", "USD", "final", "cost", "mystery").costBasis, undefined);
   assert.throws(() => reportOf({ ...body(), rows: [{ cursor: "x", basis: "final", month: "2026-10", figures: { candidates: 1, margin: [{ currency: "USD", charge: "1e3" }] } }] }));
   assert.throws(() => reportOf({ ...body(), months: [{ period: "2026-10", state: "zero" }] }));
 });
@@ -50,6 +52,12 @@ test("sub-rows group per block and the charge label follows kind, not the mode",
   assert.equal(marginShown([report.totals.final]), true);
   assert.equal(marginShown([{ candidates: 1, margin: [{ ...report.rows[0].figures.margin[1] }], billed: [], fx: [] }]), false);
   assert.deepEqual(monthLines(report).map((m) => [m.month.period, !!m.final, !!m.provisional]), [["2026-09", false, false], ["2026-10", true, false], ["2026-11", false, false], ["2026-12", false, true]]);
+});
+
+test("the totals strip gives one line per currency and the FX link opens B05 converted charges", () => {
+  const report = reportOf(body());
+  assert.deepEqual(totalsLines(report.rows[0].figures).map((x) => [x.currency, x.margin?.kind ?? "", x.billed?.currency ?? ""]), [["USD", "sale", "USD"], ["USD", "chargeback", ""], ["KRW", "", "KRW"]]);
+  assert.equal(fxRecordsHref(new URLSearchParams("lang=ar&view=month")), "#/exchange-rates?lang=ar&view=records&fx=charges");
 });
 
 test("the drill opens the other dimensions with the selected row as the filter", () => {

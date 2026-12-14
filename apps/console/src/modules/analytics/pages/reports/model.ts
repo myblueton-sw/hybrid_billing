@@ -1,6 +1,6 @@
 import type { AmountInput } from "../../../../shared/amount/amount-model";
 import { currencyDigits, grouped, moneyIsRounded, roundHalfEven } from "../../../calculation/pages/billing-runs/runs-model";
-import { providerNone, validId, validPeriod, type Basis, type Dimension, type Figures, type FxEntry, type Month, type Query, type Report, type Row } from "./api";
+import { providerNone, validId, validPeriod, type Basis, type Dimension, type BilledEntry, type Figures, type FxEntry, type MarginEntry, type Month, type Query, type Report, type Row } from "./api";
 import type { Key } from "./copy";
 
 export const tabs: readonly Dimension[] = ["month", "customer", "provider"];
@@ -82,7 +82,7 @@ function carried(params: URLSearchParams, extra: Record<string, string> = {}): s
 
 export const billRunsHref = (params: URLSearchParams) => `#/billing-runs${carried(params)}`;
 export const billRunHref = (period: string, params: URLSearchParams) => (period ? `#/billing-runs/${encodeURIComponent(period)}${carried(params)}` : billRunsHref(params));
-export const fxRecordsHref = (params: URLSearchParams) => `#/exchange-rates${carried(params, { view: "charges" })}`;
+export const fxRecordsHref = (params: URLSearchParams) => `#/exchange-rates${carried(params, { view: "records", fx: "charges" })}`;
 export const homeHref = (params: URLSearchParams) => `#/home${carried(params)}`;
 
 export const chargeKey = (kind: string): Key => (kind === "chargeback" ? "colChargeBack" : "colChargeSale");
@@ -136,9 +136,9 @@ export const fxReasonKey: Record<string, Key> = {
 export const monthReasonKey = (m: Month): Key | "" =>
   m.state === "no_bill_run" ? "noBillRun" : m.state === "unavailable" ? (m.reason === "close_record_inconsistent" ? "closeMismatch" : "notRetained") : "";
 
-export type Meaning = "sales-final" | "sales-planned" | "provider-final" | "provider-provisional";
 const costBases = ["billed", "effective", "list", "contracted"] as const;
 type CostBasis = (typeof costBases)[number];
+export const knownBasis = (basis: string): basis is CostBasis => (costBases as readonly string[]).includes(basis);
 
 export function amountInput(amount: string, currency: string, basis: Basis, role: "sale" | "cost", costBasis = ""): AmountInput {
   const rounded = moneyIsRounded(amount, currency);
@@ -147,11 +147,26 @@ export function amountInput(amount: string, currency: string, basis: Basis, role
   const exact = rounded ? { exactPermitted: true as const, exact: amount } : { exactPermitted: false as const };
   if (role === "cost") {
     const meaning = basis === "final" ? "provider-final" : "provider-provisional";
-    const known = (costBases as readonly string[]).includes(costBasis) ? (costBasis as CostBasis) : undefined;
-    return { meaning, costBasis: known, currency, value, ...exact };
+    return { meaning, costBasis: knownBasis(costBasis) ? costBasis : undefined, currency, value, ...exact };
   }
-  return { meaning: basis === "final" ? "sales-final" : "sales-planned", currency, value, ...exact };
+  return basis === "final" ? { meaning: "sales-final", currency, value, ...exact } : { currency, value, ...exact };
 }
+
+export type TotalsLine = { currency: string; margin: MarginEntry | null; billed: BilledEntry | null };
+
+export function totalsLines(f: Figures): TotalsLine[] {
+  const out: TotalsLine[] = [];
+  const used = new Set<string>();
+  for (const m of f.margin) {
+    const billed = used.has(m.currency) ? null : (f.billed.find((b) => b.currency === m.currency) ?? null);
+    used.add(m.currency);
+    out.push({ currency: m.currency, margin: m, billed });
+  }
+  for (const b of f.billed) if (!used.has(b.currency)) out.push({ currency: b.currency, margin: null, billed: b });
+  return out;
+}
+
+export const monthWord = (m: Month): Key => (m.state === "final" ? "final" : m.state === "provisional" ? "provisional" : m.state === "no_bill_run" ? "noBillRunWord" : "unavailableWord");
 
 export const drillTabs = (by: Dimension): Dimension[] => tabs.filter((t) => t !== by);
 

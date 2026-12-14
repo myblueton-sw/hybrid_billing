@@ -10,12 +10,12 @@ import { loadList } from "../../../organizations/pages/customer-hub/hub-api";
 import { loadReport, providerNone, reportOf, reportPath, type Dimension, type Report, type Reader, type Row } from "./api";
 import { billRunHref, billRunsHref, homeHref, currentMonth, drillHref, drillTabs, fxRecordsHref, legacyOf, marginShown, reportHref, scopeOf, tabKeys, tabs } from "./model";
 import { useReportCopy } from "./copy";
-import { FxEquation, FxTable, Ltr, MarginTable, MonthFacts, MonthNotes, TotalsBlock, Fill, type Named } from "./Parts";
+import { FxEquation, FxTable, Ltr, MarginTable, MonthList, RowLink, TotalsBlock, Fill, type Named } from "./Parts";
 import "./reports.css";
 
 export const items = [
   "R01:page:heading", "R01:scope:from", "R01:scope:to", "R01:scope:customer", "R01:scope:provider", "R01:notice", "R01:tabs", "R01:totals:final", "R01:totals:provisional",
-  "R01:table:margin", "R01:table:fx", "R01:months:notes", "R01:detail:drill", "R01:detail:fx", "R01:detail:run", "R01:state:loading", "R01:state:empty", "R01:state:failed", "R01:state:denied",
+  "R01:table:margin", "R01:table:fx", "R01:months", "R01:detail:drill", "R01:detail:fx", "R01:detail:run", "R01:state:loading", "R01:state:empty", "R01:state:failed", "R01:state:denied",
 ];
 
 type Phase = { kind: "loading" } | { kind: "loaded"; report: Report & { partial: boolean } } | { kind: "problem"; problem: Problem };
@@ -148,54 +148,63 @@ export default function ReportsLive({ locale: l, params, onState, onDirty }: { l
 export function ReportView({ l, report, by, params, selected, onClose }: { l: Locale; report: Report & { partial: boolean }; by: Dimension; params: URLSearchParams; selected: string; onClose: () => void }) {
   const c = useReportCopy();
   const selectedRow = report.rows.find((r) => `${r.basis}:${r.key}` === selected) ?? null;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (selectedRow) heading.current?.focus(); }, [selected]);
   const label = (row: Row) => (by === "customer" ? row.name || row.key : by === "provider" ? (row.recorded ? row.key : c.t(l, "providerNone")) : row.key);
   const named = (rows: readonly Row[]): Named[] => rows.map((row) => {
     const id = `${row.basis}:${row.key}`;
     return {
       row,
-      name: <><span className="r01-row-name">{by === "provider" && !row.recorded ? label(row) : <Ltr v={label(row)} />}</span>{by === "customer" && row.name && <span className="r01-meta"><Ltr v={row.key} /></span>}</>,
-      open: <a id={`r01-open-${id}`} className="r01-open" href={reportHref(params, { row: id })} aria-current={id === selected ? "true" : undefined}>{c.t(l, "open")}</a>,
+      name: (
+        <>
+          <RowLink l={l} href={reportHref(params, { row: id })} id={id} current={id === selected} basis={row.basis}>
+            {by === "provider" && !row.recorded ? label(row) : <Ltr v={label(row)} />}
+          </RowLink>
+          {by === "customer" && row.name && <span className="r01-meta r01-id"><Ltr v={row.key} /></span>}
+        </>
+      ),
     };
   });
   const showMargin = marginShown([report.totals.final, report.totals.provisional]);
+  const waived = report.months.flatMap((m) => m.waivedLive ?? []);
   return (
     <div className="r01-layout">
       <div className="r01-main">
         {report.partial && <p className="r01-meta" role="status">{c.t(l, "partial", { n: report.rows.length })} {c.t(l, "totalsAsOf", { time: report.asOf })}</p>}
-        <TotalsBlock l={l} basis="final" figures={report.totals.final} showMargin={showMargin} />
-        <TotalsBlock l={l} basis="provisional" figures={report.totals.provisional} showMargin={showMargin} />
-        {!showMargin && report.rows.length > 0 && <p className="r01-meta">{c.t(l, "marginHidden")}</p>}
-        {by === "month" && <MonthNotes l={l} months={report.months} />}
-        {by === "month" && report.months.some((m) => m.customers > 0 || (m.waivedCustomers ?? 0) > 0 || (m.waivedLive?.length ?? 0) > 0) && (
-          <ul className="r01-month-facts">
-            {report.months.filter((m) => m.state === "final" || m.state === "provisional").map((m) => (
-              <li key={m.period}><Ltr v={m.period} /> {c.t(l, m.state as "final" | "provisional")} <MonthFacts l={l} month={m} /></li>
-            ))}
-          </ul>
-        )}
+        <div className="r01-strip">
+          <TotalsBlock l={l} basis="final" figures={report.totals.final} showMargin={showMargin} />
+          <TotalsBlock l={l} basis="provisional" figures={report.totals.provisional} showMargin={showMargin} waived={waived} />
+        </div>
+        <MonthList l={l} months={report.months} />
         {report.rows.length === 0 ? (
           <p className="r01-empty">{c.t(l, "noMatch")}</p>
         ) : (
           <>
-            <h3>{c.t(l, "marginHead")}</h3>
-            <MarginTable l={l} by={by} rows={named(report.rows)} showMargin={showMargin} caption={`${c.t(l, tabKeys[by])}: ${c.t(l, "marginHead")}`} />
-            <h3>{c.t(l, "fxHead")}</h3>
-            <FxTable l={l} by={by} rows={named(report.rows)} caption={`${c.t(l, tabKeys[by])}: ${c.t(l, "fxHead")}`} />
+            <section className="r01-block" aria-labelledby="r01-margin-title">
+              <h3 id="r01-margin-title">{c.t(l, "marginHead")}</h3>
+              {!showMargin && <p className="r01-meta">{c.t(l, "marginHidden")}</p>}
+              <MarginTable l={l} by={by} rows={named(report.rows)} showMargin={showMargin} caption={`${c.t(l, tabKeys[by])}: ${c.t(l, "marginHead")}`} />
+            </section>
+            <section className="r01-block" aria-labelledby="r01-fx-title">
+              <h3 id="r01-fx-title">{c.t(l, "fxHead")}</h3>
+              <FxTable l={l} by={by} rows={named(report.rows)} caption={`${c.t(l, tabKeys[by])}: ${c.t(l, "fxHead")}`} />
+            </section>
           </>
         )}
       </div>
       {selectedRow && (
         <aside className="r01-detail" aria-labelledby="r01-detail-title">
-          <p className="r01-back"><button type="button" className="r01-link" onClick={onClose}>{c.t(l, "back")}</button></p>
-          <h3 id="r01-detail-title">{c.t(l, "detailLabel", { name: label(selectedRow) })} · {c.t(l, selectedRow.basis)}</h3>
+          <p className="r01-close"><button type="button" className="r01-link" onClick={onClose}>{c.t(l, "close")}</button></p>
+          <h3 id="r01-detail-title" ref={heading} tabIndex={-1}>{c.t(l, "detailLabel", { name: label(selectedRow) })} · {c.t(l, selectedRow.basis === "final" ? "final" : "provisionalHead")}</h3>
           <ul className="r01-drill">
             {drillTabs(by).map((t) => <li key={t}><a href={drillHref(params, selectedRow, by, t)}>{c.t(l, tabKeys[t])}</a></li>)}
           </ul>
-          {selectedRow.figures.fx.map((e) => <FxEquation key={`${e.source}:${e.currency}`} l={l} e={e} />)}
+          {selectedRow.figures.fx.map((e) => <FxEquation key={`${e.source}:${e.currency}`} l={l} e={e} basis={selectedRow.basis} />)}
+          {selectedRow.figures.fx.length === 0 && <p className="r01-meta">{c.t(l, "costFx")}</p>}
           {by === "month" && (
             <p><a href={billRunHref(selectedRow.key, params)}>{c.t(l, "runLink", { month: selectedRow.key })}</a> <span className="r01-meta">{c.t(l, "runNote")}</span></p>
           )}
-          {selectedRow.figures.fx.length > 0 && <p><a href={fxRecordsHref(params)}>{c.t(l, "fxLink")}</a></p>}
+          {selectedRow.figures.fx.length > 0 && <p><a href={fxRecordsHref(params)}>{c.t(l, "fxLink")}</a> <span className="r01-meta">{c.t(l, "fxRights")}</span></p>}
         </aside>
       )}
     </div>

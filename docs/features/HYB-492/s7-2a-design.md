@@ -1,8 +1,8 @@
 ---
 type: Design
 title: HYB-492 S7.2a corrections after close (server and I01)
-description: Design note for step S7.2a (HYB-532). It records what correction code exists, how the rule "after close, money changes only by a credit note or a reissue that references the original" is enforced and which existing paths must be blocked, the correction model (one credit per document, full reissue chains, line amounts, currency, cap, FX and tax), four-eyes approval, the journal, the additive commands, reads and reasons, the effect on the bill-run read, U01 and I01, the files and the test plan. Design review round 1 (PASS-WITH-CHANGES, F1 to F8) and the owner and root decisions of 2026-12-13 are folded in. Design only; no source code changes.
-status: draft
+description: Design note for step S7.2a (HYB-532). It records what correction code exists, how the rule "after close, money changes only by a credit note or a reissue that references the original" is enforced and which existing paths must be blocked, the correction model (one credit per document, full reissue chains, line amounts, currency, cap, FX and tax), four-eyes approval, the journal, the additive commands, reads and reasons, the effect on the bill-run read, U01 and I01, the files and the test plan. Design review round 1 (PASS-WITH-CHANGES, F1 to F8) and the owner and root decisions of 2026-12-13 are folded in, as are the two re-review decisions and the S7.2a-1 implementation deviations (section 15).
+status: stable
 ticket: HYB-532
 updated: 2026-12-13
 tags: [HYB-532, HYB-492, corrections, credit-note, reissue, closing, issuance, journal]
@@ -141,7 +141,7 @@ The credit note has no number, because numbering is not wired. This is the same 
 |---|---|---|---|
 | `credit` | The document has no applied correction of any kind (Q1/Q2) | Target = effective amount − sum of the requested line amounts | Line amounts (design D3) |
 | `reissue`, effective amount > 0 | The document is not replaced | Target = `0`: credits the whole remaining effective amount | A named replacement (design D8) |
-| `reissue`, effective amount = 0 | The document is not replaced, and an earlier full credit brought its effective amount to 0 (Q10, F8) | Not called: there is nothing left to credit, and the module would refuse `no_change` | The replacement link only; no credit note is recorded |
+| `reissue`, effective amount = 0 | The document is not replaced, and an earlier full credit brought its effective amount to 0 (Q10, F8) | Not called: there is nothing left to credit, and the module would refuse `no_change` | The replacement link only; no credit note is recorded. Its withdraw is also host-only and replays without the module (decision RR-1) |
 
 - **One credit per document.** A second `credit` on the same document is refused with `prerequisite_failed` / `credit_used`. Any further change must be a reissue.
 - **Replaced documents.** A replaced document accepts no correction (`original_replaced`). Further corrections go to the chain head (design D12).
@@ -195,7 +195,7 @@ The reissue request names `replacement` and `replacement_digest`. The replacemen
 | `replacement_digest` equals the live draft digest, and equals the recorded digest when the host already holds a snapshot of that ID (F2) | `evidence_stale` |
 | Approved and `matching_approved` | `replacement_not_issued` |
 | Same contract, customer, entity, currency, scale and period as the original; same FX snapshot (design D6) | `replacement_mismatch` |
-| Built from a candidate that differs from the original's candidate and is a current candidate of the contract, billing profile and period (`periodCandidates`, `billrunclose.go:41`) | `replacement_not_current` |
+| Built from a candidate that differs from the original's candidate (the same candidate is allowed only when the original's effective amount is 0, decision RR-2) and is a current candidate of the contract, billing profile and period (`periodCandidates`, `billrunclose.go:41`) | `replacement_not_current` |
 | Not the `issue` evidence of any closing item, not the replacement of another open or applied reissue, and not a document under correction | `replacement_in_use` |
 
 Approval applies the credit (if any) and links the replacement in one record. The closed run's `issue` item keeps the original as evidence. The replacement never completes a closing item. It becomes the chain head (design D12) and can be corrected in turn, under the one-credit rule.
@@ -360,7 +360,7 @@ run_not_closed, scale_mismatch
 | `base_changed` | `evidence_stale` / `base_changed` |
 | `not_requested`; withdraw or approve after apply | `invalid_stage` / `not_requested`; `invalid_stage` / `correction_applied` |
 | Withdraw by anyone other than the requester | `prerequisite_failed` / `not_requester` |
-| Module `ErrConflict`, or a host repeat that differs (F5) | `idempotency_conflict` |
+| Module `ErrConflict`, or a host repeat that differs (F5) | `invalid_stage` (section 15) |
 | `correction_pending`, `scale_mismatch` | `prerequisite_failed` / that reason |
 | Unknown correction in the session workspace | `prerequisite_failed` / `not_found` (identical for another workspace's ID) |
 | `ErrLimit`, or a chain or line limit | `prerequisite_failed` / `limit` |
@@ -370,7 +370,7 @@ run_not_closed, scale_mismatch
 
 **Idempotency (F5).**
 - The host keeps each correction's full request: kind, reason, evidence, lines, replacement, both digests and the requester.
-- **Request repeats.** A repeat by the same requester with an identical full request returns the correction and appends nothing. Any difference, including another line split of the same total, is refused with `idempotency_conflict`. The host checks this before calling the module.
+- **Request repeats.** A repeat by the same requester with an identical full request returns the correction and appends nothing. Any difference, including another line split of the same total, is refused with `invalid_stage` (section 15). The host checks this before calling the module.
 - **Approve repeats.** An identical repeat by the same approver with the same digest returns the applied correction. The host implements this itself, because the module answers `not_requested` once a correction is applied.
 
 ### 7.2 Reads
@@ -473,8 +473,8 @@ The corrections files call no closing, issuance or pricing mutation. A type-chec
 - **FX (F6).** A replacement whose FX snapshot differs from the original's: `replacement_mismatch`. A converted original with an unconverted replacement: `replacement_mismatch`.
 - **Idempotency (F5):**
   - an identical request repeat;
-  - a repeat with a different line split of the same total: `idempotency_conflict`;
-  - a repeat with another `kind` or another replacement: `idempotency_conflict`;
+  - a repeat with a different line split of the same total: `invalid_stage`;
+  - a repeat with another `kind` or another replacement: `invalid_stage`;
   - an identical approval repeat after apply returns the correction, with no journal line.
 - **Separation:**
   - self approval;
@@ -539,6 +539,8 @@ The corrections files call no closing, issuance or pricing mutation. A type-chec
 | Q8 | Credit application to future invoices | Not in S7.2a. Credit notes show "Not applied" and are applied in S7.3a. | Root, 2026-12-13 |
 | Q9 | Reporting period of a credit | The original's bill-run period, with the credit's own date shown. | Owner, 2026-12-13 |
 | Q10 | May a reissue replacement exceed the original? | Yes, under issuance four-eyes plus correction four-eyes. A fully credited document can be billed again by reissue, including when its effective amount is 0. | Owner, 2026-12-13 |
+| RR-1 | How does a withdrawn reissue at zero replay? | Through the host-only path, never module `Withdraw`, because the module never held it. A replay test covers it. | Re-review, 2026-12-13 |
+| RR-2 | May a reissue reuse the original's candidate? | Yes, only when the original's effective (remaining billable) amount is 0; otherwise `replacement_mismatch`. | Root, 2026-12-13 |
 | F7 | Who may withdraw | The requester only (`not_requester`). The replacement's submitter may not approve the reissue. | Root, 2026-12-13 |
 
 These decisions permit the money rules above for corrections after close. They grant no deployment, merge or real-account permission.
@@ -557,4 +559,14 @@ These decisions permit the money rules above for corrections after close. They g
 | Round | Reviewer | Outcome | Folded in |
 |---|---|---|---|
 | 1 | Independent design review (financial, tenant, public contract), via root | PASS-WITH-CHANGES. F1 (High): totals double-counted chained reissues. F2 (High): document identity rested on the draft ID across restart. F3: approval did not re-check live facts. F4: approve and apply order, rollback and replay check. F5: idempotency mapping and the `closed` name. F6: replacement FX snapshot. F7: withdraw and replacement-submitter separation. F8: reissue at effective amount 0. Section 2.3 fact. Base for the reasons pin. Missing tests. | F1: design D12, P6 against an independent model, chain test. F2: design D9 and D8 identity checks, re-created ID test. F3: section 7.1 re-check table, `replacement_not_current`, open reissues counted in `replacement_in_use`. F4: section 6 write order, rollback and replay recomputation, clock clamp. F5: `key_reused` dropped, `ErrConflict` → `idempotency_conflict`, full-request comparison, host approval repeat, `correction_applied`. F6: design D6, host check (not enforced elsewhere, section 2.5). F7: section 5, `not_requester`. F8: design D2, reissue at zero. Section 2.3 now Fact (`approvalseed.go:158`). Split and rebase noted at the top. Owner and root decisions in section 12. |
-| 2 | Bounded re-review of the round 1 corrections | Pending | |
+| 2 | Bounded re-review of the round 1 corrections | PASS, with two notes | RR-1 and RR-2 in section 12; status set to stable. |
+
+## 15. S7.2a-1 implementation notes
+
+The server step is in `apps/api/server/corrections*.go`. It differs from the sections above where the command framework leaves no other choice:
+
+- **Repeats.** A handler cannot return `idempotency_conflict` (`modules/commands/types.go`). A repeat of a correction identifier with a different request, and a module `ErrConflict`, answer `invalid_stage`.
+- **Reason transport.** Reasons travel only with `prerequisite_failed`. `not_requested` and `correction_applied` are therefore `prerequisite_failed` reasons. Separation refusals are `self_approval_denied` without a reason, so `original_approver` is not a reason.
+- **Dropped reasons.** `key_reused`, `base_changed`, `original_approver` and `not_found` are not in the pin. An unknown correction resolves as not found, which the framework answers `403 permission_denied`; a stale original or replacement answers `evidence_stale`.
+- **Pinned reasons.** `correction_applied`, `correction_pending`, `credit_used`, `document_not_evidence`, `document_not_issued`, `limit`, `line_exceeds_remaining`, `line_unknown`, `not_requested`, `not_requester`, `original_replaced`, `replacement_in_use`, `replacement_mismatch`, `replacement_not_current`, `replacement_not_issued`, `run_not_closed`, `scale_mismatch`.
+- **Trust hold.** `correction.request` and `correction.approve` are refused under a hold; `correction.withdraw` is allowed.

@@ -465,6 +465,7 @@ func (s *Server) registerUsers() error {
 	definitions = append(definitions, s.billRunIssueDefinitions()...)
 	definitions = append(definitions, s.costPoolDefinitions()...)
 	definitions = append(definitions, s.sharedPoolDefinitions()...)
+	definitions = append(definitions, s.correctionDefinitions()...)
 	definitions = append(definitions, s.financialPolicyDefinitions()...)
 	definitions = append(definitions, s.financialAuthorityDefinitions()...)
 	definitions = append(definitions, s.financialPermissionDefinitions()...)

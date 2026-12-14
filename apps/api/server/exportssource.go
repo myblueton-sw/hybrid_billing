@@ -40,27 +40,30 @@ func (s *Server) issueRecorded(workspace, cycle, period, contract, document stri
 	return s.documentCovered(workspace, document, covered), nil
 }
 
-func (s *Server) exportDocumentState(workspace string, m *exportMeta, period string) string {
+func (s *Server) exportDocumentState(workspace string, m *exportMeta, period string) (string, error) {
 	a := s.financialIssuance
 	if a == nil || s.cfg.Seed != SeedSample || s.closing == nil {
-		return exportsDocUnavailable
+		return exportsDocUnavailable, nil
 	}
 	if owned, ok := a.drafts[m.document]; !ok || owned.Workspace != workspace {
-		return exportsDocUnavailable
+		return exportsDocUnavailable, nil
 	}
 	p, err := a.retainedDraft(workspace, m.document)
 	if err != nil {
-		return exportsDocNotCurrent
+		return exportsDocNotCurrent, nil
 	}
 	p = a.observeDraft(p)
 	if p.Draft.Digest != m.documentDigest || !p.HasReview || p.Review.State != billRunIssuedReview || p.Module != billRunIssuedModule || p.Review.Digest != m.reviewDigest {
-		return exportsDocNotCurrent
+		return exportsDocNotCurrent, nil
 	}
 	recorded, err := s.issueRecorded(workspace, closingCyclePrefix+period, period, m.contract, m.document)
-	if err != nil || !recorded {
-		return exportsDocNotCurrent
+	if err != nil {
+		return "", err
 	}
-	return exportsDocIssued
+	if !recorded {
+		return exportsDocNotCurrent, nil
+	}
+	return exportsDocIssued, nil
 }
 
 func exportText(text string) bool {
@@ -99,12 +102,20 @@ func exportDraftLines(rows []financialERPResultRow) []issuance.Line {
 
 func (s *Server) exportSourceOf(workspace string, p financialDraftObservation, source financialIssuanceSourceView) (exportSource, error) {
 	stale := func() (exportSource, error) { return exportSource{}, refuse(commands.EvidenceStale) }
-	b, d := source.Basis, p.Draft.Draft
-	if s.documentERP == nil || !p.HasReview || !validPlanHash(p.Review.Digest) {
+	if s.documentERP == nil {
 		return stale()
 	}
-	_, result, err := s.documentERP.resultRecord(workspace, b.Result, b.ResultDigest)
-	if err != nil || !reflect.DeepEqual(result.Packet.Rows, b.Rows) || result.Packet.Currency != d.Currency || b.Scale != d.Scale || len(b.Rows) == 0 || len(b.Rows) > exportsLines {
+	_, result, err := s.documentERP.resultRecord(workspace, source.Basis.Result, source.Basis.ResultDigest)
+	if err != nil {
+		return stale()
+	}
+	return exportContent(p, source, result)
+}
+
+func exportContent(p financialDraftObservation, source financialIssuanceSourceView, result financialERPResultBasis) (exportSource, error) {
+	stale := func() (exportSource, error) { return exportSource{}, refuse(commands.EvidenceStale) }
+	b, d := source.Basis, p.Draft.Draft
+	if !p.HasReview || !validPlanHash(p.Review.Digest) || !reflect.DeepEqual(result.Packet.Rows, b.Rows) || result.Packet.Currency != d.Currency || b.Scale != d.Scale || len(b.Rows) == 0 || len(b.Rows) > exportsLines {
 		return stale()
 	}
 	submission := map[string][]erpledger.Line{}

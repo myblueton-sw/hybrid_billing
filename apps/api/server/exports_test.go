@@ -15,6 +15,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/draftauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/exports"
+	"github.com/myblueton-sw/hybrid_billing/modules/identity"
 )
 
 func exportRun(f world, a actor, command, target string, fields map[string]string) reply {
@@ -22,11 +23,19 @@ func exportRun(f world, a actor, command, target string, fields map[string]strin
 	return f.runWith(a, f.s.Revision(), command, target, fields)
 }
 
-func exportIssuedWorld(t *testing.T, issue bool) (issuedWorld, string, actor) {
+func exportIssuedWorld(t *testing.T, issue bool, inspectors ...string) (issuedWorld, string, actor) {
 	t.Helper()
 	w := submittedIssueWorld(t)
-	f, admin := w.f, w.f.as(AdminLogin)
+	f := w.f
 	w.j.grant(t, f, "issuance_draft_authority", draftauthority.Inspect, SampleAdmin)
+	for _, inspector := range inspectors {
+		w.j.grant(t, f, "issuance_draft_authority", draftauthority.Inspect, inspector)
+	}
+	for _, login := range []string{AdminLogin, Admin2Login, Admin3Login} {
+		for f.s.evictOldest(login, identity.Verifier{}) {
+		}
+	}
+	admin := f.as(AdminLogin)
 	digest := f.s.financialIssuance.drafts[w.draft].Digest
 	w.approveDraft(t)
 	w.completeApprove(t, admin)
@@ -55,7 +64,7 @@ func exportList(f world, a actor, query string) reply {
 }
 
 func TestExportGenerateConfirmAndDownload(t *testing.T) {
-	w, digest, admin := exportIssuedWorld(t, false)
+	w, digest, admin := exportIssuedWorld(t, false, SampleAdmin2)
 	f := w.f
 	second := f.as(Admin2Login)
 	generate := map[string]string{"document_digest": digest}
@@ -81,6 +90,11 @@ func TestExportGenerateConfirmAndDownload(t *testing.T) {
 	again := exportRun(f, admin, exportCommandGenerate, w.draft, generate)
 	if field(again, "export") != id || field(again, "outcome") != "existing" || field(again, "data_digest") != data {
 		t.Fatalf("a second generate is not the same export: %s", again.raw)
+	}
+	before := exportsJournalText(t, f)
+	other := exportRun(f, second, exportCommandGenerate, w.draft, generate)
+	if field(other, "export") != id || field(other, "outcome") != "existing" || field(other, "data_digest") != data || exportsJournalText(t, f) != before {
+		t.Fatalf("another operator's generate is not the same export: %s", other.raw)
 	}
 	name := id + ".xlsx"
 	notConfirmed := pricingGet(f, admin, "/exports/"+id+"/files/"+name)
@@ -115,8 +129,8 @@ func TestExportGenerateConfirmAndDownload(t *testing.T) {
 	f.code(t, "no session", f.readAs(actor{}, "/api/v1/exports?period="+w.period), 401, string(commands.Unauthenticated))
 	f.code(t, "a bad csrf header", pricingGet(f, actor{admin.cookie, "wrong"}, "/exports?period="+w.period), 403, CodeCSRF)
 	byConfirmer := exportList(f, second, "period="+w.period)
-	if rows, _ := byConfirmer.body["exports"].([]any); byConfirmer.status != 200 || byConfirmer.body["ready_state"] != exportsReadyDenied || len(rows) != 1 || rows[0].(map[string]any)["document_state"] != exportsDocIssued {
-		t.Fatalf("a reader without draft inspection: %s", byConfirmer.raw)
+	if rows, _ := byConfirmer.body["exports"].([]any); byConfirmer.status != 200 || byConfirmer.body["ready_state"] != exportsReadyOK || len(rows) != 1 || rows[0].(map[string]any)["document_state"] != exportsDocIssued {
+		t.Fatalf("the confirmer's list: %s", byConfirmer.raw)
 	}
 	if !reflect.ValueOf(f.s.caller).IsZero() || !reflect.ValueOf(f.s.answer).IsZero() {
 		t.Fatal("the list read leaves the caller set")
@@ -161,6 +175,7 @@ func TestExportGenerateConfirmAndDownload(t *testing.T) {
 	if sum := sha256.Sum256([]byte(down.raw)); down.status != 200 || hex.EncodeToString(sum[:]) != field(got, "xlsx_digest") {
 		t.Fatalf("the restored file differs: %d", down.status)
 	}
+
 }
 
 func TestExportConfirmRefusesAMissingDocumentAndAFailedJournal(t *testing.T) {
@@ -215,7 +230,7 @@ func TestExportsReplayRefusesInconsistentRecords(t *testing.T) {
 	}
 	profile, _ := exportsDecimalProfile()
 	generate := exportRecord{V: 1, Op: exportsOpGenerate, Workspace: SampleWorkspace, Actor: "u1", At: base.Format(exportsTimeFormat), Export: id, Document: "doc",
-		Request: &request, Generator: exportsGenerator, Schema: exportsSchema, Profile: profile.ID(), ProfileRevision: profile.Revision(), Data: art.Data, Inputs: art.Inputs, Files: exportFilesOf(art.Files)}
+		DocumentDigest: strings.Repeat("a", 64), ReviewDigest: strings.Repeat("b", 64), DocumentTotal: "10.50", Request: &request, Generator: exportsGenerator, Schema: exportsSchema, Profile: profile.ID(), ProfileRevision: profile.Revision(), Data: art.Data, Inputs: art.Inputs, Files: exportFilesOf(art.Files)}
 	confirm := exportRecord{V: 1, Op: exportsOpConfirm, Workspace: SampleWorkspace, Actor: "u2", At: base.Add(time.Second).Format(exportsTimeFormat), Export: id, Data: art.Data}
 	entries := func(recs ...exportRecord) []appendjournal.Entry {
 		out := []appendjournal.Entry{}
@@ -238,7 +253,9 @@ func TestExportsReplayRefusesInconsistentRecords(t *testing.T) {
 	if err := restore(generate, confirm); err != nil {
 		t.Fatalf("a consistent journal: %v", err)
 	}
-	other, early, foreign, digest, version, schema, self := generate, confirm, generate, generate, generate, generate, confirm
+	other, early, foreign, digest, version, schema, self, total, review := generate, confirm, generate, generate, generate, generate, confirm, generate, generate
+	total.DocumentTotal = "10.51"
+	review.ReviewDigest = strings.Repeat("c", 64)
 	other.Op = "delete"
 	early.At = base.Add(-time.Second).Format(exportsTimeFormat)
 	foreign.Workspace = "elsewhere"
@@ -248,7 +265,8 @@ func TestExportsReplayRefusesInconsistentRecords(t *testing.T) {
 	self.Actor = "u1"
 	for name, recs := range map[string][]exportRecord{"an unknown op": {other}, "confirm before generate": {confirm}, "a duplicate generate": {generate, generate},
 		"a second confirm": {generate, confirm, confirm}, "a decreasing time": {generate, early}, "a foreign workspace": {foreign}, "a data mismatch": {digest},
-		"an unknown version": {version}, "another schema": {schema}, "a self confirmation": {generate, self}} {
+		"an unknown version": {version}, "another schema": {schema}, "a self confirmation": {generate, self},
+		"a total that is not the line sum": {total}, "an export identity from another review": {review}} {
 		if err := restore(recs...); err == nil {
 			t.Errorf("%s replays", name)
 		}

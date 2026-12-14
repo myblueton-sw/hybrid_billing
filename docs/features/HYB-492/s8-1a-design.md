@@ -516,6 +516,7 @@ Server tests use synthetic data from the sample seed path that S7.1a tests alrea
    - a document replaced (`document_not_current`), checked by a user without draft `inspect`;
    - a draft no longer retained (`document_unavailable`);
    - a foreign export (`permission_denied`, same body as missing).
+   - **Recorded at implementation:** a foreign export cannot be created in a test today. Generation and replay admit only the boot workspace (residual R4), so the foreign-export cases for confirm, the reads and the download are unreachable and stay untested until R4 lifts. The foreign-draft case for generate is tested.
 7. **Download**, one case per row of section 4.5 in order:
    - host failed;
    - no session, and a bad CSRF header;

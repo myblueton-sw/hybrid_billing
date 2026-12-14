@@ -75,7 +75,7 @@ func TestExportTotalsAreExactDecimalSums(t *testing.T) {
 		if err != nil {
 			t.Fatalf("set %d: %v", n, err)
 		}
-		got := exportTotals(art)
+		got, _ := exportTotals(art)
 		total := new(big.Int).Add(net, tax)
 		if got.net != exportShow(net, scale) || got.tax != exportShow(tax, scale) || got.total != exportShow(total, scale) {
 			t.Fatalf("set %d scale %d: %+v want %s %s %s", n, scale, got, exportShow(net, scale), exportShow(tax, scale), exportShow(total, scale))

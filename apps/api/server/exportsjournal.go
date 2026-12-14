@@ -85,7 +85,8 @@ func (h *exportsHost) replay(rec exportRecord, admitted string) error {
 			return err
 		}
 		if rec.Request == nil || rec.Request.ID != rec.Export || h.meta[key] != nil || rec.Generator != exportsGenerator || rec.Schema != exportsSchema ||
-			rec.Profile != profile.ID() || rec.ProfileRevision != profile.Revision() {
+			rec.Profile != profile.ID() || rec.ProfileRevision != profile.Revision() || rec.Export != exportIdentity(rec.Document, rec.DocumentDigest, rec.ReviewDigest) ||
+			rec.Request.Submission != rec.Document || rec.Request.Approval != rec.ReviewDigest || !exportRecordTotal(rec) {
 			return errExportsReplay
 		}
 		art, err := h.registry.Generate(rec.Workspace, exportRequestOf(*rec.Request), actor)
@@ -108,4 +109,14 @@ func (h *exportsHost) replay(rec exportRecord, admitted string) error {
 		return errExportsReplay
 	}
 	return nil
+}
+
+func exportRecordTotal(rec exportRecord) bool {
+	values := []string{}
+	for _, l := range rec.Request.Lines {
+		values = append(values, l.Net, l.Tax)
+	}
+	sum, ok := exportSum(values)
+	want, known := exportTotalCanonical(rec.DocumentTotal)
+	return ok && known && sum == want
 }

@@ -37,6 +37,9 @@ func (h exportGenerateHandler) Resolve(workspace, target string) (commands.Targe
 	if !s.exportsUsable() || !s.closingUsable() {
 		return commands.Target{}, commands.Unavailable
 	}
+	if s.cfg.Seed != SeedSample {
+		return commands.Target{Revision: s.Revision(), Key: target}, commands.Found
+	}
 	a := s.financialIssuance
 	if a == nil {
 		return commands.Target{}, commands.NotFound
@@ -56,8 +59,11 @@ func (h exportGenerateHandler) Apply(ctx commands.Context) (commands.Outcome, er
 	if s.answer.Kind() != identity.Human {
 		return commands.Outcome{}, refuse(commands.PermissionDenied)
 	}
-	ws, id, user := ctx.Workspace, ctx.Target, ctx.User
 	a := s.financialIssuance
+	if s.cfg.Seed != SeedSample || a == nil {
+		return commands.Outcome{}, refuse(commands.UnsupportedCapability)
+	}
+	ws, id, user := ctx.Workspace, ctx.Target, ctx.User
 	owned, ok := a.drafts[id]
 	if !ok || owned.Workspace != ws {
 		return commands.Outcome{}, refuse(commands.PermissionDenied)
@@ -127,7 +133,10 @@ func (h exportGenerateHandler) Apply(ctx commands.Context) (commands.Outcome, er
 func placeholderDigest() string { return exportPlaceholderFiles("")[0].SHA256 }
 
 func (s *Server) exportGenerated(art exports.Artifact, m *exportMeta, outcome string) (commands.Outcome, error) {
-	totals := exportTotals(art)
+	totals, ok := exportTotals(art)
+	if !ok {
+		return commands.Outcome{}, refuse(commands.DependencyUnavailable)
+	}
 	fields := map[string]string{"export": art.Request.ID, "outcome": outcome, "state": exportStateOf(art), "document": m.document, "currency": art.Request.Spec.Currency,
 		"net": totals.net, "tax": totals.tax, "total": totals.total, "rows": strconv.Itoa(len(art.Request.Spec.Lines)), "data_digest": art.Data}
 	for _, f := range art.Files {
@@ -170,7 +179,7 @@ func (h exportConfirmHandler) Resolve(workspace, target string) (commands.Target
 func (h exportConfirmHandler) Apply(ctx commands.Context) (commands.Outcome, error) {
 	s := h.s
 	host := s.exportFiles
-	if !s.exportsUsable() {
+	if !s.exportsUsable() || !s.closingUsable() {
 		return commands.Outcome{}, refuse(commands.DependencyUnavailable)
 	}
 	if s.answer.Kind() != identity.Human {
@@ -194,7 +203,11 @@ func (h exportConfirmHandler) Apply(ctx commands.Context) (commands.Outcome, err
 	if art.Volatile.Actor == user {
 		return commands.Outcome{}, refuse(commands.SelfApprovalDenied)
 	}
-	switch s.exportDocumentState(ws, m, art.Request.Spec.Period) {
+	state, err := s.exportDocumentState(ws, m, art.Request.Spec.Period)
+	if err != nil {
+		return commands.Outcome{}, refuse(commands.DependencyUnavailable)
+	}
+	switch state {
 	case exportsDocUnavailable:
 		return commands.Outcome{}, refuse(commands.PrerequisiteFailed, reasonDocumentUnavailable)
 	case exportsDocNotCurrent:

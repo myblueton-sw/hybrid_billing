@@ -126,16 +126,19 @@ func exportFixed(text string, scale int) string {
 	return out
 }
 
-func exportTotals(art exports.Artifact) exportAmounts {
+func exportTotals(art exports.Artifact) (exportAmounts, bool) {
 	nets, taxes := []string{}, []string{}
 	for _, l := range art.Request.Spec.Lines {
 		nets, taxes = append(nets, l.Net), append(taxes, l.Tax)
 	}
 	scale := art.Request.Spec.Scale
-	net, _ := exportSum(nets)
-	tax, _ := exportSum(taxes)
-	total, _ := exportSum([]string{net, tax})
-	return exportAmounts{net: exportFixed(net, scale), tax: exportFixed(tax, scale), total: exportFixed(total, scale)}
+	net, ok1 := exportSum(nets)
+	tax, ok2 := exportSum(taxes)
+	if !ok1 || !ok2 {
+		return exportAmounts{}, false
+	}
+	total, ok := exportSum([]string{net, tax})
+	return exportAmounts{net: exportFixed(net, scale), tax: exportFixed(tax, scale), total: exportFixed(total, scale)}, ok
 }
 
 func exportMedia(f exports.File) string {
@@ -145,13 +148,17 @@ func exportMedia(f exports.File) string {
 	return f.Media
 }
 
-func (s *Server) exportRow(workspace string, art exports.Artifact, m *exportMeta) exportRowRead {
+func (s *Server) exportRow(workspace string, art exports.Artifact, m *exportMeta) (exportRowRead, bool) {
 	spec := art.Request.Spec
-	totals := exportTotals(art)
+	totals, ok := exportTotals(art)
+	state, err := s.exportDocumentState(workspace, m, spec.Period)
+	if !ok || err != nil {
+		return exportRowRead{}, false
+	}
 	row := exportRowRead{Export: art.Request.ID, Document: m.document, DocumentDigest: m.documentDigest, Customer: spec.Customer, Contract: m.contract, Period: spec.Period,
 		Currency: spec.Currency, Scale: spec.Scale, Net: totals.net, Tax: totals.tax, Total: totals.total, Rows: len(spec.Lines), Kind: art.Request.Kind, State: exportStateOf(art),
 		GeneratedBy: art.Volatile.Actor, GeneratedAt: art.Volatile.At.Format(exportsTimeFormat), DataDigest: art.Data, Files: []exportFileRead{},
-		DocumentState: s.exportDocumentState(workspace, m, spec.Period)}
+		DocumentState: state}
 	if art.Confirmed != nil {
 		by, at := art.Confirmed.Actor, art.Confirmed.At.Format(exportsTimeFormat)
 		row.ConfirmedBy, row.ConfirmedAt = &by, &at
@@ -160,7 +167,7 @@ func (s *Server) exportRow(workspace string, art exports.Artifact, m *exportMeta
 	for _, f := range art.Files {
 		row.Files = append(row.Files, exportFileRead{Name: f.Name, Media: exportMedia(f), Bytes: int64(len(f.Bytes)), SHA256: f.Digest})
 	}
-	return row
+	return row, true
 }
 
 func (s *Server) exportsAdmit(w http.ResponseWriter, r *http.Request) (identity.Answer, session, bool) {
@@ -179,15 +186,18 @@ func (s *Server) exportsAdmit(w http.ResponseWriter, r *http.Request) (identity.
 		failCode(w, code, request)
 		return identity.Answer{}, session{}, false
 	}
-	if answer.Kind() != identity.Human {
-		failCode(w, commands.PermissionDenied, request)
-		return identity.Answer{}, session{}, false
-	}
-	if code := s.closingReadAllowed(gate.Answer(answer)); code != "" {
+	if code := s.exportsAdmitted(answer); code != "" {
 		failCode(w, code, request)
 		return identity.Answer{}, session{}, false
 	}
 	return answer, found, true
+}
+
+func (s *Server) exportsAdmitted(answer identity.Answer) commands.Code {
+	if answer.Kind() != identity.Human {
+		return commands.PermissionDenied
+	}
+	return s.closingReadAllowed(gate.Answer(answer))
 }
 
 func exportsQuery(r *http.Request, allowed ...string) (map[string]string, bool) {
@@ -222,7 +232,7 @@ func (s *Server) readExports(w http.ResponseWriter, r *http.Request) {
 	s.caller, s.answer = found.verifier, gate.Answer(answer)
 	defer func() { s.caller, s.answer = identity.Verifier{}, gate.Answer{} }()
 	ws, host := answer.Workspace(), s.exportFiles
-	rows := []exportRowRead{}
+	matched := []exports.Artifact{}
 	ids := host.order[ws]
 	for index := len(ids) - 1; index >= 0; index-- {
 		art, err := host.registry.ArtifactOf(ws, ids[index])
@@ -231,24 +241,32 @@ func (s *Server) readExports(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		spec := art.Request.Spec
-		if spec.Period != period || query[exportsReadCustomer] != "" && spec.Customer != query[exportsReadCustomer] {
-			continue
+		if spec.Period == period && (query[exportsReadCustomer] == "" || spec.Customer == query[exportsReadCustomer]) {
+			matched = append(matched, art)
 		}
-		rows = append(rows, s.exportRow(ws, art, host.meta[[2]string{ws, ids[index]}]))
 	}
 	start := 0
 	if after := query[exportsReadAfter]; after != "" {
-		start = slices.IndexFunc(rows, func(row exportRowRead) bool { return row.Export == after }) + 1
+		start = slices.IndexFunc(matched, func(art exports.Artifact) bool { return art.Request.ID == after }) + 1
 		if start == 0 {
 			failCode(w, commands.InvalidRequest, request)
 			return
 		}
 	}
-	body := exportListRead{Period: period, Exports: rows[start:], Ready: []exportReadyRead{}}
-	if len(body.Exports) > exportsPage {
-		body.Exports = body.Exports[:exportsPage]
-		next := body.Exports[exportsPage-1].Export
+	page := matched[start:]
+	body := exportListRead{Period: period, Exports: []exportRowRead{}, Ready: []exportReadyRead{}}
+	if len(page) > exportsPage {
+		page = page[:exportsPage]
+		next := page[exportsPage-1].Request.ID
 		body.Next = &next
+	}
+	for _, art := range page {
+		row, ok := s.exportRow(ws, art, host.meta[[2]string{ws, art.Request.ID}])
+		if !ok {
+			failCode(w, commands.DependencyUnavailable, request)
+			return
+		}
+		body.Exports = append(body.Exports, row)
 	}
 	body.ReadyState, body.Ready = s.exportsReady(ws, answer.User(), period, query[exportsReadCustomer])
 	writeJSON(w, http.StatusOK, request, body)
@@ -318,8 +336,9 @@ func (s *Server) readExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	spec := art.Request.Spec
-	totals := exportTotals(art)
-	if want, ok := exportTotalCanonical(m.documentTotal); !ok || totals.total != exportFixed(want, spec.Scale) {
+	totals, summed := exportTotals(art)
+	row, built := s.exportRow(ws, art, m)
+	if want, ok := exportTotalCanonical(m.documentTotal); !ok || !summed || !built || totals.total != exportFixed(want, spec.Scale) {
 		failCode(w, commands.DependencyUnavailable, request)
 		return
 	}
@@ -328,7 +347,7 @@ func (s *Server) readExport(w http.ResponseWriter, r *http.Request) {
 		failCode(w, commands.DependencyUnavailable, request)
 		return
 	}
-	body := exportDetailRead{exportRowRead: s.exportRow(ws, art, m), Lines: []exportLineRead{}, TaxTotals: []exportTaxRead{}, Format: exportFormat(art.Contract), Generator: art.Generator,
+	body := exportDetailRead{exportRowRead: row, Lines: []exportLineRead{}, TaxTotals: []exportTaxRead{}, Format: exportFormat(art.Contract), Generator: art.Generator,
 		Schema: art.Schema, Profile: profile.ID(), ProfileRevision: profile.Revision(), InputsDigest: art.Inputs}
 	lines := slices.Clone(spec.Lines)
 	slices.SortFunc(lines, func(a, b exports.Line) int { return strings.Compare(a.Row, b.Row) })

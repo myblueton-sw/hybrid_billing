@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fxReads } from "./api";
-import { rawPosting, rawSnapshot } from "./fixtures";
+import { conversionReads, chargeListOf, explainedOf, periodOf } from "./conversion-api";
+import { rawCandidate, rawFx, rawPosting, rawSnapshot } from "./fixtures";
 
 function reader(bodies: Record<string, unknown>) {
   const paths: string[] = [];
@@ -56,4 +57,48 @@ test("malformed members read as empty, never as invented values", async () => {
   const s = await r.snapshot("x");
   assert.deepEqual(s.entries, []);
   assert.deepEqual(s.recheck, { job: "", task: "", hold: "recheck_not_running" });
+});
+
+test("converted charges read the candidate list and the bill-run explanation without a workspace parameter", async () => {
+  const { paths, api } = reader({
+    "/charge-candidates": { schema: 1, count: 2, records: [rawCandidate(), rawCandidate({ id: "cand-2", converted_total: undefined, converted_currency: undefined, fx_snapshot: undefined })] },
+    "/bill-runs/2026-11/customers/c%201": { layers: [{ candidate: "cand-1", account: "a", provider: "aws", currency: "USD", has_held_rule: false, traces: [], fx: rawFx() }] },
+  });
+  const r = conversionReads(api);
+  const list = await r.charges();
+  assert.equal(list.converted.length, 1);
+  assert.equal(list.unconverted, 1);
+  assert.deepEqual(list.converted[0], { id: "cand-1", customer: "acme", from: "2026-11-01", to: "2026-12-01", rated: "900.00", ratedCurrency: "USD", billed: "1215045", billedCurrency: "KRW", snapshot: "snap-1" });
+  const explained = await r.explained("2026-11", "c 1", "cand-1");
+  assert.equal(explained.state, "recorded");
+  assert.deepEqual(paths, ["/charge-candidates", "/bill-runs/2026-11/customers/c%201"]);
+  assert.ok(paths.every((p) => !p.includes("workspace")));
+});
+
+test("a FOCUS v10 candidate that the server converted is listed, not refused (S6.4a D6)", () => {
+  const v10 = rawCandidate({ id: "cand-v10", currency: "USD", rating_total: "12.34", converted_total: "16834", converted_currency: "KRW", fx_snapshot: "snap-9" });
+  const list = chargeListOf({ records: [v10] });
+  assert.deepEqual(list.converted.map((c) => [c.id, c.rated, c.ratedCurrency, c.billed, c.billedCurrency]), [["cand-v10", "12.34", "USD", "16834", "KRW"]]);
+  assert.equal(list.unconverted, 0);
+});
+
+test("the recorded conversion keeps spread inputs, fee and rounding as separate exact strings", () => {
+  const got = explainedOf({ layers: [{ candidate: "cand-1", fx: rawFx() }] }, "cand-1");
+  assert.equal(got.state, "recorded");
+  if (got.state !== "recorded") return;
+  assert.deepEqual([got.fx.sourceCurrency, got.fx.sourceTotal, got.fx.currency, got.fx.total], ["USD", "900.00", "KRW", "1215045"]);
+  assert.deepEqual([got.fx.fees, got.fx.amountDifference, got.fx.feeDifference], ["45", "1", "0"]);
+  assert.deepEqual([got.fx.rate?.quotedRate, got.fx.rate?.salesRate, got.fx.rate?.fee, got.fx.rate?.dateUsed], ["1350.50", "1364.0050", "0.001", "2026-11-28"]);
+  assert.deepEqual(explainedOf({ layers: [{ candidate: "cand-1" }] }, "cand-1"), { state: "not_converted" });
+  assert.deepEqual(explainedOf({ layers: [{ candidate: "other", fx: rawFx() }] }, "cand-1"), { state: "not_listed" });
+  assert.deepEqual(explainedOf({ layers: "no" }, "cand-1"), { state: "not_listed" });
+});
+
+test("malformed converted members are dropped rather than invented", () => {
+  const list = chargeListOf({ records: [rawCandidate({ converted_total: 1215045 }), rawCandidate({ converted_total: "12,000" }), rawCandidate({ fx_snapshot: "" }), "x"] });
+  assert.deepEqual(list, { converted: [], unconverted: 4 });
+  assert.deepEqual(chargeListOf({ records: null }), { converted: [], unconverted: 0 });
+  assert.deepEqual(explainedOf({ layers: [{ candidate: "cand-1", fx: rawFx({ total: "" }) }] }, "cand-1"), { state: "not_converted" });
+  assert.equal(periodOf("2026-11-30"), "2026-11");
+  assert.equal(periodOf("2026-11"), "");
 });

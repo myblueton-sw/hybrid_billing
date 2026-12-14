@@ -1207,3 +1207,18 @@ Recorded limits, not resolved here:
 - U01 and O04 use one noun per screen: in enterprise and group workspaces no customer noun remains, and in enterprise workspaces "bill run" becomes "chargeback run" (test `apps/console/src/app/operating-modes.test.tsx`). The O04 type label "External customer" and party names are data, not the page noun, and stay as they are.
 - The enterprise home keeps the Margin tile; whether margin belongs on an internal chargeback home is a filed follow-up (TW review N1).
 - The customer-portal labels by mode (C01 to C03) are not applied, because the portal is outside the side navigation and not yet built.
+
+## B05 converted charges (HYB-533)
+
+HYB-533 (HYB-492 step S6.4b) shows FOCUS v10 charges converted by `pricing_policy.capture`. The rated total keeps the B09 `rated_candidate_total` KO and AR wording; EN shortens "Rated candidate total" to "Rated total" because the column and the detail already name the charge candidate. KO "금액 처리" and "청구 항목" follow the `rounding-difference` and `line` rows; the older `line-rounding-difference` row (행 반올림 차이) is still used by B05 postings and B09 and is a TW follow-up. KO and AR are AI drafts; TW and native-language review are pending.
+
+| Concept | EN | KO | AR candidate | Meaning and forbidden implications |
+| --- | --- | --- | --- | --- |
+| rated total / `rating_total` | Rated total | 과금 계산 후보 합계 | إجمالي نتيجة احتساب الرسوم المبدئية | The candidate's rated result in the source currency, before conversion. The bill run's charge. Never added to the billed total. |
+| billed total / `converted_total` | Billed total (enterprise: Chargeback total) | 청구 합계 (기업: 내부 비용 청구 합계) | الإجمالي المفوتر (المؤسسة: إجمالي التحميل الداخلي للتكاليف) | The recorded converted total in the billing currency, used by approval and the document. Not a current-rate estimate. |
+| source currency | Source currency | 원천 통화 | عملة المصدر | The currency the cost data and the rated total are in (FOCUS PricingCurrency sense). Not the billing currency. |
+| billing currency | Billing currency | 청구 통화 | عملة الفوترة | The billing profile's currency that the charge is billed in (FOCUS BillingCurrency sense). |
+| spread | Spread | 스프레드 | فارق سعر الصرف | The policy's spread built into the sales rate. Distinct from margin (الهامش); its amount is not recorded per charge. |
+| FX fee | FX fee | 환산 수수료 | رسوم التحويل | The conversion fee recorded per line and summed. Separate from spread and rounding; never netted. |
+| released snapshot | Released snapshot | 배포된 스냅샷 | لقطة مُصدرة | A rate snapshot released by a second person for billing. A prepared snapshot is not usable. |
+| converted charge | Converted charge candidate | 환산된 청구 후보 | مرشّح رسوم محوّل | A charge candidate whose recorded conversion has a snapshot, a converted total and a billing currency. Not an issued document. |

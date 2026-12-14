@@ -58,6 +58,7 @@ const items = [
   "B05:comparison:session-baseline",
   "B05:action:browser-draft",
   "B05:state:authority-unconnected",
+  "B05:approvals:live",
   "B05:state:source-unavailable",
   "B05:data:source-row-identity",
   "B05:state:value-missing-zero",
@@ -759,19 +760,24 @@ export default function Screen({
                 <p>
                   {t(
                     l,
-                    "No authoritative approval history is connected. This screen does not request approval, apply policies, inherit customer → contract → MSP settings or activate financial policy. Browser draft save is not approval.",
-                    "연결된 권한 있는 승인 이력이 없습니다. 이 화면은 승인 요청·적용·고객 예외 → 계약 → MSP 상속·재무 활성화를 수행하지 않습니다. 브라우저 초안 저장은 승인이 아닙니다.",
-                    "لا يوجد سجل اعتماد موثوق متصل. لا تطلب هذه الشاشة اعتماداً ولا تطبق سياسات أو توريث إعدادات العميل ثم العقد ثم MSP أو تفعيل سياسة مالية. حفظ مسودة المتصفح ليس اعتماداً.",
+                    "Approvals of exchange rates, rate policies and rate snapshots are recorded on the server, each by a second person. Read them in FX records. This review tab requests no approval, and saving a browser draft is not an approval.",
+                    "환율·환율 정책·환율 스냅샷의 승인은 서버에 기록되며 각각 다른 한 사람이 승인합니다. 환율 운영 기록에서 확인하세요. 이 검토 탭은 승인을 요청하지 않으며, 브라우저 초안 저장은 승인이 아닙니다.",
+                    "تُسجّل اعتمادات أسعار الصرف وسياسات الأسعار ولقطات الأسعار على الخادم، ويعتمد كلًّا منها شخص ثانٍ. اقرأها في سجلات الصرف. لا يطلب تبويب المراجعة هذا أي اعتماد، وحفظ مسودة المتصفح ليس اعتمادًا.",
                   )}
                 </p>
-                <p className="b05-meta">
-                  {t(
-                    l,
-                    "Related service scopes: conversion results in Billing runs and comparison · FX approval in Approvals. No authority or state is inferred.",
-                    "관련 서비스 범위: 청구 실행·전후 비교의 환산 결과 · 승인함의 환율 승인. 권한·상태를 추정하지 않습니다.",
-                    "نطاقات الخدمة ذات الصلة: نتائج التحويل في تشغيل الفوترة والمقارنة · اعتماد سعر الصرف في الموافقات. لا تُستنتج صلاحيات أو حالات.",
-                  )}
-                </p>
+                <ul>
+                  {(
+                    [
+                      ["policies", "Rate policies and their approvals", "환율 정책과 승인", "سياسات الأسعار واعتماداتها"],
+                      ["snapshots", "Rate snapshots and their release", "환율 스냅샷과 배포", "لقطات الأسعار وإصدارها"],
+                      ["charges", "Charges converted with a released snapshot", "배포된 스냅샷으로 환산된 청구 후보", "الرسوم المحوّلة بلقطة مُصدرة"],
+                    ] as const
+                  ).map(([fx, en, ko, ar]) => (
+                    <li key={fx}>
+                      <a href={`#/exchange-rates?lang=${l}&view=records&fx=${fx}`}>{t(l, en, ko, ar)}</a>
+                    </li>
+                  ))}
+                </ul>
               </section>
             )}
             {current.notice && notices[current.notice] && (

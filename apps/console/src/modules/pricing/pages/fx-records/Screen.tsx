@@ -14,9 +14,11 @@ import { Facts, Ltr, ProblemText, useDetail } from "./parts";
 import { FetchesView, PoliciesView, PostingsView, RatesView, SnapshotsView } from "./Views";
 import { CalendarsView } from "./Calendars";
 import { CommandCx, SettingsActions } from "./Actions";
+import { ChargesView } from "./Conversions";
+import { conversionReads, type ConversionReads } from "./conversion-api";
 import { Button } from "../../../../shared/controls/Button";
 
-const items = views.map((v) => `B05:records:view:${v}`);
+const items = [...views.map((v) => `B05:records:view:${v}`), "B05:charges:steps", "B05:charges:refusals", "B05:charges:list", "B05:charges:totals", "B05:charges:components", "B05:charges:rate"];
 
 export const mib = (bytes: number) => (Math.round((bytes * 10) / 1048576) / 10).toFixed(1);
 
@@ -44,7 +46,7 @@ export function Overview({ l, status, onView, onChanged }: { l: Locale; status: 
   );
 }
 
-export function Records({ l, reads, view, onView, turn, onDenied, notice = "" }: { l: Locale; reads: FxReads; view: View; onView: (v: View) => void; turn: number; onDenied: () => void; notice?: string }) {
+export function Records({ l, reads, conversions, view, onView, turn, onDenied, notice = "" }: { l: Locale; reads: FxReads; conversions: ConversionReads; view: View; onView: (v: View) => void; turn: number; onDenied: () => void; notice?: string }) {
   const [n, setN] = useState(0);
   const [status, retry] = useDetail<Status>(`status|${turn}|${n}`, reads.status);
   const onError = (e: unknown) => { if (problemOf(e) === "denied") { onDenied(); return true; } return false; };
@@ -61,6 +63,7 @@ export function Records({ l, reads, view, onView, turn, onDenied, notice = "" }:
       <section className="section-rule fx-section" aria-labelledby="fx-view-title">
         <h2 id="fx-view-title" tabIndex={-1}>{f.view(l, view)}</h2>
         {view === "overview" && (status.status === "ready" ? <Overview l={l} status={status.value} onView={onView} onChanged={() => setN((x) => x + 1)} /> : status.status === "error" ? <ProblemText l={l} error={status.error} onRetry={retry} /> : <p className="live-meta" role="status">{f.loading(l)}</p>)}
+        {view === "charges" && <ChargesView l={l} reads={reads} conversions={conversions} turn={turn} onError={onError} onView={onView} />}
         {view === "rates" && <RatesView {...props} />}
         {view === "fetches" && <FetchesView {...props} />}
         {view === "policies" && <PoliciesView {...props} />}
@@ -79,6 +82,7 @@ export default function FxRecords({ locale: l, params, onState, onSignOut = () =
   const [active, setActive] = useState("");
   const cx = { l, api, me, revision: async () => String((await api.read("/installation")).revision ?? ""), onSaid: setNotice, onSignedOut: onSignOut, active, setActive };
   const reads = useMemo(() => fxReads(api), [api]);
+  const conversions = useMemo(() => conversionReads(api), [api]);
   const [view, setView] = useState<View>(viewOf(params.get("fx")));
   useEffect(() => setView(viewOf(params.get("fx"))), [params]);
   const go = (v: View) => {
@@ -100,7 +104,7 @@ export default function FxRecords({ locale: l, params, onState, onSignOut = () =
     <div className="remaining-security fx-screen" data-layout="containers" data-screen-id="B05" data-source-state="live" dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
       {denied
         ? <Denied l={l} id="fx-denied" target={f.title(l)} onRecheck={() => { setDenied(false); setTurn((n) => n + 1); }} />
-        : <Records l={l} reads={reads} view={view} onView={go} turn={turn} onDenied={() => setDenied(true)} notice={notice} />}
+        : <Records l={l} reads={reads} conversions={conversions} view={view} onView={go} turn={turn} onDenied={() => setDenied(true)} notice={notice} />}
     </div>
     </CommandCx.Provider></NoticeReset.Provider>
   );

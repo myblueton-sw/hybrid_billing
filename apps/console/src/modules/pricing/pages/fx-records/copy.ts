@@ -7,6 +7,7 @@ const pick = (l: Locale, w: W | undefined, raw: string) => (w ? t(l, w[0], w[1],
 
 const viewWords: Record<View, W> = {
   overview: ["Status and settings", "상태·설정", "الحالة والإعدادات"],
+  charges: ["Converted charges", "환산된 청구 후보", "الرسوم المحوّلة"],
   rates: ["Exchange rates", "환율", "أسعار الصرف"],
   fetches: ["Rate fetches", "환율 수집", "جلب الأسعار"],
   policies: ["Rate policies", "환율 정책", "سياسات الأسعار"],
@@ -87,6 +88,7 @@ const problemWords: Record<Problem, W> = {
 
 const emptyWords: Record<View, W> = {
   overview: ["No status was read. Try again.", "상태를 조회하지 못했습니다. 다시 시도하세요.", "لم تُقرأ الحالة. أعد المحاولة."],
+  charges: ["No charge candidate has been converted yet. Follow the steps below to convert a charge.", "아직 환산된 청구 후보가 없습니다. 아래 순서를 따라 청구 금액을 환산하세요.", "لم يُحوَّل أي مرشّح رسوم بعد. اتبع الخطوات أدناه لتحويل الرسوم."],
   rates: ["No exchange rates are recorded. Rates appear after a fetch or a manual record; check Rate fetches and the rate provider in Status and settings.", "기록된 환율이 없습니다. 환율은 수집되거나 수동으로 기록된 뒤 나타납니다. 환율 수집과 상태·설정의 환율 제공기관을 확인하세요.", "لا توجد أسعار صرف مسجّلة. تظهر الأسعار بعد جلبها أو تسجيلها يدويًا؛ افحص جلب الأسعار ومزوّد الأسعار في الحالة والإعدادات."],
   fetches: ["No fetches are recorded. With the rate provider off nothing is fetched; check Status and settings.", "기록된 수집이 없습니다. 환율 제공기관이 꺼져 있으면 수집하지 않습니다. 상태·설정을 확인하세요.", "لا توجد عمليات جلب مسجّلة. لا يُجلب شيء عندما يكون مزوّد الأسعار متوقفًا؛ افحص الحالة والإعدادات."],
   policies: ["No rate policies are recorded. Charges in another currency hold until a policy is recorded and approved by a second person.", "기록된 환율 정책이 없습니다. 정책이 기록되고 다른 한 사람이 승인할 때까지 다른 통화의 청구는 보류됩니다.", "لا توجد سياسات أسعار مسجّلة. تبقى الرسوم بعملة أخرى معلّقة حتى تُسجّل سياسة ويعتمدها شخص ثانٍ."],
@@ -103,7 +105,7 @@ export const f = {
   noCandidates: (l: Locale) => t(l, "No charges are bound to this snapshot.", "이 스냅샷을 쓰는 청구가 없습니다.", "لا توجد رسوم مرتبطة بهذه اللقطة."),
   openView: (l: Locale, label: string) => t(l, `Open ${label}`, `${label} 열기`, `فتح ${label}`),
   title: (l: Locale) => t(l, "FX records", "환율 운영 기록", "سجلات الصرف"),
-  lead: (l: Locale) => t(l, "Read the exchange rates, policies and snapshots the server uses to convert charges, and the accounting postings it recorded. Amounts are shown exactly as recorded.", "서버가 청구 금액 환산에 쓰는 환율·정책·스냅샷과 기록한 회계 전기 의도를 조회합니다. 금액은 기록된 그대로 표시합니다.", "اقرأ أسعار الصرف والسياسات واللقطات التي يستخدمها الخادم لتحويل الرسوم، وقيود المحاسبة التي سجّلها. تُعرض المبالغ كما سُجّلت تمامًا."),
+  lead: (l: Locale) => t(l, "Read the exchange rates, policies and snapshots the server uses to convert charges, the charges it converted, and the accounting postings it recorded. Amounts are shown exactly as recorded.", "서버가 청구 금액 환산에 쓰는 환율·정책·스냅샷, 환산한 청구, 기록한 회계 전기 의도를 조회합니다. 금액은 기록된 그대로 표시합니다.", "اقرأ أسعار الصرف والسياسات واللقطات التي يستخدمها الخادم لتحويل الرسوم، والرسوم التي حوّلها، وقيود المحاسبة التي سجّلها. تُعرض المبالغ كما سُجّلت تمامًا."),
   rights: (l: Locale) => t(l, "You can read these records as an installation administrator. Each action names the FX right it needs. A rate, calendar, policy or snapshot change takes effect only after a second person approves it.", "설치 관리자로서 이 기록을 조회할 수 있습니다. 각 작업에 필요한 환율 권한이 함께 표시됩니다. 환율·달력·정책·스냅샷 변경은 다른 한 사람이 승인해야 효력이 생깁니다.", "يمكنك قراءة هذه السجلات بصفتك مسؤول تثبيت. يذكر كل إجراء صلاحية الصرف التي يحتاجها. لا يسري أي تغيير على سعر أو تقويم أو سياسة أو لقطة إلا بعد اعتماد شخص ثانٍ."),
   sections: (l: Locale) => t(l, "FX record views", "환율 기록 보기", "عروض سجلات الصرف"),
   loading: (l: Locale) => t(l, "Loading…", "불러오는 중…", "جارٍ التحميل…"),
@@ -138,7 +140,7 @@ export const f = {
   colVersion: (l: Locale) => t(l, "Version", "버전", "الإصدار"),
   colEffective: (l: Locale) => t(l, "Effective from", "적용 시작일", "يسري من"),
   colMethod: (l: Locale) => t(l, "Rate method", "환율 방식", "طريقة السعر"),
-  colSpread: (l: Locale) => t(l, "Spread", "스프레드", "الهامش"),
+  colSpread: (l: Locale) => t(l, "Spread", "스프레드", "فارق سعر الصرف"),
   colFee: (l: Locale) => t(l, "Fee rate", "수수료율", "نسبة الرسوم"),
   colQuantum: (l: Locale) => t(l, "Amount rounding increment", "금액 처리 단위", "وحدة تقريب المبلغ"),
   colAmountMode: (l: Locale) => t(l, "Amount rounding", "금액 반올림", "تقريب المبلغ"),

@@ -14,7 +14,7 @@ const summary = (over: Record<string, unknown> = {}): Summary => summaryOf(row(o
 test("every pricing refusal code maps to a next action in en, ko and ar", () => {
   const cases: [string, string[], Refusal][] = [
     ["invalid_request", [], "invalid"], ["invalid_request", ["inclusion_overlap"], "overlap"], ["evidence_stale", [], "stale"], ["permission_denied", [], "denied"],
-    ["self_approval_denied", [], "self"], ["prerequisite_failed", [], "prerequisite"], ["dependency_unavailable", [], "busy"], ["revision_conflict", [], "conflict"], ["unsupported_capability", [], "unsupported"],
+    ["self_approval_denied", [], "self"], ["prerequisite_failed", [], "prerequisite"], ["prerequisite_failed", ["source_currency_mixed"], "mixed"], ["dependency_unavailable", [], "busy"], ["revision_conflict", [], "conflict"], ["unsupported_capability", [], "unsupported"],
   ];
   for (const [code, fields, want] of cases) {
     assert.equal(refusalOf(err(code, fields)), want, code);
@@ -24,6 +24,13 @@ test("every pricing refusal code maps to a next action in en, ko and ar", () => 
   }
   assert.equal(refusalOf(new Error("x")), "");
   assert.equal(refusalOf(err("rate_limited")), "");
+});
+
+test("a mixed-currency refusal on propose or approve names the cause and the next step", () => {
+  assert.equal(refusalOf(err("prerequisite_failed", ["source_currency_mixed"])), "mixed");
+  assert.match(b.refusal("en", "mixed"), /more than one currency/);
+  assert.match(b.refusal("en", "mixed"), /Next: give each source currency its own pricing scope/);
+  assert.notEqual(b.refusal("en", "mixed"), b.refusal("en", "prerequisite"));
 });
 
 test("charge link refusals explain the link-specific cause", () => {

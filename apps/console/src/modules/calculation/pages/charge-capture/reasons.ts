@@ -164,6 +164,11 @@ export const captureReasons: Record<string, W> = {
     "정정 대상 청구는 환산되지 않아 정정할 환산이 없습니다. 정정 없이 계산하세요.",
     "الرسوم المراد تصحيحها لم تُحوَّل، فلا تحويل لتصحيحه. احتسب بلا تصحيح.",
   ],
+  source_currency_mixed: [
+    "Several source currencies in one pricing scope. The cost data linked to this pricing scope for the period is in more than one currency, so prices cannot be set in one source currency. Next: give each source currency its own pricing scope in Pricing rules › Billing setup, link that currency's cost data to it, then propose a pricing policy for that scope.",
+    "한 요금 범위에 원천 통화가 여러 개입니다. 이 기간에 요금 범위에 연결된 비용 데이터의 통화가 둘 이상이라 하나의 원천 통화로 가격을 정할 수 없습니다. 다음 작업: 요금 규칙 › 청구 설정에서 원천 통화마다 별도의 요금 범위를 만들고 그 통화의 비용 데이터를 연결한 뒤, 그 범위에 요금 정책을 제안하세요.",
+    "عدة عملات مصدر في نطاق تسعير واحد. بيانات التكلفة المرتبطة بنطاق التسعير هذا للفترة بأكثر من عملة، فلا يمكن تحديد الأسعار بعملة مصدر واحدة. الخطوة التالية: خصّص لكل عملة مصدر نطاق تسعير خاصًا بها في قواعد التسعير › إعداد الفوترة، واربط بيانات تكلفة تلك العملة به، ثم اقترح سياسة تسعير لذلك النطاق.",
+  ],
   fx_correction_voided: [
     "The charge being corrected uses a voided rate. Correct it with a released snapshot instead.",
     "정정 대상 청구가 무효화된 환율을 씁니다. 배포된 스냅샷으로 정정하세요.",

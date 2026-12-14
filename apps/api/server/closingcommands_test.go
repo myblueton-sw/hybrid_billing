@@ -90,8 +90,10 @@ func TestClosingCatalogueRightsReasonsAndHoldRows(t *testing.T) {
 		}
 		count++
 		kind := strings.TrimPrefix(strings.TrimPrefix(entry.ID, closingCommand), billRunCommand)
-		action, refusals, hold := gate.OperateClosing, "[]", holdRule{holdRefuse, reasonChange}
+		action, refusals, hold, reasons := gate.OperateClosing, "[]", holdRule{holdRefuse, reasonChange}, closingReasons
 		switch kind {
+		case billRunOpIssue:
+			refusals, reasons = "[evidence_stale]", billRunIssueReasons
 		case closingOpPolicy:
 			action = gate.AdministerInstallation
 		case closingOpCalendarApprove, closingOpWaiverApprove:
@@ -102,14 +104,14 @@ func TestClosingCatalogueRightsReasonsAndHoldRows(t *testing.T) {
 			hold = holdRule{holdAllow, reasonPending}
 		}
 		if entry.Permission.Action != action || entry.Permission.Kind != gate.InstallationKind || !entry.Mutating || !entry.Rationale || entry.Approval || entry.Author ||
-			fmt.Sprint(entry.Refusals) != refusals || !slices.Equal(entry.Reasons, closingReasons) || !f.s.stepUp(entry.ID) {
+			fmt.Sprint(entry.Refusals) != refusals || !slices.Equal(entry.Reasons, reasons) || !f.s.stepUp(entry.ID) {
 			t.Errorf("%s: %+v", entry.ID, entry)
 		}
 		if holdTable[entry.ID] != hold {
 			t.Errorf("%s hold %+v", entry.ID, holdTable[entry.ID])
 		}
 	}
-	if count != 14 {
+	if count != 15 {
 		t.Fatalf("closing commands %d", count)
 	}
 	now := f.s.clock()

@@ -5,6 +5,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"go/ast"
+	"go/build"
+	"go/importer"
+	"go/parser"
+	"go/token"
+	gotypes "go/types"
 	"math/rand"
 	"net"
 	"os"
@@ -112,12 +118,69 @@ func TestBillRunCloseIsFourEyesRefusesHeldAndNeverReopens(t *testing.T) {
 	f.ok(t, "issue stage stays writable", closingRun(f, a1, closingOpItemHold, id, hold), closing.ItemHeld, "")
 	empty := closingCycle(t, f, "2026-11")
 	wantReasons(t, "no customers", closingRun(f, a1, billRunOpPropose, empty, nil), reasonNoCustomers)
-	for _, name := range []string{"closingcommands.go", "closingjournal.go", "closinghost.go", "billrunclose.go"} {
-		data, err := os.ReadFile(name)
-		if err != nil || strings.Contains(string(data), ".Reopen(") {
-			t.Fatalf("%s reaches Reopen %v", name, err)
+	reopens := closingReopenSelectors(t)
+	if fmt.Sprint(reopens) != "[billrunissue.go:*closingHost.replaceIssue]" {
+		t.Fatalf("closing Reopen selectors %v", reopens)
+	}
+}
+
+func closingReopenSelectors(t *testing.T) []string {
+	t.Helper()
+	fset := token.NewFileSet()
+	names, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := []*ast.File{}
+	for _, name := range names {
+		if strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		if match, err := build.Default.MatchFile(".", name); err != nil || !match {
+			continue
+		}
+		file, err := parser.ParseFile(fset, name, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, file)
+	}
+	info := &gotypes.Info{Uses: map[*ast.Ident]gotypes.Object{}}
+	config := gotypes.Config{Importer: importer.ForCompiler(fset, "source", nil)}
+	if _, err := config.Check("github.com/myblueton-sw/hybrid_billing/apps/api/server", fset, files, info); err != nil {
+		t.Fatal(err)
+	}
+	out := []string{}
+	for _, file := range files {
+		name := filepath.Base(fset.Position(file.Pos()).Filename)
+		for _, decl := range file.Decls {
+			owner := name + ":<package>"
+			if fn, ok := decl.(*ast.FuncDecl); ok {
+				owner = name + ":" + fn.Name.Name
+				if fn.Recv != nil && len(fn.Recv.List) == 1 {
+					switch recv := fn.Recv.List[0].Type.(type) {
+					case *ast.StarExpr:
+						if ident, ok := recv.X.(*ast.Ident); ok {
+							owner = name + ":*" + ident.Name + "." + fn.Name.Name
+						}
+					case *ast.Ident:
+						owner = name + ":" + recv.Name + "." + fn.Name.Name
+					}
+				}
+			}
+			ast.Inspect(decl, func(n ast.Node) bool {
+				sel, ok := n.(*ast.SelectorExpr)
+				if !ok || sel.Sel.Name != "Reopen" {
+					return true
+				}
+				if object := info.Uses[sel.Sel]; object != nil && object.Pkg() != nil && object.Pkg().Path() == "github.com/myblueton-sw/hybrid_billing/modules/closing" {
+					out = append(out, owner)
+				}
+				return true
+			})
 		}
 	}
+	return out
 }
 
 func TestBillRunWithdrawAllowsANewProposal(t *testing.T) {

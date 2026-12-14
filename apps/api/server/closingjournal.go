@@ -17,6 +17,7 @@ const (
 	closingOpCycleOpen        = "cycle_open"
 	closingOpTargetsAdd       = "targets_add"
 	closingOpItemComplete     = "item_complete"
+	closingOpItemReplace      = "item_replace"
 	closingOpItemHold         = "item_hold"
 	closingOpItemRelease      = "item_release"
 	closingOpWaiverRequest    = "waiver_request"
@@ -201,6 +202,8 @@ func (h *closingHost) apply(rec *closingRecord, replay bool) (closingResult, err
 			return out, closing.ErrInvalid
 		}
 		out.item, err = h.registry.Complete(ws, id, rec.Contract, rec.Stage, closing.Evidence{Kind: rec.Evidence.Kind, Reference: rec.Evidence.Reference}, actor)
+	case closingOpItemReplace:
+		out.item, err = h.replaceIssue(rec, actor, replay)
 	case closingOpItemHold:
 		out.item, err = h.registry.Hold(ws, id, rec.Contract, rec.Stage, rec.Reason, actor)
 	case closingOpItemRelease:

@@ -47,6 +47,7 @@ var holdTable = map[string]holdRule{
 	"bill_run.close_propose":                        {holdRefuse, reasonChange},
 	"bill_run.close_approve":                        {holdRefuse, reasonChange},
 	"bill_run.close_withdraw":                       {holdAllow, reasonPending},
+	"bill_run.issue_complete":                       {holdRefuse, reasonChange},
 	"cost_pool.asset_register":                      {holdRefuse, reasonChange},
 	"cost_pool.asset_approve":                       {holdRefuse, reasonChange},
 	"cost_pool.open":                                {holdRefuse, reasonChange},

@@ -46,7 +46,7 @@ func draftSummary(p financialDraftObservation) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	fields := map[string]string{"draft": v.Spec.ID, "digest": v.Digest, "customer_id": source.Basis.Customer, "period": source.Basis.Period, "currency": v.Draft.Currency, "scale": strconv.Itoa(v.Draft.Scale), "total": v.Draft.Total, "submitter": v.Submitter, "submission_state": v.State, "review_state": "none", "module_observation": p.Module}
+	fields := map[string]string{"draft": v.Spec.ID, "digest": v.Digest, "customer_id": source.Basis.Customer, "period": source.Basis.Period, "currency": v.Draft.Currency, "scale": strconv.Itoa(v.Draft.Scale), "total": v.Draft.Total, "submitter": v.Submitter, "submission_state": v.State, "review_state": "none", "module_observation": p.Module, "contract": source.Basis.Contract.ContractID, "candidate": source.Basis.Candidate}
 	if !v.Module.At.IsZero() {
 		fields["submitted_at"] = v.Module.At.Format(time.RFC3339Nano)
 	}
@@ -105,8 +105,9 @@ func (a *financialIssuance) draftInspectionFields(workspace, actor string, p fin
 	if err != nil {
 		return nil, err
 	}
-	delete(f, "review_state")
-	delete(f, "review_actor")
+	for _, name := range []string{"review_state", "review_actor", "contract", "candidate"} {
+		delete(f, name)
+	}
 	v := p.Draft
 	source, err := draftOriginSource(v)
 	if err != nil {

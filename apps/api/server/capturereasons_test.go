@@ -23,7 +23,7 @@ var pinnedCaptureReasons = []string{
 }
 
 var pinnedClosingReasons = []string{
-	"approval_not_current", "calendar_not_approved", "calendar_pending", "close_pending", "customer_held", "limit", "no_customers", "not_found", "not_pending",
+	"approval_not_current", "calendar_not_approved", "calendar_pending", "close_pending", "customer_held", "issue_evidence_stale", "limit", "no_customers", "not_found", "not_pending",
 	"not_ready", "not_requester", "outside_calendar", "run_closed", "stage_not_available", "stage_order", "state", "target_present", "unknown_contract",
 	"waiver_pending", "zone_unavailable",
 }
@@ -50,6 +50,9 @@ func pinnedCommandReasons() map[string][]string {
 		"closing.waiver_approve", "closing.waiver_request", "closing.waiver_withdraw"} {
 		pinned[id] = pinnedClosingReasons
 	}
+	issue := append(append([]string(nil), pinnedClosingReasons...), "document_mismatch", "document_not_issued")
+	slices.Sort(issue)
+	pinned["bill_run.issue_complete"] = issue
 	for _, id := range []string{"cost_pool.approve", "cost_pool.asset_add", "cost_pool.asset_approve", "cost_pool.asset_register", "cost_pool.basis_set",
 		"cost_pool.component_put", "cost_pool.measured_basis_set", "cost_pool.open", "cost_pool.withdraw"} {
 		pinned[id] = pinnedCostPoolReasons

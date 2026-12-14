@@ -43,7 +43,7 @@ var billRunCommandOrder = []string{billRunOpPropose, billRunOpApprove, billRunOp
 
 var closingReasons = []string{closing.RefusalNotPending, closing.RefusalNotApproved, closing.RefusalOutsideCalendar, closing.RefusalStageOrder, closing.RefusalWaiverPending,
 	closing.RefusalState, closing.RefusalNotRequester, closing.RefusalZoneUnavailable, closing.RefusalTargetPresent, closing.RefusalCalendarPending, "not_found", "limit",
-	reasonUnknownContract, reasonApprovalNotReady, reasonStageUnavailable, reasonRunClosed, reasonClosePending, reasonCustomerHeld, reasonNotReady, reasonNoCustomers}
+	reasonUnknownContract, reasonApprovalNotReady, reasonStageUnavailable, reasonRunClosed, reasonClosePending, reasonCustomerHeld, reasonNotReady, reasonNoCustomers, reasonIssueEvidenceStale}
 
 type closingHandler struct {
 	s    *Server

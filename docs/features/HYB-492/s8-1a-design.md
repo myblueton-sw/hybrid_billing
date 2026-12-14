@@ -1,7 +1,7 @@
 ---
 type: Design
 title: HYB-492 S8.1a XLSX exports and I03 file handoff
-description: Design note for step S8.1a (HYB-534). It wires the exports module into the API server so an issued document of a bill run becomes an immutable, digest-pinned settlement workbook (XLSX plus two CSV files) with exact frozen amounts, confirmed by a second person before download, and makes I03 File handoff live in MSP, enterprise and group modes in English, Korean and Arabic. Design only. It needs independent financial, tenant, security, public-contract and screen review before code.
+description: Design note for step S8.1a (HYB-534). It wires the exports module into the API server so an issued document of a bill run becomes an immutable, digest-pinned settlement workbook (XLSX plus two CSV files) with exact frozen amounts, confirmed by a second person before download, and makes I03 File handoff live in MSP, enterprise and group modes in English, Korean and Arabic. Owner and root decisions of 2026-12-13 are recorded. Design only. It needs independent financial, tenant, security, public-contract and screen review before code.
 status: draft
 ticket: HYB-534
 updated: 2026-12-13
@@ -430,26 +430,33 @@ Verification for this note: UNVERIFIED. No code was written or run. The line ref
 
 ### 12.1 OWNER (money or legal rules only)
 
-| ID | Question | Recommended default |
-|---|---|---|
-| OWNER-1 | When an issued document is replaced in its bill run before close, may the file already made from the old document still be confirmed or downloaded? | **Confirmation is refused** (`document_not_current`), so no stale amounts are released. **Download of an already confirmed file stays allowed**, with a "Document replaced" warning, because the file is evidence of what was handed off. After close, money changes only by credit or reissue, so a closed run's file stays valid. |
-| OWNER-2 | The exports module requires a second person to confirm a file before anyone can download it (`artifacts.go:336`, `:356`). Under the 2026-12-06 model, four-eyes applies to money. Is releasing a file of issued amounts to ERP a money action that keeps four-eyes? | **Keep four-eyes for file release.** The file hands frozen invoice amounts to the ledger, and the module enforces it; removing it would need a module change outside this step. The demo has two closing users (`sample-admin`, `sample-admin-2`). |
+| ID | Question | Recommended default | State |
+|---|---|---|---|
+| OWNER-1 | When an issued document is replaced in its bill run before close, may the file already made from the old document still be confirmed or downloaded? | **Confirmation is refused** (`document_not_current`), so no stale amounts are released. **Download of an already confirmed file stays allowed**, with a "Document replaced" warning, because the file is evidence of what was handed off. After close, money changes only by credit or reissue, so a closed run's file stays valid. | decided 2026-12-13 by the owner: as recommended |
+| OWNER-2 | The exports module requires a second person to confirm a file before anyone can download it (`artifacts.go:336`, `:356`). Under the 2026-12-06 model, four-eyes applies to money. Is releasing a file of issued amounts to ERP a money action that keeps four-eyes? | **Keep four-eyes for file release.** The file hands frozen invoice amounts to the ledger, and the module enforces it; removing it would need a module change outside this step. The demo has two closing users (`sample-admin`, `sample-admin-2`). | decided 2026-12-13 by the owner: as recommended |
 
 ### 12.2 ROOT (build-out choices)
 
-| ID | Question | Options | Recommendation |
-|---|---|---|---|
-| ROOT-1 | The allowed files are not enough to register a durable host and switch I03 to live. | (a) Widen with one-line registrations; (b) keep the host in memory and the screen interim | **(a)**, as accepted for S6.1a and S7.1a. Server: `admin.go` (definitions), `server.go` (host field), `seed.go` (journal open and release), `ledger.go` (close), `trusthold.go` (two rows), `trust_hold_test.go` (447 → 449), `capturereasons_test.go` (two pins). Console: `app/live-screens.ts`, `app/ScreenBody.tsx`, `app/interim-panels.ts` and its test (drop the I03 entry, add S8.1a to `mergedSteps`). Docs: publish `docs/ui/screens/I03/spec.md` and `README.md` as S7.1b did for I01; glossary terms under `handoff-and-delivery`. |
-| ROOT-2 | Durability of exports | (a) Journal with replay verification; (b) in memory like drafts | **(a)**. Files are handoff evidence, and replay re-proves every digest. Drafts staying in memory is residual R2. |
-| ROOT-3 | Export kinds in S8.1a | (a) `settlement` only; (b) also `customer` | **(a)**. I03 is an internal handoff. The customer public copy belongs to I04 and disclosure (S8.1b, S9.1a), which are its actual consumers. |
-| ROOT-4 | External result registration (`RegisterResults`) | (a) Defer to S8.2a; (b) add `export.result_register` now | **(a)**. The result CSV exceeds the 4 KiB command field cap (`server.go:292`), so it needs an upload route. Results also belong with the ERP adapter step. I03 shows a plain "not registered yet" state. |
-| ROOT-5 | Rights | (a) Reuse closing rights; (b) new export rights | **(a)**: generate needs `operate_closing` plus draft `inspect`; confirm needs `approve_closing`; reads and download need any closing read right. No new right or gate kind. |
-| ROOT-6 | Tax code source | (a) The matching ERP preparation submission line; (b) a fixed synthetic code | **(a)**, refusing `evidence_stale` when it is missing. It is the code the ERP received. |
-| ROOT-7 | `Submission` value | (a) The draft ID; (b) the ERP preparation submission ID | **(a)**. It is the document key shown in I01 and B08, and the unit handed off. The ERP preparation stays visible through `Source`. |
-| ROOT-8 | Where "ready to hand off" is computed | (a) The server list read (`ready[]`); (b) the console joins I01's reads | **(a)**. One definition of "issued", shared with `bill_run.issue_complete`, and no cross-module console import. |
-| ROOT-9 | Time zone | (a) `UTC`; (b) an offset from the workspace | **(a)**. Files contain no timestamp, and the period is a month label. |
-| ROOT-10 | Recording downloads | (a) Structured log only; (b) a journaled download record | **(a)**. A read must not write state. A download ledger can come with I04 delivery attempts. |
-| ROOT-11 | Which documents are exportable | (a) Documents recorded as issued in the bill run (`issue` item done with the document and covered); (b) any approved draft | **(a)**. I03, I01 and B08 then agree on "issued". |
+| ID | Question | Options | Recommendation | State |
+|---|---|---|---|---|
+| ROOT-1 | The allowed files are not enough to register a durable host and switch I03 to live. | (a) Widen with one-line registrations; (b) keep the host in memory and the screen interim | **(a)**, as accepted for S6.1a and S7.1a. Server: `admin.go` (definitions), `server.go` (host field), `seed.go` (journal open and release), `ledger.go` (close), `trusthold.go` (two rows), `trust_hold_test.go` (447 → 449), `capturereasons_test.go` (two pins). Console: `app/live-screens.ts`, `app/ScreenBody.tsx`, `app/interim-panels.ts` and its test (drop the I03 entry, add S8.1a to `mergedSteps`). Docs: publish `docs/ui/screens/I03/spec.md` and `README.md` as S7.1b did for I01; glossary terms under `handoff-and-delivery`. | decided 2026-12-13 by root: as recommended |
+| ROOT-2 | Durability of exports | (a) Journal with replay verification; (b) in memory like drafts | **(a)**. Files are handoff evidence, and replay re-proves every digest. Drafts staying in memory is residual R2. | decided 2026-12-13 by root: as recommended |
+| ROOT-3 | Export kinds in S8.1a | (a) `settlement` only; (b) also `customer` | **(a)**. I03 is an internal handoff. The customer public copy belongs to I04 and disclosure (S8.1b, S9.1a), which are its actual consumers. | decided 2026-12-13 by root: as recommended |
+| ROOT-4 | External result registration (`RegisterResults`) | (a) Defer to S8.2a; (b) add `export.result_register` now | **(a)**. The result CSV exceeds the 4 KiB command field cap (`server.go:292`), so it needs an upload route. Results also belong with the ERP adapter step. I03 shows a plain "not registered yet" state. | decided 2026-12-13 by root: as recommended |
+| ROOT-5 | Rights | (a) Reuse closing rights; (b) new export rights | **(a)**: generate needs `operate_closing` plus draft `inspect`; confirm needs `approve_closing`; reads and download need any closing read right. No new right or gate kind. | decided 2026-12-13 by root: as recommended |
+| ROOT-6 | Tax code source | (a) The matching ERP preparation submission line; (b) a fixed synthetic code | **(a)**, refusing `evidence_stale` when it is missing. It is the code the ERP received. | decided 2026-12-13 by root: as recommended |
+| ROOT-7 | `Submission` value | (a) The draft ID; (b) the ERP preparation submission ID | **(a)**. It is the document key shown in I01 and B08, and the unit handed off. The ERP preparation stays visible through `Source`. | decided 2026-12-13 by root: as recommended |
+| ROOT-8 | Where "ready to hand off" is computed | (a) The server list read (`ready[]`); (b) the console joins I01's reads | **(a)**. One definition of "issued", shared with `bill_run.issue_complete`, and no cross-module console import. | decided 2026-12-13 by root: as recommended |
+| ROOT-9 | Time zone | (a) `UTC`; (b) an offset from the workspace | **(a)**. Files contain no timestamp, and the period is a month label. | decided 2026-12-13 by root: as recommended |
+| ROOT-10 | Recording downloads | (a) Structured log only; (b) a journaled download record | **(a)**. A read must not write state. A download ledger can come with I04 delivery attempts. | decided 2026-12-13 by root: as recommended |
+| ROOT-11 | Which documents are exportable | (a) Documents recorded as issued in the bill run (`issue` item done with the document and covered); (b) any approved draft | **(a)**. I03, I01 and B08 then agree on "issued". | decided 2026-12-13 by root: as recommended |
+
+### 12.3 Decisions recorded on 2026-12-13
+
+- **OWNER-1 (owner).** Confirming an export whose document was replaced is refused with `document_not_current`. An already confirmed file stays downloadable with a "Document replaced" warning.
+- **OWNER-2 (owner).** Four-eyes stays: a second person must confirm a file before anyone can download it.
+- **ROOT-1 to ROOT-11 (root).** All accepted as recommended, including the one-line registration files listed in ROOT-1 and journaled exports with replay verification (ROOT-2).
+- **Merge order (root).** HYB-535 (R01) also edits `boundary.go` and `openapi.go`. Whichever of HYB-534 and HYB-535 merges second rebases onto the other.
 
 ## 13. Residuals
 
@@ -466,4 +473,5 @@ Verification for this note: UNVERIFIED. No code was written or run. The line ref
 
 | Round | Reviewer | Scope | Outcome |
 |---|---|---|---|
+| — | owner and root | OWNER-1, OWNER-2, ROOT-1 to ROOT-11 | decided 2026-12-13 as recommended (section 12.3) |
 | — | independent financial, tenant, security, public-contract and screen design review (via root) | this note | pending |

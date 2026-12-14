@@ -97,21 +97,6 @@ export const interimEntries: readonly InterimEntry[] = [
     ],
   },
   {
-    screen: "R01",
-    step: "S9.3",
-    purpose: [
-      "이 화면에서는 기간별 비용, 청구와 마진 리포트를 보여 줄 예정입니다.",
-      "This page will show cost, charge and margin reports by period.",
-      "ستعرض هذه الصفحة تقارير التكلفة والرسوم والهامش حسب الفترة.",
-    ],
-    meanwhile: "S04",
-    meanwhileText: [
-      "그동안 {link}에서 수집된 비용을 살펴보세요.",
-      "Meanwhile, explore collected costs in {link}.",
-      "في الأثناء، استكشف التكاليف المجمّعة في {link}.",
-    ],
-  },
-  {
     screen: "U04",
     step: "S10.2",
     purpose: [

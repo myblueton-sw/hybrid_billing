@@ -1222,3 +1222,27 @@ HYB-533 (HYB-492 step S6.4b) shows FOCUS v10 charges converted by `pricing_polic
 | FX fee | FX fee | 환산 수수료 | رسوم التحويل | The conversion fee recorded per line and summed. Separate from spread and rounding; never netted. |
 | released snapshot | Released snapshot | 배포된 스냅샷 | لقطة مُصدرة | A rate snapshot released by a second person for billing. A prepared snapshot is not usable. |
 | converted charge | Converted charge candidate | 환산된 청구 후보 | مرشّح رسوم محوّل | A charge candidate whose recorded conversion has a snapshot, a converted total and a billing currency. Not an issued document. |
+
+## R01 reports (HYB-535)
+
+HYB-535 (HYB-492 step S9.3) reports cost, charge and margin by month, customer and provider, with the FX difference as its own component. R01 reuses Margin, Margin %, Rated total, Billed total, Spread, FX fee and Line rounding difference from the rows above. The new terms are below. KO and AR are AI drafts; TW and native-language review are pending.
+
+| Concept | EN | KO | AR candidate | Meaning and forbidden implications |
+| --- | --- | --- | --- | --- |
+| final / `final` | Final | 확정 | نهائي | Figures of a closed bill run: exactly the calculations the close record approved, frozen at close. Never summed with provisional figures. |
+| provisional / `provisional` | Provisional | 잠정 | مؤقت | Figures of an open or close-pending bill run: the current calculations, which can still change. Not a forecast and not final. |
+| converted at quoted rate / `at_quoted` | Converted at quoted rate | 고시 환율 환산액 | المحوَّل بالسعر المُعلن | The recorded converted amount at the snapshot's quoted rate before spread. One part of "Converted at quoted rate + Spread + FX fee = Billed total". |
+| spread amount / `spread` | Spread (column); Spread amount (prose) | 스프레드 금액 | مبلغ فارق سعر الصرف | Converted amount at the sales rate minus the amount at the quoted rate, summed per line from the recorded conversion. A selling-side FX component, not margin. |
+| no bill run / `no_bill_run` | No bill run | 청구 실행 없음 | لا يوجد تشغيل فوترة | The month has no bill-run cycle. Not calculated; never shown as zero. Enterprise: No chargeback run. |
+| waived (live) / `waived_live` | Waived (live) | 면제(실시간) | معفى (مباشر) | The live charge of waived customers in a provisional month. Final months show only the count of waived customers. |
+| not resale / `not_resale` | Margin applies to resale only | 재판매 아님 | ليس إعادة بيع | Margin is not applicable because the recorded transaction path is direct or unknown. Not a zero margin. |
+| line rounding (included) | Line rounding (included) | 청구 항목 금액 처리 차이(포함됨) | فرق تقريب البنود (مشمول) | The line rounding difference shown in the detail beside the FX equation. Already inside the billed total; never added again. KO follows B05 ("청구 항목 금액 처리"), not the older `line-rounding-difference` row (행 반올림 차이). |
+| cost FX | Cost FX: Not applicable. Cost is not converted. | 비용 환산: 해당 없음. 비용은 환산하지 않습니다. | تحويل التكلفة: لا ينطبق. لا تُحوَّل التكلفة. | Fixed line under the FX table and each FX equation (OWNER-2). Cost stays in its own currency; no cost FX component exists. |
+
+R01 wording choices recorded by the HYB-535 screen review (2026-12-13):
+- **Rated total.** KO and AR use the B05 rated-total terms (과금 계산 후보 합계, إجمالي نتيجة احتساب الرسوم المبدئية). The EN column stays "Charge (rated)" rather than "Rated total" because R01 sets it beside Cost and Margin, where "Charge" names the selling side and "(rated)" keeps it apart from the billed total. Chargeback groups read "Charged back (rated)" (KO 내부 비용 청구 과금 계산 후보 합계).
+- **Billed total.** AR uses الإجمالي المفوتر, as in B05.
+- **Snapshot.** KO uses 스냅샷, as in B05. The shared Amount component still says 스냅숏; that divergence is a TW follow-up outside R01.
+- **FX records link.** "FX records › Converted charges" / "환율 운영 기록 › 환산된 청구 후보" / "سجلات الصرف › الرسوم المحوّلة", the B05 title and tab names.
+- **Group noun.** AR uses شركة المجموعة for the group company.
+- **Provisional.** The totals and group headings read "Provisional · can still change". The shared amount meaning "Sales, planned" is not used, because it reads as a forecast.

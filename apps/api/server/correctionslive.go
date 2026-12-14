@@ -115,7 +115,7 @@ func (l serverCorrectionLive) evidence(workspace string, d correctionDoc) (bool,
 	return done && evidence.Reference == d.Draft, nil
 }
 
-var correctionProposalStores = []fallibleProposalStore{{name: "correction_requests", prefix: "correction", rechecked: true, tally: correctionRequestTally}}
+var correctionProposalStores = []fallibleProposalStore{{name: "correction_requests", prefix: "correction", rechecked: false, tally: correctionRequestTally}}
 
 func correctionRequestTally(s *Server) (map[string]int, error) {
 	out := map[string]int{}

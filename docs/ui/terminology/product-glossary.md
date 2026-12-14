@@ -1222,3 +1222,18 @@ HYB-533 (HYB-492 step S6.4b) shows FOCUS v10 charges converted by `pricing_polic
 | FX fee | FX fee | 환산 수수료 | رسوم التحويل | The conversion fee recorded per line and summed. Separate from spread and rounding; never netted. |
 | released snapshot | Released snapshot | 배포된 스냅샷 | لقطة مُصدرة | A rate snapshot released by a second person for billing. A prepared snapshot is not usable. |
 | converted charge | Converted charge candidate | 환산된 청구 후보 | مرشّح رسوم محوّل | A charge candidate whose recorded conversion has a snapshot, a converted total and a billing currency. Not an issued document. |
+
+## R01 reports (HYB-535)
+
+HYB-535 (HYB-492 step S9.3) reports cost, charge and margin by month, customer and provider, with the FX difference as its own component. R01 reuses Margin, Margin %, Rated total, Billed total, Spread, FX fee and Line rounding difference from the rows above. The new terms are below. KO and AR are AI drafts; TW and native-language review are pending.
+
+| Concept | EN | KO | AR candidate | Meaning and forbidden implications |
+| --- | --- | --- | --- | --- |
+| final / `final` | Final | 확정 | نهائي | Figures of a closed bill run: exactly the calculations the close record approved, frozen at close. Never summed with provisional figures. |
+| provisional / `provisional` | Provisional | 잠정 | مؤقت | Figures of an open or close-pending bill run: the current calculations, which can still change. Not a forecast and not final. |
+| converted at quoted rate / `at_quoted` | Converted at quoted rate | 고시 환율 환산액 | المحوَّل بالسعر المُعلن | The recorded converted amount at the snapshot's quoted rate before spread. One part of "Converted at quoted rate + Spread + FX fee = Billed total". |
+| spread amount / `spread` | Spread (column); Spread amount (prose) | 스프레드 금액 | مبلغ فارق سعر الصرف | Converted amount at the sales rate minus the amount at the quoted rate, summed per line from the recorded conversion. A selling-side FX component, not margin. |
+| no bill run / `no_bill_run` | No bill run | 청구 실행 없음 | لا يوجد تشغيل فوترة | The month has no bill-run cycle. Not calculated; never shown as zero. Enterprise: No chargeback run. |
+| waived (live) / `waived_live` | Waived (live) | 면제(실시간) | معفى (مباشر) | The live charge of waived customers in a provisional month. Final months show only the count of waived customers. |
+| not resale / `not_resale` | Margin applies to resale only | 재판매 아님 | ليس إعادة بيع | Margin is not applicable because the recorded transaction path is direct or unknown. Not a zero margin. |
+| line rounding (included) | Line rounding (included) | 행 반올림 차이(포함됨) | فرق تقريب البنود (مشمول) | The line rounding difference shown beside the FX equation. Already inside the billed total; never added again. |

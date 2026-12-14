@@ -114,8 +114,8 @@ test("a menu entry carries the muted suffix only when it and every screen under 
     const id = planningScreens.find((s) => s.path === path)!.id;
     assert.equal(inner.includes('<span class="interim-suffix">(not yet available)</span>'), entryUnavailable(id), id);
   }
-  assert.equal(entryUnavailable("R01"), false, "Reports leads to the live R02");
-  assert.ok(interimScreen("R01"));
+  assert.equal(entryUnavailable("R01"), false, "Reports is live");
+  assert.equal(interimScreen("R01"), false, "R01 shows the live report");
   const css = readFileSync(new URL("./interim.css", import.meta.url), "utf8");
   assert.match(css, /\.interim-suffix \{[^}]*color: var\(--text-muted\);/);
   assert.doesNotMatch(css.slice(css.indexOf(".interim-suffix")), /border|background/);

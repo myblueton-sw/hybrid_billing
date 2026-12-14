@@ -38,7 +38,7 @@ const purposes: Record<string, Tr> = {
   I02: ["청구 결과를 ERP로 제출하고 ERP가 반영한 내용을 확인합니다.", "Send billing results to the ERP and confirm what the ERP accepted.", "أرسل نتائج الفوترة إلى نظام ERP وتأكّد مما قبله."],
   I03: ["청구 파일을 후속 시스템에 인계하고 인계별 반영 결과를 확인합니다.", "Hand over billing files to downstream systems and check the outcome of each handoff.", "سلّم ملفات الفوترة إلى الأنظمة اللاحقة وتحقّق من نتيجة كل تسليم."],
   I04: ["고객에게 공개할 범위를 정하고 전달 패키지를 준비합니다.", "Decide what customers may see and prepare the packages delivered to them.", "حدّد ما يمكن للعملاء رؤيته وجهّز الحزم المرسلة إليهم."],
-  R01: ["정형 청구 리포트를 조회하고 기간을 비교해 결과를 내보냅니다.", "Run standard billing reports, compare periods and export the results.", "شغّل تقارير الفوترة القياسية وقارن الفترات وصدّر النتائج."],
+  R01: ["월·고객·공급자별 비용, 청구, 마진과 환산 차이를 확정과 잠정으로 나누어 조회합니다.", "See cost, charge, margin and the FX difference by month, customer and provider, with final and provisional figures kept apart.", "اطّلع على التكلفة والرسوم والهامش وفرق التحويل حسب الشهر والعميل والمزوّد، مع فصل الأرقام النهائية عن المؤقتة."],
   R02: ["누가 언제 어떤 청구 기록을 바꿨는지와 그 결과를 찾습니다.", "Find who changed which billing records, when, and with what result.", "اعثر على من غيّر أي سجلات فوترة ومتى وبأي نتيجة."],
   A01: ["Assistant에게 업무 계획을 요청하고 제안된 단계와 결과를 검토합니다.", "Ask the assistant to plan work, then review its proposed steps and results.", "اطلب من المساعد تخطيط العمل، ثم راجع الخطوات المقترحة والنتائج."],
   M02: ["ID 제공자와 사용자가 지켜야 할 로그인 규칙을 설정합니다.", "Configure identity providers and the sign-in rules users must meet.", "اضبط مزوّدي الهوية وقواعد تسجيل الدخول التي يجب أن يستوفيها المستخدمون."],
@@ -58,10 +58,12 @@ const purposes: Record<string, Tr> = {
 const modePurposes: Partial<Record<OperatingProfile, Record<string, Tr>>> = {
   single_enterprise: {
     I01: ["월·부서별 내부 비용 청구 명세서를 조회합니다.", "Look up chargeback statements by month and department.", "ابحث عن كشوف التحميل الداخلي للتكاليف حسب الشهر والقسم."],
+    R01: ["월·부서·공급자별 비용, 내부 청구와 환산 차이를 확정과 잠정으로 나누어 조회합니다.", "See cost, charged-back amounts and the FX difference by month, department and provider, with final and provisional figures kept apart.", "اطّلع على التكلفة والمبالغ المحمَّلة داخليًا وفرق التحويل حسب الشهر والقسم والمزوّد، مع فصل الأرقام النهائية عن المؤقتة."],
     O04: ["부서별 계정, 계약, 요금, 월별 청구와 승인을 한곳에서 조회하고, 변경은 각 담당 화면에서 합니다.", "See each department's accounts, contract, pricing, monthly charges and approvals in one place; each change opens on its own screen.", "اطّلع في مكان واحد على حسابات كل قسم وعقده وتسعيره ورسومه الشهرية وموافقاته؛ يُفتح كل تغيير في شاشته الخاصة."],
   },
   group: {
     I01: ["월·계열사별 청구서·내부 명세서를 조회합니다.", "Look up invoices and internal statements by month and group company.", "ابحث عن الفواتير والكشوف الداخلية حسب الشهر والشركة."],
+    R01: ["월·계열사·공급자별 비용, 청구, 마진과 환산 차이를 확정과 잠정으로 나누어 조회합니다.", "See cost, charge, margin and the FX difference by month, group company and provider, with final and provisional figures kept apart.", "اطّلع على التكلفة والرسوم والهامش وفرق التحويل حسب الشهر والشركة والمزوّد، مع فصل الأرقام النهائية عن المؤقتة."],
     O04: ["계열사별 계정, 계약, 요금, 월별 청구와 승인을 한곳에서 조회하고, 변경은 각 담당 화면에서 합니다.", "See each group company's accounts, contract, pricing, monthly charges and approvals in one place; each change opens on its own screen.", "اطّلع في مكان واحد على حسابات كل شركة في المجموعة وعقدها وتسعيرها ورسومها الشهرية وموافقاتها؛ يُفتح كل تغيير في شاشته الخاصة."],
   },
 };

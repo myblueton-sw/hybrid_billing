@@ -91,7 +91,7 @@ func (s *Server) Start() error {
 	verifier := verifierOf(secret)
 	now := s.clock()
 	s.bootWorkspace, s.bootUser = s.Workspace(), EmptyAdmin
-	steps := []step{{"intake-journal", s.openIntakeJournal}, {"normalize-journal", s.openNormalizeJournal}, {"reconcile-journal", s.openReconcileJournal}, {"vmhistory-journal", s.openVMHistoryJournal}, {"energyuse-journal", s.openEnergyUseJournal}, {"fx-journal", s.openFXJournal}, {"formula-journal", s.openFormulaJournal}, {"pricing-journal", s.openPricingJournal}, {"claims-journal", s.openClaimsJournal}, {"closing-journal", s.openClosingJournal}, {"costpool-journal", s.openCostPoolJournal}, {"sharedpool-journal", s.openSharedPoolJournal}, {"role-journal", s.openRoleJournal}, {"setup-journal", s.openSetupJournal}, {"focusconn-journal", s.openFocusConnJournal}, {"installation-workspace", func() (bool, error) {
+	steps := []step{{"intake-journal", s.openIntakeJournal}, {"normalize-journal", s.openNormalizeJournal}, {"reconcile-journal", s.openReconcileJournal}, {"vmhistory-journal", s.openVMHistoryJournal}, {"energyuse-journal", s.openEnergyUseJournal}, {"fx-journal", s.openFXJournal}, {"formula-journal", s.openFormulaJournal}, {"pricing-journal", s.openPricingJournal}, {"claims-journal", s.openClaimsJournal}, {"closing-journal", s.openClosingJournal}, {"costpool-journal", s.openCostPoolJournal}, {"sharedpool-journal", s.openSharedPoolJournal}, {"corrections-journal", s.openCorrectionJournal}, {"role-journal", s.openRoleJournal}, {"setup-journal", s.openSetupJournal}, {"focusconn-journal", s.openFocusConnJournal}, {"installation-workspace", func() (bool, error) {
 		return true, s.admin.SetInstallationWorkspace(s.Workspace())
 	}}, {"organizations-workspace", func() (bool, error) {
 		return true, s.orgWorkspace()
@@ -165,6 +165,7 @@ func (s *Server) Start() error {
 			s.releaseClosingJournal()
 			s.releaseCostPoolJournal()
 			s.releaseSharedPoolJournal()
+			s.releaseCorrectionJournal()
 			return err
 		}
 	}

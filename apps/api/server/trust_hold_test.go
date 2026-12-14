@@ -19,7 +19,7 @@ var holdAllowed = []string{
 	"bulk_revocation.add_target_list", "bulk_revocation.add_targets", "bulk_revocation.discard", "bulk_revocation.execute", "bulk_revocation.prepare", "bulk_revocation.remove_targets",
 	"charge_binding.revoke", "claim.release", "claim.reversal_cancel", "claim.revision_withdraw", "closing.waiver_withdraw", "connectors.binding_retire",
 	"connectors.collection_abandon", "connectors.collection_hold", "connectors.source_connection_revoke", "connectors.source_key_retire", "contract.change_withdraw", "contract.policy_withdraw",
-	"contract.settle_withdraw", "contract.start_withdraw", "contract.terms_withdraw", "document_authority.reject", "document_authority.withdraw", "document_evidence.revoke",
+	"contract.settle_withdraw", "contract.start_withdraw", "contract.terms_withdraw", "correction.withdraw", "document_authority.reject", "document_authority.withdraw", "document_evidence.revoke",
 	"erp_final.reject", "erp_final_authority.revoke", "erp_final_permission.reject", "erp_final_permission.withdraw", "erp_final_request_permission.reject", "erp_final_request_permission.withdraw",
 	"financial_authority.revoke", "financial_charge.reject", "financial_permission.reject", "financial_permission.withdraw", "financial_request_permission.reject", "financial_request_permission.withdraw",
 	"formula.reject", "formula.withdraw", "formula_authority.revoke", "fx.observation_void", "fx.policy_reject", "fx.policy_withdraw",
@@ -52,7 +52,7 @@ var holdRefused = []string{
 	"contract.change_approve", "contract.change_propose", "contract.end", "contract.evidence", "contract.policy_approve", "contract.policy_propose",
 	"contract.renew", "contract.reopen", "contract.resume", "contract.settle", "contract.settle_approve", "contract.start_approve",
 	"contract.start_propose", "contract.suspend", "contract.terms_approve", "contract.terms_propose", "contract.void", "contract.withdraw",
-	"cost_pool.approve", "cost_pool.asset_add", "cost_pool.asset_approve", "cost_pool.asset_register", "cost_pool.basis_set", "cost_pool.component_put",
+	"correction.approve", "correction.request", "cost_pool.approve", "cost_pool.asset_add", "cost_pool.asset_approve", "cost_pool.asset_register", "cost_pool.basis_set", "cost_pool.component_put",
 	"cost_pool.measured_basis_set", "cost_pool.open", "cost_pool.withdraw",
 	"document_authority.approve", "document_authority.propose_console", "document_authority.propose_human", "document_evidence.confirm", "document_evidence.propose", "erp_final.approve",
 	"erp_final.request", "erp_final_authority.confirm", "erp_final_authority.propose", "erp_final_permission.approve", "erp_final_permission.propose", "erp_final_policy.confirm",
@@ -131,7 +131,7 @@ func TestHoldTableIsExplicitAndComplete(t *testing.T) {
 			t.Errorf("%s rows\n%v\nwant\n%v", key, got, want)
 		}
 	}
-	if len(registered) != 447 || len(holdTable) != 447 {
+	if len(registered) != 450 || len(holdTable) != 450 {
 		t.Errorf("registered %d rows %d", len(registered), len(holdTable))
 	}
 	data, err := os.ReadFile("boundary.go")

@@ -433,8 +433,11 @@
 .i01-corrections col.i01-w-9 {
   inline-size: 9ch;
 }
-.i01-corrections col.i01-w-16 {
-  inline-size: 16ch;
+.i01-corrections col.i01-w-13 {
+  inline-size: 13ch;
+}
+.i01-corrections col.i01-w-14 {
+  inline-size: 14ch;
 }
 .i01-corrections col.i01-w-17 {
   inline-size: 17ch;

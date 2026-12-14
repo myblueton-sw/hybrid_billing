@@ -37,7 +37,7 @@ export function ChainTable({ l, chain, draft, query, title }: { l: Locale; chain
       <h4 id={titleId}>{title ?? c(l, "chainHead")}</h4>
       <div className="table-wrap i01-lines-wrap" tabIndex={0} role="region" aria-labelledby={titleId}>
         <table className="data-table row-list i01-corr-table">
-          <colgroup><col /><col className="i01-w-17" /><col className="i01-w-17" /><col className="i01-w-17" /><col className="i01-w-16" /></colgroup>
+          <colgroup><col /><col className="i01-w-13" /><col className="i01-w-13" /><col className="i01-w-13" /><col className="i01-w-14" /></colgroup>
           <thead>
             <tr>
               <th scope="col">{c(l, "colDocument")}</th>

@@ -64,7 +64,7 @@ test("an applied credit note shows the chain once, its dated lines marked not ap
   assert.match(text, /Credit note cn-cor-1 · USD 5\.25 Dated 2026-12-03; belongs to the 2026-11 bill run · Not applied to a receivable yet/);
   assert.match(text, /This document already has its one credit note\. Request a reissue for any further change\./);
   assert.match(html, /<button[^>]*id="i01-reissue"(?![^>]*aria-disabled)/);
-  assert.match(html, /<col class="i01-w-17"\/>/);
+  assert.match(html, /<col class="i01-w-13"\/>/);
   assert.match(text, /Reissued USD 0\.00 verified/, "a server zero stays a recorded zero");
   assert.match(html, /href="#\/invoices\?lang=en&amp;period=2026-11&amp;view=corrections">All corrections of/);
   assert.match(readFileSync(new URL("./invoices.css", import.meta.url), "utf8"), /\.i01-corrections \.amount-meaning \{\n  display: none;\n\}/, "the amount meaning label is hidden in the section");

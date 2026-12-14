@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { AdminError } from "../../../../service/admin";
 import { f } from "./copy";
 import { appliedEntry, converted, offsetText, postingAmounts, problemOf, quantumOf, viewOf, views, type Problem } from "./model";
-import { entry, posting, snapshot } from "./fixtures";
+import { entry, posting, rawCandidate, rawFx, snapshot } from "./fixtures";
+import { convertedOf, recordedFxOf } from "./conversion-api";
+import { componentsOf, fxReasons, shownCode, shownOf, totalsOf } from "./conversion-model";
+import { cv } from "./conversion-copy";
 
 const err = (code: string, failure = "unavailable") => new AdminError(failure as never, [], 0, "", code, "req-1");
 
@@ -52,4 +55,54 @@ test("helpers keep exact strings and stable views", () => {
   assert.equal(viewOf("bogus"), "overview");
   assert.equal(viewOf(null), "overview");
   for (const v of views) assert.equal(new Set((["en", "ko", "ar"] as const).map((l) => f.view(l, v))).size, 3);
+});
+
+const charge = convertedOf(rawCandidate())!;
+
+test("rated and billed are two labelled totals, each in its own currency, never summed (Q8)", () => {
+  const [rated, billed] = totalsOf(charge);
+  assert.deepEqual(rated, { part: "rated", amount: "900.00", currency: "USD" });
+  assert.deepEqual(billed, { part: "billed", amount: "1215045", currency: "KRW" });
+  assert.equal(totalsOf(charge).length, 2);
+  for (const l of ["en", "ko", "ar"] as const) {
+    assert.notEqual(cv.rated(l), cv.billed(l, "msp"), l);
+    assert.notEqual(cv.billed(l, "msp"), cv.billed(l, "single_enterprise"), l);
+    assert.ok(!cv.lead(l).includes("+"), l);
+  }
+});
+
+test("spread, fee and rounding are three separate figures, none netted (Q1)", () => {
+  const e = snapshot().entries[0];
+  const k = componentsOf(charge, e, recordedFxOf(rawFx()));
+  assert.deepEqual(k.spread, { quoted: "1350.50", sales: "1364.0050", spread: "0.0100", unit: 1, from: "USD", to: "KRW" });
+  assert.deepEqual(k.fee, { rate: "0.001", total: { amount: "45", currency: "KRW" } });
+  assert.deepEqual(k.rounding, { mode: "half_up", quantum: "1", amounts: { amount: "1", currency: "KRW" }, fees: { amount: "0", currency: "KRW" } });
+  const withoutRun = componentsOf(charge, e, null);
+  assert.deepEqual([withoutRun.fee.total, withoutRun.rounding.amounts, withoutRun.rounding.fees], [null, null, null]);
+  assert.equal(withoutRun.fee.rate, "0.001");
+  const fromRecord = componentsOf(charge, null, recordedFxOf(rawFx()));
+  assert.equal(fromRecord.spread?.spread, "");
+  assert.equal(fromRecord.spread?.sales, "1364.0050");
+  assert.deepEqual(componentsOf(charge, null, null).spread, null);
+});
+
+test("every FX refusal reason, including mixed source currencies, has its own plain explanation and next step", () => {
+  assert.ok(fxReasons.includes("source_currency_mixed"));
+  for (const r of fxReasons) {
+    const texts = (["en", "ko", "ar"] as const).map((l) => cv.reasonNext(l, r));
+    assert.equal(new Set(texts).size, 3, r);
+    assert.ok(texts.every((x) => x.length > 40), r);
+  }
+  assert.equal(new Set(fxReasons.map((r) => cv.reasonNext("en", r))).size, fxReasons.length);
+  const mixed = cv.reasonNext("en", "source_currency_mixed");
+  assert.match(mixed, /more than one currency/);
+  assert.match(mixed, /Next: give each source currency its own pricing scope/);
+  assert.deepEqual(fxReasons.map(shownCode), ["source_currency_mixed", "evidence_stale", "fx_snapshot_ambiguous", "fx_line_held", "unapproved_feed_rate"]);
+  assert.ok(!/v10|fx_with/i.test(fxReasons.map((r) => cv.reasonNext("en", r)).join(" ")));
+});
+
+test("the charge list shows pages of fifty and says where it ends", () => {
+  assert.deepEqual([shownOf(0, 1), shownOf(30, 1), shownOf(120, 1), shownOf(120, 3)], [0, 30, 50, 120]);
+  assert.match(cv.shown("en", 50, false), /more below/);
+  assert.match(cv.shown("en", 30, true), /end of list/);
 });

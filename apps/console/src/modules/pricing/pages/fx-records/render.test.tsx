@@ -5,7 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import React from "react";
 import type { Locale } from "../../../../shared/types";
 import { AdminError } from "../../../../service/admin";
-import { posting, snapshot } from "./fixtures";
+import { posting, rawCandidate, rawFx, snapshot } from "./fixtures";
+import { convertedOf, recordedFxOf } from "./conversion-api";
 
 const assetStub = /\.(css|svg)(\?.*)?$/;
 if (typeof nodeModule.registerHooks === "function") nodeModule.registerHooks({ load: (url, context, next) => (assetStub.test(url) ? { format: "module", source: "export default ''", shortCircuit: true } : next(url, context)) });
@@ -15,6 +16,8 @@ const { PostingLines } = await import("./Views");
 const { ProblemText } = await import("./parts");
 const { ConversionFacts, ConvertedLine } = await import("../../../issuance/pages/approval-inbox/documents/FXFacts");
 const { f } = await import("./copy");
+const { Totals, Components, Guidance, ChargeRows, loadConversion } = await import("./Conversions");
+const { cv } = await import("./conversion-copy");
 
 const locales: Locale[] = ["en", "ko", "ar"];
 const plain = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&gt;/g, ">").replace(/\s+/g, " ");
@@ -29,7 +32,7 @@ const header = { candidate: "cand-1", candidate_digest: hash, profile: "syntheti
 
 test("the rights sentence and every view link come before any record content", () => {
   for (const l of locales) {
-    const html = renderToStaticMarkup(<Records l={l} reads={{} as never} view="overview" onView={() => undefined} turn={0} onDenied={() => undefined} />);
+    const html = renderToStaticMarkup(<Records l={l} reads={{} as never} conversions={{} as never} view="overview" onView={() => undefined} turn={0} onDenied={() => undefined} />);
     const text = plain(html), nav = plain(html.slice(0, html.indexOf("<nav")));
     assert.ok(nav.includes(f.rights(l)) && text.includes(f.view(l, "postings")), l);
     assert.ok(html.includes('aria-current="page"'), l);
@@ -118,4 +121,83 @@ test("the B09 calculation reads rated total, converted, fees, then the billed to
   }
   const several = renderToStaticMarkup(<ConversionFacts l="en" header={header} fx={header.fx} applied={{ status: "ready", value: { ...snapshot(), entries: [snapshot().entries[0], { ...snapshot().entries[0], need: { ...snapshot().entries[0].need, id: "n2" } }] } }} />);
   assert.ok(several.includes('role="status"') && plain(several).includes("Compare them before confirming"));
+});
+
+const charge = convertedOf(rawCandidate())!;
+const recorded = (over: Partial<Parameters<typeof Components>[0]["d"]> = {}) => ({
+  snapshot: snapshot(), snapshotError: null, applied: { state: "one" as const, entry: snapshot().entries[0] }, period: "2026-11", contract: "c1",
+  amounts: { state: "recorded" as const, fx: recordedFxOf(rawFx())! }, ...over,
+});
+
+test("the detail labels the rated total and the billed total separately, each with its currency (Q8)", () => {
+  for (const l of locales) {
+    const html = renderToStaticMarkup(<Totals l={l} mode="msp" c={charge} />);
+    const text = plain(html);
+    assert.ok(text.includes(`${cv.rated(l)} USD`) && text.includes(`${cv.billed(l, "msp")} KRW`), `${l} ${text}`);
+    assert.ok(text.includes("900.00 USD") && text.includes("1,215,045 KRW"), `${l} ${text}`);
+    assert.equal((html.match(/data-part="(rated|billed)"/g) ?? []).length, 2, l);
+    assert.ok(!text.includes("1,215,945") && !text.includes("1215945"), l);
+  }
+  assert.ok(plain(renderToStaticMarkup(<Totals l="en" mode="single_enterprise" c={charge} />)).includes("Charged back KRW"));
+});
+
+test("spread, fee and rounding render as three separate parts with recorded amounts (Q1)", () => {
+  for (const l of locales) {
+    const html = renderToStaticMarkup(<Components l={l} c={charge} d={recorded()} />);
+    const text = plain(html);
+    assert.deepEqual(html.match(/data-part="(spread|fee|rounding)"/g), ['data-part="spread"', 'data-part="fee"', 'data-part="rounding"'], l);
+    for (const want of ["1 USD = 1350.50 KRW", "1 USD = 1364.0050 KRW", "0.0100", "0.001", "45 KRW", "half_up / 1", "1 KRW", "0 KRW", cv.amountsFrom(l, "2026-11", "c1")]) assert.ok(text.includes(want), `${l} ${want}`);
+  }
+});
+
+test("without a bill run the fee and rounding amounts say why they are missing, never zero", () => {
+  const text = plain(renderToStaticMarkup(<Components l="en" c={charge} d={recorded({ amounts: { state: "no_run" } })} />));
+  assert.ok(text.includes(cv.noRun("en")) && text.includes(cv.notStated("en")) && !/(^|\s)0 KRW/.test(text) && !text.includes("45 KRW"));
+  const failed = renderToStaticMarkup(<Components l="en" c={charge} d={recorded({ amounts: { state: "not_converted" } })} />);
+  assert.ok(failed.includes('role="alert"') && plain(failed).includes(cv.notConverted("en")));
+});
+
+test("the guidance explains mixed source currencies in plain words with the next step, and no longer says v10 conversion is refused", () => {
+  for (const l of locales) {
+    const html = renderToStaticMarkup(<Guidance l={l} mode="msp" onView={() => undefined} />);
+    const text = plain(html);
+    assert.ok(text.includes(cv.reasonTitle(l, "source_currency_mixed")) && text.includes(cv.reasonNext(l, "source_currency_mixed")) && html.includes("source_currency_mixed"), l);
+    assert.ok(text.includes(cv.lead(l)) && html.includes("#/rates?lang=" + l + "&amp;view=setup") && html.includes("#/billing-runs?lang=" + l + "&amp;view=charges"), l);
+    assert.ok(!/fx_with_v10|FOCUS \(v10\)/.test(html), l);
+  }
+  assert.ok(plain(renderToStaticMarkup(<Guidance l="en" mode="single_enterprise" onView={() => undefined} />)).includes("Chargeback runs, Charges"));
+});
+
+test("converted charges list rated and billed in their own columns and fit seven columns at 1024 px", () => {
+  const list = { converted: [charge, convertedOf(rawCandidate({ id: "cand-v10", rating_total: "12.34", converted_total: "16834", fx_snapshot: "snap-9" }))!], unconverted: 3 };
+  for (const l of locales) {
+    const html = renderToStaticMarkup(<ChargeRows l={l} mode="msp" list={list} pages={1} open={null} onOpen={() => undefined} onMore={() => undefined} />);
+    const text = plain(html);
+    assert.equal((html.match(/<col[\s/>]/g) ?? []).length, 7, l);
+    assert.equal((html.match(/<col class="col-amount"/g) ?? []).length, 2, l);
+    assert.equal((html.match(/data-part="rated"/g) ?? []).length, 2, l);
+    assert.equal((html.match(/data-part="billed"/g) ?? []).length, 2, l);
+    assert.ok(text.includes(cv.colRated(l)) && text.includes(cv.colBilled(l, "msp")) && text.includes(cv.unconverted(l, 3)) && text.includes(cv.shown(l, 2, true)), l);
+    assert.ok(text.includes("12.34 USD") && text.includes("16,834 KRW"), l);
+  }
+  const group = plain(renderToStaticMarkup(<ChargeRows l="en" mode="group" list={list} pages={1} open={null} onOpen={() => undefined} onMore={() => undefined} />));
+  assert.ok(group.includes("Group company"));
+  const empty = plain(renderToStaticMarkup(<ChargeRows l="en" mode="msp" list={{ converted: [], unconverted: 0 }} pages={1} open={null} onOpen={() => undefined} onMore={() => undefined} />));
+  assert.ok(empty.includes(f.emptyView("en", "charges")) && !empty.includes("0 other"));
+});
+
+test("the detail loader reads the snapshot, then the bill run named by the applied entry", async () => {
+  const calls: string[] = [];
+  const reads = { snapshot: async (id: string) => { calls.push("snapshot " + id); return snapshot(); } };
+  const ok = await loadConversion(reads, { explained: async (p, c, id) => { calls.push(`explain ${p} ${c} ${id}`); return { state: "recorded", fx: recordedFxOf(rawFx())! }; } }, charge);
+  assert.deepEqual(calls, ["snapshot snap-1", "explain 2026-11 c1 cand-1"]);
+  assert.equal(ok.amounts.state, "recorded");
+  const none = await loadConversion(reads, { explained: async () => { throw new AdminError("invalid", [], 0, "", "unsupported_command", "r"); } }, charge);
+  assert.equal(none.amounts.state, "no_run");
+  const broken = await loadConversion(reads, { explained: async () => { throw new Error("x"); } }, charge);
+  assert.equal(broken.amounts.state, "failed");
+  const several = await loadConversion({ snapshot: async () => ({ ...snapshot(), entries: [snapshot().entries[0], { ...snapshot().entries[0], need: { ...snapshot().entries[0].need, id: "n2" } }] }) }, { explained: async () => { throw new Error("not called"); } }, charge);
+  assert.deepEqual([several.applied?.state, several.amounts.state], ["several", "unknown"]);
+  const lost = await loadConversion({ snapshot: async () => { throw new AdminError("denied", [], 0, "", "permission_denied"); } }, { explained: async () => { throw new Error("not called"); } }, charge);
+  assert.deepEqual([lost.snapshot, lost.amounts.state], [null, "unknown"]);
 });

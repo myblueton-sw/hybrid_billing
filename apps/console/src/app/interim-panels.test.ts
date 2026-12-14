@@ -79,6 +79,7 @@ test("the panel uses the plain copy, names itself by its heading, keeps the step
   assert.match(tab, /href="#\/approvals\?view=pending"/);
   assert.match(tab, /aria-labelledby="interim-title-B09-recognition"/);
   assert.equal(interimFor("I01", "documents"), undefined);
+  assert.equal(interimFor("I03", "handoffs"), undefined);
   for (const e of interimEntries) for (const text of e.meanwhileText) assert.equal(text.split("{link}").length, 2, e.screen);
 });
 

@@ -122,6 +122,7 @@ func (s *Server) Handler() http.Handler {
 	s.sharedPoolRoutes(mux)
 	s.correctionRoutes(mux)
 	s.billRunExplainRoutes(mux)
+	s.reportRoutes(mux)
 	s.customerRoutes(mux)
 	mux.HandleFunc("GET /api/v1/contracts/{id}", s.readContract)
 	mux.HandleFunc("GET /api/v1/contracts/{id}/proposals", s.readContractProposals)

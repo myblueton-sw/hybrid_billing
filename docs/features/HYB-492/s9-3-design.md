@@ -2,7 +2,7 @@
 type: Design
 title: HYB-492 S9.3 R01 reports (cost, charge, margin and FX difference)
 description: Design note for step S9.3 (HYB-535). It defines one read-only report route that aggregates cost, charge and margin by month, customer and provider from recorded charge candidates, keeps closed (final) and open (provisional) months apart, reports the FX difference as spread, FX fee and line rounding in the billing currency, and specifies the R01 screen in the three navigation modes and three languages. The owner and root decided all open questions on 2026-12-13 as recommended. Design review round 1 (FAIL: B1, R1 to R7) and the root decisions on it are folded in. Design only; bounded re-review pending.
-status: draft
+status: stable
 ticket: HYB-535
 updated: 2026-12-13
 tags: [HYB-535, HYB-492, R01, reports, margin, fx-difference]
@@ -231,7 +231,8 @@ Step S9.3 of [design.md](design.md) (`design.md:1111-1117`), sub-ticket HYB-535,
   | `provider` | the provider name, with not-recorded last | the provider name |
 
 - **Cursor.**
-  - Each row's `cursor` is the unpadded base64url encoding of `{by, sort key, id, basis}`.
+  - Each row's `cursor` is the unpadded base64url encoding of a binary record: one byte for `by`, one byte for the basis, then the sort key and the ID, each prefixed by its one-byte length (re-review recommendation 1).
+  - **Sizing.** The sort key is at most 128 bytes: customer names are at most 120 bytes (`orgNameBytes`, `orgcmds.go:19`), and periods and provider IDs at most 128 (normalize `validID`). IDs are at most 128 bytes (`maxRequestID`). The largest record is 2 + 1 + 128 + 1 + 128 = 260 bytes, which encodes to 347 characters. That is the bound in the `after` pattern. Test: the longest multi-byte name, 40 three-byte runes, round-trips.
   - `after` resumes at the first row whose sort position is strictly greater than the decoded one. The row it names need not still exist; a closed month, a renamed customer or a new candidate between pages does not refuse the request.
   - Pages hold at most 100 rows. `next` is the cursor of the page's last row when more rows follow.
 - **Totals.** `totals` covers every row of the filtered range, not just the page, split into `final` and `provisional`.
@@ -306,7 +307,7 @@ Step S9.3 of [design.md](design.md) (`design.md:1111-1117`), sub-ticket HYB-535,
   - `x-detail-bounds` states 100 rows per page, cursor resumption by sort position, totals recomputed per request, and at most 20 snapshots per pair.
 - **Rules.**
   - `x-scope`: the session's workspace only; foreign and unknown filters give the same body.
-  - `x-money`: sections 5.4 and 6.1, including the margin conditions, the reason order and the B1 fraction rule.
+  - `x-money`: sections 5.4 and 6.1, including the margin conditions, the reason order and the B1 fraction rule. It states that one inconsistent FX candidate omits the amounts of that billing currency's whole `billed` entry and of the whole currency-pair entry (re-review recommendation 2).
   - `x-months`: the month states and the waived rules.
   - `x-fx`: the section 6.2 identity, the integrity checks and "line rounding is included".
   - `x-amount-rule` and `x-cost-rule`: `rated_candidate_total` and `candidate_input_cost` with `billRunCostText`.
@@ -661,5 +662,6 @@ All OWNER and ROOT questions were decided on 2026-12-13, each as recommended. Th
 | 0 | owner and root decisions | `d3503a2a` | OWNER-1 to OWNER-4 decided by the owner and ROOT-1 to ROOT-9 by root on 2026-12-13, all as recommended; recorded in section 10. No design content changed. |
 | 1 | independent financial, public-contract and screen design review (via root) | `ba8afabd` | FAIL. BLOCKER B1 (group `Source` is a fraction, not a decimal). REQUIRED R1 (recorded issuance path), R2 (resale-only margin), R3 (waived in final months), R4 (cursor by sort position), R5 (percent for charge ≤ 0), R6 (month-only links), R7 (external references). Nine RECOMMENDED points. |
 | 1 fold-in | author | this revision | B1: 3, 5.4, 6.1, 6.2, test 3. R1: 3, 4 (AS3 removed), 5.4, 6.3, test 7, former residual R7 removed. R2: A13, 3, 5.4, 6.1, 7.2, 7.4, test 7. R3: 5.3, 6.3, 7.1, test 6. R4: 5.1, 5.3, test 18, residual R12. R5: 5.4, 6.1, 6.3, 7.2, test 8, residual R11. R6: 5.2, 7.1, 7.2. R7: 7.0. Recommended: FX checks 6.2 and test 4; spread meaning 6.2; billed keying 5.4 and test 12; labels by `kind` 7.1 and 7.4; table blocks 7.1; months order 5.3; `customers` 5.3 and test 13; `~none` 5.1 and test 14; OpenAPI 5.5 and test 20; store index 5.2 and test 19; close digest 6.3 and test 9; filter sources 7.1; missing tests 8. Root decisions in section 10. Bounded re-review pending. |
+| 2 | bounded re-review (via root) | `fd0fcd3d` | PASS. Recommendations: size the cursor from the real bounds, and state the whole-entry omission in `x-money`. Both folded in (5.3, 5.5); status set to `stable` for implementation. |
 
 Verification: UNVERIFIED. No code was changed or run for this note. The line references were read at `36f598a4`. The external pages in section 7.0 were fetched on 2026-12-13.

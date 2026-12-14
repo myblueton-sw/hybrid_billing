@@ -4,6 +4,21 @@ import { currencyDigits, grouped, moneyIsRounded, roundHalfEven } from "../../..
 import type { Line, Summary } from "./api";
 import type { Chain, ChainDocument, Correction, CorrectionList, CorrectionRead } from "./corrections-api";
 import { reviewOf, type RunLink } from "./model";
+import { AdminError } from "../../../../service/admin";
+import { refusalCode } from "../../../calculation/pages/billing-runs/runs-read";
+
+export const correctionRefusal = (err: unknown) => (err instanceof AdminError && err.code === "prerequisite_failed" && !err.fields[0] ? "prerequisite_failed" : refusalCode(err));
+
+export function correctionsHref(query: URLSearchParams, period: string): string {
+  const next = new URLSearchParams();
+  for (const k of ["lang", "service", "review"]) {
+    const v = query.get(k);
+    if (v !== null) next.set(k, v);
+  }
+  if (period) next.set("period", period);
+  next.set("view", "corrections");
+  return `#/invoices?${next.toString()}`;
+}
 
 const units = (v: string, scale: number): bigint => {
   const negative = v.startsWith("-");
@@ -38,12 +53,12 @@ export const subtractDecimals = (a: string, b: string) => addDecimals([a, b.star
 
 export const isZeroDecimal = (v: string) => compareDecimals(v, "0") === 0;
 
-export function amountInput(amount: string, currency: string): AmountInput {
+export function amountInput(amount: string, currency: string, basis = ""): AmountInput {
   const digits = currencyDigits(currency);
   const display = grouped(roundHalfEven(amount, digits));
   const rounded = moneyIsRounded(amount, currency);
   const exact = rounded ? { exactPermitted: true as const, exact: amount } : { exactPermitted: false as const };
-  const value = isZeroDecimal(amount) ? { kind: "verified-zero" as const, display, basis: "recorded" } : { kind: "decimal" as const, display, rounded };
+  const value = basis && isZeroDecimal(amount) ? { kind: "verified-zero" as const, display, basis } : { kind: "decimal" as const, display, rounded };
   return { currency, value, ...exact };
 }
 
@@ -76,6 +91,16 @@ export function creditDraft(lines: readonly Line[], entered: Readonly<Record<num
 
 export const linesField = (lines: CreditDraft["lines"]) => JSON.stringify(lines.map((l) => ({ line: l.line, amount: l.amount })));
 
+export const maxLinesBytes = 4096;
+
+export const linesTooLong = (lines: CreditDraft["lines"]) => new TextEncoder().encode(linesField(lines)).length > maxLinesBytes;
+
+export const creditFields = (draft: string, digest: string, lines: CreditDraft["lines"]) => ({ original: draft, original_digest: digest, kind: "credit", lines: linesField(lines) });
+
+export const reissueFields = (draft: string, digest: string, replacement: Summary) => ({ original: draft, original_digest: digest, kind: "reissue", replacement: replacement.draft, replacement_digest: replacement.digest });
+
+export const decisionFields = (approve: boolean, item: Correction): Record<string, string> => (approve ? { digest: item.digest } : {});
+
 export const freshCorrectionId = (draft: string) => `cor-${draft.slice(0, 40)}-${crypto.randomUUID().slice(0, 13)}`.replace(/[^A-Za-z0-9._:-]/g, "-");
 
 export type Place = { chain: Chain; doc: ChainDocument; index: number } | null;
@@ -91,11 +116,12 @@ export function placeOf(read: CorrectionList, draft: string): Place {
 export const mine = (read: CorrectionList, draft: string) => read.corrections.filter((c) => c.original === draft);
 
 export type Blocker =
-  | "loading" | "unread" | "not_issued" | "run_open" | "run_unknown" | "not_recorded" | "replaced" | "pending" | "credit_used" | "nothing_left";
+  | "loading" | "unread" | "not_issued" | "run_open" | "run_unknown" | "not_recorded" | "not_evidence" | "replaced" | "pending" | "credit_used" | "nothing_left"
+  | "month_unread" | "replacement_unknown" | "no_replacement";
 
 export type ActionGate = { allowed: true } | { allowed: false; reason: Blocker };
 
-export function requestGate(kind: "credit" | "reissue", row: Summary, link: RunLink, read: CorrectionRead | null, draft: string): ActionGate {
+export function requestGate(kind: "credit" | "reissue", row: Summary, link: RunLink, read: CorrectionRead | null, draft: string, month: CorrectionRead | null, docs: readonly Summary[] = []): ActionGate {
   if (reviewOf(row) !== "issued") return { allowed: false, reason: "not_issued" };
   if (!read) return { allowed: false, reason: "loading" };
   if (read.kind !== "loaded") return { allowed: false, reason: "unread" };
@@ -107,13 +133,19 @@ export function requestGate(kind: "credit" | "reissue", row: Summary, link: RunL
     if (!link.closed) return { allowed: false, reason: "run_open" };
     if (link.issue !== "done") return { allowed: false, reason: "not_recorded" };
   }
+  if (!month) return { allowed: false, reason: "loading" };
+  if (month.kind !== "loaded") return { allowed: false, reason: "month_unread" };
+  if (month.list.unlinked.includes(draft)) return { allowed: false, reason: "not_evidence" };
   if (place?.doc.replaced_by) return { allowed: false, reason: "replaced" };
   const own = mine(read.list, draft);
   if (own.some((c) => c.state === "requested")) return { allowed: false, reason: "pending" };
   if (kind === "credit") {
     if (own.some((c) => c.kind === "credit" && c.state === "applied")) return { allowed: false, reason: "credit_used" };
     if (place && isZeroDecimal(place.doc.effective)) return { allowed: false, reason: "nothing_left" };
+    return { allowed: true };
   }
+  if (month.list.partial) return { allowed: false, reason: "replacement_unknown" };
+  if (replacementOptions(docs, row, month.list).length === 0) return { allowed: false, reason: "no_replacement" };
   return { allowed: true };
 }
 
@@ -140,6 +172,7 @@ export type Marker = "" | "pending" | "credited" | "replaced" | "replacement";
 
 export function markerOf(read: CorrectionRead | null, draft: string): Marker {
   if (!read || read.kind !== "loaded") return "";
+  if (read.list.unlinked.includes(draft)) return "";
   const place = placeOf(read.list, draft);
   if (!place) return "";
   if (place.chain.open && place.chain.head === draft) return "pending";

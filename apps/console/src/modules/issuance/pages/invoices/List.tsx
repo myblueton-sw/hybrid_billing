@@ -10,13 +10,15 @@ import { approvedTotals, chosenPeriod, customerName, customersOf, detailHref, li
 import { useInvoiceCopy } from "./copy";
 import { Amount, ChargeLink, ReviewBadge, RunCell } from "./Parts";
 import { loadCorrections, type CorrectionRead } from "./corrections-api";
-import { markerOf } from "./corrections-model";
+import { correctionsHref, markerOf } from "./corrections-model";
 import { useCorrectionCopy } from "./corrections-copy";
+import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 function Marker({ l, read, draft }: { l: Locale; read: CorrectionRead | null | undefined; draft: string }) {
   const { marker } = useCorrectionCopy();
   const m = markerOf(read ?? null, draft);
-  return m ? <span className="i01-corr-marker" data-i01-marker={m}>{marker(l, m)}</span> : null;
+  if (!m) return null;
+  return m === "pending" ? <StatusBadge tone="info"><span data-i01-marker={m}>{marker(l, m)}</span></StatusBadge> : <span className="i01-corr-marker" data-i01-marker={m}>{marker(l, m)}</span>;
 }
 
 export type ListPhase = { kind: "loading" } | { kind: "loaded"; docs: Documents } | { kind: "problem"; problem: Problem };
@@ -85,6 +87,7 @@ function Stacked({ l, rows, run, query, corrections }: { l: Locale; rows: Summar
 
 export function ListTable({ l, docs, run, query, width, onRefresh, corrections }: { l: Locale; docs: Documents; run: RunRead | null; query: URLSearchParams; width: ListWidth; onRefresh?: () => void; corrections?: CorrectionRead | null }) {
   const { t } = useInvoiceCopy();
+  const { c: cc } = useCorrectionCopy();
   const scope = scopeOf(query);
   const period = chosenPeriod(scope, docs.rows);
   const customer = customersOf(docs.rows, period).some((c) => c.id === scope.customer) ? scope.customer : "";
@@ -107,6 +110,8 @@ export function ListTable({ l, docs, run, query, width, onRefresh, corrections }
     <section className="i01-block i01-table-area" aria-labelledby="i01-table-title">
       <h2 id="i01-table-title">{t(l, "tableLabel", { period })}</h2>
       {run?.kind === "failed" || run?.kind === "denied" ? <p className="i01-muted i01-text">{t(l, "runReadFailed")}</p> : null}
+      {corrections && corrections.kind !== "loaded" ? <p className="i01-muted i01-text" data-i01-markers="unknown">{cc(l, "markersUnknown")}</p> : null}
+      {corrections?.kind === "loaded" && period ? <p><a href={correctionsHref(query, period)}>{cc(l, "monthLink", { period })}</a></p> : null}
       {rows.length === 0 ? <p>{t(l, "noRows")}</p> : width === "narrow" ? (
         <Stacked l={l} rows={rows} run={run} query={query} corrections={corrections} />
       ) : (

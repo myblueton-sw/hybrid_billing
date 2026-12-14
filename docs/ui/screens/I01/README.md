@@ -79,19 +79,19 @@ Built on the S7.2a corrections read and commands ([design](../../../features/HYB
 
 | Item | Behavior |
 | --- | --- |
-| I01:detail:corrections | A Corrections section after Bill run: corrections exist only after close and never reopen the run; every correction needs a second person; the rights line (request and withdraw need the closing-operator right, approve the closing-approver right). Unknown corrections are never shown as none; a failed read states "unknown, not none" and offers no action. |
-| I01:corrections:chain | Document chain table: Document (Original, Reissue n, with "This document"), Document total, Credited, Net of credits, State (Current document or Replaced by …). Other documents link to their detail. |
+| I01:detail:corrections | A Corrections section after Bill run, read from `?original=<draft>` and `?period=<month>` together (the month read supplies `unlinked` and `partial`, which the original read never fills). While the bill run is open the section is compressed to its heading, the two blocked request buttons and one reason, "Corrections exist only after close", with a link to the bill run. Otherwise: corrections never reopen the run; every correction needs a second person; the rights line (request needs the closing-operator right and document read; withdraw only the closing-operator right; approve the closing-approver right and document read); a link to all corrections of the month. Unknown corrections are never shown as none; a failed read states "unknown, not none" and offers no action. |
+| I01:corrections:chain | Document chain table: Document (Original, Reissue n, with "This document"), Document total, Credited, Net of credits, State (Current document or Replaced by …). Fixed column widths (17ch figures, 16ch state). Other documents link to their detail. Server zeros show as recorded zeros. |
 | I01:corrections:totals | Chain totals by currency: Invoiced, Reissued, Credited, Net invoiced after corrections, each document counted once, with the counting note. |
-| I01:corrections:credit | "Request a credit note": per line an amount input with "Whole line", capped at what is left of the line (exact decimal, document scale, never zero), tax lines credited explicitly, total; "Continue" locks the lines, then the command panel. The credit note states its date and that it belongs to the original's bill-run month and is not applied to a receivable yet. |
-| I01:corrections:reissue | "Request a reissue": replacement choices are approved, unused documents of the same contract, month and currency (from `unlinked`); the replacement may exceed the original; once chosen it is locked with "Change the replacement". |
-| I01:corrections:approve | "Approve correction" sends the read correction digest. Blocked, with the reason, for the requester, the original's approver and the replacement's submitter or approver. |
+| I01:corrections:credit | "Request a credit note": per line an amount input with "Whole line", capped at what is left of the line (exact decimal, document scale, never zero; the error names the formatted cap), tax lines credited explicitly, total ("Nothing entered yet" until a line is entered); draft and derived figures are plain, never "verified". Until every line is loaded the form says so and offers "Load more lines (n of N loaded)". Lines whose field would exceed 4096 bytes are refused before sending. "Continue" locks the lines, then the command panel. The credit note states its date and that it belongs to the original's bill-run month and is not applied to a receivable yet. |
+| I01:corrections:reissue | "Request a reissue": replacement choices are approved, unused documents of the same contract, month and currency (from the month read's `unlinked`), each with its approver and submission time; the replacement may exceed the original; once chosen it is locked with "Change the replacement". With no candidate, or when the month read is `partial`, the request button is blocked with that reason. |
+| I01:corrections:approve | "Approve correction" sends the read correction digest; for a reissue the panel also states the replacement document and its total. Blocked, with the reason, for the requester, the original's approver and the replacement's submitter or approver. Closing a panel returns focus to the button that opened it. |
 | I01:corrections:withdraw | "Withdraw correction" for the requester only; others see who can. |
 | I01:corrections:list | Corrections of this document, newest pending first: kind, ID, state badge, reason, evidence reference, change, amount after, requester and approver with times, requested lines or replacement, credit note lines with tax marks, digest while pending; "{n} shown; end of list" or "more may exist". |
-| I01:list:corrected | In the list review cell and stacked list, a "Correction: pending / credited / replaced / replacement" marker for closed runs. |
-| I01:corrections:month | The Corrections tab (`view=corrections`): month choice, closed-month chains and totals, every correction with a link to its document; an open or missing run says why there is nothing to correct. |
+| I01:list:corrected | In the list review cell and stacked list, a "Correction: …" marker for closed runs (waiting for approval as an info badge; credited, replaced, reissued document as text), and a link to the Corrections tab. When the month read fails: "Correction markers could not be read, so they are unknown." |
+| I01:corrections:month | The Corrections tab (`view=corrections`, KO label "정정"): month choice, closed-month totals, one chain table per customer headed by the customer name with the root document ID, every correction with a link to its document; an open or missing run says why there is nothing to correct; a month the server cannot place (404) is unknown, not empty. |
 | I01:corrections:suggested, I01:corrections:unlinked | Charges that changed after close (`suggested`) and approved documents not yet used (`unlinked`); when the server marks them `partial`, they are stated as unknown, not none. |
 
-Every blocked action keeps a focusable button with `aria-disabled` and a visible reason with its remedy: loading, unread, not issued, run open ("Corrections exist only after close"), run unknown, not recorded as issued, already replaced, a pending correction, credit note already used, nothing left to credit. Approve and withdraw are pre-checked here and checked again by the server. Money is shown through the shared `Amount` component from decimal strings; the amount meaning label is hidden in the corrections section.
+Every blocked action keeps a focusable button with `aria-disabled` and a visible reason with its remedy: loading, unread, month unread, not issued, run open ("Corrections exist only after close"), run unknown, not recorded as issued, not the recorded issue evidence (an approved document in the month's `unlinked` set), already replaced, a pending correction, credit note already used, nothing left to credit, replacements unknown, no replacement. When both requests are blocked for the same reason it is said once under the pair. Approve and withdraw are pre-checked here and checked again by the server. Money is shown through the shared `Amount` component from decimal strings; the amount meaning label is hidden in the corrections section.
 
 | Refusal | Words (summary) |
 | --- | --- |
@@ -101,6 +101,7 @@ Every blocked action keeps a focusable button with `aria-disabled` and a visible
 | `replacement_not_issued`, `replacement_not_current`, `replacement_in_use`, `replacement_mismatch` | The replacement must be approved, current, unused and of the same contract, month and currency. |
 | `not_requester`, `self_approval_denied` | Only the requester withdraws; another person approves. |
 | `evidence_stale`, `revision_conflict`, `invalid_stage`, `limit`, `permission_denied`, `dependency_unavailable` | Reload, retry or the needed right. |
+| `prerequisite_failed` without a field, `invalid_request`, `unsupported_capability`, `authority_unavailable`, `internal_error` | A condition changed (Reload); the request form was not accepted (Reload); corrections need the sample seed or a configured issuance module; the right could not be checked; the server failed (give the reference). |
 
 Each refusal says nothing was recorded; unknown codes are shown with the code. Enterprise and group workspaces get their run and party nouns.
 
@@ -128,9 +129,11 @@ These are automated checks and implementer renders. They are not owner screen ac
 | Check | Result |
 | --- | --- |
 | `npx tsc --noEmit` | PASS |
-| `npm test` | PASS; adds `corrections.test.ts` (8) and `corrections-render.test.tsx` (7) |
+| `npm test` | PASS; adds `corrections.test.ts` (11) and `corrections-render.test.tsx` (8) |
 | `npm run build` | PASS |
 | Renders | Static renders of the detail section and the Corrections tab with synthetic reads, in headless Chromium at 1024 px (EN, AR) and 390 px (KO): no overflow; tables fit. Not against a live server. |
+
+The review correction pass (change review B1, R1 and recommendations; screen review R1 to R7 and C1, C2, C4 to C8) re-ran these checks; see the commit for the mapping.
 
 These are automated checks and implementer renders, not owner screen acceptance.
 
@@ -146,5 +149,7 @@ These are automated checks and implementer renders, not owner screen acceptance.
 - **Delivery, payment terms.** The other routable I01 keys (`body`, `history`, `payment-terms`, `recognition`) land on the list until later steps.
 - **Corrections live run.** The corrections UI was not exercised against a running server with a closed run. The fields sent by `correction.request`, `correction.approve` and `correction.withdraw` were checked by source against the server contract, not by a console test that sends them.
 - **Credit lines size.** All credit lines travel in one command field limited to 4096 bytes; a document with many lines is told to credit fewer lines per request.
-- **Corrections copy and design.** KO and AR are AI drafts; TW, native-language and ui-designer reviews are pending.
+- **Corrections copy and design.** KO and AR are AI drafts; TW and native-language reviews are pending.
+- **One month table.** The Corrections tab shows one chain table per customer; a single month table (screen review C3) was not built.
+- **Approve panel facts.** The reissue replacement facts in the approve panel are checked by source, not by a rendered test, because the panel opens only after a click.
 - **Closed-run render.** "Invoiced n of N" on the B08 list and U01 appears only for closed runs; it was verified by source and existing tests, not rendered on a closed run.

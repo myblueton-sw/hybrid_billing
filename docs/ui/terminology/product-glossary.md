@@ -1259,6 +1259,8 @@ Terms for corrections of an issued document after its bill run closes, per [S7.2
 | document chain | 문서 체인 | Document chain | سلسلة المستندات | The original and each replacement, in order, with each document's total, credits and net of credits. | I01 |
 | net of credits | 크레딧 반영 후 금액 | Net of credits | الصافي بعد الإشعارات الدائنة | A document's total minus its applied credit notes. Not a balance due. | I01 chain table |
 | net invoiced after corrections | 정정 후 순 청구액 | Net invoiced after corrections | صافي المفوتر بعد التصحيحات | The current document of a chain after its credits, per currency; each document counts once. Never added across currencies. Not revenue or cash. | I01 chain totals, Corrections tab |
+| invoiced / net, enterprise | 내부 청구액 / 정정 후 순 내부 청구액 | Charged back / Net charged back after corrections | المُحمَّل داخليًا / صافي التحميل الداخلي بعد التصحيحات | The chain totals "Invoiced" and "Net invoiced after corrections" in an enterprise chargeback workspace, where no invoice is issued. Same figures. | I01 chain totals |
+| corrections tab / I01 | 정정 | Corrections | التصحيحات | The I01 tab of one closed month's corrections (`view=corrections`); the KO label was "원문·정정" and now matches the section noun. | I01 tab |
 | not applied to a receivable | 아직 매출채권에 적용되지 않음 | Not applied to a receivable yet | لم يُطبَّق على ذمة مدينة بعد | A credit note is recorded but not posted against a receivable. Enterprise: "Not applied to a chargeback balance yet" (아직 내부 비용 청구 잔액에 적용되지 않음). | I01 credit note line |
 | correction states | 승인 대기 / 적용됨 / 철회됨 | Waiting for approval / Applied / Withdrawn | بانتظار الاعتماد / مُطبَّق / مسحوب | `requested`, `applied`, `withdrawn`. Applied means approved and recorded, not delivered. | I01 |
 

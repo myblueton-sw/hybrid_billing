@@ -191,7 +191,7 @@ export function DetailPage({ l, client, reader, api, id, query, names, user, onP
             <DocumentBody l={l} row={row} inspection={phase.inspection} link={link} query={query} more={more} onMore={loadMore}
               action={<RecordIssued key={phase.inspection.digest + (run?.kind ?? "")} l={l} api={api} row={row} inspection={phase.inspection} link={link} revision={phase.revision} query={query}
                 onDone={(message) => { setNotice(message); reload(); }} onReload={() => { setNotice(""); reload(); }} />}
-              corrections={<CorrectionsSection key={phase.inspection.digest + (run?.kind ?? "")} l={l} api={api} reader={reader} row={row} inspection={phase.inspection} link={link} docs={phase.docs} user={user} query={query}
+              corrections={<CorrectionsSection key={phase.inspection.digest + (run?.kind ?? "")} l={l} api={api} reader={reader} row={row} inspection={phase.inspection} link={link} docs={phase.docs} user={user} query={query} lines={{ more, onMore: loadMore }}
                 onDone={(message) => { setNotice(message); reload(); }} onReload={() => { setNotice(""); reload(); }} />} />
           );
         })()}

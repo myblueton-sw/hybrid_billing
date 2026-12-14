@@ -168,7 +168,7 @@ export async function loadCorrections(reader: Reader, filter: { period: string }
     return { kind: "loaded", list: { ...first, corrections: rows, next }, more: !!next };
   } catch (error) {
     if (error instanceof AdminError) {
-      if (error.code === "unsupported_command") return { kind: "loaded", list: empty, more: false };
+      if (error.code === "unsupported_command") return "original" in filter ? { kind: "loaded", list: empty, more: false } : { kind: "failed", code: "period_unknown" };
       if (error.failure === "unauthenticated" || error.code === "permission_denied" || error.failure === "denied") return { kind: "denied" };
       return { kind: "failed", code: [error.code || error.failure, error.request].filter(Boolean).join(" ") };
     }
@@ -177,3 +177,5 @@ export async function loadCorrections(reader: Reader, filter: { period: string }
   }
 }
 
+
+export const loadSectionReads = (reader: Reader, draft: string, period: string) => Promise.all([loadCorrections(reader, { original: draft }), loadCorrections(reader, { period })]);

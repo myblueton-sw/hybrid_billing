@@ -4,7 +4,7 @@ title: HYB-492 S7.2a corrections after close (server and I01)
 description: Design note for step S7.2a (HYB-532). It records what correction code exists, how the rule "after close, money changes only by a credit note or a reissue that references the original" is enforced and which existing paths must be blocked, the correction model (one credit per document, full reissue chains, line amounts, currency, cap, FX and tax), four-eyes approval, the journal, the additive commands, reads and reasons, the effect on the bill-run read, U01 and I01, the files and the test plan. Design review round 1 (PASS-WITH-CHANGES, F1 to F8) and the owner and root decisions of 2026-12-13 are folded in, as are the two re-review decisions and the S7.2a-1 implementation deviations (section 15).
 status: stable
 ticket: HYB-532
-updated: 2026-12-13
+updated: 2026-12-14
 tags: [HYB-532, HYB-492, corrections, credit-note, reissue, closing, issuance, journal]
 sources:
   - resource: design.md
@@ -420,7 +420,7 @@ run_not_closed, scale_mismatch
   - The document's chain, with Invoiced, Credited, Net of credits, and Reissued as.
   - Credit notes with their lines and dates, marked "Not applied".
   - The open correction, with its digest.
-- **Actions.** Request credit (hidden after the one credit is used, with the reason shown), Request reissue, Approve, and Withdraw (shown to the requester only). Each action has a rights line and refusal text.
+- **Actions.** Request credit, Request reissue, Approve and Withdraw. An action the viewer cannot take now stays visible and focusable, marked `aria-disabled`, with the reason and the remedy beside it (for example the one credit already used, a viewer who is not the requester, or a reissue with no unused replacement); it is not hidden (S7.2a-2, HYB-536). Each action has a rights line and refusal text.
 - **List.** The list gets a "Corrected" marker.
 - **Legacy panel.** The static panel in `Screen.tsx` stays until the legacy screen is removed.
 
@@ -517,7 +517,7 @@ The corrections files call no closing, issuance or pricing mutation. A type-chec
 **Console (S7.2a-2):**
 - Model tests for figures and labels.
 - Rendering for the states none, requested, credited, reissued, chain, denied and failed.
-- The Request credit action hidden after the one credit is used.
+- The Request credit action shown blocked, with its reason, after the one credit is used.
 - The narrow layout.
 
 **Gates:**

@@ -15,9 +15,9 @@ const text = {
     "لا يُعاد فتح تشغيل الفوترة المُقفل أبدًا. بعد الإقفال، لا يتغيّر المستند الصادر إلا بإشعار دائن واحد أو بإعادة إصدار تحدد مستندًا بديلًا. يحتاج كل تصحيح إلى اعتماد شخص آخر.",
   ],
   rights: [
-    "Requesting and withdrawing need the closing-operator right; approving needs the closing-approver right. Both also need document read access. The server checks them again.",
-    "요청과 철회에는 마감 운영 권한이, 승인에는 마감 승인 권한이 필요합니다. 둘 다 문서 조회 권한도 필요합니다. 서버가 다시 확인합니다.",
-    "يحتاج الطلب والسحب إلى صلاحية تشغيل الإقفال، ويحتاج الاعتماد إلى صلاحية اعتماد الإقفال. ويحتاج كلاهما أيضًا إلى صلاحية قراءة المستندات. يتحقق الخادم منها مجددًا.",
+    "Requesting needs the closing-operator right and document read access; withdrawing needs only the closing-operator right; approving needs the closing-approver right and document read access. The server checks them again.",
+    "요청에는 마감 운영 권한과 문서 조회 권한이, 철회에는 마감 운영 권한만, 승인에는 마감 승인 권한과 문서 조회 권한이 필요합니다. 서버가 다시 확인합니다.",
+    "يحتاج الطلب إلى صلاحية تشغيل الإقفال وصلاحية قراءة المستندات؛ ويحتاج السحب إلى صلاحية تشغيل الإقفال فقط؛ ويحتاج الاعتماد إلى صلاحية اعتماد الإقفال وصلاحية قراءة المستندات. يتحقق الخادم منها مجددًا.",
   ],
   chainHead: ["Document chain", "문서 체인", "سلسلة المستندات"],
   chainNone: ["This document has no correction yet.", "이 문서에는 아직 정정이 없습니다.", "لا يوجد تصحيح لهذا المستند بعد."],
@@ -112,6 +112,15 @@ const text = {
     "마감 또는 발행 정보를 읽지 못해 대체 문서를 표시할 수 없습니다. 나중에 다시 시도하세요.",
     "تعذّر عرض المستندات البديلة لأن الإقفال أو الإصدار لم يُقرأ. حاول لاحقًا.",
   ],
+  recordedBasis: ["recorded by the server", "서버에 기록된 값", "قيمة مسجّلة في الخادم"],
+  nothingEntered: ["Nothing entered yet", "아직 입력하지 않음", "لم يُدخل شيء بعد"],
+  loadLines: ["Load more lines ({n} of {total} loaded)", "항목 더 불러오기({total}개 중 {n}개 불러옴)", "تحميل مزيد من البنود (حُمّل {n} من {total})"],
+  linesFailed: ["The next lines could not be read. Try again.", "다음 항목을 읽지 못했습니다. 다시 시도하세요.", "تعذّرت قراءة البنود التالية. حاول مجددًا."],
+  monthLink: ["All corrections of {period}", "{period} 전체 정정", "كل تصحيحات {period}"],
+  markersUnknown: ["Correction markers could not be read, so they are unknown.", "정정 표시를 읽지 못해 알 수 없는 상태입니다.", "تعذّرت قراءة مؤشرات التصحيح، لذا هي غير معروفة."],
+  approvedBy: ["approved by {who}", "승인자 {who}", "اعتمده {who}"],
+  submittedAt: ["submitted {at}", "{at} 제출", "أُرسل {at}"],
+  chainOf: ["Document chain of {root}", "{root} 문서 체인", "سلسلة مستندات {root}"],
   reissueCredit: ["Credited on this document", "이 문서에 크레딧되는 금액", "المبلغ الدائن على هذا المستند"],
   reissueNew: ["New current document", "새 현재 문서", "المستند الحالي الجديد"],
   approveNote: [
@@ -173,6 +182,8 @@ const modeText: Record<Exclude<OperatingProfile, "msp">, Partial<Record<CKey, Tr
     creditDated: ["Dated {date}; belongs to the {period} chargeback run", "{date} 발행, {period} 내부 비용 청구 실행 소속", "بتاريخ {date}؛ يتبع تشغيل التحميل الداخلي لشهر {period}"],
     creditPeriod: ["The credit note belongs to the {period} chargeback run, the month of the original.", "크레딧 노트는 원본의 월인 {period} 내부 비용 청구 실행에 속합니다.", "يتبع الإشعار الدائن تشغيل التحميل الداخلي لشهر {period}، وهو شهر الأصل."],
     notApplied: ["Not applied to a chargeback balance yet", "아직 내부 비용 청구 잔액에 적용되지 않음", "لم يُطبَّق على رصيد تحميل داخلي بعد"],
+    totInvoiced: ["Charged back", "내부 청구액", "المُحمَّل داخليًا"],
+    totNet: ["Net charged back after corrections", "정정 후 순 내부 청구액", "صافي التحميل الداخلي بعد التصحيحات"],
     monthNoRun: ["There is no chargeback run for {period}, so nothing is closed or corrected.", "{period} 내부 비용 청구 실행이 없어 마감되거나 정정된 것이 없습니다.", "لا يوجد تشغيل تحميل داخلي لشهر {period}، لذا لا يوجد ما أُقفل أو صُحّح."],
     openRun: ["Open the {period} chargeback run", "{period} 내부 비용 청구 실행 열기", "فتح تشغيل التحميل الداخلي لشهر {period}"],
     monthNoDocuments: ["No statements yet, so there is nothing to correct. This is not a zero amount.", "아직 명세서가 없어 정정할 대상이 없습니다. 금액이 0이라는 뜻이 아닙니다.", "لا توجد كشوف بعد، لذا لا يوجد ما يُصحَّح. هذا ليس مبلغًا صفريًا."],
@@ -194,6 +205,22 @@ const blockerText: Record<Blocker, Tr> = {
   replaced: ["This document was replaced by a reissue. Correct the current document instead.", "이 문서는 재발행으로 대체되었습니다. 현재 문서를 정정하세요.", "استُبدل هذا المستند بإعادة إصدار. صحّح المستند الحالي بدلًا منه."],
   pending: ["A correction of this document waits for approval. Approve or withdraw it first.", "이 문서의 정정이 승인을 기다리고 있습니다. 먼저 승인하거나 철회하세요.", "ينتظر تصحيح لهذا المستند الاعتماد. اعتمده أو اسحبه أولًا."],
   credit_used: ["This document already has its one credit note. Request a reissue for any further change.", "이 문서에는 이미 크레딧 노트 1건이 있습니다. 추가 변경은 재발행을 요청하세요.", "لهذا المستند إشعاره الدائن الوحيد بالفعل. اطلب إعادة إصدار لأي تغيير إضافي."],
+  not_evidence: [
+    "This approved document is not the one recorded as issued for the closed month, so it is not corrected. Correct the recorded document, or name this one as a reissue replacement.",
+    "이 승인 문서는 마감된 월에 발행으로 기록된 문서가 아니어서 정정 대상이 아닙니다. 기록된 문서를 정정하거나 이 문서를 재발행의 대체 문서로 지정하세요.",
+    "هذا المستند المعتمد ليس المسجّل كصادر للشهر المُقفل، لذا لا يُصحَّح. صحّح المستند المسجّل، أو حدّد هذا المستند بديلًا في إعادة إصدار.",
+  ],
+  month_unread: ["The month's corrections could not be read, so no request is offered. Reload the page.", "이 달의 정정을 읽지 못해 요청을 제공하지 않습니다. 페이지를 다시 불러오세요.", "تعذّرت قراءة تصحيحات الشهر، لذا لا يُعرض أي طلب. أعد تحميل الصفحة."],
+  replacement_unknown: [
+    "Replacement documents could not be listed because closing or issuance could not be read, so a reissue is not offered. Try again later.",
+    "마감 또는 발행 정보를 읽지 못해 대체 문서를 알 수 없으므로 재발행을 제공하지 않습니다. 나중에 다시 시도하세요.",
+    "تعذّر عرض المستندات البديلة لأن الإقفال أو الإصدار لم يُقرأ، لذا لا تُعرض إعادة الإصدار. حاول لاحقًا.",
+  ],
+  no_replacement: [
+    "A reissue needs a replacement: an approved, unused document of the same contract, month and currency. Submit one and have it approved in the approval inbox, then return here.",
+    "재발행에는 같은 계약·월·통화로 승인되고 쓰이지 않은 대체 문서가 필요합니다. 문서를 제출해 승인함에서 승인받은 뒤 다시 오세요.",
+    "تحتاج إعادة الإصدار إلى بديل: مستند معتمد وغير مستخدم للعقد والشهر والعملة نفسها. أرسل مستندًا واحصل على اعتماده في صندوق الاعتماد، ثم عد إلى هنا.",
+  ],
   nothing_left: ["Nothing is left to credit on this document. Request a reissue to bill it again.", "이 문서에는 크레딧할 금액이 남아 있지 않습니다. 다시 청구하려면 재발행을 요청하세요.", "لم يتبقَّ شيء للقيد الدائن في هذا المستند. اطلب إعادة إصدار لفوترته مجددًا."],
 };
 
@@ -205,6 +232,11 @@ const blockerEnterprise: Partial<Record<Blocker, Tr>> = {
     "التصحيحات متاحة بعد الإقفال فقط. لا يزال تشغيل التحميل الداخلي لهذا الشهر مفتوحًا: غيّر الرسوم أو الكشف هناك، ثم أقفل الشهر.",
   ],
   run_unknown: ["The chargeback run state is unknown, so corrections are not offered.", "내부 비용 청구 실행 상태를 알 수 없어 정정을 제공하지 않습니다.", "حالة تشغيل التحميل الداخلي غير معروفة، لذا لا تُعرض التصحيحات."],
+  no_replacement: [
+    "A reissue needs a replacement: an approved, unused statement of the same contract, month and currency. Submit one and have it approved in the approval inbox, then return here.",
+    "재발행에는 같은 계약·월·통화로 승인되고 쓰이지 않은 대체 명세서가 필요합니다. 명세서를 제출해 승인함에서 승인받은 뒤 다시 오세요.",
+    "تحتاج إعادة الإصدار إلى بديل: كشف معتمد وغير مستخدم للعقد والشهر والعملة نفسها. أرسل كشفًا واحصل على اعتماده في صندوق الاعتماد، ثم عد إلى هنا.",
+  ],
   not_recorded: ["Record this statement as issued for the chargeback run first; only the issued statement of a closed month is corrected.", "먼저 이 명세서를 내부 비용 청구 실행에 발행됨으로 기록하세요. 마감된 월의 발행 명세서만 정정합니다.", "سجّل هذا الكشف كصادر لتشغيل التحميل الداخلي أولًا؛ لا يُصحَّح إلا الكشف الصادر لشهر مُقفل."],
 };
 
@@ -272,6 +304,11 @@ const refusalText: Record<string, Tr> = {
   invalid_stage: ["This correction ID was already used for a different request, or the correction changed state. Reload.", "이 정정 ID가 이미 다른 요청에 쓰였거나 정정 상태가 바뀌었습니다. 다시 불러오세요.", "استُخدم معرّف التصحيح هذا لطلب مختلف، أو تغيّرت حالة التصحيح. أعد التحميل."],
   permission_denied: ["You need the closing right for this action and document read access.", "이 작업의 마감 권한과 문서 조회 권한이 필요합니다.", "تحتاج إلى صلاحية الإقفال لهذا الإجراء وصلاحية قراءة المستندات."],
   dependency_unavailable: ["Corrections are unavailable right now, for example during a trust hold. Try again later.", "지금은 정정을 사용할 수 없습니다(예: 신뢰 보류 중). 나중에 다시 시도하세요.", "التصحيحات غير متاحة الآن، مثلًا أثناء تعليق الثقة. حاول لاحقًا."],
+  prerequisite_failed: ["A condition for this action is not met any more. Reload and check the document and its corrections.", "이 작업의 조건이 더 이상 충족되지 않습니다. 다시 불러와 문서와 정정을 확인하세요.", "لم يعد أحد شروط هذا الإجراء مستوفى. أعد التحميل وتحقق من المستند وتصحيحاته."],
+  invalid_request: ["The request was not in the form the server accepts. Reload and enter it again.", "요청이 서버가 받는 형식이 아닙니다. 다시 불러와 다시 입력하세요.", "لم يكن الطلب بالصيغة التي يقبلها الخادم. أعد التحميل وأدخله مجددًا."],
+  unsupported_capability: ["Corrections are not available in this installation yet; they need the sample seed or a configured issuance module.", "이 설치 환경에서는 아직 정정을 쓸 수 없습니다. 샘플 시드나 구성된 발행 모듈이 필요합니다.", "التصحيحات غير متاحة في هذا التثبيت بعد؛ تحتاج إلى بيانات العينة أو وحدة إصدار مُهيّأة."],
+  authority_unavailable: ["The right to act could not be checked right now. Try again later.", "지금은 작업 권한을 확인할 수 없습니다. 나중에 다시 시도하세요.", "تعذّر التحقق من صلاحية الإجراء الآن. حاول لاحقًا."],
+  internal_error: ["The server failed while handling the request. Try again later; if it repeats, give the reference to support.", "서버가 요청을 처리하다 실패했습니다. 나중에 다시 시도하고, 반복되면 참조 번호를 지원팀에 전달하세요.", "فشل الخادم أثناء معالجة الطلب. حاول لاحقًا؛ وإن تكرر ذلك، أعطِ المرجع للدعم."],
   revision_conflict: ["The data changed after this page read it. Reload, then try again.", "이 페이지가 읽은 뒤 데이터가 바뀌었습니다. 다시 불러온 뒤 다시 시도하세요.", "تغيّرت البيانات بعد أن قرأتها هذه الصفحة. أعد التحميل ثم حاول مجددًا."],
 };
 

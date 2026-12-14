@@ -4,23 +4,12 @@ import { Button } from "../../../../shared/controls/Button";
 import { StateView } from "../../../../shared/state-view/StateView";
 import { loadDocuments, loadRunRows, problemOf, type Documents, type DraftReader, type Reader, type RunRead } from "./api";
 import { loadCorrections, type CorrectionRead } from "./corrections-api";
-import { correctionOrder } from "./corrections-model";
+import { correctionOrder, correctionsHref } from "./corrections-model";
 import { useCorrectionCopy } from "./corrections-copy";
 import { ChainTable, ChainTotals, CorrectionCard } from "./CorrectionParts";
 import { chosenPeriod, customerName, detailHref, monthHref, periodsOf, scopeOf } from "./model";
 import { ListProblem, type ListPhase } from "./List";
 import { Ltr } from "./Parts";
-
-export function correctionsHref(query: URLSearchParams, period: string): string {
-  const next = new URLSearchParams();
-  for (const k of ["lang", "service", "review"]) {
-    const v = query.get(k);
-    if (v !== null) next.set(k, v);
-  }
-  if (period) next.set("period", period);
-  next.set("view", "corrections");
-  return `#/invoices?${next.toString()}`;
-}
 
 export type MonthPhase = { docs: ListPhase; run: RunRead | null; corrections: CorrectionRead | null; period: string };
 
@@ -74,8 +63,7 @@ export function MonthBody({ l, docs, run, corrections, period, query, onRefresh,
         <ChainTotals l={l} totals={list.totals} />
         {list.chains.length === 0 ? <p>{c(l, "monthNone")}</p> : list.chains.map((chain) => (
           <div key={chain.root} className="i01-corr-month-chain">
-            <p className="i01-corr-role" dir="auto">{names.get(chain.root) ?? chain.root}</p>
-            <ChainTable l={l} chain={chain} draft="" query={query} />
+            <ChainTable l={l} chain={chain} draft="" query={query} title={<span className="i01-lines"><span dir="auto">{names.get(chain.root) ?? chain.root}</span><span className="i01-id"><Ltr v={chain.root} /></span></span>} />
           </div>
         ))}
         <h3 id="i01-month-list">{c(l, "monthList")}</h3>

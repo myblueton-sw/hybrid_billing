@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import { Amount as SharedAmount } from "../../../../shared/amount/Amount";
 import { StatusBadge } from "../../../../shared/controls/StatusBadge";
@@ -8,7 +8,17 @@ import { useCorrectionCopy } from "./corrections-copy";
 import { detailHref } from "./model";
 import { Ltr } from "./Parts";
 
-export const Money = ({ l, amount, currency }: { l: Locale; amount: string; currency: string }) => <SharedAmount l={l} input={amountInput(amount, currency)} />;
+export function Money({ l, amount, currency, recorded = true }: { l: Locale; amount: string; currency: string; recorded?: boolean }) {
+  const { c } = useCorrectionCopy();
+  return <SharedAmount l={l} input={amountInput(amount, currency, recorded ? c(l, "recordedBasis") : "")} />;
+}
+
+export function Filled({ text, values }: { text: string; values: Record<string, string | number> }) {
+  return <>{text.split(/(\{\w+\})/).map((part, i) => {
+    const key = /^\{(\w+)\}$/.exec(part)?.[1];
+    return <Fragment key={i}>{key && key in values ? <Ltr v={values[key]} /> : part}</Fragment>;
+  })}</>;
+}
 
 const stamp = (v: string) => v.replace("T", " ").replace(/(\.\d+)?Z$/, " UTC");
 
@@ -19,14 +29,15 @@ export function CorrectionState({ l, state }: { l: Locale; state: CorrectionStat
   return <StatusBadge tone={stateTones[state]}>{label(l, state)}</StatusBadge>;
 }
 
-export function ChainTable({ l, chain, draft, query }: { l: Locale; chain: Chain; draft: string; query: URLSearchParams }) {
+export function ChainTable({ l, chain, draft, query, title }: { l: Locale; chain: Chain; draft: string; query: URLSearchParams; title?: ReactNode }) {
   const { c } = useCorrectionCopy();
   const titleId = `i01-chain-${chain.root.replace(/[^A-Za-z0-9-]/g, "-")}`;
   return (
     <div className="i01-corr-chain">
-      <h4 id={titleId}>{c(l, "chainHead")}</h4>
+      <h4 id={titleId}>{title ?? c(l, "chainHead")}</h4>
       <div className="table-wrap i01-lines-wrap" tabIndex={0} role="region" aria-labelledby={titleId}>
         <table className="data-table row-list i01-corr-table">
+          <colgroup><col /><col className="i01-w-17" /><col className="i01-w-17" /><col className="i01-w-17" /><col className="i01-w-16" /></colgroup>
           <thead>
             <tr>
               <th scope="col">{c(l, "colDocument")}</th>
@@ -48,7 +59,7 @@ export function ChainTable({ l, chain, draft, query }: { l: Locale; chain: Chain
                 <td className="cell-num" data-label={c(l, "colInvoiced")}><Money l={l} amount={d.total} currency={chain.currency} /></td>
                 <td className="cell-num" data-label={c(l, "colCredited")}><Money l={l} amount={d.credited} currency={chain.currency} /></td>
                 <td className="cell-num" data-label={c(l, "colNet")}><Money l={l} amount={d.effective} currency={chain.currency} /></td>
-                <td data-label={c(l, "colState")}>{d.replaced_by ? <span>{c(l, "chainReplacedBy", { id: d.replaced_by })}</span> : <strong>{c(l, "chainCurrent")}</strong>}</td>
+                <td data-label={c(l, "colState")}>{d.replaced_by ? <span><Filled text={c(l, "chainReplacedBy")} values={{ id: d.replaced_by }} /></span> : <strong>{c(l, "chainCurrent")}</strong>}</td>
               </tr>
             ))}
           </tbody>
@@ -121,7 +132,7 @@ export function CorrectionCard({ l, item, actions }: { l: Locale; item: Correcti
       {item.kind === "credit" && item.lines.length > 0 && !item.credit_note && <LineTable l={l} caption={c(l, "requestLines")} lines={item.lines} currency={item.currency} />}
       {item.credit_note && (
         <div className="i01-corr-note">
-          <p><strong>{c(l, "creditNote", { id: item.credit_note.id })}</strong> · <Money l={l} amount={item.credit_note.total} currency={item.currency} /></p>
+          <p><strong><Filled text={c(l, "creditNote")} values={{ id: item.credit_note.id }} /></strong> · <Money l={l} amount={item.credit_note.total} currency={item.currency} /></p>
           <p className="i01-muted">{c(l, "creditDated", { date: item.credit_note.dated, period: item.period })} · {c(l, "notApplied")}</p>
           <LineTable l={l} caption={c(l, "creditNote", { id: item.credit_note.id })} lines={item.credit_note.lines} currency={item.currency} />
         </div>

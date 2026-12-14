@@ -32,6 +32,11 @@ sources:
   - resource: ../../../apps/api/server/openapi.go
   - resource: ../../../apps/api/server/server.go
   - resource: ../../../apps/api/server/trusthold.go
+  - resource: ../../../apps/api/server/commands.go
+  - resource: ../../../apps/api/server/financialpreview.go
+  - resource: ../../../apps/api/server/billrunread.go
+  - resource: ../../../modules/commands/execute.go
+  - resource: ../../../modules/appendjournal/journal.go
   - resource: ../../../apps/console/src/modules/delivery/pages/handoffs/Screen.tsx
   - resource: ../../../apps/console/src/modules/delivery/screens.json
   - resource: ../../../apps/console/src/app/interim-panels.ts
@@ -131,33 +136,38 @@ Step S8.1a of [design.md](design.md) (`design.md:1063-1068`), sub-ticket HYB-534
 
 ## 4. API contract
 
-All routes take the workspace from the session. Commands run through `POST /api/v1/commands/{id}` under the domain write lock (`boundary.go:56`). Both commands are mutating, need a rationale and step-up like `bill_run.issue_complete`, refuse a non-human session `permission_denied` (`billrunissue.go:41-43`), and are refused during a trust hold (`holdRefuse`, `reasonChange`).
+All routes take the workspace from the session. Commands run through `POST /api/v1/commands/{id}` under the domain write lock (`boundary.go:56`). Both commands are mutating and need a rationale and step-up like `bill_run.issue_complete`. They refuse a non-human session `permission_denied` (`billrunissue.go:41-43`), and the command boundary refuses them during a trust hold with `dependency_unavailable` (`holdRefuse`, `reasonChange`; `commands.go:242-244`).
 
 ### 4.1 `export.generate`
 
 - **Target.** The issuance draft ID of an issued document.
 - **Fields.** `document_digest` (ID, required): the draft record digest, as in `bill_run.issue_complete`.
-- **Rights.** `operate_closing` (installation kind), plus issuance draft `inspect`, because the server reads the draft through `inspectDraftRecord` (ROOT-5).
-- **Export ID.** `xp-` followed by the first 40 hex characters of SHA-256 over `"export_v1" | draft ID | draft digest` (length-prefixed). One export exists per document revision. The ID is 43 bytes and fits the module's charset and 100-byte bound.
-- **Order of checks.** Each check runs before any write.
+- **Rights.** `operate_closing` (installation kind), plus issuance draft `inspect`, which `issuedDocument` checks through `inspectDraftRecord` (ROOT-5).
+- **Export ID.** `xp-` followed by the first 40 hex characters of SHA-256 over the length-prefixed values `"export_v2" | draft ID | draft digest | approved review digest`.
+  - One export exists per document revision and approval.
+  - Because the review digest is part of the ID, row 8 can only match an export built with the same `Spec.Approval`.
+  - The ID is 43 bytes and fits the module's charset and 100-byte bound.
+- **Order of checks.** Every check runs before any module call or write. Rows 2 to 6 reuse `issuedDocument` (`billrunissue.go:84-118`) unchanged, with all of its codes.
 
 | # | Check | Refusal |
 |---|---|---|
-| 1 | Exports host usable | `dependency_unavailable` |
-| 2 | Draft missing, or in another workspace | `permission_denied` (same body for both) |
-| 3 | Caller lacks draft `inspect` | `permission_denied` |
-| 4 | `document_digest` differs from the retained draft | `evidence_stale` |
-| 5 | Review not `approved`, or module not `matching_approved` | `prerequisite_failed` / `document_not_issued` |
-| 6 | The contract's bill-run `issue` item is not done with this document as its last completion, or `documentCovered` fails (ROOT-11) | `prerequisite_failed` / `issue_not_recorded` |
-| 7 | The ERP result record does not verify; a row has no matching submission line or tax code; currency or scale differ from the draft; the row sum differs from the draft total (section 6) | `evidence_stale` |
-| 8 | An export with this ID already exists | success, `outcome: existing`, unchanged (no journal line) |
-| 9 | The module refuses the request form, for example a text over 512 bytes | `unsupported_capability` |
-| 10 | Module or journal limit reached | `prerequisite_failed` / `limit` |
-| 11 | Journal append fails | `dependency_unavailable`; the host marks itself failed and nothing is kept in memory |
+| 1 | Exports host usable and closing host usable (`closinghost.go:150`) | `dependency_unavailable` |
+| 2 | Draft missing, or in another workspace: `a.drafts[id]` with the workspace check (`billrunissue.go:89-91`) | `permission_denied` (same body for both) |
+| 3 | Cycle lookup. `draftOriginSource(owned)` gives `period` and `contract` (failure: `evidence_stale`). Then `s.closing.registry.CycleOf(ws, closingCyclePrefix+period)` (`closingcommands.go:20`, as `billrunread.go:412` does). No cycle for the period | `prerequisite_failed` / `issue_not_recorded` |
+| 4 | `issuedDocument(ws, user, cycleID, period, contract, id, document_digest)`, in its own order: a non-sample seed or no issuance host (`unsupported_capability`); missing or foreign draft (`permission_denied`); no draft `inspect` (`permission_denied`); the retained draft fails its own integrity check in `retainedDraft` (`evidence_stale`, `financialissuancedraftread.go:17-28`); stale digest (`evidence_stale`); not `approved` or not `matching_approved` (`document_not_issued`); document contract, customer or period differ from the item, or its charge is not among the item's covered candidates (`document_mismatch`) | as listed |
+| 5 | The contract's `issue` item is not done, or its last completion (`lastCompletion`, `billrunissue.go:155-165`) does not name this document, or `documentCovered` fails (`billrunissue.go:167-178`) (ROOT-11) | `prerequisite_failed` / `issue_not_recorded` |
+| 6 | `resultRecord(ws, source.Result, source.ResultDigest)` fails (`financialerpresultgovernance.go:42-67`), or `reflect.DeepEqual(result.Packet.Rows, source.Rows)` is false. Tax codes and sources are read only after this check passes | `evidence_stale` |
+| 7 | Content checks (section 5): a row without exactly one matching submission line or with an empty tax code; currency or scale differ from the draft; a row amount over the draft scale; the row sum differs from `Draft.Total`; the draft lines rebuilt from the rows differ from `Draft.Lines`; the approved review digest is not 64-character lower-case hex | `evidence_stale` |
+| 8 | An export with this ID already exists | success, `outcome: existing`, unchanged, no journal line |
+| 9 | A row text contains a control character (U+0000 to U+001F, U+007F), or the module refuses the request form (for example a text over 512 bytes) | `unsupported_capability` |
+| 10 | **Capacity check, before the module call.** The host encodes the full journal line with placeholder digests (64 hex zeros) and placeholder sizes (20 digits). It refuses when the line exceeds `appendjournal.MaxLine` (1 MiB), or when `journal.Size()` plus the line exceeds the host's configured cap. The workspace's export count must also stay below 300 | `prerequisite_failed` / `limit` |
+| 11 | `Generate` refuses `ErrLimit` (should be unreachable after row 10) | `prerequisite_failed` / `limit` |
+| 12 | `Generate` succeeds but the append returns an error (section 7.2) | `dependency_unavailable`; the host marks itself failed |
 
-- **Idempotency.** Step 8 makes a repeat by any operator return the stored export. The module's actor-bound repeat rule (`artifacts.go:271-276`) is never reached, so a second operator never sees `ErrConflict`.
-- **Write.** Build the request (section 5), call `Generate` as `Actor{ID: user, Kind: human}`, append one journal record (section 7.2), then answer.
-- **Outcome fields.** `export`, `outcome` (`generated` or `existing`), `state` (`awaiting_confirmation`), `document`, `currency`, `net`, `tax`, `total`, `rows`, `data_digest`, and `xlsx_digest`, `detail_digest`, `machine_digest`.
+- **Capacity source.** `appendjournal` exposes `Size()` (`modules/appendjournal/journal.go:307-311`) but not the remaining capacity. The host keeps the `MaxBytes` value it passed to `Open` and computes remaining capacity as cap − `Size()`. Real digests have the same length as the placeholders and real sizes never exceed 20 digits, so the real line is never longer than the estimate. A full journal therefore answers `limit` and never fails the host.
+- **Idempotency.** Row 8 makes a repeat by any operator return the stored export. The module's actor-bound repeat rule (`artifacts.go:271-276`) is never reached, so a second operator never sees `ErrConflict`.
+- **Write.** Build the request (section 5), set the host's `at` (section 7.2), call `Generate` as `Actor{ID: user, Kind: human}`, append one journal record, then answer.
+- **Outcome fields.** `export`, `outcome` (`generated` or `existing`), `state` (`awaiting_confirmation`), `document`, `currency`, `net`, `tax`, `total`, `rows`, `data_digest`, `xlsx_digest`, `detail_digest`, `machine_digest`.
 
 ### 4.2 `export.confirm`
 
@@ -171,50 +181,91 @@ All routes take the workspace from the session. Commands run through `POST /api/
 | 2 | Export missing, or in another workspace | `permission_denied` |
 | 3 | `data_digest` differs | `evidence_stale` |
 | 4 | Already confirmed by this user | success, unchanged |
-| 5 | Already confirmed by someone else | `invalid_stage` / `export_confirmed` |
+| 5 | Already confirmed by someone else | `prerequisite_failed` / `export_confirmed` |
 | 6 | Caller is the generator | `self_approval_denied` |
-| 7 | The document is no longer current: draft not retained, no longer approved, or no longer the `issue` item's covered evidence (OWNER-1) | `prerequisite_failed` / `document_not_current` |
-| 8 | Journal append fails | `dependency_unavailable`; host failed |
+| 7a | The document is not retained: `a.drafts[document]` is absent, belongs to another workspace, the seed is not `sample`, or there is no issuance host | `prerequisite_failed` / `document_unavailable` |
+| 7b | The document is no longer current (OWNER-1). The check needs no draft right and runs in this order: `retainedDraft` integrity → review `approved` and module `matching_approved` (the observation `inspectDraftRecord` builds after its right check, `financialissuancedraftread.go:98-107`, called without the right check) → the cycle's `issue` item's `lastCompletion` names this document → `documentCovered` | `prerequisite_failed` / `document_not_current` |
+| 8 | Capacity check as in 4.1 row 10, for the confirm line | `prerequisite_failed` / `limit` |
+| 9 | `Confirm` succeeds but the append returns an error | `dependency_unavailable`; host failed |
 
-- Step 7 re-checks at use. Section 10 explains why this makes confirmation impossible after a restart until the document is re-issued (residual R2).
+- `invalid_stage` is not used, because the framework drops reasons for codes other than `prerequisite_failed` (`modules/commands/execute.go:420-422`).
+- Rows 7a and 7b re-check at use. When the document is not retained, the remedy is to re-issue it in I01, which gives a new export ID (residual R2).
 - **Outcome fields.** `export`, `state` (`confirmed`), `confirmed_by`, `confirmed_at`, `data_digest`.
 
-### 4.3 Declared reasons
+### 4.3 Declared reasons and codes
 
-`document_not_issued` (reused from `billrunissue.go:14`), `issue_not_recorded`, `document_not_current`, `export_confirmed` and `limit`. Both commands declare the same list, and `capturereasons_test.go` pins it. Declared refusal codes: `evidence_stale` on both, plus `self_approval_denied` on confirm.
+- **Reasons** (one list, declared on both commands and pinned in `capturereasons_test.go`):
+  - `document_not_issued` and `document_mismatch`, reused from `billrunissue.go:14-15`;
+  - `issue_not_recorded`, `document_not_current`, `document_unavailable`, `export_confirmed` and `limit`.
+- **Declared refusal codes:** `evidence_stale` on both commands, plus `self_approval_denied` on confirm.
+- **Other codes** both commands can answer: `permission_denied`, `unsupported_capability` and `dependency_unavailable`.
 
 ### 4.4 Reads
 
-Every read needs the session, the CSRF header and one of the closing read rights (`closingread.go:19`). Query parameters other than those listed answer `invalid_request`. A missing export and an export in another workspace answer the same `404` body as an unknown bill run (`billrunread.go:472-473`).
+**Locking and caller.** Every read takes `s.domain.Lock()`, as the bill-run read does (`billrunread.go:435-436`). The list read also sets `s.caller` and `s.answer` for the duration of the call and clears them on return, as `readChargePreview` does (`financialpreview.go:147-148`), because the `ready` computation calls the draft right check.
+
+**Admission.** Every read needs the session, the CSRF header and one of the closing read rights (`closingread.go:19`). Query parameters other than those listed answer `invalid_request`. A missing export and an export in another workspace answer the same 404 body as an unknown bill run (`billrunread.go:472-473`).
 
 | Route | Answer |
 |---|---|
-| `GET /api/v1/exports?period=YYYY-MM[&customer=<id>][&after=<cursor>]` | `exports[]` for the period, newest first, 50 per page with `next`. `ready[]`: issued documents of the period with no export, only when the caller also holds draft `inspect`; otherwise `ready_state: "not_permitted"`. Each `ready` row has `document`, `document_digest`, `customer`, `contract`, `currency`, `total`. |
-| `GET /api/v1/exports/{id}` | One export: the list fields plus `rows[]` (`row`, `source`, `product`, `tax_code`, `quantity`, `net`, `tax`), per-tax-code totals, the module `Contract`, `generator`, `schema` and `inputs_digest`. |
-| `GET /api/v1/exports/{id}/files/{name}` | The file bytes. Refused `prerequisite_failed` / `not_confirmed` before confirmation. Before answering, the server re-hashes the bytes and compares them with the journaled digest; a mismatch answers `dependency_unavailable`. Headers follow `preservationreads.go:576-584`, plus `Content-Type` from the file's media type, `Content-Disposition: attachment; filename="<name>"` and `X-Content-SHA256`. |
+| `GET /api/v1/exports?period=YYYY-MM[&customer=<id>][&after=<cursor>]` | `exports[]` for the period, newest first, 50 per page with `next`, and `ready_state` with `ready[]` (below). Each `ready` row has `document`, `document_digest`, `customer`, `contract`, `currency`, `total`. |
+| `GET /api/v1/exports/{id}` | One export: the list fields plus `rows[]` (`row`, `source`, `product`, `tax_code`, `quantity`, `net`, `tax`), per-tax-code totals, the module `Contract`, `generator`, `schema`, `profile`, `profile_revision` and `inputs_digest`. |
+| `GET /api/v1/exports/{id}/files/{name}` | The file bytes (section 4.5). |
 
-**List and detail fields.** `export`, `document`, `document_digest`, `customer`, `contract`, `period`, `currency`, `scale`, `net`, `tax`, `total`, `rows`, `kind` (`settlement`), `state` (`awaiting_confirmation` or `confirmed`), `generated_by`, `generated_at`, `confirmed_by`, `confirmed_at`, `data_digest`, `files[]` (`name`, `media`, `bytes`, `sha256`), and `document_state`:
+**`ready_state`.**
+- `unavailable`: the seed is not `sample`, there is no issuance host, or the session workspace is not the boot workspace. `ready` is empty.
+- `not_permitted`: the caller lacks draft `inspect`. `ready` is empty.
+- `available`: `ready` lists the period's documents that pass section 4.1 rows 2 to 5 and have no export.
+
+**List and detail fields.** `export`, `document`, `document_digest`, `customer`, `contract`, `period`, `currency`, `scale`, `net`, `tax`, `total`, `rows` (the number of ERP result rows in the file; the document shows up to twice as many lines, one net and one tax line per row), `kind` (`settlement`), `state` (`awaiting_confirmation` or `confirmed`), `generated_by`, `generated_at`, `confirmed_by`, `confirmed_at`, `data_digest`, `files[]` (`name`, `media`, `bytes`, `sha256`), `document_state`, and `orphaned`.
+
+**`document_state`** is computed at read time and never stored. It reads `a.drafts` directly with the workspace check, like `documentCovered` (`billrunissue.go:167-178`), and needs no draft right:
 - `issued`: the draft is retained and is still the covered `issue` evidence;
 - `not_current`: the draft is retained but no longer the covered evidence;
-- `unavailable`: the draft is not retained, for example after a restart.
+- `unavailable`: the draft is not retained in the server's memory, or there is no issuance host.
 
-`document_state` is computed at read time and never stored. Amounts are fixed-point strings at the document scale, never JSON numbers.
+**`orphaned`** is `true` for an export that is still `awaiting_confirmation` and whose `document_state` is not `issued`. Such an export can never be confirmed. The list returns it, and the console hides it by default (section 9.2).
 
-### 4.5 Audit
+Amounts are fixed-point strings at the document scale, never JSON numbers.
+
+### 4.5 Download
+
+**Check order.**
+
+| # | Check | Answer |
+|---|---|---|
+| 1 | Exports host usable | `dependency_unavailable` |
+| 2 | Session and CSRF header | `unauthenticated`, or 403 CSRF |
+| 3 | The session is not human (`identity.Human`) | `permission_denied` |
+| 4 | Closing read right | `permission_denied` |
+| 5 | Trust hold active (`s.held()`, `trusthold.go:508`) | `dependency_unavailable`, with a `trust_hold_refused` log line as at `commands.go:242-244` |
+| 6 | Export lookup | 404, the same body for missing and foreign exports |
+| 7 | Not confirmed | `prerequisite_failed` |
+| 8 | Unknown file name | 404 |
+| 9 | Re-hash the bytes and compare them with the journaled digest and size | `dependency_unavailable`, no bytes sent |
+
+- **Actor.** The module call uses `Actor{ID: user, Kind: human}`. Row 3 has already refused service and assistant sessions, so the module's assistant gate is a backstop.
+- **Trust hold.** A file handoff is an outbound effect, so downloads are refused during a hold (root decision). `holdRoutes` covers only mutating routes (`trust_hold_test.go:137-152`), so the refusal is an in-handler check, like `financialfinalpreview.go:30`. Test 7 covers it.
+- **Headers.** As `preservationreads.go:576-584`, plus:
+  - `Content-Type`: the module media type for `.xlsx`, and `text/csv; charset=utf-8` for both CSV files;
+  - `Content-Disposition: attachment; filename="<name>"`;
+  - `X-Content-SHA256`.
+
+### 4.6 Audit
 
 - Each command writes a command-history record with actor, time, rationale and outcome (`GET /api/v1/history`).
 - The exports journal records generator, confirmer, times, rationales and file digests (section 7.2).
 - A download writes a structured log line (request, user, export, file, digest) and no journal record (ROOT-10).
 
-### 4.6 OpenAPI
+### 4.7 OpenAPI
 
 - `exportsopenapi.go` adds the three read paths through one call in `Document`.
-- Each path carries `x-action` (the closing read rights), `x-tenant` (session workspace), and `x-money`: "fixed-point decimal strings at `scale`; never numbers".
+- Each path carries `x-action` (the closing read rights), `x-tenant` (session workspace) and `x-money` ("fixed-point decimal strings at `scale`; never numbers"). The download path also carries `x-hold` ("refused during a trust hold").
 - The two commands are documented from the catalogue with their fields, refusals and reasons.
 
 ## 5. What goes into an export
 
-- **One export per issued document**, kind `settlement` (ROOT-3).
+- **One export per issued document revision and approval**, kind `settlement` (ROOT-3).
 - **Request mapping.**
 
 | Module field | Value | Source |
@@ -224,7 +275,7 @@ Every read needs the session, the CSRF header and one of the closing read rights
 | `TimeZone` | `UTC` (ROOT-9) | fixed; the files carry no timestamp |
 | `Spec.Connection` | the ERP result packet's `Connection` | `financialerpresultpacket.go:21` |
 | `Spec.Submission` | the draft ID (ROOT-7) | `Draft.ID` |
-| `Spec.Approval` | the approved review digest | `financialDraftReview.Digest` (AS1) |
+| `Spec.Approval` | the approved review digest, also part of the export ID | `financialDraftReview.Digest` (AS1) |
 | `Spec.Customer`, `Spec.Period` | draft source `Customer`, `Period` | `financialissuancesource.go:20` |
 | `Spec.Currency`, `Spec.Scale` | `Draft.Currency`, `Draft.Scale` | `modules/issuance/types.go:250-263` |
 | `Line.Row` | result row `ID` | frozen source rows |
@@ -241,25 +292,29 @@ Every read needs the session, the CSRF header and one of the closing read rights
   - The server parses each amount with `decimal.Parse` under a pinned export profile: ID `hb-export`, revision `1`, input 12 integer digits and scale 4 (the candidate profile's input bounds, `candidateseed.go:18-20`), result 18 integer digits and scale 4, intermediate 60 digits.
   - The result bound covers 100 rows of 12-digit amounts.
   - The same profile is the module's `Config.Numbers`, so the module's own parsing and sum checks use identical bounds. Profile ID and revision are part of `Data` (`artifacts.go:211`).
-- **Integrity checks before `Generate`.** These are refusal 7 in section 4.1.
+- **Integrity checks before `Generate`.** These are row 7 in section 4.1.
   - Every row amount has scale ≤ `Draft.Scale`.
   - Σ`Net` + Σ`Tax` over all rows equals `Draft.Total`, compared as decimals.
+  - **Per-row check against the draft lines (root decision).** The draft lines are rebuilt from the rows exactly as `issuanceDraftFromEvidence` builds them (`financialdocument.go:276-301`): rows sorted by ID; for each row, a `net` line and then a `tax` line, each only when its amount is positive, with the text `Row <id> / net|tax`. The rebuilt sequence must equal `Draft.Lines` element by element: text, amount string and tax flag.
   - The draft currency equals the result packet currency.
   - Row IDs are unique, which the draft builder already requires (`financialdocument.go:278-281`).
-- **Stored with the export** (server record, journaled): `document`, `document_digest`, `document_total`, `customer`, `contract`, `period`. The detail read recomputes the totals from the stored lines and compares them with `document_total`; a mismatch answers `dependency_unavailable`.
-- **Generator and schema.** `Config{Generator: "hb-xlsx-1", Schema: "settlement-1"}` are pinned constants. They appear in the workbook header sheet and the `Data` digest (`artifacts.go:193`, `:211`).
+- **Stored with the export** (server record, journaled): `document`, `document_digest`, `review_digest`, `document_total`, `customer`, `contract`, `period`. The detail read recomputes the totals from the stored lines and compares them with `document_total`; a mismatch answers `dependency_unavailable`.
+- **Generator, schema and profile.** `Config{Generator: "hb-xlsx-1", Schema: "settlement-1"}` and the profile `hb-export`/`1` are pinned constants. They appear in the workbook header sheet (generator and schema) and in the `Data` digest (all four) (`artifacts.go:193`, `:211`).
 
 ## 6. File integrity: digest and immutability
 
-- **Digest.** Each file's SHA-256 is computed by the module (`artifacts.go:226-229`), stored in the journal record and shown in the reads. The download re-hashes the bytes and compares them with the journaled digest before sending.
+- **Digest.** The module computes each file's SHA-256 (`artifacts.go:226-229`). The digest is stored in the journal record and shown in the reads. The download re-hashes the bytes and compares them with the journaled digest before sending.
 - **Immutability.**
   - The module never replaces an artifact; a different request under the same ID is `ErrConflict` (`artifacts.go:271-276`).
-  - The server derives the ID from the document revision, so a changed document yields a new export, never a rewrite.
+  - The server derives the ID from the document revision and approval, so a changed document or approval yields a new export, never a rewrite.
   - No command deletes or regenerates an export.
-  - `copyArtifact` returns copies, so callers cannot alias stored bytes (`artifacts.go:237-250`; `scenarios_test.go:108-111`).
-- **Determinism.** Generating the same request twice yields byte-identical files, because of the fixed ZIP time, sorted rows and no timestamps in content (`xlsx.go:18`, `artifacts.go:135`). Replay relies on this (section 7.2).
+  - `copyArtifact` returns copies, so callers cannot alias stored bytes (`artifacts.go:237-250`; `scenarios_test.go:109-112`).
+- **Determinism.** Generating the same request twice yields byte-identical files: the ZIP time is fixed, rows are sorted and the content holds no timestamps (`xlsx.go:18`, `artifacts.go:135`). Replay relies on this (section 7.2).
 - **Release gate.** No file leaves the server before a second person confirms the exact `Data` digest they reviewed (OWNER-2).
-- **Spreadsheet safety.** Text-typed cells, formula neutralization, no macros or external links (section 2.1). The viewing CSV is marked `not_precision_safe` in the contract because a spreadsheet may re-parse CSV numbers. The XLSX and machine CSV are the exact copies; the I03 copy says so.
+- **Spreadsheet safety.**
+  - Cells are text-typed and formulas are neutralized; the workbook has no macros or external links (section 2.1).
+  - The contract marks the viewing CSV `not_precision_safe`, because a spreadsheet may re-parse CSV numbers. The XLSX and the machine CSV are the exact copies, and the I03 copy says so.
+  - Both CSV files are UTF-8; the viewing copy starts with a byte order mark (`xlsx.go:102-106`).
 
 ## 7. Server structure
 
@@ -267,70 +322,102 @@ Every read needs the session, the CSRF header and one of the closing read rights
 
 | File | Responsibility |
 |---|---|
-| `apps/api/server/exports.go` | Host: registry, pinned config and profile, record types, `exportsUsable`, failure flag |
+| `apps/api/server/exports.go` | Host: registry, pinned config and profile, record types, `exportsUsable`, failure flag, `at` and capacity tracking |
 | `apps/api/server/exportsjournal.go` | Journal open, append, restore and replay verification |
-| `apps/api/server/exportssource.go` | Issued-document checks and request building (sections 4.1 rows 2 to 7, 5) |
+| `apps/api/server/exportssource.go` | Issued-document checks and request building (section 4.1 rows 2 to 7; section 5) |
 | `apps/api/server/exportscommands.go` | Definitions, `Resolve`, `Apply` for both commands, refusal mapping |
-| `apps/api/server/exportsread.go` | List, detail, download, `document_state` |
+| `apps/api/server/exportsread.go` | List, detail, download, `document_state`, `ready_state` |
 | `apps/api/server/exportsopenapi.go` | Read path documents |
 | `apps/api/server/boundary.go` | One line: `s.exportRoutes(mux)` |
 | `apps/api/server/openapi.go` | One line: `exportsDocument(...)` |
 | `apps/api/server/exports*_test.go` | Section 11 |
 
-Registration outside the allowed list is ROOT-1.
+The one-line registrations decided under ROOT-1 complete the list. `boundary.go` and `openapi.go` are also edited by HYB-535; whichever ticket merges second rebases.
 
 ### 7.2 Journal
 
-- **Store.** One append journal `exports/exports.jsonl` through `appendjournal`, 64 MiB cap, torn final line dropped, as in `closinghost.go:152-180`.
+- **Store.** One append journal `exports/exports.jsonl` through `appendjournal`, with a 256 MiB cap and the torn final line dropped, as in `closinghost.go:152-180`. Records are written with `AppendPlain`, so JSON escapes only quotes and backslashes; control characters are refused at row 9.
 - **Records.**
-  - `{v:1, op:"generate", workspace, actor, at, rationale, export, document, document_digest, document_total, contract, request, generator, schema, data, inputs, files:[{name, sha256, bytes}]}`
+  - `{v:1, op:"generate", workspace, actor, at, rationale, export, document, document_digest, review_digest, document_total, contract, request, generator, schema, profile, profile_revision, data, inputs, files:[{name, sha256, bytes}]}`
   - `{v:1, op:"confirm", workspace, actor, at, rationale, export, data}`
-- **Write order.** The module call runs first, then the append. If the append fails, the host marks itself failed, every later exports command and read answers `dependency_unavailable`, and a restart replays only what was journaled. The module has no removal call, so a failed host is the only safe state.
-- **Replay.** The registry clock returns the record's `at` during replay. `Generate` and `Confirm` are called with the recorded actors.
+- **Worst-case size.**
+  - A draft has at most 100 rows (`financialdocument.go:248`).
+  - One row holds an ID of up to 128 bytes, three texts of up to 512 bytes, and three numbers of up to 64 bytes. With every text byte escaped (2 bytes) and about 120 bytes of keys and punctuation, a row encodes to at most about 3,520 bytes; 100 rows come to about 352,000 bytes.
+  - The rationale is at most 2,000 bytes (`server.go:292`). The framework does not restrict control characters there, so it is counted at 6 bytes per byte: 12,000 bytes.
+  - Fixed fields (digests, three file entries, IDs, document total) add about 2,100 bytes, and the `appendjournal` line envelope (sequence, previous sum, sum, kind) adds about 250 bytes.
+  - **A generate line is at most about 366,500 bytes**, under `MaxLine` (1 MiB). **A confirm line is at most about 13,000 bytes.**
+- **Bounds.** 300 exports per workspace (`Limits.Artifacts`) and one admitted workspace (below). The worst case is 300 × (366,500 + 13,000) ≈ 114 MB, about 109 MiB, inside the 256 MiB cap with room left. A typical record is about 10 KiB. Row 10 refuses before the cap is reached, so a full journal answers `limit`.
+- **`at` source.** `at` = `s.clock().UTC().Round(0)`, raised to the host's last `at` when the clock goes backwards, as `billrunissue.go:52-56` does. The registry clock closure returns the host's current `at`, so the module's `Volatile.At` equals the journaled `at`.
+- **Write order and failures.**
+  - The module call runs first, then the append.
+  - Any append error marks the host failed. Every later exports command and read then answers `dependency_unavailable`, and the module artifact, which has no removal call, is never served.
+  - **Written but errored.** `appendjournal.write` can return an error after the line is written and synced, when the head write fails (`modules/appendjournal/journal.go:288-298`). The command still answers `dependency_unavailable` and never claims success. When the server starts again, `Open` replays whatever lines it accepts, so the export may exist. A repeat of the command then answers `existing`.
+- **Replay.**
+  - The registry clock returns the record's `at`. `Generate` and `Confirm` are called with the recorded actors.
   - After each generate, the replayed `Data`, `Inputs` and every file digest and size must equal the record.
-  - A recorded `generator` or `schema` that differs from the pinned constant fails start with a configuration error, so a release that changes the generator needs an explicit migration (residual R5).
+  - These records fail start:
+    - an unknown `v` or `op`;
+    - a second generate for an existing export ID;
+    - a confirm before its generate, or a second confirm;
+    - an `at` earlier than the previous record's `at`;
+    - a workspace that is not admitted;
+    - a recorded `generator`, `schema`, `profile` or `profile_revision` that differs from the pinned constants (residual R5).
+  - **Admitted** means equal to the boot workspace (`s.bootWorkspace`) when replay runs. Generation is reachable only there today (residual R4).
   - Replay never reads drafts, closing or ERP state.
-- **Bounds.** At most 1,000 exports per workspace and 2 workspaces (the command workspace limit, `server.go:292`). A generate record is at most about 40 KiB for 100 rows.
 
 ## 8. Tenant isolation
 
 - The workspace comes only from the session. No route or field accepts a workspace.
 - **Module.** Artifacts are keyed by workspace (`artifacts.go:296-302`). `ArtifactOf` and `Download` in another workspace answer `ErrNotFound`.
-- **Drafts.** The server checks `owned.Workspace == workspace` before reading, as `issuedDocument` does (`billrunissue.go:89-91`). The ERP result record is read with the same workspace (`financialerpresultgovernance.go:46-52`).
+- **Drafts.** The server checks `owned.Workspace == workspace` before reading, as `issuedDocument` does (`billrunissue.go:89-91`). `document_state` and confirm row 7 use the same check. The ERP result record is read with the same workspace (`financialerpresultgovernance.go:46-52`).
 - **Indistinguishable refusals.**
   - Commands answer `permission_denied` for a missing or foreign draft or export, with the same body.
-  - Reads answer the same 404 body for missing and foreign exports.
-  - Export IDs are derived from draft IDs and reveal nothing about other workspaces. A guessed ID in another workspace is simply not found.
-- **Journal.** Every record carries its workspace. Replay restores each record into that workspace only; a record whose workspace is not admitted fails start.
-- **Boot workspace.** Issuance drafts and ERP results serve only the boot workspace today (S7.1a R4), so generation is reachable only there. The exports host itself is workspace-keyed and does not assume this.
+  - Reads and the download answer the same 404 body for missing and foreign exports.
+  - Export IDs are hashes and reveal nothing about other workspaces. A guessed ID in another workspace is simply not found.
+- **Journal.** Every record carries its workspace. Replay restores each record into that workspace only; a workspace that is not admitted fails start (section 7.2).
+- **Boot workspace.** Issuance drafts and ERP results serve only the boot workspace today (S7.1a R4), so generation is reachable only there, and other workspaces get `ready_state: unavailable`. The exports host itself is keyed by workspace.
 - **Logs.** Download logs name IDs and digests only, never row content.
 
 ## 9. I03 screen behaviour
 
-### 9.1 Structure
+### 9.1 Structure and tab selection
 
 | Element | Behaviour |
 |---|---|
-| Route | `#/handoffs` (list) and `#/handoffs/<export>` (detail). Query keys `period` (YYYY-MM, default the latest bill-run period) and `customer`. |
+| Routes | `#/handoffs` (list) and `#/handoffs/<export>` (one file). Query keys `period` (YYYY-MM, default the latest bill-run period) and `customer`. |
 | Rights line | It states what the user can do: generate needs the closing-operator right and invoice read access; confirm needs the closing-approver right and must be a different person from the generator; download needs a confirmed file. |
-| Tab `handoffs` | **Ready to hand off**: issued documents without a file, with Customer, Document, Total (currency) and a **Generate file** action. **Files**: Customer, Document, Total, Rows, State, Generated by/at, Confirmed by/at, Document state, with **Confirm** and **Download** actions. |
-| Tab `files` | For the selected export: the real sheet list with row counts, the three files with size and SHA-256, generator, schema, profile and the format contract. It replaces today's "Generation and row count unknown" placeholders (`handoffs/Screen.tsx:145-156`). |
-| Tab `reconciliation` | The export's rows (row, product, tax code, quantity, net, tax), with exact per-tax-code and overall totals equal to the document total. The external reference column shows "No external result registered" until S8.2a. |
-| Tab `outcomes` | A plain state: "External results are registered in a later step (Handoff and delivery)". It shows no fabricated outcome. |
+| Tab `handoffs` | **Ready to hand off**: issued documents without a file, with Customer, Document, Total (currency) and a **Generate file** action. **Files**: Customer, Document, Total, Rows, State, Generated by/at, Confirmed by/at, Document state, with **Confirm** and **Download** actions. A row opens `#/handoffs/<export>`. |
+| Tab `files` | On `#/handoffs/<export>` (the default tab there): header facts (document, customer, period, currency, totals, state, document state); the real sheet list with row counts; the three files with size and SHA-256; generator, schema, profile and the format contract. Digests are copyable, and the full values sit in an Evidence disclosure. It replaces today's "Generation and row count unknown" placeholders (`handoffs/Screen.tsx:145-156`). On `#/handoffs` it shows "Select a file in Handoffs", with a link. |
+| Tab `reconciliation` | On `#/handoffs/<export>`: the export's rows (row, product, tax code, quantity, net, tax), with exact per-tax-code and overall totals equal to the document total. The external reference column shows "No external result registered" until S8.2a. On `#/handoffs`: the same "Select a file" state. |
+| Tab `outcomes` | A plain state: "External results are registered in a later step (Handoff and delivery)". It shows no made-up outcome. |
 | Tab `recognition` | Stays the existing interim note for S8.2b. |
-| Detail page | Header facts (document, customer, period, currency, totals, state, document state), then Files, then Rows. Digests are copyable and shown in full in an Evidence disclosure. |
+
+There is no separate detail layout. The file view is the `files` and `reconciliation` tabs of `#/handoffs/<export>`, so nothing appears twice.
 
 ### 9.2 Actions and states
 
 - **Generate file.** It opens a confirmation with the document, total and a required reason field. On success the row moves from Ready to Files as "Awaiting confirmation". `outcome: existing` shows "This file already exists" and opens it.
-- **Confirm.** It shows the `data_digest` and the totals and needs a reason. It is disabled for the generator, with the explanation "You generated this file. Another person confirms it." The server refusal stays authoritative.
-- **Download.** One menu with the three files, each labelled: "Workbook (exact)", "Viewing copy (CSV, may round in spreadsheets)" and "Machine copy (CSV, exact)". It is disabled before confirmation.
+- **Confirm.** It shows the `data_digest` and the totals and needs a reason. When it cannot be used, the control stays focusable with `aria-disabled="true"` and `aria-describedby` pointing to a visible reason:
+  - the user generated the file: "You generated this file. Another person confirms it.";
+  - `document_state: not_current`: "This file's document was replaced in the bill run, so the file cannot be confirmed. Generate a file from the current document under Ready to hand off.";
+  - `document_state: unavailable`: "The source document is not loaded on the server, so the file cannot be confirmed. Record the document as issued again in Invoices, then generate a new file.";
+  - the server refusal stays authoritative.
+- **Download.** One menu with three files, each labelled: "Workbook (exact)", "Viewing copy (CSV, may round in spreadsheets)" and "Machine copy (CSV, exact)".
+  - Before confirmation, the menu button has `aria-disabled="true"` and `aria-describedby` with "Available after another person confirms the file."
+  - For a confirmed file whose `document_state` is `not_current`, the menu shows the "Document replaced" warning above the three items (OWNER-1).
+  - **Mechanism.** The console calls `fetch` with the CSRF header, reads the body as a `Blob`, compares its SHA-256 (Web Crypto) with `X-Content-SHA256`, then saves it through an object URL and revokes the URL afterwards. A mismatch shows an error and saves nothing.
+  - A trust-hold refusal shows "Downloads are paused while the installation is on hold."
 - **Document state** badges:
   - `issued`: no badge;
   - `not_current`: "Document replaced in the bill run";
-  - `unavailable`: "Source document not loaded since restart; the file remains valid evidence".
+  - `unavailable`: "Source document not loaded on the server. The file remains valid evidence."
+- **Orphaned files.** Exports with `orphaned: true` are hidden by default. A toggle, "Show n unconfirmed files whose document was replaced or is not loaded", reveals them read-only.
 - **Refusals** map each reason to plain copy and stay visible until dismissed (`.agents/rules/quality.md`). A `limit`, `evidence_stale` or `dependency_unavailable` answer never shows as success.
-- **Empty states.** No bill run for the period; no issued documents ("Record documents as issued in Invoices first", with a link to I01); `ready_state: not_permitted` ("You can see files but not documents ready to hand off").
+- **Empty states.**
+  - No bill run for the period.
+  - No issued documents: "Record documents as issued in Invoices first", with a link to I01.
+  - `ready_state: not_permitted`: "You can see files but not documents ready to hand off."
+  - `ready_state: unavailable`: "Documents ready to hand off are not available in this workspace."
 
 ### 9.3 Modes (labels only)
 
@@ -355,73 +442,122 @@ Registration outside the allowed list is ROOT-1.
 ### 9.5 Layout and style
 
 - The layout uses the full viewport width.
-- At 1024 px and wider, Files and Rows sit side by side on the detail page. Below 1024 px they stack. At 767 px and narrower, tables become stacked lists.
+- At 1024 px and wider, the `files` tab shows header facts above the sheet list and the file list side by side. Below 1024 px they stack. At 767 px and narrower, tables become stacked lists.
 - No decorative colored borders or accent strips (`AGENTS.md`, "Core rules").
-- External references for the screen spec: Stripe invoice workflow (draft to finalized, immutable after finalization) and an ERP file-import pattern such as Microsoft Dynamics 365 data management import jobs (file, then a separate import result). The ui-designer leads visual review; owner screen acceptance is separate.
+- External references for the screen spec:
+  - the Stripe invoice workflow (draft to finalized, immutable after finalization);
+  - an ERP file-import pattern such as Microsoft Dynamics 365 data management import jobs (a file, then a separate import result).
+- The ui-designer leads visual review; owner screen acceptance is separate.
 
-### 9.6 Console files (allowed)
+### 9.6 Console files
 
-All under `apps/console/src/modules/delivery/pages/handoffs/`: `Screen.tsx` (rewritten as the live screen), `Live.tsx`, `List.tsx`, `Detail.tsx`, `api.ts`, `model.ts`, `copy.ts`, `handoffs.css`, `fixtures.ts`, `model.test.ts`, `render.test.tsx`. Switching I03 from interim to live is ROOT-1.
+**Allowed.** All under `apps/console/src/modules/delivery/pages/handoffs/`:
+- `Screen.tsx` (rewritten as the live screen), `Live.tsx`, `List.tsx`, `FileView.tsx`, `api.ts`, `model.ts`, `copy.ts`, `handoffs.css`, `fixtures.ts`;
+- tests: `model.test.ts`, `render.test.tsx`.
+
+**One-line registrations (ROOT-1).**
+- `live-screens.ts`: add `liveHandoffs` and exclude it from `remaining`, as `liveInvoices` does (`git diff 1c6a4e29 bf40efa0`).
+- `ScreenBody.tsx`: render the live screen.
+- `interim-panels.ts` and its test: drop the I03 entry (`interim-panels.ts:67-82`) and add `S8.1a` to `mergedSteps`.
+- `remaining-screens.ts` does not change. The S7.1b precedent left I01 in that list, and the `!liveHandoffs` guard decides.
 
 ## 10. Lifecycle and edge cases
 
-- **Document replaced before close.** `bill_run.issue_complete` may replace stale issue evidence (S7.1a). The old export stays immutable and shows `not_current`; confirming it is refused `document_not_current`. The new document appears in Ready.
+- **Document replaced before close.** `bill_run.issue_complete` may replace stale issue evidence (S7.1a). The old export stays immutable and shows `not_current`. Confirming it is refused `document_not_current`; an already confirmed file stays downloadable with the warning (OWNER-1). The new document appears in Ready.
 - **After close.** The issued document stays the evidence; exports and confirmation work as before close.
-- **Restart.** Exports survive (journal) while drafts do not. Reads show `document_state: unavailable`. Download of confirmed files still works. Confirmation of an unconfirmed export is refused until the document is re-issued, which yields a new export ID (R2). The orphaned unconfirmed export stays listed as evidence of the attempt.
-- **Concurrency.** Both commands run under the domain write lock, and the registry has its own mutex. Two simultaneous generates of the same document yield one export and one journal record. The second returns `existing`.
+- **Drafts not retained.** Drafts live only in process memory, so a new server process starts with exports (journaled) but without drafts.
+  - Reads then show `document_state: unavailable`, and confirmed files still download.
+  - An unconfirmed export is refused `document_unavailable`. The remedy is to record the document as issued again in I01, which gives a new export ID (R2).
+  - The old unconfirmed export becomes `orphaned` and is hidden by default.
+- **Concurrency.** Both commands run under the domain write lock, and the registry has its own mutex. Two simultaneous generates of the same document yield one export and one journal record; the second returns `existing`.
 
 ## 11. Tests planned
 
-Server tests use synthetic data from the sample seed path that S7.1a tests already drive (a USD and a KRW document, scale 2, three to five rows, one row with a zero tax amount).
+Server tests use synthetic data from the sample seed path that S7.1a tests already drive: a USD and a KRW document, scale 2, three to five rows, one row with a zero tax amount.
 
-1. **Happy path.** Issue a document (`bill_run.issue_complete`), generate as `sample-admin`, confirm as `sample-admin-2`, download all three files.
+1. **Happy path.** Issue a document (`bill_run.issue_complete`), generate as `sample-admin`, confirm as `sample-admin-2`, then download all three files.
    - The workbook detail sheet holds the frozen rows verbatim.
    - The reconciliation sheet totals equal the document total.
    - The file digests equal `X-Content-SHA256` and the journaled digests.
-2. **Generate refusals**, one case each, in the section 4.1 order, including an adjacent-order case (a stale digest on a not-issued document answers `evidence_stale` first):
-   - missing draft and foreign-workspace draft (identical bodies);
+   - CSV responses carry `charset=utf-8`.
+2. **Generate refusals**, one case each in the section 4.1 order:
+   - no closing host;
+   - missing draft and foreign-workspace draft, with identical bodies;
+   - no cycle for the period;
+   - a non-sample seed (`unsupported_capability`);
    - no draft `inspect`;
+   - a retained draft that fails integrity (`evidence_stale`);
    - stale digest;
-   - not approved;
-   - approved but issue not recorded;
-   - issue evidence replaced (`issue_not_recorded`);
-   - a tampered row sum (`evidence_stale`);
-   - a 513-byte product text (`unsupported_capability`);
-   - the limit reached;
+   - not approved (`document_not_issued`);
+   - document contract or period mismatch (`document_mismatch`);
+   - issue not recorded, and issue evidence replaced (`issue_not_recorded`);
+   - a result record whose rows differ from the source rows (`evidence_stale`);
+   - a tampered row sum;
+   - a draft line that differs from the rebuilt line;
+   - a row text with a control character, and a 513-byte product text (`unsupported_capability`);
    - an assistant or service session;
    - a trust hold.
-3. **Mapping.** Each module field comes from the section 5 source. The approval digest is the review digest and is 64-hex (AS1). Tax codes and sources come from the submission lines (AS2). No current charge or FX state is read: mutating the candidate after issue does not change a regenerated request.
-4. **Exact money property.** Over at least 500 generated row sets (seeded), with amounts at scales 0 to 4 and up to 12 integer digits, including zero rows:
+   - **Adjacent order:** a stale digest on a not-issued document answers `evidence_stale`.
+3. **Mapping.** Each module field comes from its section 5 source.
+   - The approval digest is the review digest, is 64-hex (AS1) and changes the export ID.
+   - Tax codes and sources come from the submission lines (AS2).
+   - No current charge or FX state is read: changing the candidate after issue does not change a regenerated request.
+4. **Exact money property.** At least 500 seeded row sets, with amounts at scales 0 to 4, up to 12 integer digits, and zero rows included:
    - the workbook totals equal the decimal sum and the document total;
    - every amount cell is an inline string equal to the fixed-point rendering;
-   - no amount crosses `float64` anywhere (a source guard checks that `exports*.go` imports neither `strconv.ParseFloat` nor `math` float helpers).
-5. **Idempotency.** A repeat by the same and by a different operator returns `existing` with identical digests and no new journal line. A concurrent double generate under `-race` yields one record.
-6. **Confirm refusals.** Self-confirm (`self_approval_denied`), stale `data_digest`, confirmed by another (`invalid_stage` / `export_confirmed`), an idempotent repeat, a document replaced (`document_not_current`), and a foreign export (`permission_denied`, same body as missing).
-7. **Download.** Before confirmation: `not_confirmed`. An unknown file name and a foreign export: 404. Security headers present. Stored bytes corrupted in a test hook: `dependency_unavailable`, no bytes sent.
-8. **Journal.**
-   - A restart restores exports with identical digests, and confirmation survives.
-   - A truncated final line is dropped.
-   - A record with an altered file digest, an altered generator or an unknown workspace fails start.
-   - A failed append marks the host failed, and later calls answer `dependency_unavailable`.
-9. **Reads.**
-   - The list filters by period and customer, and paging works with `after`.
-   - `ready` excludes exported documents and is replaced by `ready_state: not_permitted` without draft `inspect`.
-   - `document_state` covers `issued`, `not_current` and `unavailable`.
-   - Unknown query keys are refused.
-   - Amounts are JSON strings.
-10. **OpenAPI and pins.**
-    - The document lists the three paths and both commands.
-    - `capturereasons_test.go` pins both reason lists.
-    - The trust-hold count rises from 447 to 449.
-    - `TestSourceRules` passes; no file exceeds 1,500 lines.
-11. **Console.**
-    - C1: model tests for ready and file rows and the state and badge mapping.
-    - C2: render tests per tab.
+   - a `go/ast` scan of the non-test `exports*.go` files fails on any `float32` or `float64` type, and on any call to `strconv.ParseFloat`, `strconv.FormatFloat` or the `math` package.
+5. **Idempotency.** A repeat by the same and by a different operator returns `existing`, with identical digests and no new journal line. A concurrent double generate under `-race` yields one record.
+6. **Confirm refusals:**
+   - self-confirm (`self_approval_denied`);
+   - stale `data_digest`;
+   - confirmed by someone else (`prerequisite_failed` / `export_confirmed`, reason present in `fields`);
+   - an idempotent repeat;
+   - a document replaced (`document_not_current`), checked by a user without draft `inspect`;
+   - a draft no longer retained (`document_unavailable`);
+   - a foreign export (`permission_denied`, same body as missing).
+7. **Download**, one case per row of section 4.5 in order:
+   - host failed;
+   - no session, and a bad CSRF header;
+   - a service session (`permission_denied`);
+   - no closing read right;
+   - trust hold (`dependency_unavailable`, logged), including a hold placed after confirmation;
+   - missing and foreign export, with identical 404 bodies;
+   - not confirmed;
+   - unknown file name;
+   - stored bytes corrupted through a test hook (`dependency_unavailable`, no bytes);
+   - security headers present.
+8. **Journal:**
+   - a new server process restores exports with identical digests, and the confirmation survives;
+   - a truncated final line is dropped;
+   - each failing record class in section 7.2 fails start: altered digest, generator, schema or profile; non-admitted workspace; duplicate generate; confirm before generate; second confirm; decreasing `at`; unknown `v` or `op`;
+   - a failed append marks the host failed, and later calls answer `dependency_unavailable`;
+   - **written but errored:** a head-write failure after the line is synced answers `dependency_unavailable`; after reopening, the export exists and a repeat answers `existing`.
+9. **Capacity:**
+   - with a small test cap, the first generate that would overflow answers `limit`, the host stays usable, and nothing is written;
+   - the 301st export in a workspace answers `limit`;
+   - a maximal record (100 rows, 512-byte texts of quotes and backslashes, a 2,000-byte rationale of control characters) encodes under the section 7.2 estimate and under `MaxLine`.
+10. **Reads:**
+    - the list filters by period and customer, and paging works with `after`;
+    - `ready` excludes exported documents;
+    - `ready_state` returns `not_permitted` without draft `inspect`, and `unavailable` for a non-sample seed and for a non-boot workspace;
+    - `document_state` covers `issued`, `not_current` and `unavailable` for a caller without draft `inspect`;
+    - `orphaned` is set exactly for unconfirmed exports whose document is not issued;
+    - `s.caller` and `s.answer` are cleared after the list read, including after an error;
+    - unknown query keys are refused;
+    - amounts are JSON strings.
+11. **OpenAPI and pins:**
+    - the document lists the three paths (with `x-hold` on the download) and both commands;
+    - `capturereasons_test.go` pins the seven-reason list for both commands;
+    - the trust-hold command count rises from 447 to 449; `holdRoutes` is unchanged because the download is a GET;
+    - `TestSourceRules` passes, and no file exceeds 1,500 lines.
+12. **Console:**
+    - C1: model tests for ready and file rows, the state and badge mapping, and `orphaned` filtering.
+    - C2: render tests per tab, including the "Select a file" state on `#/handoffs`.
     - C3: EN, KO and AR render with RTL and `<bdi>` around IDs and amounts.
-    - C4: three modes render identical amounts, columns and actions, with only labels changed.
+    - C4: the three modes render identical amounts, columns and actions, with only labels changed.
     - C5: refusal copy stays visible.
-    - C6: the confirm button is disabled for the generator.
-    - C7: the download menu is disabled before confirmation.
+    - C6: Confirm has `aria-disabled="true"` and an `aria-describedby` reason for the generator, for `not_current` and for `unavailable`, and stays focusable.
+    - C7: Download has `aria-disabled="true"` and its reason before confirmation. It shows the "Document replaced" warning for a confirmed `not_current` file. It refuses to save on a digest mismatch, and its `fetch` sends the CSRF header.
     - C8: no money string is passed to `Number`, `parseFloat` or `toFixed` (source check).
 
 Verification for this note: UNVERIFIED. No code was written or run. The line references were read at `36f598a4`.
@@ -456,15 +592,21 @@ Verification for this note: UNVERIFIED. No code was written or run. The line ref
 - **OWNER-1 (owner).** Confirming an export whose document was replaced is refused with `document_not_current`. An already confirmed file stays downloadable with a "Document replaced" warning.
 - **OWNER-2 (owner).** Four-eyes stays: a second person must confirm a file before anyone can download it.
 - **ROOT-1 to ROOT-11 (root).** All accepted as recommended, including the one-line registration files listed in ROOT-1 and journaled exports with replay verification (ROOT-2).
+- **Design review round 1 follow-ups (root).**
+  - Check each document line against the rows: yes (section 5).
+  - The approval digest is part of the export ID (section 4.1).
+  - A separate `document_unavailable` reason: yes (section 4.2).
+  - Downloads are refused during a trust hold (section 4.5).
+  - The remaining journal, screen, accuracy and test recommendations are applied.
 - **Merge order (root).** HYB-535 (R01) also edits `boundary.go` and `openapi.go`. Whichever of HYB-534 and HYB-535 merges second rebases onto the other.
 
 ## 13. Residuals
 
 - **R1 numbering.** Issuance numbering is not wired (S7.1a R2). The file carries the draft ID, not an invoice number.
-- **R2 drafts in memory.** After a restart, exports remain, but their documents are `unavailable` and unconfirmed exports cannot be confirmed until the document is re-issued.
+- **R2 drafts in memory.** A new server process keeps exports but not drafts. Their documents are `unavailable`, unconfirmed exports are refused `document_unavailable` and become `orphaned`, and the remedy is to record the document as issued again in I01.
 - **R3 results and redelivery.** External results, per-row application state and redelivery of unapplied rows come in S8.2a. The recognition tab comes in S8.2b.
 - **R4 boot workspace.** Generation is reachable only in the boot workspace, because drafts and ERP results are bound there (S7.1a R4).
-- **R5 generator change.** Changing `hb-xlsx-1` or `settlement-1` changes file bytes. Replay fails start until a migration step is designed.
+- **R5 generator, schema or profile change.** Changing `hb-xlsx-1`, `settlement-1` or the decimal profile `hb-export`/`1` changes file bytes or `Data`. Replay fails start until a migration step is designed.
 - **R6 retention.** Exports are never deleted in this step. The legal retention period for handoff files is not decided here; retention wiring is a later step.
 - **R7 one document per item.** As S7.1a R3: only the document recorded on the `issue` item is exportable.
 - **R8 viewing CSV precision.** Spreadsheets may re-parse the viewing CSV. The contract marks it `not_precision_safe`, and the UI labels it.
@@ -474,4 +616,5 @@ Verification for this note: UNVERIFIED. No code was written or run. The line ref
 | Round | Reviewer | Scope | Outcome |
 |---|---|---|---|
 | — | owner and root | OWNER-1, OWNER-2, ROOT-1 to ROOT-11 | decided 2026-12-13 as recommended (section 12.3) |
-| — | independent financial, tenant, security, public-contract and screen design review (via root) | this note | pending |
+| 1 | independent financial, tenant, security, public-contract and screen design review (via root) | `387661f0` | FAIL: no blockers, 7 REQUIRED (R-1 to R-7), plus recommendations |
+| 1 fold-in | author | this revision | R-1: sections 4.1 row 10, 7.2, test 9. R-2: section 4.2 row 5, test 6. R-3: section 4.4, test 10. R-4: section 4.2 row 7b, test 6. R-5: section 4.1 rows 3 to 6, section 4.3, test 2. R-6: section 4.5, test 7. R-7: section 9.2, tests C6 and C7. Root decisions and recommendations: sections 4.1, 4.2, 4.5, 5, 6, 7.2, 9, 10, 11, 12.3 and 13. Bounded re-review pending. |

@@ -11,7 +11,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 	"github.com/myblueton-sw/hybrid_billing/modules/organizations"
-	)
+)
 
 func reportGet(f world, a actor, query string) reply {
 	return pricingGet(f, a, reportPath+"?"+query)
@@ -121,17 +121,29 @@ func TestReportKeepsFinalAndProvisionalApartAndMatchesTheBillRun(t *testing.T) {
 		t.Fatalf("a final month changed after close %v", reportTotals(t, after, reportFinal))
 	}
 
-	v, err := decodeCandidate(record)
-	f.must(err)
-	profile, version, err := f.s.orgs.BillingProfile(SampleWorkspace, v.Envelope.Input.Normalized.BillingProfile.ID)
-	f.must(err)
-	profile.State = organizations.Suspended
-	if _, err := f.s.orgs.PutBillingProfile(profile, version); err != nil {
+	meta := f.s.contracts.get(SampleWorkspace, contract)
+	before := meta.profile
+	if _, err := f.s.orgs.PutBillingProfile(organizations.BillingProfile{ID: "profile-north-cb", WorkspaceID: SampleWorkspace, IssuerID: "sample-unit-north-ops", BuyerID: "sample-unit-north-data",
+		Currency: "USD", Path: organizations.InternalChargeback, State: organizations.Active}, 0); err != nil {
 		t.Fatal(err)
 	}
+	meta.profile = "profile-north-cb"
 	if got := reportOK(t, "path change", reportGet(f, a1, query)); fmt.Sprint(reportTotals(t, got, reportFinal)) != fmt.Sprint(finalTotals) {
-		t.Fatalf("a profile change after close changed the final month %v", reportTotals(t, got, reportFinal))
+		t.Fatalf("a chargeback profile revision after close changed the final month %v", reportTotals(t, got, reportFinal))
 	}
+	meta.profile = before
+
+	changed := record
+	changed.digest = strings.Repeat("f", 64)
+	store.mu.Lock()
+	store.records[[2]string{SampleWorkspace, "subject-candidate"}] = changed
+	store.mu.Unlock()
+	if m := reportMonth(t, reportOK(t, "other digest", reportGet(f, a1, query)), period); m["state"] != reportUnavailable || m["reason"] != reportNotRetained {
+		t.Fatalf("a held record with another digest %v", m)
+	}
+	store.mu.Lock()
+	store.records[[2]string{SampleWorkspace, "subject-candidate"}] = record
+	store.mu.Unlock()
 
 	c := f.s.closing.closes[[2]string{SampleWorkspace, id}]
 	digest := c.Digest
@@ -141,6 +153,28 @@ func TestReportKeepsFinalAndProvisionalApartAndMatchesTheBillRun(t *testing.T) {
 		t.Fatalf("close digest %v", m)
 	}
 	c.Digest = digest
+
+	two := c.Customers
+	extended := append([]billRunCustomer(nil), two...)
+	for index := range extended {
+		if extended[index].State != closingCustomerWaived {
+			refs := append([]billRunCandidate(nil), extended[index].Candidates...)
+			extra := refs[0]
+			extra.Candidate = "late-candidate"
+			extended[index].Candidates = append(refs, extra)
+		}
+	}
+	c.Customers, c.Digest = extended, billRunDigest(extended)
+	if got := reportOK(t, "two refs", reportGet(f, a1, query)); whole(reportTotals(t, got, reportFinal)["candidates"]) != 2 {
+		t.Fatalf("two refs %v", reportTotals(t, got, reportFinal))
+	}
+	store.mu.Lock()
+	delete(store.records, [2]string{SampleWorkspace, "late-candidate"})
+	store.mu.Unlock()
+	if got := reportOK(t, "one of two missing", reportGet(f, a1, query)); reportMonth(t, got, period)["reason"] != reportNotRetained || whole(reportTotals(t, got, reportFinal)["candidates"]) != 0 {
+		t.Fatalf("a month missing one of two refs is partly summed %v", reportTotals(t, got, reportFinal))
+	}
+	c.Customers, c.Digest = two, digest
 
 	store.mu.Lock()
 	delete(store.records, [2]string{SampleWorkspace, "subject-candidate"})
@@ -179,6 +213,9 @@ func TestReportFiltersAndRefusalsRevealNothing(t *testing.T) {
 	only := reportOK(t, "one provider", reportGet(f, a1, base+reportByMonth+"&provider="+provider))
 	if m := reportMonth(t, only, closingPeriod); m["waived_customers"] != nil || m["waived_live"] != nil || whole(m["customers"]) == 0 {
 		t.Fatalf("a provider filter omits waived counts %v", m)
+	}
+	if named := reportOK(t, "named none", reportGet(f, a1, base+reportByProvider+"&provider=none")); len(named["rows"].([]any)) != 0 {
+		t.Fatalf("a provider named none is an ordinary ID %v", named["rows"])
 	}
 	if none := reportOK(t, "none", reportGet(f, a1, base+reportByProvider+"&provider="+reportProviderNone)); len(none["rows"].([]any)) != 0 {
 		t.Fatalf("no candidate lacks a provider %v", none["rows"])
@@ -273,12 +310,29 @@ func TestReportProvisionalWaivedMatchesTheBillRun(t *testing.T) {
 			charged = contract
 		}
 	}
+	query := "from=" + closingPeriod + "&to=" + closingPeriod + "&by=customer"
 	closingWaive(t, f, id, charged)
 	run, _ := billRunWant(t, "waived", f, closingPeriod, billRunOpen, map[string]string{charged: billRunWaived})
-	body := reportOK(t, "waived", reportGet(f, a1, "from="+closingPeriod+"&to="+closingPeriod+"&by=customer"))
+	body := reportOK(t, "waived", reportGet(f, a1, query))
 	month := reportMonth(t, body, closingPeriod)
 	if whole(month["waived_customers"]) != 1 || fmt.Sprint(month["waived_live"]) != fmt.Sprint(run["waived"]) || fmt.Sprint(month["waived_live"]) == "[]" ||
 		whole(reportTotals(t, body, reportProvisional)["candidates"]) != 0 {
 		t.Fatalf("waived %v, bill run %v", month, run["waived"])
+	}
+	hold := item(charged, closing.StageIssue)
+	hold["reason"] = "dispute"
+	f.ok(t, "hold", closingRun(f, a1, closingOpItemHold, id, hold), closing.ItemHeld, "")
+	run, _ = billRunWant(t, "held and waived", f, closingPeriod, billRunOpen, map[string]string{charged: billRunHeld})
+	body = reportOK(t, "held and waived", reportGet(f, a1, query))
+	month = reportMonth(t, body, closingPeriod)
+	totals := reportTotals(t, body, reportProvisional)
+	if whole(month["waived_customers"]) != 0 || fmt.Sprint(month["waived_live"]) != fmt.Sprint(run["waived"]) || fmt.Sprint(run["waived"]) != "[]" ||
+		fmt.Sprint(totals["margin"]) == "[]" {
+		t.Fatalf("held first: %v %v, bill run %v", month, totals, run)
+	}
+	margin, bill := readObject(t, totals["margin"].([]any)[0]), readObject(t, run["margin"].([]any)[0])
+	charge := readObject(t, run["charge"].([]any)[0])
+	if margin["charge"] != bill["charge"] || margin["charge"] != charge["amount"] || margin["cost"] != bill["cost"] || margin["margin"] != bill["margin"] {
+		t.Fatalf("held row figures %v, bill run %v", margin, run)
 	}
 }

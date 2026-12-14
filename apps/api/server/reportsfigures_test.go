@@ -219,9 +219,12 @@ func TestReportFXIntegrityChecksOmitThePairAndTheBilledEntry(t *testing.T) {
 		return reportConverted("c1", "2026-12", "USD", "15", "KRW", "snap-1", []reportLine{{"20000", "19900", "50"}, {"250", "249", "1"}}, "1", "0")
 	}
 	cases := map[string]func(c *reportCandidate){
-		"binding missing":      func(c *reportCandidate) { c.view.Envelope.Input.FX = nil },
-		"result missing":       func(c *reportCandidate) { c.view.Envelope.FXResult = nil },
-		"two groups":           func(c *reportCandidate) { g := c.view.Envelope.FXResult.Charges.Groups; c.view.Envelope.FXResult.Charges.Groups = append(g, g[0]) },
+		"binding missing": func(c *reportCandidate) { c.view.Envelope.Input.FX = nil },
+		"result missing":  func(c *reportCandidate) { c.view.Envelope.FXResult = nil },
+		"two groups": func(c *reportCandidate) {
+			g := c.view.Envelope.FXResult.Charges.Groups
+			c.view.Envelope.FXResult.Charges.Groups = append(g, g[0])
+		},
 		"profile currency":     func(c *reportCandidate) { c.view.Envelope.Input.Normalized.BillingProfile.Currency = "JPY" },
 		"same currency":        func(c *reportCandidate) { c.view.Envelope.Result.Currency = "KRW" },
 		"line count":           func(c *reportCandidate) { c.view.Envelope.Result.Charges = c.view.Envelope.Result.Charges[:1] },
@@ -438,5 +441,37 @@ func TestReportPagesResumeBySortPositionWhenDataChanges(t *testing.T) {
 	q.after = &gone
 	if rest, err := reportPageOf(q, nil, candidates, label, time.Unix(0, 0)); err != nil || len(rest.Rows) == 0 || *rest.Rows[0].Customer != "cust-100" {
 		t.Fatalf("a cursor whose row is gone resumes after its position: %v", err)
+	}
+}
+
+func TestReportProviderNamedNoneStaysApartFromNotRecorded(t *testing.T) {
+	candidates := []reportCandidate{
+		reportUnit(reportSpec{id: "a", month: "2026-11", provider: "", currency: "USD", total: "1", costs: []string{"1"}}),
+		reportUnit(reportSpec{id: "b", month: "2026-11", provider: "none", currency: "USD", total: "2", costs: []string{"1"}}),
+		reportUnit(reportSpec{id: "c", month: "2026-11", provider: "zeta", currency: "USD", total: "3", costs: []string{"1"}}),
+	}
+	body, err := reportPageOf(reportQuery{by: reportByProvider}, nil, candidates, func(string) string { return "" }, time.Unix(0, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := []string{}
+	for _, row := range body.Rows {
+		got = append(got, fmt.Sprintf("%s:%v:%s", *row.Provider, *row.ProviderRecorded, row.Figures.Margin[0].Charge))
+	}
+	if strings.Join(got, " ") != "none:true:2 zeta:true:3 :false:1" {
+		t.Fatalf("provider rows %v", got)
+	}
+	none := reportQuery{by: reportByProvider, providerSet: true, providerNone: true}
+	named := reportQuery{by: reportByProvider, providerSet: true, provider: "none"}
+	for q, want := range map[*reportQuery]string{&none: "a", &named: "b"} {
+		kept := []string{}
+		for _, c := range candidates {
+			if q.keeps(c.customer, c.provider) {
+				kept = append(kept, c.id)
+			}
+		}
+		if strings.Join(kept, ",") != want {
+			t.Fatalf("filter %+v kept %v", *q, kept)
+		}
 	}
 }

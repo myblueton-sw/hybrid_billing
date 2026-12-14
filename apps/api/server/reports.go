@@ -384,17 +384,21 @@ func (s *Server) reportOpenMonth(workspace string, st *reportStore, q reportQuer
 	sort.Strings(targets)
 	out, waived, waivedFigures := []reportCandidate{}, 0, []billRunFigure{}
 	for _, target := range targets {
-		isWaived := false
+		facts := billRunFacts{}
 		for _, stage := range cycle.Stages {
-			if stage.Spec.Stage != closing.StageApprove {
-				continue
-			}
 			v, err := s.closing.registry.Item(workspace, cycle.Cycle.ID, target, stage.Spec.Stage, now)
 			if err != nil {
 				return nil, err
 			}
-			isWaived = v.State == closing.ItemWaived
+			switch {
+			case v.State == closing.ItemHeld && facts.held == nil:
+				facts.held = billRunHeldOf(v)
+			case v.Stage == closing.StageApprove && v.State == closing.ItemWaived:
+				facts.waived = true
+			}
 		}
+		status, _ := billRunRowStatus(facts)
+		isWaived := status == billRunWaived
 		party := s.billRunCustomer(workspace, target)
 		current, err := s.reportCurrent(workspace, st, target, month.Period)
 		if err != nil {

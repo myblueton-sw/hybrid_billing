@@ -1,10 +1,10 @@
 ---
 type: Design
 title: HYB-492 S7.2b pre-issuance adjustments (server and B11)
-description: Design note for step S7.2b (HYB-537). It records what the adjustments module provides, which charge an adjustment targets and when, how it changes amounts, four-eyes and separation, the journal, the additive commands, reads and reasons, trust-hold rows, the proposal-store tally, how a released adjustment reaches the issued document and the bill run, what B11 shows, restart and replay, the files, the test plan and residuals. Items that change money meaning or reporting are owner questions with a recommended option; they are not decided here.
+description: Design note for step S7.2b (HYB-537). It records what the adjustments module provides, which charge an adjustment targets and when, how it changes amounts, four-eyes and separation, the journal, the additive commands, reads and reasons, trust-hold rows, the proposal-store tally, how a released adjustment reaches the issued document and the bill run, what B11 shows, restart and replay, the files, the test plan and residuals. Section 13.1 records the owner decisions.
 status: draft
 ticket: HYB-537
-updated: 2026-12-16
+updated: 2026-12-17
 tags: [HYB-537, HYB-492, adjustments, pre-issuance, four-eyes, closing, issuance, journal, B11]
 sources:
   - resource: design.md
@@ -41,11 +41,11 @@ sources:
 
 # HYB-492 S7.2b pre-issuance adjustments (server and B11)
 
-This note covers step S7.2b of [design.md](design.md) (`design.md:1034-1039`), sub-ticket HYB-537, on branch `feat/HYB-492-7-adjustments` from `origin/main` `d166c9d5` (which contains HYB-532, HYB-535 and HYB-536). Machine `macbook_pro`. The review class is financial, tenant and public contract, with independent design review before code (`design.md:1038`, `design.md:670-679`). This note changes no source code.
+This note covers step S7.2b of [design.md](design.md) (`design.md:1034-1039`), sub-ticket HYB-537, on branch `feat/HYB-492-7-adjustments` from `origin/main` `d166c9d5` (which contains HYB-532, HYB-535 and HYB-536). Drafted on `macbook_pro`. Work resumed on `mac_mini` at `a0e7ff11`, including main `1be2e7a6`. The review class is financial, tenant and public contract, with independent design review before code (`design.md:1038`, `design.md:670-679`). This note changes no source code.
 
 It is the companion of [S7.2a](s7-2a-design.md). S7.2a changes money **after close** on an issued document, by credit note or reissue. S7.2b changes money **before issue** on a charge that is not yet on an issued document ("unissued amounts go through S7.2b", `s7-2a-design.md:214`). The two never overlap: an issued target is refused here and sent to the correction path (`B11/spec.md` action contract, "issued targets use the correction path").
 
-Status: **draft**. Section 13 lists the owner questions that must be answered before S7.2b-1 starts. Everything else in this note is a root-level proposal for review.
+Section 13.1 governs the financial decisions. Section 16 records the design gate.
 
 ## 1. Requirements
 
@@ -117,7 +117,7 @@ Status: **draft**. Section 13 lists the owner questions that must be answered be
 | Path | Today (Fact) | Effect on J | Design |
 |---|---|---|---|
 | Adjust after issue or close | No adjustment path exists. | — | Refuse `adjustment.open`, `add`, `remove`, `submit` and `release` with `prerequisite_failed` / `document_issued` when the contract's `issue` item is done, and `run_closed` when the run is closed. The module's `correction` disposition is never reached: the host always opens with `Issued=false`. |
-| Recapture after release | `pricing_policy.capture` may record a new candidate for the same contract and period. | The released adjustment's base is no longer current. | The adjustment stays released on its candidate and does not move to the new one (owner question OQ-5). The bill-run read marks it `superseded`; the issue check uses only adjustments on the candidate the document is built from. |
+| Recapture after release | `pricing_policy.capture` may record a new candidate for the same contract and period. | The released adjustment's base is no longer current. | Block issue and close until explicit replacement or four-eyes retirement (§8). |
 | Release after an issuance draft was approved | Drafts are built from the approved charge. | An approved draft without the adjustment would not match. | The issue check refuses it with `adjustment_missing`; the bill-run read shows "Document does not include the released adjustment". A new draft must be prepared. |
 | Open draft at close | — | A pending adjustment could be silently dropped. | Close is refused with the blocker `adjustment_pending` until the draft is released or withdrawn (deviation in section 11). |
 | Charge approval after release | `financial_charge.approve` approves the rated total. | The approved charge and the billed amount differ by the adjustment. | Allowed and intended under OQ-1 option B: the charge approval approves the rated evidence; the adjustment release approves the difference. Both are four-eyes. |
@@ -136,42 +136,43 @@ An adjustment targets exactly one current charge candidate of one contract in on
 | `Base.Run`, `Base.Digest` | candidate ID and candidate digest |
 | `Base.Issued`, `Base.Document` | always `false`, `""` (section 3) |
 | `Base.Currency` | the billed currency: the converted currency for a converted candidate, else the rating currency (OQ-7) |
-| `Base.Scale`, `Base.Mode` | the scale of the rating `Quantum` and the rating `Mode`; the implementation must confirm the mode names are accepted by `exact.ValidMode`, else refuse `rounding_unsupported` |
-| `Lines[]` | one line per rated charge: `ID` = charge index, `Charge` = rule ID, `Quantity` = the input line quantity, `Price` = empty, `Amount` = the charge amount (or its converted amount) |
+| `Base.Scale`, `Base.Mode` | Decimal places in rating Quantum and rating Mode for domestic charges. For FX use the recorded conversion Rate.Quantum scale and Rate.AmountMode, identical across all lines. Missing or inconsistent conversion evidence gives `fx_unsupported`. |
+| `Lines[]` | Use `documentBilled` (fxdocument.go:12-38) with the recorded billed amount and currency as subject, even before approval. Use the charge Line ID as ID, Rule as Charge, matching input quantity, empty Price and billed Amount including FX fee. |
+
+Require one rated charge per input ID, no duplicates or omissions. Reject a negative input quantity with `negative_quantity`. Preserve the positive document quantity independently of input usage. Check all source amounts are strictly positive. Enforce the document cap at open and add (1–100 lines, financialdocument.go:20-39). No entry creates another line.
 
 - **Unit price.** The rating result records no unit price (section 2.2). The host does not derive one. Quantity entries are therefore refused by the module with `no_unit_price` and are not offered on B11 (residual R1).
 - **Sum check.** The host refuses to open when the line amounts do not sum exactly to the candidate's billed total (`candidate_mismatch`). This keeps `Source` equal to the approved figure.
 
 ### E2. Entry kinds offered
 
-- `fixed`: a signed, non-zero amount on one charge line or on the document total.
-- `target_total`: a target amount for one charge line or for the total.
+- Require a line for both signed nonzero `fixed` changes and `target_total` targets. Refuse a total-level entry with `line_required` to avoid inventing allocation across tax codes.
+
 - Reasons are the module reasons. `source_error` requires a finding ID (the B11 form asks for it). Evidence is one to eight IDs.
 - Entry dates default to the draft range and may be narrowed; they cannot leave it (`outside_period`).
 
 ### E3. Amount rules
 
-- All amounts are exact decimal strings at the base scale; the server never formats with floating point.
-- `Total = Source + Adjustment`; `Gross = Σ|change|`. `Total` may be zero, never negative (`negative_total`).
-- **Increases are allowed** before issue (the module allows positive `fixed` entries and higher targets). Whether an increase is permitted, and whether it needs a different approver, is owner question OQ-2.
+- Use exact decimal values for all comparisons, including document net versus Total. Require source, changes, targets and resulting amounts to fit Base.Scale and the applicable connection scale (maximum 4) without rounding or truncation. Refuse `scale_unsupported` otherwise. Before a connection is known enforce the four-place ceiling and recheck the actual connection before release and document creation.
+- Total = Source + Adjustment and Gross = Σ|change|. Both increases and decreases use the same approval. Simulate add and remove in entry order before mutation, including recomputing later targets. Preserve module negative_total for negative totals, then refuse any zero or negative final line with `nonpositive_line`, including a zero total. Never drop a line.
+
 - **One currency per adjustment** (the candidate's). Lists and totals are per currency.
 
 ### E4. The check (module `Validate`)
 
 The check is a server step, not a person:
 - `adjustment.submit` (by a human) asks the host to validate the current revision. The host calls `Validate` as the system actor `adjustment-check`, so the check never counts as an approver's involvement and needs no second human.
-- `Tax` = SHA-256 of `adjustment_tax_v1` ‖ candidate digest ‖ tax treatment (OQ-3). `Allocation` = SHA-256 of `adjustment_allocation_v1` ‖ candidate ID ‖ candidate digest: an adjustment never changes allocation.
-- `TaxAmount` follows OQ-3; under the recommended option it is `0` and `Final = Total`.
+- Hash UTF-8 compact Go JSON string arrays with SHA-256, lowercase hex, no newline. Tax input is `["adjustment_tax_v1",candidateDigest,"net_only"]` and Allocation input is `["adjustment_allocation_v1",candidateID,candidateDigest]`, substituting recorded values. TaxAmount is zero and Final equals Total. Assess tax once on the restated net.
+- Submitted means the checked revision and digest match the current draft. An edit invalidates submission and keeps all historical submitters involved.
 
 ### E5. Release (the four-eyes act)
 
 - `adjustment.release` is sent by the approver, who is the only `Approver` in the module `Release`; `Request` = `adjustment-release:<id>`, `Approval` = `adjustment-approval:<id>`.
-- The host runs `Ready` first, then the live re-checks of section 6.1, then `Release`, then appends the record.
-- Whether the release also needs an `approvals` authority grant with an amount limit (the `flow_test.go` pattern) is owner question OQ-4. The recommendation keeps the closing approver right plus module separation for S7.2b.
+- Follow §7.1. No amount-limit grant in this step.
 
-### E6. Withdraw
+### E6. Withdraw or decline
 
-Only the opener withdraws (`prerequisite_failed` / `not_opener`), while the draft is open. Root decision, following the corrections precedent; the module itself allows any human.
+The opener may withdraw. An independent closing approver may decline an abandoned open or submitted draft. Both call Withdraw, require a rationale and remain available under trust hold, after recapture, waiver or issue, without live candidate checks. Neither changes released money.
 
 ### E7. Derived items on the read
 
@@ -183,13 +184,14 @@ Only the opener withdraws (`prerequisite_failed` / `not_opener`), while the draf
 
 | Step | Who | Rule |
 |---|---|---|
-| Open, add, remove | A human with `operate_closing` and charge-candidate read access | Becomes "involved" in the module (`release.go:58-69`). |
+| Open, add, remove | A human with `operate_closing` | Becomes "involved" in the module (`release.go:58-69`). |
 | Submit | A human with `operate_closing` | Runs the server check (E4). The submitter is the human sending the command; the check's actor is the system. The submitter is recorded and treated as involved by the host. |
-| Release | A human with `approve_closing` | Must not be the opener, any entry author or remover (module `self_approval` → `self_approval_denied`), nor the submitter (host check, same code). Assistants and system actors are refused before the module. |
-| Withdraw | The opener only, with `operate_closing` | Audited; moves no money. |
+| Release | A human with `approve_closing` | Must not be the opener, any entry author or remover (module `self_approval` → `self_approval_denied`), nor any past or present submitter (host check, same code). Assistants and system actors are refused before the module. |
+| Withdraw | Opener with `operate_closing` | Audited. |
+| Decline | Uninvolved human with `approve_closing` | Exclude opener, authors, removers and every submitter. |
 
 - OD-4: release is a money action and is four-eyes; open, add, remove and submit are preparation.
-- The approver of the candidate's charge (`financial_charge.approve`) **may** release the adjustment: these are two different decisions. Whether to forbid it is part of OQ-4.
+- The approver of the candidate's charge (`financial_charge.approve`) **may** release the adjustment: these are two different decisions. OQ-4 retains this separation.
 - The rule is described in an `adjustmentSeparation` map like `correctionSeparation` (`correctionscommands.go:21`) and `closingSeparation` (`closingcommands.go:24-28`).
 
 ## 6. Journal
@@ -200,18 +202,19 @@ Only the opener withdraws (`prerequisite_failed` / `not_opener`), while the draf
 | Op | Body |
 |---|---|
 | `settings` | module limits and decimal profile identity |
-| `open` | `workspace`, `actor`, `at`, `rationale`, `id`, `draft{customer, contract, from, to, base{run, digest, currency, scale, mode}, lines[{id, charge, quantity, price, amount}]}`, `candidate{period, profile, fx_snapshot}` |
+| `open` | `workspace`, `actor`, `at`, `rationale`, `id`, `draft{customer, contract, from, to, base{run, digest, currency, scale, mode}, lines[{id, charge, quantity, price, amount}]}`, `candidate{cycle, period, profile, fx_snapshot}`, optional `replaces{id,subject}` |
 | `add` | `workspace`, `actor`, `at`, `rationale`, `id`, `revision`, `entry{id, kind, line, target, amount, reason, evidence[], finding, from, to}` |
 | `remove` | `workspace`, `actor`, `at`, `rationale`, `id`, `revision`, `entry` |
 | `submit` | `workspace`, `actor`, `at`, `rationale`, `id`, `check{revision, digest, tax, allocation, tax_amount, final}` |
 | `release` | `workspace`, `actor`, `at`, `rationale`, `id`, `release{request, revision, subject, approval}`, `outcome{total, adjustment, gross, digest}` |
-| `withdraw` | `workspace`, `actor`, `at`, `rationale`, `id` |
+| `withdraw`, `decline` | `workspace`, `actor`, `at`, `rationale`, `id`, `revision` |
+| `retire_request`, `retire_approve`, `retire_cancel` | Common workspace, human actor, timestamp, rationale, release ID, release subject and unique request ID. Approval and cancellation bind the recorded request digest. |
 
 - **Clock.** Record time is `max(clock, host.at)`; the module clock returns `host.at` (as `s7-2a-design.md:272`).
 - **Write order.** Validate the command, run the live checks, call the module in memory, then append. If the append fails, the host marks itself failed; later commands and reads answer `dependency_unavailable`. The module state cannot be rolled back in memory; a restart restores the last journaled state.
-- **Replay.** Each record sets `host.at` and calls the same module method with the recorded input: `open` → `Open`, `add` → `Add`, `remove` → `Remove`, `submit` → `Validate` (system actor), `release` → `Release`, `withdraw` → `Withdraw`. The `release` record's `outcome` must equal the replayed outcome; otherwise start fails with `ErrConfig`. Replay reads no pricing, closing or issuance state. Any module refusal during replay fails start with `ErrConfig`.
+- **Replay.** Rebuild all submitter sets, check separation and revision, replay decline as Withdraw and apply §8 resolution records as host-only transitions with strict prior-state checks. Reject orphan, duplicate or inconsistent links. Each record sets `host.at` and calls the same module method with the recorded input: `open` → `Open`, `add` → `Add`, `remove` → `Remove`, `submit` → `Validate` (system actor), `release` → `Release`, `withdraw` → `Withdraw`. The `release` record's `outcome` must equal the replayed outcome; otherwise start fails with `ErrConfig`. Replay reads no pricing, closing or issuance state. Any module refusal during replay fails start with `ErrConfig`.
 - **Tenant.** Every record carries the session workspace; the module and host maps are keyed by it.
-- **Limits.** `adjustments.Limits{Workspaces: 64, Drafts: 10000, Lines: 1000, Entries: 100, Evidence: 8}`; a candidate with more than 1000 charge lines is refused with `limit`. Read pages hold at most 100 rows.
+- **Limits.** `adjustments.Limits{Workspaces: 64, Drafts: 10000, Lines: 100, Entries: 100, Evidence: 8}`; a candidate with more than 100 charge lines is refused with `limit`. Read pages hold at most 100 rows.
 
 ## 7. Commands, reads and the OpenAPI contract (all additive)
 
@@ -219,27 +222,24 @@ Only the opener withdraws (`prerequisite_failed` / `not_opener`), while the draf
 
 | Command | Target | Fields | Right | Trust hold |
 |---|---|---|---|---|
-| `adjustment.open` | adjustment ID (≤ 100 bytes, `[A-Za-z0-9._:-]`) | `candidate`, `candidate_digest` | `operate_closing` | refuse, `reasonChange` |
-| `adjustment.add` | adjustment ID | `revision`, `entry`, `kind` (`fixed`, `target_total`), `line` (optional), `amount` or `target`, `reason`, `evidence` (comma-separated IDs), `finding` (required for `source_error`), `from`, `to` (optional) | `operate_closing` | refuse, `reasonChange` |
+| `adjustment.open` | adjustment ID (≤ 100 bytes, `[A-Za-z0-9._:-]`) | `candidate`, `candidate_digest`, optional `replaces` and `replaces_subject` together | `operate_closing` | refuse, `reasonChange` |
+| `adjustment.add` | adjustment ID | `revision`, `entry`, `kind` (`fixed`, `target_total`), `line` (required), `amount` or `target`, `reason`, `evidence` (comma-separated IDs), `finding` (required for `source_error`), `from`, `to` (optional) | `operate_closing` | refuse, `reasonChange` |
 | `adjustment.remove` | adjustment ID | `revision`, `entry` | `operate_closing` | refuse, `reasonChange` |
 | `adjustment.submit` | adjustment ID | `revision`, `digest` | `operate_closing` | refuse, `reasonChange` |
 | `adjustment.release` | adjustment ID | `revision`, `subject` | `approve_closing` | refuse, `reasonChange` |
-| `adjustment.withdraw` | adjustment ID | none | `operate_closing`, opener only | allow, `reasonPending` |
+| `adjustment.withdraw` | adjustment ID | revision | `operate_closing`, opener only | allow, `reasonPending` |
+| `adjustment.decline` | adjustment ID | revision | `approve_closing`, independent | allow, `reasonPending` |
+| `adjustment.retire_request` | release ID | subject, request | `operate_closing` | refuse, `reasonChange` |
+| `adjustment.retire_approve` | release ID | subject, request, request_digest | `approve_closing` | refuse, `reasonChange` |
+| `adjustment.retire_cancel` | release ID | subject, request, request_digest | `operate_closing`, requester only | allow, `reasonPending` |
 
-All six are mutating, need a rationale and require a human. The pinned trust-hold count rises by exactly 6.
+All ten commands require a human, the indicated current right and a rationale. The first seven ship in S7.2b-1, the retirement commands in S7.2b-2. Apply dependency, authorization, form and workspace lookup before disclosing state. Exact repeats bind actor, target, operation, rationale and payload and return recorded results without appending. Conflicting reuse returns `invalid_stage` except for the release rule below.
 
-**Open refusal order:** dependency; human; form; repeat (identical repeat returns the draft, a different one is `invalid_stage`); candidate in the session workspace (`permission_denied`, identical to a missing one); `evidence_stale` when the digest differs; `candidate_not_current`; `run_closed`; `document_issued`; `candidate_mismatch`; `rounding_unsupported`; `fx_unsupported` (OQ-7); `limit`; the module.
+**Open and live checks.** After repeat handling check candidate existence, digest (`evidence_stale`), current membership (`candidate_not_current`), matching cycle and contract target (`target_missing`), `run_closed`, `document_issued`, `contract_waived`, then replacement validity (§8), limit, FX, shape/sum (`candidate_mismatch`), quantity, scale and positivity. Apply the same live checks to edits, submit and release under the same serialized command boundary as capture, waiver, issue and close. Check submitted revision before release.
 
-**Release live re-checks, in order, after `Ready`:**
+**Release.** On a released draft return the exact repeat first, otherwise `already_released` before Ready can report request reuse (release.go:113-121). For new releases run Ready, reject every involved submitter, repeat live checks, require the §8 document path, then Release and append. Before integration all otherwise ready releases return `document_path_unavailable`.
 
-| Re-check | Refusal |
-|---|---|
-| Identical repeat by the same approver | Returns the outcome; no journal line |
-| Submitter is the approver | `self_approval_denied` |
-| Candidate still current for its contract and period | `candidate_not_current` |
-| Run not closed | `run_closed` |
-| `issue` item not done | `document_issued` |
-| Module gate | mapping below |
+**Withdraw and decline.** After repeat handling check opener for withdraw (`not_opener`) or independence for decline (`self_approval_denied`), then released, withdrawn and stale revision in order. Journal the distinct action and remove the draft from the opener tally once.
 
 **Mapping.**
 
@@ -254,15 +254,20 @@ All six are mutating, need a rationale and require a human. The pinned trust-hol
 | `ErrConflict` | `invalid_stage` (the framework has no idempotency-conflict code, `s7-2a-design.md:567`) |
 | `ErrNotFound` for the draft | `permission_denied`; for a line, `prerequisite_failed` / `line_unknown` |
 | `ErrLimit` | `prerequisite_failed` / `limit` |
+| `ErrInvalid` | `invalid_request` |
+| Unknown removal entry (draft.go:231-234) | `prerequisite_failed` / `entry_unknown` |
 | Withdraw by anyone but the opener | `prerequisite_failed` / `not_opener` |
 
 **Pinned reasons** (`pinnedAdjustmentReasons` in `capturereasons_test.go`):
 
 ```
-already_released, base_consumed, candidate_mismatch, candidate_not_current, document_issued, entry_removed,
-fx_unsupported, limit, line_unknown, negative_total, no_unit_price, not_opener, not_submitted, nothing_to_adjust,
-outside_period, released, rounding_unsupported, run_closed, withdrawn, zero_difference
+already_released, base_consumed, candidate_mismatch, candidate_not_current, contract_waived, document_issued,
+document_path_unavailable, entry_removed, entry_unknown, fx_unsupported, limit, line_required, line_unknown,
+negative_quantity, negative_total, no_unit_price, nonpositive_line, not_opener, not_submitted, nothing_to_adjust,
+outside_period, released, run_closed, scale_unsupported, target_missing, withdrawn, zero_difference
 ```
+
+Pin the applicable subset on each command. Use `prerequisite_failed` for named reasons only. Keep closingReasons unchanged. Pin `adjustment_missing` on issue, `adjustment_pending` on close proposal and approval, `adjustment_superseded` on both close commands and issue, and `adjustment_missing` on both close commands when checking completed evidence. Copy each slice before extending it (closingcommands.go:39-44, capturereasons_test.go:53-60).
 
 `run_closed` reuses the closing name; `document_issued` is new and points the console to the I01 correction path.
 
@@ -276,32 +281,42 @@ outside_period, released, rounding_unsupported, run_closed, withdrawn, zero_diff
 | `GET /api/v1/adjustments/{id}` | One adjustment with `lines[{id, charge, quantity, amount, adjusted}]`, `entries[{id, kind, line, target, amount, reason, evidence, finding, from, to, author, written_at, active, removed_by, removed_at}]`, `differences[]`, `check`, `outcome`. |
 
 - **Admission.** `closingReadRights`, session, CSRF, session workspace only.
-- **404.** An unknown ID, another workspace's ID, a malformed ID and a period with no bill run answer the same body apart from `request_id`.
+- **404.** An unknown ID, another workspace's ID, a malformed detail ID answer the same body apart from `request_id`.
+- A valid list month without a cycle returns 200 with empty rows, no totals and `no_bill_run: true`.
 - **422.** `period` is required on the list; anything else malformed is `invalid_request`.
 - **503.** `dependency_unavailable` while the host is absent or failed.
-- **Partial.** Rows and totals come from the host. `flags` read pricing, closing and issuance live; if any is unavailable, `partial` is `true` and `flags` are empty, never guessed.
+- **Partial.** Totals cover all matching rows before pagination only on complete reads. `flags` read pricing, closing and issuance live; if any is unavailable, `partial` is `true` and flags are unknown. Omit totals entirely, including on bill-run reads with incomplete adjustment data.
 
 ### 7.3 OpenAPI, catalogue and tally
 
 - New `adjustmentsopenapi.go`, called with one line from `openapi.go`.
-- The six commands appear in the catalogue with `x-reasons` and body notes for `evidence` and the entry fields.
+- The commands in §7.1 appear in the catalogue with `x-reasons` and body notes for `evidence` and the entry fields.
 - `boundary.go` gets `s.adjustmentRoutes(mux)`.
-- **Proposal-store tally.** `adjustmentProposalStores = []fallibleProposalStore{{name: "adjustment_drafts", prefix: "adjustment", rechecked: false, tally: adjustmentTally}}`, appended to `fallibleProposalStores`. The tally counts open and submitted drafts per opener in the boot workspace, and answers `gate.ErrUnavailable` when the host is failed. `rechecked` is `false` because release does not re-check the opener's rights. A test pins the store and its flag, like `correctionsimpact_test.go`.
+- **Proposal-store tally.** `adjustmentProposalStores = []fallibleProposalStore{{name: "adjustment_drafts", prefix: "adjustment", rechecked: false, tally: adjustmentTally}}`, appended to `fallibleProposalStores`. The tally counts open and submitted drafts per opener and pending retirement requests per requester in the boot workspace, and answers `gate.ErrUnavailable` when the host is failed. `rechecked` is `false` because release does not re-check the opener's rights. A test pins the store and its flag, like `correctionsimpact_test.go`.
 
 ## 8. How a released adjustment reaches the bill run and the document
 
-This is the part that changes existing money paths. Its shape depends on OQ-1, OQ-3, OQ-6 and OQ-8; the design below follows the recommended options.
+### 8.1 Binding and resolution
 
-- **Bill-run read.** Each row gains `adjustments[{id, state, total, adjustment, flags}]` for its candidates. Whether `charge` and `margin` use the rated or the adjusted figure is OQ-8. The recommendation adds `charge_after_adjustments` and keeps `charge` as rated.
-- **Document builder** (`financialdocument.go`). When the document's candidate has a released, current adjustment:
-  - the expected net becomes the adjustment `total`, not the approved charge amount;
-  - the document carries the adjustment's differences as separate lines "Adjustment: {reason}", each referencing the adjustment ID and entry (OQ-6);
-  - tax lines are still supplied and reviewed in the document as today (OQ-3).
-- **Issue check** (`billrunissue.go`). `bill_run.issue_complete` refuses a document whose candidate has a released, current adjustment that the document does not carry, with `prerequisite_failed` / `adjustment_missing`.
-- **Close** (`billrunclose.go`). Close is refused while any adjustment of the period is open or submitted (`adjustment_pending`). The close record keeps the released adjustment IDs per contract, so the closed figures are reproducible.
-- **After close**, S7.2a applies: corrections work on the issued document, which already includes the adjustment lines.
+Use the session workspace, cycle, contract and month throughout. Enumerate all releases in that scope, excluding only explicitly replaced or retired records. Never infer retirement from an empty query. Fail closed on unavailable dependencies. Before close, use periodCandidates for liveness and distinguish missing approval from supersession. A new ID alone does not invalidate a still-current candidate (billrunclose.go:41-81). A stale or waived base leaves an unresolved release. Refuse both issue and close with `adjustment_superseded` until resolved. Block waiver approval over active releases with that same pinned reason. Existing drafts on waived targets can still be withdrawn or declined.
 
-**Until the document integration (S7.2b-2) lands**, the host refuses `adjustment.release` with `prerequisite_failed` / `document_path_unavailable`. A released adjustment is never invisible to the issued document.
+- Replacement requires an explicit reference at open to one unresolved release on a different stale base in the same scope and currency. Show the link to both humans. Bind it into the submitted approval subject by hashing the array of tag `adjustment_replace_v1`, module subject, old ID and old subject as in E4. Verify this external subject before passing the original module subject to Ready and Release. Recheck unresolved state at release. Invalid, foreign or already resolved links give `permission_denied` for absent/foreign and `evidence_stale` for changed local state. One release record atomically activates the new adjustment and resolves the old one. No amount transfers automatically.
+- Retirement is available only for an unresolved superseded release before close, including after issue if recapture invalidated the evidence. An operator requests it and a different approver confirms it. Exclude the original draft participants and original releaser from approval as well. The E4 request digest covers tag `adjustment_retire_v1`, workspace, cycle, contract, release ID, subject, request ID, requester and rationale. Validate the link, pending request and digest on approval and recheck supersession. Refuse self-approval, stale evidence and conflicting transitions with `self_approval_denied`, `evidence_stale` and `invalid_stage` respectively. The requester can cancel before approval. A new request supersedes an abandoned pending request on the same release with a new unique ID, invalidating the earlier digest. Replacement also invalidates pending retirement. Cancellation alone never clears a blocker. Never mutate issued lines or unconsume a module base.
+- Expose resolution state, linked IDs and subjects, pending request ID, digest, actors, times and reasons on the authorized detail read. Include retirement and replacement actions on B11 with these references and the §7.1 gates.
+
+### 8.2 Document and issue
+
+Keep release disabled in S7.2b-1. In S7.2b-2 require a supported external invoice connection and a constructible document shape. Refuse `document_path_unavailable` on an unsupported path or a second active release on a different current candidate for the same contract and cycle. The current builder covers one candidate. Preflight the same shape, mapping, scale, size and line rules as the builder. Missing approval alone does not preclude preparation under OQ-1. Recheck at issue even when a prior gate passed.
+
+Keep documentCandidateShape's original subject validation. In financialDocumentBasis add an optional adjustment proof (omitempty) containing release ID, subject, base run and digest, currency, total and ordered line tuples of Line, billed source amount and adjusted amount. Include it in the document digest and issuance origin. Verify against the journaled release at creation and use. Replay from the recorded proof without consulting current pricing. Match exactly one line per original Line ID. Retain Rule, Kind, source mapping, Product, Unit, positive Quantity, TaxCode and Evidence. Keep original evidence and attach the release reference via the proof. Substitute the exact positive adjusted value for charge.Amount in both submission Net and the corresponding issuance amount calculation. Supply and review nonnegative Tax once on each adjusted net. Compare summed net to proof total and ExpectedNet by exact value. Preserve the unadjusted path (financialdocument.go:87-145,202-215). S7.2a reads the resulting issued line Amount and Tax. Its remaining balance is that Amount less credits, never the original rated value (correctionslive.go:39-54, correctionshost.go:292-295).
+
+At issue, compute the binding set from **every** active release whose (Run, Digest) belongs to issueCandidates for the contract (billrunissue.go:120-146). Require existing coverage gates and exact proof-set equality, including amounts, line identities and subjects. Refuse `adjustment_missing` for a missing, extra, stale or mismatched proof, including an otherwise covered sibling document or an unrepresentable multi-base set. Rebuild the document. Apply this same predicate to documentCovered, issueEvidenceCurrent and stale evidence replacement (billrunissue.go:167-210). A prior completion cannot bypass verification.
+
+### 8.3 Close and reporting
+
+In S7.2b-1 already guard billRunSnapshot against open or submitted drafts (`adjustment_pending`) before skipping waived targets. In S7.2b-2 check unresolved releases before ordinary readiness, require every active release in the proposed coverage and verify any completed issue evidence as above. Recompute at proposal and approval under serialization. Store sorted release tuples (run, digest, ID, subject, currency, total, difference) inside each billRunCustomer as an omitempty slice covered by billRunDigest (billrunclose.go:125-181). Reject a changed proposal digest. After close, use only the frozen customer candidates and release tuples for binding and reporting, even after pricing changes. Missing referenced journal evidence fails closed. Old records with no field retain their bytes and digest.
+
+Report per candidate in its bill-run month, grouped by billed currency. Keep charge rated. Add adjustments with IDs, states, totals, differences and flags. Compute charge_after_adjustments as charge plus each binding difference once, including goodwill with its reason. Use that amount for margin wherever consumed, including B08 and U01. Omit dependent figures on partial or unresolved coverage.
 
 ## 9. Tenant boundary
 
@@ -325,8 +340,8 @@ This is the part that changes existing money paths. Its shape depends on OQ-1, O
 - **Actions.**
   - "New adjustment": pick a contract and its current charge in an open month.
   - "Add change" (fixed amount or target), "Remove change", "Submit for approval", "Approve and release", "Withdraw".
-  - Each blocked action stays visible and focusable (`aria-disabled`) with the reason and the remedy. Examples: "This month's bill run is closed. Correct the issued document instead." with a link to I01; "You opened or changed this adjustment, so another person must approve it."; "Only {opener} can withdraw this adjustment."
-- **Rights line.** Preparing and withdrawing need the closing-operator right; approving needs the closing-approver right; the server checks again.
+  - Each blocked action stays visible and focusable (`aria-disabled`) with the reason and the remedy. Examples: "This month's bill run is closed. Correct the issued document instead." with a link to I01; "You opened or changed this adjustment, so another person must approve it."; "The opener can withdraw. An independent approver can decline."
+- **Rights line.** Preparing and withdrawing need the closing-operator right. Declining and approving need the closing-approver right; the server checks again.
 
 **Enterprise mode** (mode table; nouns only, amounts and actions unchanged).
 
@@ -362,13 +377,13 @@ This is the part that changes existing money paths. Its shape depends on OQ-1, O
 | ID | Step | File | Change |
 |---|---|---|---|
 | D-1 | S7.2b-1 | `admin.go` | One line in the definitions list |
-| D-2 | S7.2b-1 | `trusthold.go`, `trust_hold_test.go` | Six rows; pinned count +6 |
+| D-2 | S7.2b-1 | `trusthold.go`, `trust_hold_test.go` | Seven rows in step 1 and three more in step 2 |
 | D-3 | S7.2b-1 | `capturereasons_test.go` | `pinnedAdjustmentReasons` |
 | D-4 | S7.2b-1 | `server.go` start and close paths | Open and release the adjustments journal |
 | D-5 | S7.2b-1 | `inputauthorityimpact.go` | Append `adjustmentProposalStores` |
-| D-6 | S7.2b-2 | `financialdocument.go`, `financialissuancedraft.go` | Expected net and adjustment lines |
+| D-6 | S7.2b-2 | `financialdocument.go`, `financialissuancedraft.go` | Restated lines, proof and expected net |
 | D-7 | S7.2b-2 | `billrunissue.go` | `adjustment_missing` |
-| D-8 | S7.2b-2 | `billrunclose.go` | `adjustment_pending` blocker; adjustment IDs in the close record (close-record journal format change, pinned) |
+| D-8 | S7.2b-1 and 2 | `billrunclose.go`, `closingcommands.go` | `adjustment_pending` blocker; release tuples in close digest, waiver guard and command-specific pins |
 | D-9 | S7.2b-2 | `billrunread.go`, `billrunopenapi.go` | Additive `adjustments` (and OQ-8 fields) |
 | D-10 | S7.2b-3 | `apps/console/src/modules/history/pages/credits-cases/**`, `app/interim-panels.ts` (+ test), `app/ScreenBody.tsx`, `service/admin.ts` (`CommandId`), `docs/ui/screens/B11/*`, glossary | Live Adjustments tab |
 
@@ -380,11 +395,11 @@ A type-checked guard test, like the corrections no-mutation guard, keeps `adjust
 - Every refusal of section 7.1 in order, with adjacent pairs: missing candidate before stale digest; not current before closed; closed before issued.
 - **One release per candidate.** Two drafts on one candidate: the second release gets `base_consumed`; a draft on a recaptured candidate releases.
 - **Separation.** Opener, entry author, remover and submitter cannot release (`self_approval_denied`); assistant and system callers are refused; withdraw by a non-opener gets `not_opener`.
-- **Arithmetic.** Fixed and target entries on a line and on the total; removal recomputes; `zero_difference`, `negative_total`; a zero total is allowed.
+- **Arithmetic.** Fixed and target entries on a line; removal recomputes; `zero_difference`, `negative_total`; reject total-level entries, zero totals and nonpositive lines, including after removal.
 - **Lines.** Line amounts that do not sum to the candidate total: `candidate_mismatch`. A quantity entry is refused (`no_unit_price`).
 - **FX.** A converted candidate opens in the converted currency with per-line converted amounts (OQ-7); a converted candidate without them gets `fx_unsupported`.
 - **Idempotency.** Identical repeats of open, add, remove, submit and release return the same result with no journal line; differing repeats get `invalid_stage`.
-- **Trust hold.** Five commands refused, withdraw allowed; count +6.
+- **Trust hold.** Five refused, withdraw and decline allowed (+7). Step 2 adds two refused and cancellation allowed (+3).
 - **Tenant.** Another workspace's candidate and adjustment answer exactly like missing ones (command bodies and read 404 bodies, apart from `request_id`).
 - **Tally.** Open and submitted drafts are counted per opener; a failed host answers unavailable; the store's `rechecked` flag is pinned.
 - **Release gate before integration.** `document_path_unavailable` while S7.2b-2 is absent.
@@ -399,15 +414,17 @@ A type-checked guard test, like the corrections no-mutation guard, keeps `adjust
 - P5: replay gives identical host state and read bodies.
 - P6: totals are per currency; no amount is summed across currencies.
 
-**S7.2b-2:** document net equals the adjustment total and carries its lines; issue without them is `adjustment_missing`; close with an open draft is `adjustment_pending`; the close record lists released IDs; bill-run read fields; the close-record journal format pin is updated.
+**S7.2b-2:** document net equals the adjustment total and carries its lines; issue without them is `adjustment_missing`; close with an open draft is `adjustment_pending`; the close record lists released IDs; bill-run read fields; legacy close bytes and digest pins remain unchanged.
 
 **S7.2b-3 (console):** model tests for figures, flags and gates; render tests for loading, empty, unknown, partial, denied, no bill run, closed month, open, submitted, released and withdrawn; blocked actions with reasons; EN/KO/AR and enterprise nouns; 1024 px table fit.
+
+**Additional cases from round 1.** Test abandoned draft decline under hold, every historical submitter, stale check after edit, unavailable and waived targets, removal of unknown entries, exact repeat versus conflicting release, FX fee and scale boundaries, 100/101 lines, no-cycle and partial reads. Test recapture before and after issue, explicit replacement, retirement separation, superseded request replay, stale proposal, waived and sibling coverage, frozen close after recapture and legacy replay. Prove a restated line of 80 originally billed at 100 with 30 credited permits only 50 further credit. Exercise actual release success only with integration enabled.
 
 **Gates:** `go test -race ./modules/adjustments/... ./apps/api/server/...`, the full API suite alone, console tests and build, the 1,500-line limit, the no-comments check, docs format tests.
 
 ## 13. Owner questions
 
-Each changes money meaning or reporting. The recommendation is given; none is decided here.
+These are historical options. Section 13.1 supersedes the recommendations.
 
 | # | Question | Options | Recommendation |
 |---|---|---|---|
@@ -424,7 +441,7 @@ Each changes money meaning or reporting. The recommendation is given; none is de
 
 ### 13.1 Owner decisions (2026-12-14)
 
-The owner answered every question. Each answer replaces the recommendation above, and the correction pass must fold it into sections 4 to 10.
+The owner answered every question. The decisions below govern sections 4 to 10.
 
 | # | Decision |
 |---|---|
@@ -445,7 +462,7 @@ The owner answered every question. Each answer replaces the recommendation above
 |---|---|
 | R-a | The host always opens with `Issued=false`; issued targets go to S7.2a (`document_issued`). |
 | R-b | The check (`Validate`) is a server step by the system actor on `adjustment.submit`; the submitter cannot release. |
-| R-c | Only the opener withdraws (`not_opener`). |
+| R-c | Only the opener withdraws. An uninvolved approver can decline. |
 | R-d | No unit price is derived; quantity entries are unavailable until rating records unit prices. |
 | R-e | Release is refused with `document_path_unavailable` until S7.2b-2 lands. |
 | R-f | Close is refused while an adjustment of the period is open or submitted. |
@@ -459,13 +476,20 @@ These proposals grant no deployment, merge, payment or real-account permission.
 - **R1.** Quantity entries are unavailable: the rating result records no unit price.
 - **R2.** Numbering is not wired; documents with adjustment lines are approved drafts counted as issued (`s7-1a.md:104`).
 - **R3.** Issuance drafts exist only under the sample seed; S7.2b-2 document integration inherits that limit (`s7-2a-design.md:576`). Adjustments themselves need only candidates.
-- **R4.** Enterprise chargeback statements: the document builder accepts only the external-invoice path (`financialdocument.go`, `organizations.ExternalInvoice`); an enterprise adjustment reaches the bill run but no statement until that path exists.
+- **R4.** Enterprise chargeback statements: the document builder accepts only the external-invoice path (`financialdocument.go`, `organizations.ExternalInvoice`); release is gated until the statement path exists.
 - **R5.** B09 does not list pending adjustments.
 - **R6.** Shared-pool chargeback publication is not adjusted by this path.
 - **R7.** No receivable or ERP effect; those follow S7.3 and S8.2.
+
+- **R8.** Draft, entry and journal caps can exhaust capacity. Reject new work at the limit, reserve space for outstanding withdrawal or decline records before accepting writes and fail closed on I/O errors. No compaction in scope.
 
 ## 16. Review record
 
 | Round | Reviewer | Outcome |
 |---|---|---|
-| 1 (2026-12-14) | Independent design review (financial, tenant, public contract) | FAIL. Three blockers: BL-1 close can stall (only the opener withdraws); BL-2 a released adjustment can drop off the bill; BL-3 §8 cannot be built as written and double-credits through S7.2a. Eight REQUIRED items, RQ-1 to RQ-8. All are listed in `docs/handoff/2026-12-16-hyb492-handoff.md` §3, and none is corrected yet. |
+| 1 (2026-12-14) | Independent design review (financial, tenant, public contract) | FAIL. Three blockers: BL-1 close can stall (only the opener withdraws); BL-2 a released adjustment can drop off the bill; BL-3 §8 cannot be built as written and double-credits through S7.2a. Eight REQUIRED items, RQ-1 to RQ-8. All are listed in `docs/handoff/2026-12-16-hyb492-handoff.md` §3, at the handoff revision. |
+| 2 (2026-12-17) | Independent financial/data and tenant/contract reviewers on mac_mini, blob `78a9e504` against `a0e7ff11` | FAIL. BL-1, BL-3 and RQ-2 through RQ-8 addressed at design level. BL-2 remains blocking. RQ-1 has a conflicting test expectation. |
+
+**Deferred after round 2.** After issue and recapture, §7.1 bars replacement and §8.1 excludes both original participants from retirement approval. A two-person team cannot clear the close blocker. On owner reopening, review permitting a distinct retirement requester and approver without excluding both solely for previous participation. Keep OQ-5 in force. Align §12's differing release repeat with §7.1's `already_released`. For FX preserve subject.Currency even though fxdocument.go:38 returns the source currency with converted charges.
+
+**Verification on mac_mini, 2026-12-17.** Static source and contract review as above. PASS for `git diff --check` and Python checks of front matter, source paths, links, fences and credential patterns on the reviewed file. FAIL for `python3 -m unittest discover -s tests/docs_format -v` due to existing status values in HYB-341. Implementation and runtime checks remain pending.

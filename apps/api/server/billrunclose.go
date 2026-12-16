@@ -129,6 +129,9 @@ func billRunDigest(customers []billRunCustomer) string {
 }
 
 func (s *Server) billRunSnapshot(workspace string, cycle closing.CycleView) ([]billRunCustomer, error) {
+	if err := s.adjustmentCloseGate(workspace, cycle.Cycle.Period); err != nil {
+		return nil, err
+	}
 	h := s.closing
 	targets := append([]string(nil), cycle.Targets...)
 	sort.Strings(targets)
@@ -221,6 +224,9 @@ func (h closingHandler) billRun(ctx commands.Context, rec closingRecord) (comman
 			return commands.Outcome{}, refuse(commands.EvidenceStale)
 		}
 		customers, err := s.billRunSnapshot(ws, cycle)
+		if failure, ok := err.(*commands.Failure); ok && (failure.Code == commands.DependencyUnavailable || failure.Code == commands.PrerequisiteFailed && len(failure.Fields) == 1 && failure.Fields[0] == "adjustment_pending") {
+			return commands.Outcome{}, err
+		}
 		if err != nil || billRunDigest(customers) != current.Digest {
 			return commands.Outcome{}, refuse(commands.EvidenceStale)
 		}

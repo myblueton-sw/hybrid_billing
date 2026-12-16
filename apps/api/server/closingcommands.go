@@ -107,8 +107,12 @@ func closingRefusals(kind string) []commands.Code {
 func (s *Server) closingDefinitions() []commands.Definition {
 	out := []commands.Definition{}
 	for _, kind := range append(append([]string(nil), closingCommandOrder...), billRunCommandOrder...) {
+		reasons := closingReasons
+		if kind == billRunOpPropose || kind == billRunOpApprove {
+			reasons = append(append([]string(nil), closingReasons...), "adjustment_pending")
+		}
 		out = append(out, commands.Definition{ID: closingCommandID(kind), Permission: commands.Permission{Action: closingCommandRights[kind], Kind: gate.InstallationKind},
-			Mutating: true, Rationale: true, Fields: closingFields(kind), Refusals: closingRefusals(kind), Reasons: closingReasons, Handler: closingHandler{s: s, kind: kind}})
+			Mutating: true, Rationale: true, Fields: closingFields(kind), Refusals: closingRefusals(kind), Reasons: reasons, Handler: closingHandler{s: s, kind: kind}})
 	}
 	return out
 }

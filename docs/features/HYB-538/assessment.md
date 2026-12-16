@@ -1,0 +1,149 @@
+---
+type: Review Report
+title: Enterprise cloud billing and FOCUS 1.5 readiness
+description: MSP billing workflow, gaps against the ratified standard and screen-specific acceptance scenarios for Hybrid Billing.
+status: draft
+ticket: HYB-538
+updated: 2026-12-17
+sources:
+  - resource: ../HYB-492/design.md
+  - resource: ../../planning/v1.16/domain-contracts.md
+  - resource: ../../reviews/HYB-491-competitors-and-intent/planning-alignment.md
+  - resource: ../../../apps/api/server/normalizefocus.go
+  - resource: ../../../packages/contracts/focus/NOTICE.md
+  - resource: https://github.com/FinOps-Open-Cost-and-Usage-Spec/FOCUS_Spec/tree/09d09ab07fbbb098eea09452222154c5d14eb407
+---
+
+# What an MSP must be able to prove
+
+[HYB-538](https://linear.app/myblueton/issue/HYB-538) compares main `1be2e7a6` on mac_mini with the ratified standard on 2026-12-17. The first acceptance case is a billing operator explaining one customer invoice line back to an eligible provider charge, contract revision, calculation and independent decision. The same evidence must also explain an excluded line. **The Go path cannot currently claim FOCUS 1.5 support.** No live provider, tenant, payment, invoice transmission or production data was used.
+
+[Owner decisions OD-1 to OD-7](../HYB-492/design.md#12-owner-decisions-this-design-follows) prioritize MSP monthly settlement. [Domain ownership](../../planning/v1.16/domain-contracts.md#data-ownership) separates source, contract, reconciliation, claims and issuance. The [earlier review](../../reviews/HYB-491-competitors-and-intent/planning-alignment.md) predates several integrations. Retain its task intent and use current code for capability. Local v1.16 detailed-requirements.md:25,95,179 and architecture.md:16,82 add direct versus resale responsibility, dated FX precedence, provider roles, potentially more than one million rows per day and overlap controls. These local inputs are absent from the tracked baseline. Volume is a design input, with no throughput result.
+
+## A synthetic acceptance case
+
+For month M, supplier invoice A includes USD 100 of resale usage and a USD 10 supplier credit. A separate directly billed customer account reports USD 40. Reconcile A to USD 90 and retain the separate USD 40 as evidence. Under a synthetic contract that explicitly passes through this credit and marks up the net by 10%, the draft sale is USD 99. A separately approved USD 4 downward net adjustment yields USD 95 before tax. The original sale remains USD 99. The source reconciliation remains USD 90. The direct charge contributes nothing to this resale invoice. These values are test inputs, never default commercial rules.
+
+Show the chain S03 → S06 → O04/O03 → B04/B05 → B08 → B09 → I01 → R02, preserving the authorized month, account and contract context. The operator must be able to locate the USD 10 credit once, reconcile the USD 9 markup and identify who approved the USD 4 change. A replacement manifest invalidates dependent evidence. Apply HYB-537's supersession block before issue or close until replacement or independently approved retirement. After close keep the frozen basis and correct the issued document. Do not sum an additional EUR charge with USD. Never expose supplier margin or another customer's evidence to the portal.
+
+## Standard and implementation
+
+The [FinOps Foundation announcement](https://www.finops.org/insights/introducing-focus-1-5/) records ratification on 2026-12-03. Research used the [final v1.5 tag](https://github.com/FinOps-Open-Cost-and-Usage-Spec/FOCUS_Spec/releases/tag/v1.5) at the commit in Sources. The [data model](https://github.com/FinOps-Open-Cost-and-Usage-Spec/FOCUS_Spec/blob/v1.5/specification/datasets/data_model.md) and [model rules](https://github.com/FinOps-Open-Cost-and-Usage-Spec/FOCUS_Spec/tree/v1.5/specification/requirements_model/releases/1.5) govern applicability. Provider availability, consumer import coverage, financial correctness and conformance of a generated export need separate evidence.
+
+| Dataset | Trigger and proposed acceptance |
+|---|---|
+| CostAndUsage | Mandatory. Validate version, metadata, column presence, types, null rules and applicable row and group rules. Preserve evidence of extensions and unknown fields. |
+| BillingPeriod | Payable invoices. Resolve the provider billing window independently from usage, import and customer billing periods. |
+| InvoiceDetail | Payable invoices. Reconcile by workspace, issuer, invoice, currency and documented scope. Treat detail as reconciliation evidence to avoid counting usage twice. An invoice ID may be provisional. |
+| ContractCommitment | Contract commitments. Link commitment terms to applicable charge periods and prevent duplicate allocation of purchases and covered usage. |
+| SkuPrice | Conditional preview for unit pricing. Keep price estimation separate from invoiced facts and exclude the preview from a core conformance claim. |
+
+The [1.5 change log](https://github.com/FinOps-Open-Cost-and-Usage-Spec/FOCUS_Spec/blob/v1.5/CHANGELOG.md) also changes how savings should be interpreted. Distinguish negotiated terms from applied commitment benefits. Keep billing and pricing currencies independent. Keep BilledCost for invoice reconciliation and EffectiveCost for economic cost analysis, with the contract explicitly selecting the rating basis. Preserve both pricing and consumed units. InvoiceIssuerName, ServiceProviderName, HostProviderName and the MSP selling party can differ. A required HostProviderName column can contain a permitted null.
+
+### Evidence from the current tree
+
+| Location | Observed limitation | Required change before enablement |
+|---|---|---|
+| packages/contracts/focus/embed.go:5–14 and NOTICE.md | Only the 1.2 subset is embedded. The separate 1.3 JSON is also a derivation. | Pin an independent version, dataset, profile, digest and attribution per contract. Preserve legacy bytes and replay. |
+| apps/api/server/normalizefocus.go:10–34,49–71,142–155 and normalizecmds.go:514 | Source selection, mapping, exact decimal profile, digest and ignored header catalogue are bound to 1.2. | Resolve an explicit version before parsing. Reject mismatches, ambiguous headers and unsupported conditions before adoption. Never silently downgrade. |
+| apps/api/server/focusconncmds.go:212, focusreceipts.go:167,200 and candidatefocussource.go:10–61 | Registration, receipt and charge provenance carry the existing selection. The latter pages input then accumulates all rows. | Bind version through manifest, mapping, receipts, replays and approval digest. Validate bounded memory with representative row widths and restart before claiming volume support. |
+| apps/api/server/chargebindingroles.go:23–25 and apps/console/src/modules/pricing/pages/billing-setup/target-fields.ts:3–5 | The available cost target and quantity roles name the old subset. | Drive supported roles from the approved server contract. Revalidate saved selections when switching versions. |
+| apps/console/src/modules/onboarding/setup/copy.ts:109–111,169–176 | AWS setup describes 1.2 and qualifies pro forma export availability. | Show actual provider, agreement, export format and tested version separately from target coverage. |
+
+### Column gap by feature level
+
+Static name comparison only. For each Markdown column file under the pinned Cost and Usage dataset, read Column ID and Feature level. Subtract distinct non-null fields[].source values in packages/contracts/focus/1.2.json. Same names provide no assurance about types, nullability or meaning. Legacy ProviderName and PublisherName need evidence-based mapping. Neither establishes both hosting and service identity.
+
+| Level | Columns in 1.5 | Names absent from the 1.2 mapping |
+|---|---:|---|
+| Mandatory | 21 | BillingAccountName, ChargeDescription, HostProviderName, ServiceProviderName |
+| Conditional | 44 | AllocatedMethodId, AllocatedResourceId, AllocatedResourceName, AllocatedServiceName, AllocatedTags, BillingAccountType, CapacityReservationId, CapacityReservationStatus, CommitmentDiscountCategory, CommitmentDiscountId, CommitmentDiscountName, CommitmentDiscountQuantity, CommitmentDiscountType, CommitmentDiscountUnit, CommitmentProgramEligibilityDetails, ContractApplied, CredentialId, InvoiceDetailId, InvoiceId, PricingCategory, PricingCurrency, PricingCurrencyContractedUnitPrice, PricingCurrencyEffectiveCost, PricingCurrencyListUnitPrice, PrincipalId, RegionId, RegionName, RequesterDetails, ResourceName, ResourceType, SkuId, SkuMeter, SkuPriceDetails, SubAccountName, SubAccountType |
+| Recommended | 4 | AllocatedMethodDetails, AvailabilityZone, ChargeFrequency, ServiceSubcategory |
+
+For requester attribution, apply the operating condition before requiring PrincipalId, CredentialId or RequesterDetails. Treat identifiers as sensitive metadata. Never ingest secret material as an identifier. Deny unapproved disclosure in details, search, exports, logs and assistant answers. For split allocations, reconcile the allocated amounts once and retain method and AllocatedServiceName. For AI usage preserve ModelDeveloper, ModelFamily, ModelId, ModelVersion, TokenDirection and TokenCacheAction within SkuPriceDetails when applicable. Exercise mixed tokens, cached reads and writes, and non-token charges without inferring missing classifications.
+
+Column names and classifications above are a comparison derived from the [FOCUS specification](https://github.com/FinOps-Open-Cost-and-Usage-Spec/FOCUS_Spec/tree/v1.5/specification/datasets/cost_and_usage/columns). Copyright Joint Development Foundation Projects, LLC, FinOps Open Cost and Usage Specification (FOCUS) Series and its contributors. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This comparison omits the normative rule text.
+
+## Provider-specific evidence
+
+The following are design constraints from official documentation accessed 2026-12-17. They do not establish native 1.5 availability for any provider.
+
+| Provider | Operator test |
+|---|---|
+| [AWS Billing Conductor](https://docs.aws.amazon.com/billingconductor/latest/userguide/understanding-proforma.html) and [Data Exports](https://docs.aws.amazon.com/cur/latest/userguide/dataexports-create.html) | Separate invoice basis from pro forma pricing and billing group scope. A custom credit must not be applied twice. Hold overlapping payer and member exports until the authoritative source is selected. |
+| [Microsoft CSP reconciliation](https://learn.microsoft.com/en-us/partner-center/billing/read-your-bill) and [Azure scopes](https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/understand-work-scopes) | Distinguish partner, customer and subscription. Compare daily rated usage against invoice reconciliation with aligned pretax scope. Surface non-usage items, adjustments and unmatched credits before finalization. |
+| [Google Cloud detailed export](https://docs.cloud.google.com/billing/docs/how-to/export-data-bigquery-tables/detailed-usage) and [FOCUS setup](https://docs.cloud.google.com/billing/docs/how-to/export-data-bigquery-focus-setup) | Preserve reseller parent and billed subaccount, project and invoice month. A late tax or adjustment can have a different usage month. Check source retention and authorized evidence availability independently. |
+
+## Screen-by-screen review scope
+
+The [50-screen mapping](../HYB-492/design.md#23-mapping-of-all-50-screens) supplies identifiers and tasks. The local Korean wireframes under docs/ui/screens were rendered as contact sheets for structural comparison. Most billing and source screens repeat a table, side panel and lower summaries. This makes operational differences hard to see at overview scale. O04 has a [customer hub specification](../../ui/screens/O04/spec.md) instead of a local wireframe. These SVGs are local references, absent from this Git tree. They predate the [current visual system](../../design-system.md). No live layout finding or owner acceptance is inferred.
+
+The existing MonthPage.tsx:27–63 in apps/console/src/modules/calculation/pages/billing-runs already presents charge, margin, waivers, pending approvals and blockers. Preserve that context. Check the scope of the ready count against pagination before using it to close. The [interim registry](../../../apps/console/src/app/interim-panels.ts) includes whole screens and individual tabs. [Route selection](../../../apps/console/src/app/live-screens.ts) varies by audience and local mode. A screenshot of one route does not establish another route's behavior.
+
+Use [Cloudscape collection patterns](https://cloudscape.design/patterns/) for scoped filters and contextual inspection. Retain the full viewport, neutral boundaries, keyboard focus, tabular LTR numbers, currency codes and localized dates. In every screen distinguish withheld, unavailable, partial, empty and known zero. Test return navigation, denied deep links and long identifiers. Verify KO, EN and AR at desktop and 390 px. The following are proposed acceptance scenarios, separate from implementation status or visual sign-off.
+
+| Screen | Operator decision and evidence to inspect |
+|---|---|
+| S01 | Choose a provider account, opaque credential reference, tested version and export scope. Show the last successful delivery independently from connectivity. |
+| S02 | Check setup rights separately from ongoing collection rights. Show unsupported agreements and the authorized fallback. |
+| S03 | Compare declared dataset, observed schema, manifest revision, coverage and active versus held replacement. |
+| S04 | Trace a customer charge to provider, host, issuer, resource, billed and effective cost, consumed and pricing units. |
+| S05 | Inspect immutable evidence, mapping revision, retention status and restricted attributes without disclosing secrets. |
+| S06 | Explain each variance by invoice, currency, period, missing scope, duplicate, late credit or rounding. |
+| O04 | Select a customer and follow account, contract, usage and invoice links without losing month or scope. |
+| O01 | Distinguish legal party, organization and account. Deny access based on a matching display name alone. |
+| O02 | Preview dated reassignment across month boundaries and preserve historical ownership. |
+| O03 | Confirm payer, direct versus resale path, service fee, eligible items, effective revision and payment terms. |
+| B04 | Preview the applied rule, excluded lines, tier, quantity basis and contract exception before requesting approval. |
+| B05 | Trace FX source, fee, approved snapshot, rounding and hold reason in both currencies. |
+| B06 | Explain commitment purchases, consumption, unused cost and coverage without counting a benefit twice. |
+| B07 | Separate marketplace seller, hosting provider, invoice issuer and pass-through eligibility. |
+| B01 | Reconcile the cost pool to eligible infrastructure costs without re-adding an imported cloud charge. |
+| B02 | Verify measurement interval, missing usage, units and asset ownership at the charge date. |
+| B03 | Trace the allocation method, recipients, rounding remainder and unallocated amount back to one pool. |
+| B08 | Identify the blocking customer, affected amount and next permitted action. Keep rated and adjusted figures distinct. |
+| U02 | Inspect cutoffs, timezone, late inputs and the exact stage that prevents closing. |
+| B09 | Compare original and proposed amounts, evidence revision and conflicts of interest before decision. |
+| B10 | Verify how much of an eligible source is already claimed, reversed and still available. |
+| B11 | Separate pre-issue adjustment, available credit, reservation and inquiry. Explain withdrawal, decline and supersession. |
+| I01 | Verify approved evidence, restated net, tax and remaining creditable amount before correction. |
+| I02 | Distinguish ERP submission, acknowledgement, rejection and retry. Show duplicate protection and synthetic scope. |
+| I03 | Inspect file digest, approval, expiry and replacement status before handoff. |
+| I04 | Verify recipient scope, document revision, package contents and delivery status before transmission. |
+| R01 | Compare only compatible periods, cost bases and currencies. Keep provisional and final margin separate. |
+| R02 | Follow actor, decision, source revision and correction history without exposing restricted payloads. |
+| U01 | Start from the billing month, unresolved exposure and next step. Preserve internal chargeback semantics. |
+| U03 | Separate assigned decisions, work in progress and completed jobs. Restore the initiating context. |
+| U04 | Group actionable blockers by owner, due date and affected scope with a recovery path. |
+| C01 | Show the authorized customer's payable amount, currency and period without supplier costs or margin. |
+| C02 | Trace disclosed invoice usage while withholding internal rates, identifiers and other customers' rows. |
+| C03 | Follow an inquiry and its resolution without presenting the inquiry as an approved credit. |
+| L01 | Enter the intended workspace and recover keyboard focus after failed sign-in. |
+| L02 | Check invitation scope and expiry without leaking unrelated workspace membership. |
+| L03 | Provide a recovery path with indistinguishable unknown-account responses. |
+| M01 | Review membership scope, affected proposals and consequences of removing a billing operator. |
+| M02 | Distinguish configured sign-in methods from verified availability and recovery readiness. |
+| M03 | Show effective rights, validity and separation constraints for the resource under review. |
+| M04 | Separate machine collection rights from human approval rights and show rotation status without secret values. |
+| M05 | Review personal sessions and security changes without exposing tenant-wide information. |
+| P01 | Distinguish service health, processing lag, queue saturation and business readiness. |
+| P02 | Trace integration retries, target scope and last confirmed outcome with redacted diagnostics. |
+| P03 | Identify the recovery point and whether evidence, manifests and journals reconcile after restore. |
+| P04 | Show retention scope, active holds and consequences for historical proof before deletion. |
+| P05 | Tie readiness claims to the exact build, tested version and outstanding checks. |
+| P06 | Make synthetic scope and reset consequences explicit before changing demo state. |
+| P07 | Distinguish entitlement, expiry and retained read access from actor permissions. |
+| A01 | Link answers to authorized source evidence and freshness. Never present an assistant suggestion as a financial decision. |
+
+## Delivery order and proof required
+
+1. Preserve HYB-537's staged release gate. Complete document, issue and close integration together before enabling release. Follow with B11 and the existing HYB-492 dependencies. The screen inventory above does not reorder those dependencies.
+2. For 1.5 start with versioned contracts and synthetic positive and negative fixtures for each operating condition. Review financial, tenant, data and API changes before code. Pin the old receipts and digests. Verify missing column versus permitted null, precision and currencies, repeated imports, mixed versions, malformed nested data, held revisions and restart.
+3. Trace the same synthetic invoice through normalization, customer attribution, pricing, approval, document and reporting. Prove cross-workspace denial, duplicate exclusion, reconciliation, stale evidence and adjustment recovery. Measure memory and latency separately from correctness on a representative volume.
+4. Review current rendered screens against the cases above, beginning with S01–S06 and B08. Preserve screen item IDs. Use the designated visual lead, terminology review and owner confirmation for each revised screen. Require real evidence for any supported provider/version combination. A successful parser alone does not qualify it.
+
+## Verification boundary
+
+Static research on mac_mini at main `1be2e7a6`. Source inspection, local wireframe overview, version comparison and scenario mapping only. No current browser session, live provider verification, performance measurement, UI acceptance or product conformance test was performed for this report. No new service capability is enabled.
+
+Independent static reviews of blob `fd16c802` on 2026-12-17 passed for financial/data interpretation and for screen requirements, writing and tenant boundaries. Python checks passed for the exact set of 50 screen IDs against HYB-492 §2.3, local path existence, front matter, balanced fences and credential patterns. `git diff --cached --check` passed. `python3 -m unittest discover -s tests/docs_format -v` failed on existing HYB-341 status values. Those files are outside this change.

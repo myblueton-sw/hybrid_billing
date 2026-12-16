@@ -4,7 +4,7 @@ title: HYB-492 S7.2b pre-issuance adjustments (server and B11)
 description: Design note for step S7.2b (HYB-537). It records what the adjustments module provides, which charge an adjustment targets and when, how it changes amounts, four-eyes and separation, the journal, the additive commands, reads and reasons, trust-hold rows, the proposal-store tally, how a released adjustment reaches the issued document and the bill run, what B11 shows, restart and replay, the files, the test plan and residuals. Items that change money meaning or reporting are owner questions with a recommended option; they are not decided here.
 status: draft
 ticket: HYB-537
-updated: 2026-12-14
+updated: 2026-12-16
 tags: [HYB-537, HYB-492, adjustments, pre-issuance, four-eyes, closing, issuance, journal, B11]
 sources:
   - resource: design.md
@@ -422,6 +422,23 @@ Each changes money meaning or reporting. The recommendation is given; none is de
 | OQ-9 | Which period does an adjustment report in? | **A.** The candidate's bill-run month. **B.** The month it is released. | **A**, consistent with S7.2a Q9. |
 | OQ-10 | Is `goodwill` reported separately (for example as a discount) from error corrections? | **A.** Same figure, reason shown. **B.** Separate "Goodwill" total per currency. | **A** for S7.2b; B when discount reporting is designed. |
 
+### 13.1 Owner decisions (2026-12-14)
+
+The owner answered every question. Each answer replaces the recommendation above, and the correction pass must fold it into sections 4 to 10.
+
+| # | Decision |
+|---|---|
+| OQ-1 | **B.** An adjustment may be made from capture until the `issue` item is done or the run closes. The rated charge approval stays unchanged. |
+| OQ-2 | **A.** Increases are allowed under the same four-eyes. |
+| OQ-3 | **A.** Adjustments are net only. Tax is assessed once on the adjusted document. |
+| OQ-4 | **A.** Release needs `approve_closing` plus module separation. Authority-limit grants are a follow-up. |
+| OQ-5 | **Changed from the recommendation.** If a released adjustment's candidate is recaptured or superseded, issue and close are refused (`adjustment_superseded`) until one of two things happens: a replacement adjustment is released on the new candidate, or a journaled four-eyes retire is recorded. Nothing is carried over automatically, and nothing is dropped silently. This answers design review BL-2(a). |
+| OQ-6 | **B.** Charge lines are restated at the adjusted amounts, so documents carry no negative lines and S7.2a's per-line remaining amount stays correct (design review BL-3). Each restated line references the rated amount and the adjustment. A total-level entry is either refused or allocated pro rata to the lines; the correction pass decides which and records it. |
+| OQ-7 | **A.** The billed currency, from the document's billed lines (`documentBilled`, amount plus fee). No new conversion happens. |
+| OQ-8 | **A.** `charge` stays rated. Add `charge_after_adjustments`. Margin is computed on the adjusted figure. |
+| OQ-9 | **A.** The candidate's bill-run month. |
+| OQ-10 | **A.** Goodwill sits in the same figure and is distinguished only by its reason. |
+
 ## 14. Root decisions proposed (for review)
 
 | # | Decision |
@@ -451,4 +468,4 @@ These proposals grant no deployment, merge, payment or real-account permission.
 
 | Round | Reviewer | Outcome |
 |---|---|---|
-| — | Independent design review (financial, tenant, public contract) | Not yet run. |
+| 1 (2026-12-14) | Independent design review (financial, tenant, public contract) | FAIL. Three blockers: BL-1 close can stall (only the opener withdraws); BL-2 a released adjustment can drop off the bill; BL-3 §8 cannot be built as written and double-credits through S7.2a. Eight REQUIRED items, RQ-1 to RQ-8. All are listed in `docs/handoff/2026-12-16-hyb492-handoff.md` §3, and none is corrected yet. |

@@ -56,7 +56,7 @@ var holdRefused = []string{
 	"cost_pool.measured_basis_set", "cost_pool.open", "cost_pool.withdraw",
 	"document_authority.approve", "document_authority.propose_console", "document_authority.propose_human", "document_evidence.confirm", "document_evidence.propose", "erp_final.approve",
 	"erp_final.request", "erp_final_authority.confirm", "erp_final_authority.propose", "erp_final_permission.approve", "erp_final_permission.propose", "erp_final_policy.confirm",
-	"erp_final_policy.propose", "erp_final_request_permission.approve", "erp_final_request_permission.propose_console", "erp_final_request_permission.propose_human", "erp_preparation.prepare", "erp_result.apply",
+	"erp_final_policy.propose", "erp_final_request_permission.approve", "erp_final_request_permission.propose_console", "erp_final_request_permission.propose_human", "erp_preparation.prepare", "erp_result.apply", "export.confirm", "export.generate",
 	"financial_authority.confirm", "financial_authority.propose", "financial_charge.approve", "financial_charge.request", "financial_permission.approve", "financial_permission.propose",
 	"financial_policy.confirm", "financial_policy.propose", "financial_request_permission.approve", "financial_request_permission.propose_console", "financial_request_permission.propose_human", "formula.activate",
 	"formula.approve", "formula.check", "formula.draft", "formula.impact_start", "formula.request_approval", "formula_authority.confirm",
@@ -131,7 +131,7 @@ func TestHoldTableIsExplicitAndComplete(t *testing.T) {
 			t.Errorf("%s rows\n%v\nwant\n%v", key, got, want)
 		}
 	}
-	if len(registered) != 450 || len(holdTable) != 450 {
+	if len(registered) != 452 || len(holdTable) != 452 {
 		t.Errorf("registered %d rows %d", len(registered), len(holdTable))
 	}
 	data, err := os.ReadFile("boundary.go")

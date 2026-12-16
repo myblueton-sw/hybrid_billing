@@ -671,6 +671,8 @@ export type CommandId =
   | "bill_run.close_withdraw"
   | "bill_run.issue_complete"
   | `correction.${"request" | "approve" | "withdraw"}`
+  | "export.generate"
+  | "export.confirm"
   | "closing.item_complete"
   | "onboarding.setup_start"
   | "onboarding.setup_answer"

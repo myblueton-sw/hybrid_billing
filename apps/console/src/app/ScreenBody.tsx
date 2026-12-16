@@ -30,6 +30,7 @@ import BillingRuns from "../modules/calculation/pages/billing-runs/Screen";
 import CustomerHub from "../modules/organizations/pages/customer-hub/Screen";
 import Invoices from "../modules/issuance/pages/invoices/Live";
 import Reports from "../modules/analytics/pages/reports/Live";
+import Handoffs from "../modules/delivery/pages/handoffs/Live";
 import Marketplace from "../modules/pricing/pages/marketplace/Screen";
 import CommitmentBenefits from "../modules/pricing/pages/commitment-benefits/Screen";
 import FxRounding from "../modules/pricing/pages/fx-rounding/Screen";
@@ -51,7 +52,7 @@ type Props = {
 };
 
 export default function ScreenBody({ live, screen, l, params, tab, audience, mode, scenario, scope, portal, objectId, cloud, serviceSession, onState, setDirty, canLeave }: Props): ReactNode {
-  const { remaining, liveCredits, liveClaims, liveInbox, liveBilling, liveCustomers, liveInvoices, liveReports, liveMarketplace, liveCommitments, liveFx, liveRates, liveAllocation, livePricing, liveNormalized, liveRoles,
+  const { remaining, liveCredits, liveClaims, liveInbox, liveBilling, liveCustomers, liveInvoices, liveReports, liveHandoffs, liveMarketplace, liveCommitments, liveFx, liveRates, liveAllocation, livePricing, liveNormalized, liveRoles,
     liveCollectedSource, liveOnboarding, connectionInspection, liveConnections, livePreservation, liveEvidence, liveSourceData, liveReconcile, liveInputReview, liveReconciliation,
     liveImports, liveMeters } = live;
   const interim = audience === "admin" ? interimFor(screen.id, tab) : undefined;
@@ -63,6 +64,8 @@ export default function ScreenBody({ live, screen, l, params, tab, audience, mod
     <Invoices locale={l} params={params} objectId={objectId} view={tab} onState={onState} onDirty={setDirty} />
   ) : liveReports ? (
     <Reports locale={l} params={params} onState={onState} onDirty={setDirty} />
+  ) : liveHandoffs ? (
+    <Handoffs locale={l} params={params} objectId={objectId} tab={tab} onState={onState} onDirty={setDirty} />
   ) : remaining ? (
     <RemainingScreens
       screenId={screen.id}

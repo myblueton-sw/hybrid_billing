@@ -166,6 +166,7 @@ type Server struct {
 	costPools        *costPoolHost
 	sharedPools      *sharedPoolHost
 	corrections      *correctionHost
+	exportFiles      *exportsHost
 	contracts        *contractStore
 	lifecycleLimits  contracts.Limits
 	installer        *installer.Registry

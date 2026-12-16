@@ -1265,3 +1265,21 @@ Terms for corrections of an issued document after its bill run closes, per [S7.2
 | correction states | 승인 대기 / 적용됨 / 철회됨 | Waiting for approval / Applied / Withdrawn | بانتظار الاعتماد / مُطبَّق / مسحوب | `requested`, `applied`, `withdrawn`. Applied means approved and recorded, not delivered. | I01 |
 
 In enterprise workspaces the run noun is "chargeback run" and the document noun "statement" in the section sentences; the credit-note and reissue nouns are unchanged.
+
+## I03 file handoff (HYB-534)
+
+HYB-534 (HYB-492 step S8.1a) builds I03 under the `handoff-and-delivery` entry above ([spec](../screens/I03/spec.md)). KO and AR are AI drafts; TW review and Arabic native-language review are pending, and unreviewed machine translation is not final copy.
+
+| Concept | EN | KO | AR candidate | Meaning and forbidden implications |
+| --- | --- | --- | --- | --- |
+| file-handoff / I03 | File handoff | 파일 인계 | تسليم الملفات | The page that builds and confirms settlement files from issued documents. Not ERP posting, sending or an external result. |
+| generate-file / `export.generate` | Generate file | 파일 생성 | إنشاء الملف | Builds the workbook and two CSV copies from an issued document's recorded rows. It reads no current charge or exchange rate. |
+| confirm-file / `export.confirm` | Confirm file | 파일 확인 | تأكيد الملف | A second, different person checks the totals and data digest; only then can the file be downloaded. Not document approval or issue. |
+| awaiting-confirmation | Awaiting confirmation | 확인 대기 | بانتظار التأكيد | A generated file that nobody else has confirmed yet. It cannot be downloaded. |
+| ready-to-hand-off | Ready to hand off | 인계 준비됨 | جاهز للتسليم | Issued documents of the month that have no file yet. |
+| workbook-exact | Workbook (exact) | 통합 문서(정확한 값) | مصنف (قيم دقيقة) | The XLSX file; amounts are text cells, so a spreadsheet never rounds them. |
+| viewing-copy | Viewing copy (CSV, may round in spreadsheets) | 보기용 사본(CSV, 스프레드시트에서 반올림될 수 있음) | نسخة للعرض (CSV، قد تُقرَّب في جداول البيانات) | The CSV for people; a spreadsheet may display it rounded. Not the exact record. |
+| machine-copy | Machine copy (CSV, exact) | 기계 처리용 사본(CSV, 정확한 값) | نسخة آلية (CSV، قيم دقيقة) | The CSV for import tools, with exact decimal strings. |
+| document-replaced | Document replaced in the bill run (enterprise: Statement replaced in the chargeback run) | 청구 실행에서 문서 교체됨 | استُبدل المستند في تشغيل الفوترة | The file's source document is no longer the one recorded as issued. The file stays valid evidence of the document it was built from; it can no longer be confirmed. |
+| source-not-loaded | Source document not loaded on the server | 원본 문서가 서버에 로드되지 않음 | المستند المصدر غير محمّل على الخادم | The server no longer holds the document, so it cannot check it. The file stays valid evidence. |
+| data-digest | Data digest | 데이터 다이제스트 | بصمة البيانات | The SHA-256 over the file's rows; the confirmer checks it. Not a signature. |

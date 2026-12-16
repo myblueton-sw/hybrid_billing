@@ -29,7 +29,7 @@ export const hybridBillingSteps = [
   "S10.1", "S10.2", "S10.3", "S10.4", "S10.5", "S10.6", "S10.7",
 ] as const;
 
-export const mergedSteps: readonly string[] = ["S1", "S2.3", "S2.4", "S4.1", "S5.2", "S7.1b", "S7.4", "S9.4"];
+export const mergedSteps: readonly string[] = ["S1", "S2.3", "S2.4", "S4.1", "S5.2", "S7.1b", "S7.4", "S8.1a", "S9.4"];
 
 export const interimEntries: readonly InterimEntry[] = [
   {
@@ -62,22 +62,6 @@ export const interimEntries: readonly InterimEntry[] = [
       "그동안 {link}에서 대기 중인 승인 요청을 결정하세요.",
       "Meanwhile, decide pending approval requests in {link}.",
       "في الأثناء، اتخذ القرار في طلبات الموافقة المعلّقة في {link}.",
-    ],
-  },
-  {
-    screen: "I03",
-    step: "S8.1a",
-    purpose: [
-      "이 화면에서는 인계 파일의 생성과 반영 결과를 보여 줄 예정입니다.",
-      "This page will show generated handoff files and whether each was applied.",
-      "ستعرض هذه الصفحة ملفات التسليم المُنشأة وما إذا طُبّق كل منها.",
-    ],
-    meanwhile: "O03",
-    meanwhileView: "documents",
-    meanwhileText: [
-      "그동안 {link}에서 문서 발행 설정을 확인하세요.",
-      "Meanwhile, check document settings in {link}.",
-      "في الأثناء، تحقّق من إعدادات المستندات في {link}.",
     ],
   },
   {

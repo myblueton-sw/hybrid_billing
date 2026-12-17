@@ -80,9 +80,9 @@ export const c = {
   t: pick,
   fill,
   rights: (l: Locale) => pick(l, [
-    "You can review every month here. Proposing a close needs the closing-operator right; approving it needs the close-approval right and a different person.",
-    "여기에서 모든 달을 검토할 수 있습니다. 마감 제안에는 마감 운영 권한이, 승인에는 마감 승인 권한이 필요하며 제안자와 다른 사람이어야 합니다.",
-    "يمكنك مراجعة كل شهر هنا. يحتاج اقتراح الإقفال إلى صلاحية تشغيل الإقفال، ويحتاج اعتماده إلى صلاحية اعتماد الإقفال وشخص آخر.",
+    "A closing operator proposes the close. A different person with close-approval rights must approve it.",
+    "마감 운영자가 마감을 제안하면 마감 승인 권한이 있는 다른 사람이 승인해야 합니다.",
+    "يقترح مسؤول الإقفال إقفال الشهر، ويجب أن يعتمده شخص آخر لديه صلاحية اعتماد الإقفال.",
   ]),
   openNext: (l: Locale) => pick(l, ["Bill runs are opened and customers are added in {link}.", "청구 실행 열기와 고객 추가는 {link}에서 합니다.", "تُفتح تشغيلات الفوترة ويُضاف العملاء في {link}."]),
   closingLink: (l: Locale) => pick(l, ["Closing", "마감 관리", "إدارة الإقفال"]),

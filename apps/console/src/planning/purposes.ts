@@ -18,7 +18,7 @@ const purposes: Record<string, Tr> = {
   B05: ["계산에 쓰는 환율과 반올림 규칙을 설정합니다.", "Set the exchange rates and rounding rules used in calculation.", "اضبط أسعار الصرف وقواعد التقريب المستخدمة في الحساب."],
   B06: ["약정 구매와 혜택 적용 방식을 확인합니다.", "Track commitment purchases and how their benefits are applied.", "تابع مشتريات الالتزام وكيفية تطبيق منافعها."],
   B07: ["Marketplace 거래와 청구 반영 방식을 확인합니다.", "Review marketplace transactions and how they enter billing.", "راجع معاملات السوق وكيفية دخولها في الفوترة."],
-  B08: ["월별로 모든 고객의 청구 금액, 승인과 마감 준비 상태를 확인하고, 다른 사람의 승인을 받아 그 달을 마감합니다.", "Review each month's charges, approvals and close readiness for every customer, then close the month with a second person's approval.", "راجع لكل شهر رسوم كل عميل واعتماداته وجاهزيته للإقفال، ثم أقفل الشهر باعتماد شخص ثانٍ."],
+  B08: ["월 마감 전에 고객별 청구 금액과 승인 상태를 확인합니다.", "Review customer charges and approvals before closing the month.", "راجع رسوم العملاء والموافقات قبل إقفال الشهر."],
   B09: ["승인이 필요한 요청을 검토하고 결정을 기록합니다.", "Review requests that need approval and record your decision.", "راجع الطلبات التي تحتاج إلى موافقة وسجّل قرارك."],
   I01: ["월·고객별 청구서를 조회합니다.", "Look up invoices by month and customer.", "ابحث عن الفواتير حسب الشهر والعميل."],
   M01: ["사용자를 만들고 초대를 관리하며 접근을 회수합니다.", "Create users, manage invitations and revoke access.", "أنشئ المستخدمين وأدر الدعوات وألغِ الوصول."],
@@ -57,11 +57,13 @@ const purposes: Record<string, Tr> = {
 
 const modePurposes: Partial<Record<OperatingProfile, Record<string, Tr>>> = {
   single_enterprise: {
+    B08: ["월 마감 전에 부서별 내부 청구 금액과 승인 상태를 확인합니다.", "Review department charges and approvals before closing the month.", "راجع رسوم الأقسام والموافقات قبل إقفال الشهر."],
     I01: ["월·부서별 내부 비용 청구 명세서를 조회합니다.", "Look up chargeback statements by month and department.", "ابحث عن كشوف التحميل الداخلي للتكاليف حسب الشهر والقسم."],
     R01: ["월·부서·공급자별 비용, 내부 청구와 환산 차이를 확정과 잠정으로 나누어 조회합니다.", "See cost, charged-back amounts and the FX difference by month, department and provider, with final and provisional figures kept apart.", "اطّلع على التكلفة والمبالغ المحمَّلة داخليًا وفرق التحويل حسب الشهر والقسم والمزوّد، مع فصل الأرقام النهائية عن المؤقتة."],
     O04: ["부서별 계정, 계약, 요금, 월별 청구와 승인을 한곳에서 조회하고, 변경은 각 담당 화면에서 합니다.", "See each department's accounts, contract, pricing, monthly charges and approvals in one place; each change opens on its own screen.", "اطّلع في مكان واحد على حسابات كل قسم وعقده وتسعيره ورسومه الشهرية وموافقاته؛ يُفتح كل تغيير في شاشته الخاصة."],
   },
   group: {
+    B08: ["월 마감 전에 계열사별 청구 금액과 승인 상태를 확인합니다.", "Review group company charges and approvals before closing the month.", "راجع رسوم شركات المجموعة والموافقات قبل إقفال الشهر."],
     I01: ["월·계열사별 청구서·내부 명세서를 조회합니다.", "Look up invoices and internal statements by month and group company.", "ابحث عن الفواتير والكشوف الداخلية حسب الشهر والشركة."],
     R01: ["월·계열사·공급자별 비용, 청구, 마진과 환산 차이를 확정과 잠정으로 나누어 조회합니다.", "See cost, charge, margin and the FX difference by month, group company and provider, with final and provisional figures kept apart.", "اطّلع على التكلفة والرسوم والهامش وفرق التحويل حسب الشهر والشركة والمزوّد، مع فصل الأرقام النهائية عن المؤقتة."],
     O04: ["계열사별 계정, 계약, 요금, 월별 청구와 승인을 한곳에서 조회하고, 변경은 각 담당 화면에서 합니다.", "See each group company's accounts, contract, pricing, monthly charges and approvals in one place; each change opens on its own screen.", "اطّلع في مكان واحد على حسابات كل شركة في المجموعة وعقدها وتسعيرها ورسومها الشهرية وموافقاتها؛ يُفتح كل تغيير في شاشته الخاصة."],

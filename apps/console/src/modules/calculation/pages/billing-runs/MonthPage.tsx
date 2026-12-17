@@ -7,10 +7,10 @@ import { StateView } from "../../../../shared/state-view/StateView";
 import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import { DataTable, type Column } from "../../../../shared/table/DataTable";
 import { loadRun, type Reader, type Row, type RunDetail } from "./runs-api";
-import { detailSections, mergeRows, monthHref, rowReady, standingOf, statusCounts, type DetailSection } from "./runs-model";
+import { detailSections, dueOf, mergeRows, monthHref, rowReady, standingOf, statusCounts, type DetailSection } from "./runs-model";
 import { problemOf, type Problem } from "./runs-read";
 import { blockerText, c, rowStatusLabel, sectionLabel, stageLabel } from "./runs-copy";
-import { Fill, Ltr, MarginInline, MarginTable, MoneyLines, RowBadge, RunBadge, Sentence, Stepper } from "./RunParts";
+import { Fill, Ltr, MarginInline, MarginShort, when, MarginTable, MoneyLines, RowBadge, RunBadge, Sentence, Stepper } from "./RunParts";
 import { CloseActions } from "./CloseActions";
 import { CustomerDetail } from "./CustomerDetail";
 import SourceEvidence from "./SourceEvidence";
@@ -18,6 +18,7 @@ import SourceEvidence from "./SourceEvidence";
 type Phase = { kind: "loading" } | { kind: "loaded"; detail: RunDetail; at: string } | { kind: "problem"; problem: Problem };
 
 export type MonthProps = {
+  tools?: ReactNode;
   l: Locale; api: AdminClient; reader: Reader; period: string; params: URLSearchParams; query: URLSearchParams; section: DetailSection | null; viewer: string; exact: boolean;
   names: ReadonlyMap<string, string>; onReview: (review: string) => void;
 };
@@ -26,16 +27,17 @@ export const rowTitle = (row: Row, names: ReadonlyMap<string, string>) => (row.c
 
 export function Summary({ l, detail, exact, lang }: { l: Locale; detail: RunDetail; exact: boolean; lang: string }) {
   const run = detail.run;
+  const approvalDue = run.approvalsPending > 0 ? dueOf(run, "approve") : "";
   return (
     <section className="b08r-summary" aria-labelledby="b08r-summary-title">
-      <h2 id="b08r-summary-title">{c.summary(l)}</h2>
+      <h2 className="sr-only" id="b08r-summary-title">{c.summary(l)}</h2>
       <div className="b08r-summary-grid">
         <div className="b08r-tile">
           <h3>{c.chargeHead(l)}</h3>
           <p className="b08r-kpi"><MoneyLines l={l} money={run.charge} exact={exact} /></p>
         </div>
         <div className="b08r-tile">
-          <h3>{c.costMarginHead(l)}</h3>
+          <h3 className="sr-only">{c.costMarginHead(l)}</h3>
           <MarginTable l={l} margins={run.margin} exact={exact} />
         </div>
         <div className="b08r-tile">
@@ -45,21 +47,23 @@ export function Summary({ l, detail, exact, lang }: { l: Locale; detail: RunDeta
         <div className="b08r-tile">
           <h3>{c.pendingHead(l)}</h3>
           <p>{run.approvalsPending ? c.pendingSome(l, run.approvalsPending) : c.pendingNone(l)}</p>
+          {approvalDue && <p className="b08r-due">{c.colDue(l)} <bdi dir="ltr">{when(approvalDue)}</bdi></p>}
           {run.approvalsPending > 0 && <p><a href={`#/approvals?view=pending${lang ? "&lang=" + lang : ""}`}>{c.decideLink(l)}</a></p>}
         </div>
       </div>
-      <h3>{c.customersHead(l)}</h3>
-      <p className="b08r-ready"><strong>{c.readyToClose(l, detail.rows.filter(rowReady).length, run.customers)}</strong></p>
-      <ul className="b08r-counts">
-        {statusCounts(run).map((g) => <li key={g.status}><span>{rowStatusLabel(l, g.status)}</span> <bdi dir="ltr">{g.count}</bdi></li>)}
-      </ul>
+      <div className="b08r-readiness">
+        <h3 className="sr-only">{c.customersHead(l)}</h3>
+        <p className="b08r-ready"><strong>{c.readyToClose(l, detail.rows.filter(rowReady).length, run.customers)}</strong></p>
+        <ul className="b08r-counts">
+          {statusCounts(run).map((g) => <li key={g.status}><span>{rowStatusLabel(l, g.status)}</span> <bdi dir="ltr">{g.count}</bdi></li>)}
+        </ul>
+      </div>
       {run.blockers.length > 0 && (
         <>
           <h3>{c.monthBlockers(l)}</h3>
           <ul className="b08r-blockers">{run.blockers.map((b) => <li key={b.code + b.period}><Fill text={blockerText(l, b.code)} values={{ period: <Ltr v={b.period} /> }} /></li>)}</ul>
         </>
       )}
-      <p className="b08r-muted b08r-basis">{c.basisNote(l)}</p>
     </section>
   );
 }
@@ -82,7 +86,7 @@ function firstBlocker(l: Locale, row: Row): ReactNode {
   }
 }
 
-export function MonthPage({ l, api, reader, period, params, query, section, viewer, exact, names, onReview }: MonthProps) {
+export function MonthPage({ tools, l, api, reader, period, params, query, section, viewer, exact, names, onReview }: MonthProps) {
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [turn, setTurn] = useState(0);
   const [more, setMore] = useState<"idle" | "busy" | "failed">("idle");
@@ -130,6 +134,12 @@ export function MonthPage({ l, api, reader, period, params, query, section, view
   };
   const back = monthHref("", query);
   const closingHref = `#/closing${lang ? "?lang=" + lang : ""}`;
+  const notes = (
+    <div className="b08r-notes">
+      <p id="b08r-exact-note">{c.exactNote(l)}</p>
+      {loaded && <p>{c.basisNote(l)}</p>}
+    </div>
+  );
   const head = (
     <div className="b08r-month-head">
       <p><a href={back}>{c.back(l)}</a></p>
@@ -139,6 +149,8 @@ export function MonthPage({ l, api, reader, period, params, query, section, view
       </div>
       {loaded && phase.kind === "loaded" && <p className="b08r-muted">{c.readAt(l)} <bdi dir="ltr">{phase.at.replace("T", " ").slice(0, 19)} UTC</bdi></p>}
       {loaded && <Stepper l={l} status={loaded.run.status} />}
+      {tools}
+      <p className="b08r-rights">{c.rights(l)}</p>
     </div>
   );
   const details = (
@@ -153,7 +165,7 @@ export function MonthPage({ l, api, reader, period, params, query, section, view
       {detailsOpen && <SourceEvidence locale={l} params={params} view={section ?? "inputs"} base={`#/billing-runs/${encodeURIComponent(period)}`} onReview={report} />}
     </details>
   );
-  if (phase.kind === "loading") return <div className="b08r-month">{head}<StateView l={l} evidence={{ kind: "loading" }} note={c.loadingMonth(l)} /></div>;
+  if (phase.kind === "loading") return <div className="b08r-month">{head}<StateView l={l} evidence={{ kind: "loading" }} note={c.loadingMonth(l)} />{notes}</div>;
   if (phase.kind === "problem") {
     const p = phase.problem;
     return (
@@ -172,6 +184,7 @@ export function MonthPage({ l, api, reader, period, params, query, section, view
             <TechnicalRef l={l} code={p.code} />
           </section>
         )}
+        {notes}
         {details}
       </div>
     );
@@ -188,7 +201,9 @@ export function MonthPage({ l, api, reader, period, params, query, section, view
       </a>
     ) },
     { key: "status", header: c.colStatus(l), label: c.colStatus(l), col: "b08r-c-status", cell: (r) => <RowBadge l={l} status={r.status} /> },
-    { key: "charge", header: c.colChargeMargin(l), label: c.colChargeMargin(l), kind: "amount", col: "b08r-c-money", cell: (r) => (
+    { key: "amount", show: "wide", header: c.colCharge(l), label: c.colCharge(l), kind: "amount", col: "b08r-c-money", cell: (r) => <MoneyLines l={l} money={r.charge} exact={exact} /> },
+    { key: "margin", show: "wide", header: c.colMargin(l), label: c.colMargin(l), kind: "amount", col: "b08r-c-margin", cell: (r) => r.charge.length ? <MarginShort l={l} margins={r.margin} exact={exact} /> : <span className="b08r-muted">—</span> },
+    { key: "charge", show: "narrow", header: c.colChargeMargin(l), label: c.colChargeMargin(l), kind: "amount", col: "b08r-c-money", cell: (r) => (
       <span className="b08r-lines">
         <MoneyLines l={l} money={r.charge} exact={exact} />
         {r.charge.length > 0 && <span className="b08r-muted b08r-cell-margin"><MarginInline l={l} margins={r.margin} exact={exact} /></span>}
@@ -231,6 +246,7 @@ export function MonthPage({ l, api, reader, period, params, query, section, view
           </aside>
         )}
       </div>
+      {notes}
       <CloseActions l={l} api={api} run={run} viewer={viewer} lang={lang} onChanged={changed} blocking={blocking} partial={!!detail.next} />
       {details}
     </div>

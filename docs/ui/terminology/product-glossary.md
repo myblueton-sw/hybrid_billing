@@ -1322,3 +1322,7 @@ The list uses “Held revision” / “보류된 리비전 있음” / “مرا
 ## Service sign-in (HYB-538)
 
 “Cloud cost management and customer billing” / “클라우드 비용 관리와 고객별 청구” / “إدارة تكاليف السحابة وفوترة العملاء” identifies the product scope. It implies no account access or payment capability. Independent terminology review passed. Owner and native-language confirmation remain open.
+
+## Monthly close (HYB-538)
+
+“Approval due” / “승인 기한” / “موعد الاعتماد” refers to the approval stage only. It is not a month-end close deadline. Use customer / 고객 / عميل for MSP billing, department / 부서 / قسم for internal charges and group company / 계열사 / شركة من المجموعة for group billing. The operating profile sets the wording. Only granted rights determine who may propose or approve a close, and the approver must be a different person. Independent source review passed. Native-language confirmation remains open.

@@ -136,6 +136,7 @@
     padding-block: 12px;
   }
   .b11-adjust .adj-rows td {
+    block-size: auto;
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
@@ -186,6 +187,8 @@
   text-align: end;
 }
 .b11-adjust .amount-figure {
+  inline-size: max-content;
+  justify-self: end;
   direction: ltr;
   unicode-bidi: isolate;
 }
@@ -195,6 +198,7 @@
 @media (max-width: 700px) {
   .b11-adjust .adj-rows td small:not(:empty) {
     flex-basis: 100%;
+    max-inline-size: none;
     text-align: end;
   }
 }

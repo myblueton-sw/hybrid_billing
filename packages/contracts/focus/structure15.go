@@ -198,7 +198,7 @@ func (c column15) valid(v string) bool {
 		}
 		d := json.NewDecoder(strings.NewReader(v))
 		d.UseNumber()
-		return validJSON15(d, 0)
+		return validJSON15(d, 0) && nested15(c.ID, v)
 	}
 	return false
 }

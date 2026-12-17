@@ -126,6 +126,9 @@ func TestStructure15Values(t *testing.T) {
 					v = "USD"
 				}
 			}
+			if example, ok := examples15[col.ID]; ok {
+				v = example
+			}
 			cells = append(cells, &v)
 		}
 		if err := l.CheckRow(h.Dataset, cells); err != nil {

@@ -22,7 +22,7 @@ export function FocusHeader({ l }: { l: Locale }) {
       </p>
       <label>
         {t("Dataset", "데이터셋", "مجموعة البيانات")}{" "}
-        <select dir="ltr" value={dataset.id} onChange={(e) => setDataset(datasets.find((d) => d.id === e.target.value)!)}>
+        <select value={dataset.id} onChange={(e) => setDataset(datasets.find((d) => d.id === e.target.value)!)}>
           {datasets.map((d) => (
             <option key={d.id}>{d.id}</option>
           ))}

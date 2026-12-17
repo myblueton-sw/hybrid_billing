@@ -115,7 +115,8 @@
 }
 .ik-live .focus-header select {
   inline-size: min(100%, 32rem);
-  padding-inline: 36px;
+  padding-inline: 12px 32px;
+  text-align: start;
 }
 .ik-live .focus-header .focus-actions button {
   border-color: transparent;

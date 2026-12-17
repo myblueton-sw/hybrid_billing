@@ -1318,3 +1318,7 @@ The list uses “Held revision” / “보류된 리비전 있음” / “مرا
 ## B08 account charges (HYB-538)
 
 “Charges by account” / “계정별 청구 내역” / “الرسوم حسب الحساب” shows each matching calculation in its rating currency. “Services in the source data” / “원본에 기록된 서비스” / “الخدمات المسجلة في بيانات المصدر” can include credits and exclusions. This list does not allocate the account amount across products. “Line details” / “항목 상세” / “تفاصيل البند” in the preview contains technical identifiers including SKU. Independent terminology review passed for the source strings. Native-language confirmation remains open.
+
+## Service sign-in (HYB-538)
+
+“Cloud cost management and customer billing” / “클라우드 비용 관리와 고객별 청구” / “إدارة تكاليف السحابة وفوترة العملاء” identifies the product scope. It implies no account access or payment capability. Independent terminology review passed. Owner and native-language confirmation remain open.

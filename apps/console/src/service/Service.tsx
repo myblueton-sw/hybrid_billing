@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Locale } from "../shared/types";
 import HeaderSelect from "../app/HeaderSelect";
-import logo from "../../../../packages/design-system/assets/logo/hb-lockup-color.svg";
+import logo from "../../../../packages/design-system/assets/logo/hb-lockup-reverse.svg";
+import { BillingDrawing } from "./BillingDrawing";
 import { c, retryPhrase } from "./copy";
 import { fragmentToken, serviceClient, ServiceError, type LinkInfo, type ServiceClient, type Session } from "./api";
 import { ServiceContext } from "./context";
@@ -50,28 +51,30 @@ function Frame({ locale: l, children, onLocale }: { locale: Locale; children: Re
         {c.skip(l)}
       </a>
       <Notice locale={l} />
-      <main id="main" className="service-main" tabIndex={-1}>
-        <a className="brand service-brand" dir="ltr" href={serviceUrl("signin", l)}>
-          <img className="brand-logo" src={logo} width="155" height="32" alt="Hybrid Billing" />
-        </a>
-        {children}
-      </main>
-      <footer className="entry-footer service-footer">
-        <span className="service-footer-group">
-          <a href={serviceUrl("help", l)}>{c.helpSignIn(l)}</a>
-          <a href={serviceUrl("signin", l)}>{c.signIn(l)}</a>
-        </span>
-        <HeaderSelect
-          label={c.language(l)}
-          value={l}
-          options={[
-            { value: "en", label: "English (US)" },
-            { value: "ko", label: "한국어" },
-            { value: "ar", label: "العربية (الإمارات)" },
-          ]}
-          onChange={(v) => onLocale(v as Locale)}
-        />
-      </footer>
+      <div className="service-access">
+        <div className="service-identity">
+          <a className="brand service-brand" dir="ltr" href={serviceUrl("signin", l)}>
+            <img className="brand-logo" src={logo} width="155" height="32" alt="Hybrid Billing" />
+          </a>
+          <p>{c.costManagement(l)}<br />{c.customerBilling(l)}</p>
+          <BillingDrawing />
+        </div>
+        <div className="service-language">
+          <HeaderSelect
+            label={c.language(l)}
+            value={l}
+            options={[
+              { value: "en", label: "English (US)" },
+              { value: "ko", label: "한국어" },
+              { value: "ar", label: "العربية (الإمارات)" },
+            ]}
+            onChange={(v) => onLocale(v as Locale)}
+          />
+        </div>
+        <main id="main" className="service-main" tabIndex={-1}>
+          {children}
+        </main>
+      </div>
     </div>
   );
 }
@@ -241,30 +244,28 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
           <TextField locale={l} id="signin-workspace" label={c.workspace(l)} value={workspace} onChange={setWorkspace} autoComplete="off" error={error("signin-workspace")} />
           <TextField locale={l} id="signin-email" label={c.email(l)} value={email} onChange={setEmail} type="email" autoComplete="username" error={error("signin-email")} />
           <PasswordField locale={l} id="signin-password" label={c.password(l)} value={password} onChange={setPassword} autoComplete="current-password" error={error("signin-password")} />
-          <button ref={loginButton} className="primary service-submit" type="submit" aria-disabled={busy}>
-            {busy ? c.signingIn(l) : c.signIn(l)}
-          </button>
+          <div className="service-actions">
+            <button ref={loginButton} className="primary service-submit" type="submit" aria-disabled={busy}>
+              {busy ? c.signingIn(l) : c.signIn(l)}
+            </button>
+            <a href={serviceUrl("help", l)}>{c.cantSignIn(l)}</a>
+          </div>
         </form>
-        <a className="service-secondary service-cant" href={serviceUrl("help", l)}>{c.cantSignIn(l)}</a>
         {(demo || preview) && (
-          <section className="service-demo" aria-labelledby={demo ? "signin-demo-title" : undefined}>
-            {demo && <h2 id="signin-demo-title">{c.demoAccounts(l)}</h2>}
+          <details className="service-demo" open>
+            <summary>{c.demoAccounts(l)}</summary>
             {demo && <p className="service-hint">{c.demoAccountsHint(l)}</p>}
             <div className="service-demo-accounts">
               {demo?.accounts.map((a) => (
                 <Button key={a.login} blocked={busy} onClick={() => signInDemo(a.login, a.password)}>
-                  {c.signInAsDemo(l)} <bdi dir="ltr">{a.login}</bdi>
+                  <span className="sr-only">{c.signInAsDemo(l)} </span><bdi dir="ltr">{a.login}</bdi><span aria-hidden="true">{l === "ar" ? "←" : "→"}</span>
                 </Button>
               ))}
               {preview && <Button blocked={busy} onClick={fillPreview}>{c.fillLocalSample(l)}</Button>}
             </div>
-          </section>
+          </details>
         )}
       </section>
-      <aside className="service-help">
-        <h2>{c.helpTitle(l)}</h2>
-        <p>{c.helpBody(l)}</p>
-      </aside>
     </div>
   );
 }
@@ -275,6 +276,7 @@ export function Help({ locale: l }: { locale: Locale }) {
       <section className="service-task">
         <h1>{c.helpSignIn(l)}</h1>
         <div className="service-sections">
+          <section><h2>{c.helpTitle(l)}</h2><p>{c.helpBody(l)}</p></section>
           <section><h2>{c.forgot(l)}</h2><p>{c.forgotBody(l)}</p></section>
           <section><h2>{c.attempts(l)}</h2><p>{c.attemptsBody(l)}</p></section>
           <section><h2>{c.restart(l)}</h2><p>{c.restartBody(l)}</p></section>

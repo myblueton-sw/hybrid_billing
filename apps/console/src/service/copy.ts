@@ -1,6 +1,8 @@
 import type { Locale } from "../shared/types";
 import { text as t } from "../shared/copy";
 export const c = {
+  costManagement: (l: Locale) => t(l, "Cloud cost management", "클라우드 비용 관리와", "إدارة تكاليف السحابة"),
+  customerBilling: (l: Locale) => t(l, "and customer billing", "고객별 청구", "وفوترة العملاء"),
   dataReloaded: (l: Locale) => t(l, "Data reloaded.", "데이터를 다시 불러왔습니다.", "أُعيد تحميل البيانات."),
   demoAccounts: (l: Locale) => t(l, "Demo accounts", "데모 계정", "حسابات العرض التجريبي"),
   demoAccountsHint: (l: Locale) => t(l, "This demo server created these accounts when it started. Choose one to sign in.", "이 데모 서버가 시작할 때 만든 계정입니다. 하나를 고르면 바로 로그인합니다.", "أنشأ خادم العرض التجريبي هذه الحسابات عند بدء تشغيله. اختر حسابًا لتسجيل الدخول."),

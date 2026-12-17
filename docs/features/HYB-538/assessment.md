@@ -289,3 +289,31 @@ The [operating profiles](../../planning/v1.16/overview.md), [workspace design](.
 Independent financial, permission and terminology review passed both the design and source changes. The first scoped run passed 23 tests. After corrections, 17 affected shell and bill-run tests and scoped TypeScript checks passed. Chrome captured 49 English desktop console views and sampled B08 at 390 and 1440 in English, Korean and Arabic, plus English at 1280. Demo steps and exact display were exercised. These checks do not cover all roles, currencies or mobile table interactions.
 
 CLI visual review passed the initial shared shell but failed B08. The second pass confirmed the rights placement and wide column split but still failed on the first English margin percentage wrapping and Arabic decimal alignment at 1440. Workspace truncation at 1280, UTC wrapping and narrow table scrolling remain risks. Deferred for owner review after the second pass. No owner acceptance or merge.
+
+## English menu review at e48bc035
+
+Root reviewed the default English views against the [v1.16 screen catalogue and flows](../../planning/v1.16/ui-design.md) and HYB-492 navigation. Chrome used synthetic data at 1440 × 930 and 390 × 930. The inventory covers 50 route IDs plus the customer charge explanation. The prior monthly detail findings stand separately. Entry checks used the sign-in page, the activation path without a valid invitation and the help query. Portal checks cover the disconnected state only.
+
+### Where work stops
+
+- **Opening a month.** [Bill runs](../../../apps/console/src/modules/calculation/pages/billing-runs/runs-copy.ts#L87) directs operators to Closing to open a run and add customers. [Closing](../../../apps/console/src/modules/operations/pages/core-index-close/copy.ts#L41) explicitly says neither action is available. Make the read-only boundary consistent and link only to an available action.
+- **Issuance and delivery.** I01 shows no documents. Its empty state explains the draft prerequisite but offers only refresh in the body. The [I02 interim page](../../../apps/console/src/app/interim-panels.ts#L52) points to Approvals even though [I03 is a child](../../../apps/console/src/app/service-ia.ts#L62) with a month, customer and file view. Surface the authorized file path directly. I04 delivery packages remain unavailable.
+- **Customer verification.** [C01–C03](../../../apps/console/src/modules/customer-portal/pages/workspace/Screen.tsx#L7) show disconnected data alongside draft criteria or empty tables. Put connection status ahead of filters. A customer could not verify the billed product, usage, invoice or inquiry here. The operator charge explanation shows an account total and several service names. That does not establish the amount attributable to each service on a customer invoice.
+- **Unavailable destinations.** [B11, U03, U04, A01 and P06](../../../apps/console/src/app/interim-panels.ts#L36) also lead to interim guidance. Flag availability consistently before navigation, retaining useful alternatives.
+
+### Other menu observations
+
+| Views | What an operator sees and what to improve |
+| --- | --- |
+| L01–L03, U01 | Entry and recovery offer a return path. Home prioritizes money on desktop and actions on mobile. Keep the period visible with both. |
+| B08 list, B09–B10 | The narrow month list requires scrolling to reach money. Approval filters precede the first request. Lead with the pending decision and amount. Coverage distinguishes missing scope from applied amounts. |
+| O01–O04 | Customers pairs status, charge and next action effectively. Tree and change screens put revision metadata before the target. Contracts requires navigating to Products to check what was sold. |
+| B01–B03 | No pools or VM history in this sample. The pool instructions expose API operation names. Give the operator a responsible role and next step before technical details. |
+| B04–B07 | Source selection and review fields compete on pricing and FX. On mobile the FX form precedes the source picker. Keep the selected source visible. Preserve the distinction between unknown classification and zero purchases or savings. |
+| S01–S03 | Connections exposes delivery status. Onboarding is a draft. Received inputs places scope and upload before existing files, pushing file status below the mobile viewport. Lead with receipt failures and completeness for returning operators. |
+| S04–S06 | Cost explorer identifies source cost and scope. Evidence is empty until approval. Reconciliation puts permissions and explanatory text ahead of discrepancies. Prioritize unmatched runs. |
+| R01–R02 | Reports distinguishes provisional amounts. Repeated no-run messages obscure the active period. Audit has filters and outcomes. Native month and date controls showed Korean formatting in this English session. Keep periods unambiguous. |
+| M01–M05 | User selection and account context are visible. Role definitions and several sign-in methods are unavailable. Service account filters occupy substantial desktop space even with no accounts. |
+| P01–P05, P07 | Revision details and repeated execution limits precede operational state, especially on mobile. Keep safety limits visible near actions and group technical evidence below the current decision. Licensing is unconfigured in this sample. |
+
+No page-level horizontal overflow or persistent decorative edge strips were observed in the sampled views. Local scrollers remain in tabs and tables. Signed-out requests returned 401 and B10 returned 404 responses with a rendered coverage table. The [coverage fixture](../../../apps/console/src/modules/calculation/pages/claim-history/api.test.ts#L66) handles absent coverage, but individual responses were not classified. This is a visual and navigation review. Other locales, populated customer documents, complete keyboard and assistive technology journeys, permission permutations, mutations and owner acceptance remain unverified.

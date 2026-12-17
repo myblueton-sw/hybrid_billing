@@ -489,3 +489,147 @@
     font-size: 13px;
   }
 }
+
+.statement-head {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 32px;
+}
+.statement-head > div:first-child {
+  flex: 1 1 26rem;
+  min-inline-size: 0;
+}
+.statement-head .b08x-page-meta {
+  gap: 8px 14px;
+  margin: 0;
+}
+.statement-head .b08x-charge-total {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  max-inline-size: 100%;
+  border: 0;
+  padding: 0;
+}
+.statement-head .b08x-charge-total .b08r-amount {
+  font-size: clamp(24px, 2.4vw, 32px);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.statement-head .b08r-exact {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.statement-head .b08r-lines {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.service-statement {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+}
+.service-shell #content .service-statement h2 {
+  font-size: 18px;
+  line-height: 24px;
+  margin: 0;
+}
+.service-shell #content .statement-provider h3,
+.statement-fees {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  background: var(--surface-muted);
+  color: var(--text-body);
+  font-size: 14px;
+  line-height: 20px;
+  margin: 0;
+  padding: 10px 16px;
+  font-weight: 600;
+}
+.statement-provider details {
+  border-block-end: 1px solid var(--border-section);
+}
+.statement-provider summary,
+.statement-provider li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  min-block-size: 48px;
+  overflow-wrap: anywhere;
+}
+.statement-provider summary,
+.statement-accounts > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.service-shell .statement-provider details > summary {
+  inline-size: 100%;
+  color: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+.statement-provider summary > .b08r-amount {
+  justify-self: end;
+}
+.statement-provider summary:focus-visible {
+  outline-offset: -2px;
+}
+.statement-provider summary:hover,
+.statement-provider details[open] summary {
+  background: var(--surface-muted);
+}
+.statement-provider ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.statement-provider li {
+  padding-inline-start: 44px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .65fr) auto;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.statement-provider li > div {
+  display: grid;
+}
+.statement-provider .b08r-amount {
+  text-align: end;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-inline-size: min(36ch, 39vw);
+}
+.statement-accounts > summary {
+  padding-block: 8px;
+  color: var(--text-link);
+}
+@media (max-width: 767px) {
+  .statement-head .b08x-charge-total {
+    justify-items: start;
+    inline-size: 100%;
+  }
+  .statement-provider summary {
+    padding-inline: 6px;
+    gap: 8px;
+  }
+  .statement-provider li {
+    padding-inline: 30px 6px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 10px;
+  }
+  .statement-provider li > div {
+    grid-column: 1 / -1;
+  }
+  .statement-provider li > .b08r-amount {
+    justify-self: end;
+    color: var(--text-body);
+    font-weight: 600;
+  }
+  .service-shell #content .statement-provider h3 {
+    padding-inline: 6px;
+  }
+}

@@ -162,3 +162,34 @@ test("product charges show recorded amounts before calculation details without a
   assert.doesNotMatch(render({ ...data, withheld: true }), /product-charge-row/);
   assert.doesNotMatch(render({ ...data, lines: null }), /product-charge-row/);
 });
+
+test("service totals require complete reconciled source lines and keep fees separate", async () => {
+  const { serviceCharges } = await import("./service-charges");
+  const data = parsed();
+  const lines = data.lines!;
+  const first = lines.items[0];
+  lines.items = ["20.010000000000000001", "-0.01", "2"].map((amount, index) => ({
+    ...first, id: String(index), productName: index === 2 ? "Storage" : "Compute",
+    charges: [{ ...first.charges[0], amount }],
+  }));
+  lines.next = "";
+  Object.assign(lines.totals, { count: 3, listed: 3, excluded: 0, lineCharge: [{ currency: "USD", amount: "22.000000000000000001" }] });
+  data.top.charge = [{ currency: "USD", amount: "72.000000000000000001" }];
+  data.top.candidates[0].total = data.top.charge[0].amount;
+  const groups = serviceCharges(data, lines.items, "");
+  assert.deepEqual(groups?.[0].services.map((s) => [s.name, s.amount]), [["Compute", "20.000000000000000001"], ["Storage", "2"]]);
+  assert.match(visible(render(data)), /Charges by service.*Compute 20\.00 USD.*Storage 2\.00 USD.*Fees not tied to a line 50\.00 USD/);
+  assert.equal(serviceCharges(data, lines.items, "next"), null);
+  assert.equal(serviceCharges(data, lines.items.slice(0, 2), ""), null);
+  assert.equal(serviceCharges({ ...data, withheld: true }, lines.items, ""), null);
+  assert.equal(serviceCharges(data, [first, first, first], ""), null);
+  assert.equal(serviceCharges(data, [{ ...lines.items[0], excluded: "excluded" }, ...lines.items.slice(1)], ""), null);
+  lines.items[0].charges[0].currency = "EUR";
+  assert.equal(serviceCharges(data, lines.items, ""), null);
+  lines.items[0].charges[0].currency = "USD";
+  data.top.charge.push({ currency: "USD", amount: "5" });
+  assert.equal(serviceCharges(data, lines.items, ""), null);
+  data.top.charge.pop();
+  data.top.charge[0].amount = "72";
+  assert.equal(serviceCharges(data, lines.items, ""), null);
+});

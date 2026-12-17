@@ -76,6 +76,7 @@ const text = {
     "문서는 청구 전체와 연결됩니다. 문서의 각 항목은 아직 개별 청구 행과 연결되지 않습니다.",
     "يرتبط المستند بالرسوم ككل. لا ترتبط بنوده بعد ببنود الرسوم الفردية.",
   ],
+  reviewHistory: ["Submission and review", "제출 및 검토 내역", "التقديم والمراجعة"],
   linesHead: ["Document lines", "문서 항목", "بنود المستند"],
   colLine: ["Line", "항목", "البند"],
   colDescription: ["Description", "설명", "الوصف"],

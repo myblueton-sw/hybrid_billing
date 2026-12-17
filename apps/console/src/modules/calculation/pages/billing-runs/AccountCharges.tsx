@@ -24,13 +24,8 @@ function ServiceList({ l, names }: { l: Locale; names: string[] }) {
 export function AccountCharges({ l, data, exact }: { l: Locale; data: Explanation; exact: boolean }) {
   const layers = new Map(data.layers.map((layer) => [layer.candidate, layer]));
   return (
-    <section className="b08x-accounts-view" aria-labelledby="b08x-charge-title">
-      <div className="b08x-charge-total">
-        <h2 id="b08x-charge-title">{c.colCharge(l)}</h2>
-        <MoneyLines l={l} money={data.top.charge} exact={exact} />
-      </div>
+    <div className="b08x-accounts-view">
       {data.top.candidates.length > 0 && <>
-        <h3>{x(l, "accountAmounts")}</h3>
         <div className="b08x-account-row b08x-account-labels" aria-hidden="true">
           <span>{x(l, "providerAccount")}</span><span>{x(l, "sourceServices")}</span><span>{c.colCharge(l)}</span>
         </div>
@@ -58,7 +53,7 @@ export function AccountCharges({ l, data, exact }: { l: Locale; data: Explanatio
         </ul>
         <p className="b08r-muted">{x(l, "amountNote")}</p>
       </>}
-    </section>
+    </div>
   );
 }
 

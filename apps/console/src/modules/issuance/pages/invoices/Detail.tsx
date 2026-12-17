@@ -29,7 +29,15 @@ function Facts({ l, row, inspection }: { l: Locale; row: Summary; inspection: In
   ];
   if (review) facts.push([t(l, "factReviewer"), <Ltr v={review.actor} />], [t(l, "factReviewed"), <Ltr v={stamp(review.reviewed_at)} />]);
   if (due) facts.push([t(l, "factIssue"), <Ltr v={due.issue_date} />], [t(l, "factDue"), <Ltr v={due.due_date} />], [t(l, "factTerm"), t(l, "netDays", { n: due.net_days })]);
-  return <dl className="i01-facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
+  const renderFact = ([k, v]: [string, ReactNode]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>;
+  const auditEnd = review ? 8 : 6;
+  return <>
+    <dl className="i01-facts">{facts.slice(0, 4).map(renderFact)}{facts.slice(auditEnd).map(renderFact)}</dl>
+    <details className="i01-audit">
+      <summary>{t(l, "reviewHistory")}</summary>
+      <dl className="i01-facts">{facts.slice(4, auditEnd).map(renderFact)}</dl>
+    </details>
+  </>;
 }
 
 function Lines({ l, inspection, more, onMore }: { l: Locale; inspection: Inspection; more: "idle" | "busy" | "failed"; onMore: () => void }) {
@@ -37,10 +45,9 @@ function Lines({ l, inspection, more, onMore }: { l: Locale; inspection: Inspect
   return (
     <section className="i01-block" aria-labelledby="i01-lines-title">
       <h3 id="i01-lines-title">{t(l, "linesHead")}</h3>
-      <p className="i01-text">{t(l, "traceNote")}</p>
       <div className="table-wrap i01-lines-wrap" tabIndex={0} role="region" aria-labelledby="i01-lines-title">
         <table className="data-table row-list i01-lines-table">
-          <thead><tr><th scope="col">{t(l, "colLine")}</th><th scope="col">{t(l, "colDescription")}</th><th scope="col" className="cell-num">{t(l, "colAmount")}</th><th scope="col">{t(l, "colTax")}</th><th scope="col">{t(l, "colTrace")}</th></tr></thead>
+          <thead><tr><th scope="col">{t(l, "colLine")}</th><th scope="col">{t(l, "colDescription")}</th><th scope="col" className="cell-num">{t(l, "colAmount")}</th><th scope="col">{t(l, "colTax")}</th></tr></thead>
           <tbody>
             {inspection.lines.map((line) => (
               <tr key={line.index}>
@@ -48,12 +55,12 @@ function Lines({ l, inspection, more, onMore }: { l: Locale; inspection: Inspect
                 <th scope="row" data-label={t(l, "colDescription")} dir="auto">{line.text}</th>
                 <td className="cell-num" data-label={t(l, "colAmount")}><Amount amount={line.amount} currency={inspection.currency} /></td>
                 <td data-label={t(l, "colTax")}>{line.tax ? t(l, "yes") : t(l, "no")}</td>
-                <td data-label={t(l, "colTrace")} className="i01-muted" title={t(l, "lineTrace")}><span aria-hidden="true">—</span><span className="sr-only">{t(l, "lineTrace")}</span></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      <p className="i01-text i01-muted">{t(l, "traceNote")}</p>
       <LineSums l={l} inspection={inspection} />
       <p className="i01-count" role="status">{inspection.next ? t(l, "linesOf", { n: inspection.lines.length, total: inspection.count }) : t(l, "linesAll", { total: inspection.count })}</p>
       {more === "failed" && <p className="i01-error" role="alert">{t(l, "moreFailed")}</p>}

@@ -76,12 +76,13 @@ test("the detail links the document to its charge, says lines are not traced yet
   const html = within("msp", <DocumentBody l="en" row={row} inspection={inspection()} link={link} query={new URLSearchParams("lang=en")} more="idle" onMore={noop} action={null} />);
   const text = visible(html);
   assert.match(text, /Document draft-north-01 · North Holdings \(sample\)/);
-  assert.match(text, /Total 16\.00 USD Review state Approved Submitted by/);
+  assert.match(text, /Total 16\.00 USD Review state Approved/);
+  assert.match(text, /Submission and review Submitted by/);
   assert.match(text, /Issue date 2026-11-16 Due date 2026-12-16 Payment term Net 30 days/);
   assert.match(text, /This document was drafted from the North Holdings \(sample\) charge for 2026-11\./);
   assert.match(html, /href="#\/billing-runs\/2026-11\/sample-contract-01\?lang=en"/);
   assert.match(text, /The document traces to the charge as a whole\. Its lines are not yet traced to individual charge lines\./);
-  assert.match(text, /Line Description Amount Tax line Charge line 1 Cloud usage, November 2026 15\.00 USD No — Not traced to a charge line yet 2 Synthetic tax 1\.00 USD Yes/);
+  assert.match(text, /Line Description Amount Tax line 1 Cloud usage, November 2026 15\.00 USD No 2 Synthetic tax 1\.00 USD Yes/);
   assert.match(text, /Line sums Lines that are not tax 15\.00 USD Tax lines 1\.00 USD Document total 16\.00 USD/);
   assert.doesNotMatch(text, /do not add up/);
   assert.match(text, /Charge Compare the total of lines that are not tax with the charge in the charge explanation\.|Compare the total of lines that are not tax/);

@@ -92,6 +92,8 @@ const e = {
   providerAccount: ["Provider and account", "공급사와 계정", "المزوّد والحساب"],
   amountNote: ["Each amount covers a calculation for the account. The service list can include credits and excluded items.", "금액은 계정별로 계산한 결과입니다. 서비스 목록에는 크레딧이나 청구 제외 항목도 포함될 수 있습니다.", "يمثل كل مبلغ نتيجة احتساب للحساب. قد تشمل قائمة الخدمات أرصدة دائنة وبنودًا مستبعدة."],
   moreServices: ["{count} more", "외 {count}개", "{count} خدمات إضافية"],
+  calculatedCharge: ["Calculated charge", "계산된 청구 금액", "الرسوم المحتسبة"],
+  serviceSummary: ["Charges by service", "서비스별 청구 금액", "الرسوم حسب الخدمة"],
   productCharges: ["Product and service charges", "제품·서비스별 청구 내역", "رسوم المنتجات والخدمات"],
   lineScope: ["Source lines with recorded charges appear first among the lines shown. Fees without a source line are listed separately.", "표시된 원본 항목 중 청구 금액이 기록된 항목을 먼저 보여 줍니다. 원본 항목과 연결되지 않은 요금은 별도로 표시합니다.", "تظهر بنود المصدر ذات الرسوم المسجلة أولًا ضمن البنود المعروضة. وتُدرج الرسوم غير المرتبطة ببند مصدر بشكل منفصل."],
   calculationDetails: ["Usage, costs and calculations", "사용량·원가·계산 근거", "الاستخدام والتكاليف وتفاصيل الاحتساب"],

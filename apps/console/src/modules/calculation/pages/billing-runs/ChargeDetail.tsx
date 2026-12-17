@@ -3,8 +3,8 @@ import type { Locale } from "../../../../shared/types";
 import type { Reader } from "./runs-api";
 import type { Explanation } from "./explain-api";
 import { monthHref } from "./runs-model";
-import { x, xRaw } from "./explain-copy";
-import { Fill, Ltr, RowBadge } from "./RunParts";
+import { x } from "./explain-copy";
+import { MoneyLines, Ltr, RowBadge } from "./RunParts";
 import { ChargeExplanation } from "./ChargeExplanation";
 import { PageHeader } from "../../../../shared/page-header/PageHeader";
 
@@ -23,20 +23,30 @@ export function ChargeDetail({ l, reader, period, contract, query, exact, names,
   const name = (data && ((data.top.customer && names.get(data.top.customer)) || data.top.name)) || contract;
   return (
     <div className="b08r-month b08x-page">
-      <PageHeader
-        l={l}
-        crumbs={[
-          { label: x(l, "crumbBilling") },
-          { label: x(l, "crumbRuns"), href: monthHref("", query) },
-          { label: period, href: monthHref(period, query, { row: contract }) },
-          { label: name },
-        ]}
-        title={<><Fill text={xRaw(l, "pageTitle")} values={{ name: <bdi className="b08x-customer">{name}</bdi> }} /> <span className="b08x-title-period">· <Ltr v={period} /></span></>}
-      />
-      <div className="b08x-page-meta">
-        {data && <RowBadge l={l} status={data.top.status} />}
-        {data?.top.name && data.top.name !== name && <span className="b08r-muted">{x(l, "contract")} · <bdi>{data.top.name}</bdi></span>}
-        {tools}
+      <div className="statement-head">
+        <div>
+          <PageHeader
+            l={l}
+            crumbs={[
+              { label: x(l, "crumbBilling") },
+              { label: x(l, "crumbRuns"), href: monthHref("", query) },
+              { label: period, href: monthHref(period, query, { row: contract }) },
+              { label: x(l, "short") },
+            ]}
+            title={<bdi className="b08x-customer">{name}</bdi>}
+          />
+          <div className="b08x-page-meta">
+            <Ltr v={period} />
+            {data && <RowBadge l={l} status={data.top.status} />}
+            {data?.top.name && data.top.name !== name && <span className="b08r-muted">{x(l, "contract")} · <bdi>{data.top.name}</bdi></span>}
+          </div>
+        </div>
+        {data && !data.withheld && data.lines && <div className="b08x-charge-total">
+          <h2>{x(l, "calculatedCharge")}</h2>
+          <MoneyLines l={l} money={data.top.charge} exact={exact} />
+          {tools}
+        </div>}
+        {data?.withheld && tools}
       </div>
       <ChargeExplanation l={l} reader={reader} period={period} contract={contract} exact={exact} lang={lang} onLoaded={loaded} />
     </div>

@@ -1330,3 +1330,7 @@ The list uses “Held revision” / “보류된 리비전 있음” / “مرا
 ## Product and service charges (HYB-538)
 
 “Product and service charges” / “제품·서비스별 청구 내역” / “رسوم المنتجات والخدمات” shows recorded charges for individual source lines, including credits where present. The same product can appear on several lines. A source line can be excluded or have no attached charge. Fees without a line stay separate. Quantities are shown as recorded, without inferring a unit. The bill run is a calculation. The invoice uses the document's own descriptions and amounts. Independent terminology review passed after replacing the usage-only description. Native-language confirmation remains open.
+
+## Service summary (HYB-538)
+
+“Calculated charge” / “계산된 청구 금액” / “الرسوم المحتسبة” is the bill run value, distinct from an issued invoice or an amount due. “Charges by service” / “서비스별 청구 금액” / “الرسوم حسب الخدمة” groups charged source lines by the recorded service name within a provider and currency. The service name comes from the normalized service_name field when available. A fee without a source line remains separate. “Submission and review” / “제출 및 검토 내역” / “التقديم والمراجعة” opens the document review metadata. Native-language approval remains pending.

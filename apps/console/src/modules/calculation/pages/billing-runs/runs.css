@@ -699,7 +699,14 @@
       inline-size: 10rem;
     }
     .b08r-wide-table col.b08r-c-margin {
-      inline-size: 13rem;
+      inline-size: 15rem;
+    }
+    .service-shell #content .b08r-wide-table .dt-table :is(th, td).cell-num {
+      text-align: right;
+    }
+    .b08r-wide-table .b08r-margin > bdi:last-child {
+      min-inline-size: 7ch;
+      text-align: right;
     }
     .b08r-wide-table .b08r-margin {
       justify-content: flex-end;

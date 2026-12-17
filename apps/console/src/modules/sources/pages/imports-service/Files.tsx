@@ -43,14 +43,6 @@ export function Files({ ctx }: { ctx: IntakeContext }) {
   const list = usePaged((after, limit) => reads.artifacts(subject, after, limit), `files${generation}:${subject ? [subject.provider, subject.scope, subject.period].join("|") : "*"}`);
   return (
     <>
-      <section className="pv-section" aria-labelledby="ik-upload-title">
-        <div className="pv-head">
-          <h3 id="ik-upload-title">{ic.upload(l)}</h3>
-          {subject && <Button aria-expanded={uploading} onClick={() => setUploading(!uploading)}>{ic.upload(l)}</Button>}
-        </div>
-        {!subject && <p className="pv-note">{ic.chooseSubject(l)}</p>}
-        {subject && uploading && <UploadPanel ctx={ctx} mode={{ kind: "upload" }} onClose={() => setUploading(false)} />}
-      </section>
       <div className={selected ? "pv-split pv-split-open" : "pv-split"}>
         <section className="pv-section pv-list" aria-labelledby="ik-files">
           <h3 id="ik-files" tabIndex={-1}>{ic.files(l)}</h3>
@@ -76,6 +68,14 @@ export function Files({ ctx }: { ctx: IntakeContext }) {
         </section>
         {selected && <FileDetail ctx={ctx} id={selected} onClose={() => { setSelected(""); requestAnimationFrame(() => document.getElementById("ik-files")?.focus()); }} />}
       </div>
+      <section className="pv-section" aria-labelledby="ik-upload-title">
+        <div className="pv-head">
+          <h3 id="ik-upload-title">{ic.upload(l)}</h3>
+          {subject && <Button aria-expanded={uploading} onClick={() => setUploading(!uploading)}>{ic.upload(l)}</Button>}
+        </div>
+        {!subject && <p className="pv-note">{ic.chooseSubject(l)}</p>}
+        {subject && uploading && <UploadPanel ctx={ctx} mode={{ kind: "upload" }} onClose={() => setUploading(false)} />}
+      </section>
       <Proposals ctx={ctx} />
       {list.read.state === "ready" && <FocusHeader key={JSON.stringify([ctx.session.workspace, ctx.session.user, ctx.session.role, subject, generation])} l={l} />}
     </>

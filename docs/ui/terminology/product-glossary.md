@@ -1326,3 +1326,7 @@ The list uses “Held revision” / “보류된 리비전 있음” / “مرا
 ## Monthly close (HYB-538)
 
 “Approval due” / “승인 기한” / “موعد الاعتماد” refers to the approval stage only. It is not a month-end close deadline. Use customer / 고객 / عميل for MSP billing, department / 부서 / قسم for internal charges and group company / 계열사 / شركة من المجموعة for group billing. The operating profile sets the wording. Only granted rights determine who may propose or approve a close, and the approver must be a different person. Independent source review passed. Native-language confirmation remains open.
+
+## Product and service charges (HYB-538)
+
+“Product and service charges” / “제품·서비스별 청구 내역” / “رسوم المنتجات والخدمات” shows recorded charges for individual source lines, including credits where present. The same product can appear on several lines. A source line can be excluded or have no attached charge. Fees without a line stay separate. Quantities are shown as recorded, without inferring a unit. The bill run is a calculation. The invoice uses the document's own descriptions and amounts. Independent terminology review passed after replacing the usage-only description. Native-language confirmation remains open.

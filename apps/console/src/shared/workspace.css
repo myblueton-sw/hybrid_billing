@@ -13,7 +13,7 @@
 
   @media (min-width: 1280px) {
     .service-shell .shell-header {
-      grid-template-columns: minmax(0, 1fr) minmax(0, min(32vw, 480px)) minmax(0, 1fr);
+      grid-template-columns: minmax(max-content, 1fr) minmax(12rem, min(28vw, 460px)) minmax(max-content, 1fr);
       padding-inline: 20px 8px;
     }
     .service-shell .shell-header .brand-logo {
@@ -439,5 +439,187 @@
   .account-menu-text .account-workspace {
     color: var(--topbar-text-secondary);
     font-size: 12px;
+  }
+}
+
+@media screen {
+  .service-shell .page-header .page-header-description,
+  .service-shell #content :is(.b01-text, .b03-text, .i01-text, .i03-text, .pv-note, .pv-lead, .u02-text, .p01-text, .p02-rights, .p03-text, .p04-text, .p05-text) {
+    max-inline-size: 76ch;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .service-shell .file-handoff-link {
+    display: inline-flex;
+    align-items: center;
+    padding-inline: 16px;
+    min-block-size: 32px;
+    background: var(--hb-ink-primary);
+    color: white;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .service-shell .file-handoff-link:hover {
+    text-decoration: underline;
+  }
+  .service-shell #content :is(.portal-connection, .b01-empty, .b03-empty, .interim-panel) {
+    padding: 16px 20px;
+    background: var(--surface-muted);
+    border-block: 1px solid var(--border-section);
+    max-inline-size: none;
+  }
+  .service-shell .portal-connection {
+    margin-block-end: 16px;
+    font-weight: 600;
+  }
+  .service-shell #content .interim-panel > h2 {
+    margin: 0;
+  }
+  .service-shell #content .interim-panel a {
+    font-weight: 600;
+  }
+  .service-shell #content :is(.i01-lines-table, .o04-table, .b09-table, .i03-table) .cell-num {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+  .service-shell #content .i01-lines-table tbody th {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .service-shell #content .i01-facts > div:nth-child(3) dd {
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 600;
+  }
+  .service-shell #content :is(.i01-rights, .i03-rights, .u01-scope-note, .pv-note, .p02-rights) {
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--text-muted);
+  }
+  .service-shell #content :is(.p01-scope-facts, .p02-scope-facts, .p03-scope-facts, .p04-scope-facts, .p05-scope-facts) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 28px;
+    margin: 0;
+    min-inline-size: 0;
+  }
+  .service-shell #content :is(.p01-scope-facts, .p02-scope-facts, .p03-scope-facts, .p04-scope-facts, .p05-scope-facts) dt {
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .service-shell #content .r01-months ol {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    list-style: none;
+    gap: 8px 24px;
+    padding: 0;
+  }
+  .service-shell #content .r01-months li {
+    border-block-start: 1px solid var(--border-section);
+    padding-block: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .service-shell #content .r01-months li:not([data-state="no_bill_run"]) {
+    font-weight: 600;
+  }
+  .service-shell #content .r01-months li[data-state="no_bill_run"] {
+    color: var(--text-muted);
+  }
+  .service-shell #content :is(.b08r-due, .r01-months) bdi {
+    white-space: nowrap;
+  }
+  .service-shell #content :is(.p01-scope, .p02-scope, .p03-scope, .p04-scope, .p05-scope, .o01-scope, .o02-scope, .o03-scope, .o04-scope, .m01-filters, .unified-filters, .pricing-toolbar, .i03-scope, .b09-toolbar) {
+    gap: 12px 16px;
+    padding: 12px 16px;
+  }
+  .service-shell #content .ik-subject .list-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    max-inline-size: 66rem;
+  }
+  .service-shell #content .ik-live .pv-section {
+    padding-block: 12px;
+  }
+  .service-shell #content .b09-toolbar .filter-bar-actions {
+    margin-block-start: 0;
+    align-self: end;
+  }
+  @media (min-width: 1024px) {
+    .service-shell #content .ik-subject {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 8px 16px;
+    }
+    .service-shell #content .ik-subject :is(h3, .service-field-error) {
+      flex-basis: 100%;
+    }
+    .service-shell #content .ik-subject .list-filter-grid {
+      flex: 1 1 42rem;
+    }
+  }
+  @media (max-width: 767px) {
+    .service-shell .page-header-title {
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .service-shell .page-header .page-header-description {
+      font-size: 13px;
+      line-height: 19px;
+    }
+    .service-shell .page-header .page-header-actions {
+      inline-size: auto;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .service-shell .service-related-toggle {
+      min-block-size: 32px;
+      font-size: 13px;
+      padding-inline: 10px;
+    }
+    .service-shell .planning-tabs {
+      scrollbar-width: thin;
+      scroll-padding-inline: 12px;
+      scroll-snap-type: inline proximity;
+    }
+    .service-shell .planning-tabs [role="tab"] {
+      scroll-snap-align: start;
+      padding-inline: 10px;
+    }
+    .service-shell #content .u01-scope {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      gap: 6px 12px;
+    }
+    .service-shell #content .u01-scope > p {
+      grid-column: 1 / -1;
+      font-size: 13px;
+      line-height: 18px;
+    }
+    .service-shell #content .u01-refresh {
+      grid-area: 1 / 2;
+    }
+    .service-shell #content :is(.u01-home, .u01-work, .ik-live, .b09-inbox, .o04-scope, .r01-scope) {
+      gap: 12px;
+    }
+    .service-shell #content :is(.u01-section, .p02-section, .pv-section, .i03-block, .o04-block, .i01-block, .live-panel, .b09-inbox) {
+      padding-block: 12px;
+    }
+  }
+}
+
+@media screen and (max-width: 767px) {
+  .service-shell .mobile-related {
+    margin-block-start: 20px;
+    padding-block: 16px;
+    border-block-start: 1px solid var(--border-section);
+  }
+  .service-shell .mobile-related .service-related-menu {
+    position: static;
+    margin-block-start: 4px;
+    max-inline-size: 100%;
   }
 }

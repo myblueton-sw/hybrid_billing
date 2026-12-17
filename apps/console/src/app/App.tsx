@@ -516,6 +516,10 @@ export default function App() {
               : [];
           })
       : [];
+  const fileHandoff = screen?.id === "I02" && relatedLinks.find((link) => link.id === "I03");
+  const bottomRelated = mobile && !chargePage && !customerPage && relatedLinks.length > 0;
+  const relatedMenu = <RelatedWork key="related" l={l} links={relatedLinks} />;
+  const fileLink = fileHandoff && <a key="file" className="file-handoff-link" href={fileHandoff.href}>{fileHandoff.label}</a>;
   const reviewTools = (
     <details className="planning-review-tools">
       <summary>
@@ -891,7 +895,9 @@ export default function App() {
                 tags={developer ? [{ label: local(l, ["검토 시안", "Review candidate", "معاينة للمراجعة"]), cue: "plain" }] : []}
                 title={pageTitle}
                 description={pageDescriptionOf(l, screen.id, operating.profile)}
-                actions={relatedLinks.length ? [<RelatedWork key="related" l={l} links={relatedLinks} />] : undefined}
+                actions={fileLink
+                  ? mobile ? [fileLink] : [fileLink, relatedMenu]
+                  : !mobile && relatedLinks.length ? [relatedMenu] : undefined}
                 review={developer && (
                   <ReviewPanel
                     screen={screen.id}
@@ -1073,6 +1079,7 @@ export default function App() {
                     objectId={route.objectId} cloud={route.cloud} serviceSession={serviceSession} onState={onState} setDirty={setDirty} canLeave={canLeave} />
                 </PageChrome.Provider>
               </div>
+              {bottomRelated && <div className="mobile-related">{relatedMenu}</div>}
               <p className="planning-legacy-map" hidden={!developer}>
                 {local(l, [
                   "기존 화면 연결",

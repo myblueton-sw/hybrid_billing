@@ -146,3 +146,19 @@ test("account summary matches the recorded candidate and defers SKU and cost", (
   b.layers[0].candidate = "different";
   assert.doesNotMatch(render(parsed(b)), /Google Cloud|Compute Engine/);
 });
+
+test("product charges show recorded amounts before calculation details without allocating cost", () => {
+  const b = body();
+  Object.assign(b.lines.items[0], { product_name: "Managed SQL", service: "Database", sku: "sql-abc" });
+  const data = parsed(b);
+  const html = render(data).split('<details class="b08x-calculation"')[0];
+  assert.match(visible(html), /Product and service charges.*Managed SQL Database/);
+  assert.doesNotMatch(html, /sql-abc|b08x-kpi/);
+  assert.match(html, /product-charge-row/);
+  assert.match(visible(html), /Managed SQL Database .*356\.30 USD/);
+  const fees = render({ ...data, lines: { ...data.lines!, items: [], next: "" } }).split('<details class="b08x-calculation"')[0];
+  assert.match(visible(fees), /Fees not tied to a line 50\.00 USD/);
+  assert.doesNotMatch(fees, /product-charge-row/);
+  assert.doesNotMatch(render({ ...data, withheld: true }), /product-charge-row/);
+  assert.doesNotMatch(render({ ...data, lines: null }), /product-charge-row/);
+});

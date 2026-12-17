@@ -105,6 +105,7 @@ export function DocumentBody({ l, row, inspection, link, query, more, onMore, ac
         <Facts l={l} row={row} inspection={inspection} />
         <p className="i01-muted i01-text">{t(l, "synthetic")}</p>
       </section>
+      <Lines l={l} inspection={inspection} more={more} onMore={onMore} />
       <div className="i01-two">
         <section className="i01-block" aria-labelledby="i01-charge-title">
           <h3 id="i01-charge-title">{t(l, "chargeHead")}</h3>
@@ -127,7 +128,6 @@ export function DocumentBody({ l, row, inspection, link, query, more, onMore, ac
         </section>
       </div>
       {corrections}
-      <Lines l={l} inspection={inspection} more={more} onMore={onMore} />
       <Evidence l={l} row={row} inspection={inspection} />
     </>
   );

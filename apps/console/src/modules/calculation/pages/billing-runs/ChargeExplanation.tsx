@@ -10,7 +10,7 @@ import { appendLines } from "./explain-model";
 import { problemOf, type Problem } from "./runs-read";
 import { x } from "./explain-copy";
 import { c } from "./runs-copy";
-import { AccountCharges } from "./AccountCharges";
+import { AccountCharges, ProductCharges } from "./AccountCharges";
 import { ExplainLayers, ExplainLines, ExplainTop, ExplainTotals, linesStep } from "./ExplainParts";
 import { ExplainBounds, ExplainEvidence, ExplainExcluded, ExplainFees, ExplainNotCharged } from "./ExplainMore";
 import "./explain.css";
@@ -56,6 +56,7 @@ export function ExplanationBody({ l, data, items, shown = linesStep, next, exact
       <ExplainBounds l={l} data={data} />
       {data.withheld || !data.lines ? <p className="b08x-withheld" role="note">{x(l, "withheld")}</p> :
         <AccountCharges l={l} data={data} exact={exact} />}
+      {!data.withheld && data.lines && <ProductCharges l={l} data={data} items={items.slice(0, shown)} exact={exact} hasMore={!!next || shown < items.length} more={more} moreFailed={moreFailed} onMore={onMore} />}
       <details className="b08x-calculation" open={data.withheld || !data.lines || !data.top.candidates.length}>
         <summary>{x(l, "calculationDetails")}</summary>
         <div className="b08x-body">

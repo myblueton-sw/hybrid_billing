@@ -104,7 +104,7 @@ function RuleCell({ l, line, layers }: { l: Locale; line: Line; layers: readonly
   );
 }
 
-function ChargeCell({ l, line, exact }: { l: Locale; line: Line; exact: boolean }) {
+export function ChargeCell({ l, line, exact }: { l: Locale; line: Line; exact: boolean }) {
   if (line.excluded) return <span>{x(l, "excludedLine", { reason: excludedReason(l, line.excluded) })}</span>;
   if (line.charges.length === 0) return <span className="b08r-muted">{line.notSold ? x(l, "notSoldLine", { outcome: line.notSold }) : x(l, "noCharge")}</span>;
   return <span className="b08r-lines">{line.charges.map((ch, i) => <Amount key={i} amount={ch.amount} currency={ch.currency} exact={exact} />)}</span>;

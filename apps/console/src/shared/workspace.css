@@ -214,7 +214,8 @@
     font-size: var(--text-12);
     line-height: 18px;
     font-weight: 600;
-    color: var(--text-muted);
+    color: var(--hb-brand-900);
+    padding-block: 10px;
     background: var(--hb-brand-50);
     border-block-end: 1px solid var(--border-container);
   }
@@ -542,8 +543,17 @@
     padding-block: 12px;
   }
   .service-shell #content .b09-toolbar .filter-bar-actions {
-    margin-block-start: 0;
-    align-self: end;
+    margin-inline-start: 0;
+    align-self: start;
+  }
+  .service-shell #content .b09-screen .b09-meta.attach-row {
+    border: 0;
+    padding: 6px 16px;
+    font-size: var(--text-12);
+    line-height: 18px;
+  }
+  .service-shell #content .b09-requests .dt-table col.b09-c-period {
+    inline-size: 12ch;
   }
   @media (min-width: 1024px) {
     .service-shell #content .ik-subject {
@@ -621,5 +631,108 @@
     position: static;
     margin-block-start: 4px;
     max-inline-size: 100%;
+  }
+}
+
+@media screen {
+  .service-shell #content .button[data-variant="secondary"] {
+    --button-fg: var(--hb-brand-900);
+    --button-border: var(--n-border-control);
+    --button-hover-bg: var(--hb-brand-50);
+    --button-hover-fg: var(--text-link);
+    --button-hover-border: var(--text-link);
+    padding-inline: var(--space-12);
+  }
+  .service-shell #content :is(.filter-toolbar, .filter-bar, .list-filters, .list-pager) :is(input, select):enabled:not([aria-invalid="true"]):hover {
+    border-color: var(--n-border-control-hover);
+  }
+  .service-shell #content :is(.filter-toolbar, .filter-bar, .list-filters, .list-pager) :is(input, select):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  .service-shell #content :is(.planning-tabs, .tab-list) [role="tab"]:not([aria-selected="true"], [aria-disabled="true"], :disabled):hover {
+    background: var(--hb-brand-50);
+    color: var(--hb-brand-900);
+  }
+  .service-shell #content :is(.list-pager, .b05-pager, .b06-pager, .b07-pager, .b08-pager, .b11-pager, .pricing-pager, .vm-pager, .rs-pager) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px 8px;
+    margin-block: 0;
+    padding: 6px 12px;
+    min-block-size: 44px;
+    background: var(--surface-muted);
+    border-block: 0;
+    color: var(--text-muted);
+    font-size: var(--text-14);
+    font-variant-numeric: tabular-nums;
+  }
+  .service-shell #content :is(.b05-pager, .b06-pager, .b07-pager, .b08-pager, .pricing-pager) > bdi {
+    order: -1;
+    margin-inline-end: auto;
+    color: var(--text-body);
+  }
+  .service-shell #content .list-pager-size {
+    margin-inline-end: auto;
+  }
+  .service-shell #content .list-pager-size .b09-count {
+    color: var(--hb-brand-900);
+    font-weight: 600;
+  }
+  .service-shell #content .list-pager-nav {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .service-shell #content :is(.list-pager-nav, .b05-pager, .b06-pager, .b07-pager, .b08-pager, .b11-pager, .pricing-pager, .vm-pager, .rs-pager) > button {
+    flex: 0 1 auto;
+    gap: 4px;
+    min-block-size: 32px;
+    padding: 4px 8px;
+    border-color: transparent;
+    color: var(--text-link);
+    background: transparent;
+    font-size: var(--text-14);
+    font-weight: 600;
+    line-height: 20px;
+    white-space: normal;
+    --direction: 1;
+    --arrow: url("../../../../packages/design-system/assets/icons/chevron-down.svg");
+
+    &:dir(rtl) {
+      --direction: -1;
+    }
+    &:is([aria-disabled="true"], :disabled) {
+      --n-text-disabled: var(--text-muted);
+      --n-border-disabled: transparent;
+      --n-fill-disabled: transparent;
+      font-weight: 400;
+    }
+    &:not([aria-disabled="true"], [aria-busy="true"], :disabled):hover {
+      background: var(--hb-brand-100);
+      color: var(--hb-brand-900);
+    }
+    &:not(:only-of-type, :last-of-type)::before,
+    &:not(:only-of-type):last-of-type::after {
+      content: "";
+      flex: 0 0 16px;
+      block-size: 16px;
+      mask: var(--arrow) center / contain no-repeat;
+      background: currentColor;
+      transform: rotate(calc(90deg * var(--direction)));
+    }
+    &:not(:only-of-type):last-of-type::after {
+      transform: rotate(calc(-90deg * var(--direction)));
+    }
+  }
+  @media (max-width: 767px) {
+    .service-shell #content :is(.list-pager, .b05-pager, .b06-pager, .b07-pager, .b08-pager, .b11-pager, .pricing-pager, .vm-pager, .rs-pager) {
+      padding-inline: 8px;
+    }
+    .service-shell #content :is(.list-pager-nav, .b05-pager, .b06-pager, .b07-pager, .b08-pager, .b11-pager, .pricing-pager, .vm-pager, .rs-pager) > button {
+      min-block-size: 44px;
+    }
   }
 }

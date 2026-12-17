@@ -45,6 +45,7 @@ type Header15 struct {
 type Layout15 struct {
 	fields  map[string][]column15
 	preview bool
+	payable bool
 }
 
 func (l Layout15) IncludesPreview() bool { return l.preview }
@@ -87,7 +88,7 @@ func LayoutFor15(digest string, conditions map[string]bool, headers []Header15) 
 		}
 		byName[h.Dataset] = h
 	}
-	l := Layout15{fields: map[string][]column15{}}
+	l := Layout15{payable: conditions["PayableInvoices"], fields: map[string][]column15{}}
 	for _, d := range c.Datasets {
 		h, ok := byName[d.ID]
 		if !ok {

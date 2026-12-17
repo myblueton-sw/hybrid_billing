@@ -45,6 +45,10 @@ export function Notice({ locale: l }: { locale: Locale }) {
 }
 
 function Frame({ locale: l, children, onLocale }: { locale: Locale; children: ReactNode; onLocale: (l: Locale) => void }) {
+  useLayoutEffect(() => {
+    document.documentElement.lang = l;
+    document.documentElement.dir = l === "ar" ? "rtl" : "ltr";
+  }, [l]);
   return (
     <div className="entry-shell service-entry" lang={l} dir={l === "ar" ? "rtl" : "ltr"}>
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>
@@ -416,7 +420,10 @@ export function Activate({ locale: l, client, token }: { locale: Locale; client:
 
 export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: ServiceClient }) {
   const client = useMemo(() => given ?? serviceClient(), [given]);
-  const [locale, setLocale] = useState<Locale>(() => localeOf(location.search));
+  const [locale, setLocale] = useState<Locale>(() => {
+    const initial = localeOf(location.search);
+    return location.pathname === "/activate" ? initial : shellLocale(location.hash, initial);
+  });
   const [session, setSessionState] = useState<Session | null | undefined>(undefined);
   const sessionRef = useRef<Session | null | undefined>(undefined);
   const setSession = useCallback((next: Session | null | undefined) => {

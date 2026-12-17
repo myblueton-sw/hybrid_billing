@@ -347,3 +347,9 @@ The owner reported a washed-out Korean language selector. Chrome reproduced whit
 Chrome checked Korean, English and Arabic at 1440, 1280, 1024 and 390. Language selection, search focus, utility hover, Escape and mobile drawer colors were inspected. The first CLI check flagged the shared ghost button hover on the account trigger. The corrected desktop and mobile account and mobile menu buttons computed white foreground on the 10% white tint over navy in all three locales. The initial 30 shell, data and contrast tests passed. All 12 affected shell tests passed after the correction. Scoped TypeScript passed with the project's allowImportingTsExtensions setting. The first review noted slight search asymmetry in Arabic at 1280 and a double outline appearance on drawer search. Owner acceptance remains open.
 
 The CLI re-review passed the corrected account and mobile menu hover renders.
+
+## Automatic console language after 5399966f
+
+The owner requested Korean for Korean language preferences, Arabic for Arabic preferences and English otherwise. Root reviewed the default branches in service entry and the console shell. Both now use the primary browser language with the runtime locale as a fallback. Supported explicit route and query choices take priority. A language choice remains in the URL. No location inference, jurisdiction, currency, authorization or translation change is involved.
+
+Nine scoped helper tests and the targeted TypeScript check passed. Chrome contexts for ko-KR, ar-SA, fr-FR and en-US rendered the expected language and direction on sign-in, signed-in Home, a direct Approvals route and preview Home. Selecting Korean in the Arabic context persisted across reload of that URL. System fallback was tested with supplied locale values. Native OS settings were not changed.

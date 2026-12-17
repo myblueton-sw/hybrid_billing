@@ -7,7 +7,8 @@ import { liveScreens } from "./live-screens";
 import { producerContext } from "./review-context";
 import { screenTabText } from "./ScreenTabLabel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Locale, Mode } from "../shared/types";
+import type { Mode } from "../shared/types";
+import { localeOf, shellLocale } from "../service/helpers";
 import { serviceQuery } from "./service-navigation";
 import ServiceNavigation from "./ServiceNavigation";
 import { parentFor, sectionLabelFor, relatedScreens, screenLabel } from "./service-ia";
@@ -100,12 +101,7 @@ export default function App() {
   }, []);
   const hash = useLocation(),
     params = new URLSearchParams(hash.split("?")[1]);
-  const l: Locale =
-    params.get("lang") === "en"
-      ? "en"
-      : params.get("lang") === "ar"
-        ? "ar"
-        : "ko";
+  const l = shellLocale(hash, localeOf(location.search));
   const developer = params.get("review") === "1";
   const mode: Mode =
     params.has("mode") && params.get("mode") !== "synthetic"

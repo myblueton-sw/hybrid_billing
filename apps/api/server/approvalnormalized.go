@@ -104,6 +104,8 @@ type normalizedCharges struct {
 	orgs            *organizations.Registry
 	target          normalize.Target
 	focus           focusSource
+	usage15         focusSource
+	usageRow15      func(string, []*string) error
 	page            int
 	candidates      chargeCandidates
 	keeper          sourceKeeper

@@ -42,6 +42,11 @@ func (s *Server) newChargeProducer(settings AccessSettings, scanner, seed string
 	if p.focus, err = newFocusSource(p.normal, p.intake); err != nil {
 		return nil, err
 	}
+	if seed == SeedSample {
+		if err = p.registerUsage15(); err != nil {
+			return nil, err
+		}
+	}
 	p.logger = s.log
 	p.candidates.formulas = formulaCandidates{s: s}
 	p.candidates.fx = fxCandidates{s: s}

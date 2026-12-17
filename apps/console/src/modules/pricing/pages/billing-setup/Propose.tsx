@@ -6,7 +6,7 @@ import { Mono } from "../../../../shared/preservation/parts";
 import type { Kind, Summary } from "./api";
 import { b, k, members, problemText } from "./copy";
 import { useDetail } from "../fx-records/parts";
-import { defaultPicks, emptyPicks, focusVersion, mergeSpec, parses, picksFromSpec, picksProblem, readTargets, type Picks } from "./target-fields";
+import { defaultPicks, emptyPicks, focusVersion, usageVersion, mergeSpec, parses, picksFromSpec, picksProblem, readTargets, type Picks } from "./target-fields";
 import { Columns, pickError } from "./ColumnPicker";
 import { example } from "./examples";
 import { commandOf, preparedOf, pretty, proposeValues, refusalOf, specField, specProblem, suggestedId, type Prepared } from "./model";
@@ -179,7 +179,7 @@ export function ProposeForm({ l, api, draft, templates, approved, workspace, rev
               if (!binding || !ready) { setSpec(example(kind, workspace, kind === "policy" && exampleSource === focusVersion)); return; }
               const p = picks.version ? picks : defaultPicks(ready);
               setPicks(p);
-              setSpec(mergeSpec(example(kind, workspace, p.version === focusVersion), p));
+              setSpec(mergeSpec(example(kind, workspace, p.version === focusVersion || p.version === usageVersion), p));
             }}>{b.insertExample(l)}</Button>
             <p className="service-hint">{b.exampleNote(l)}</p>
             {binding && <p className="service-hint">{b.exampleFollows(l)}</p>}

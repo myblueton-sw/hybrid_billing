@@ -1,8 +1,11 @@
+import { AdminError } from "../../../../service/admin";
 import type { Reader } from "./api";
 
 export const focusTarget = "focus-1.2-subset";
 export const focusVersion = "focus-1.2-export";
-export const targetIds = [focusTarget, "synthetic-charge-target"] as const;
+export const usageVersion = "focus-1.5-usage";
+const usageTarget = "focus-1.5-subset";
+export const targetIds = [focusTarget, "synthetic-charge-target", usageTarget] as const;
 export const pickRoles = ["class", "quantity", "sku", "service", "group", "usage", "outcome"] as const;
 export type PickRole = (typeof pickRoles)[number];
 export type Picks = { version: string } & Record<PickRole, string>;
@@ -15,6 +18,7 @@ const bad = () => new Error("invalid_read");
 export function targetOf(body: Record<string, unknown>, id: string): Target {
   const versions = body.source_versions, fields = body.fields;
   if (body.target !== id || !Array.isArray(versions) || !Array.isArray(fields) || versions.some((v) => typeof v !== "string")) throw bad();
+  if (id === usageTarget ? versions.length !== 1 || versions[0] !== usageVersion : versions.includes(usageVersion)) throw bad();
   return {
     id, versions: versions as string[], currency: typeof body.currency === "string" ? body.currency : "",
     fields: fields.map((f) => {
@@ -26,7 +30,18 @@ export function targetOf(body: Record<string, unknown>, id: string): Target {
 }
 
 export async function readTargets(api: Reader): Promise<Target[]> {
-  return Promise.all(targetIds.map(async (id) => targetOf(await api.read(`/normalization/targets/${encodeURIComponent(id)}/fields`), id)));
+  const targets = await Promise.all(targetIds.map(async (id) => {
+    try {
+      return targetOf(await api.read(`/normalization/targets/${encodeURIComponent(id)}/fields`), id);
+    } catch (error) {
+      if (id === usageTarget && error instanceof AdminError && error.code === "unsupported_command") return null;
+      throw error;
+    }
+  }));
+  const available = targets.filter((target): target is Target => target !== null);
+  const versions = available.flatMap(target => target.versions);
+  if (new Set(versions).size !== versions.length) throw bad();
+  return available;
 }
 
 export const versionsOf = (targets: Target[]): string[] => [...new Set(targets.flatMap((t) => t.versions))].sort();
@@ -104,7 +119,7 @@ export function defaultPicks(targets: Target[]): Picks {
   return picks;
 }
 
-export const targetLabel = (id: string): string => (id === focusTarget ? "FOCUS 1.2" : id);
+export const targetLabel = (id: string): string => (id === focusTarget ? "FOCUS 1.2" : id === usageTarget ? "FOCUS 1.5 · Usage" : id);
 export const versionLabel = (targets: Target[], version: string): string => {
   const target = targetFor(targets, version);
   return target ? `${version} · ${targetLabel(target.id)}` : version;

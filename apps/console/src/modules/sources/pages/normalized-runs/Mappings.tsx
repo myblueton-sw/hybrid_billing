@@ -66,7 +66,7 @@ function AdoptionView({ ctx, k }: { ctx: NormalizeContext; k: Key }) {
       {(a) => (
         <>
           <dl className="pv-facts nz-facts">
-            <div><dt>{nc.target(l)}</dt><dd>{nc.syntheticTarget(l)}<TechnicalRef l={l} code={a.target} /></dd></div>
+            <div><dt>{nc.target(l)}</dt><dd>{a.target === "focus-1.5-subset" ? <bdi>FOCUS 1.5 · Usage</bdi> : a.target === "focus-1.2-subset" ? <bdi>FOCUS 1.2</bdi> : nc.syntheticTarget(l)}<TechnicalRef l={l} code={a.target} /></dd></div>
             <div><dt>{nc.declared(l)}</dt><dd>{a.declared ? <Mono v={String(a.declared)} /> : nc.none(l)}</dd></div>
             <div><dt>{nc.adopted(l)}</dt><dd><Entry l={l} a={a.adopted} /></dd></div>
             <div><dt>{nc.pending(l)}</dt><dd><Entry l={l} a={a.pending} /></dd></div>
@@ -90,7 +90,7 @@ function Actions({ ctx, k, a }: { ctx: NormalizeContext; k: Key; a: Adoptions })
   return (
     <>
       <div className="live-buttons nz-actions">
-        {k.source_version === declarableSourceVersion && <Button aria-expanded={open === "declare"} onClick={() => toggle("declare")}>{nc.declare(l)}</Button>}
+        {(k.source_version === declarableSourceVersion || (k.source_version === "focus-1.5-usage" && a.target === "focus-1.5-subset")) && <Button aria-expanded={open === "declare"} onClick={() => toggle("declare")}>{nc.declare(l)}</Button>}
         {canPropose && <Button aria-expanded={open === "propose"} onClick={() => toggle("propose")}>{nc.proposeAdopt(l)}</Button>}
         {pending && !mine && <Button aria-expanded={open === "approve"} onClick={() => toggle("approve")}>{nc.approveAdopt(l)}</Button>}
         {pending && mine && <Button aria-expanded={open === "withdraw"} onClick={() => toggle("withdraw")}>{nc.withdrawProposal(l)}</Button>}

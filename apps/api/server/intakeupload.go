@@ -94,6 +94,9 @@ func (s *Server) mappingExpect(get func(string) string) (sourcefile.Expect, bool
 	}
 	allow, ignore := mappedColumns(view), ignoredColumns(view)
 	cost, currency, key := get("cost_field"), get("currency_field"), get("key_field")
+	if get("source_version") == focusUsage15 && (cost != "BilledCost" || currency != "BillingCurrency" || key != "" || s.cfg.Seed != SeedSample) {
+		return sourcefile.Expect{}, false
+	}
 	if !allow[cost] || !allow[currency] || key != "" && !allow[key] {
 		return sourcefile.Expect{}, false
 	}
@@ -294,7 +297,12 @@ func (s *Server) storeChecked(workspace string, uploader intake.Actor, f map[str
 		return nil, refuse(commands.InvalidRequest, "stated_totals")
 	}
 	result := held.Result()
-	records, kind, err := s.uploadRecords(f, at, revision, held.Rows())
+	rows := held.Rows()
+	usage := f["source_version"] == focusUsage15
+	if s.usageVersionConflict(at, usage) || usage && (s.cfg.Seed != SeedSample || f["mapping_target"] != focusTarget15 || f["cost_field"] != "BilledCost" || f["currency_field"] != "BillingCurrency" || f["key_field"] != "" || !p.validUsage15(at, rows)) {
+		return nil, refuse(commands.InvalidRequest, "source_version")
+	}
+	records, kind, err := s.uploadRecords(f, at, revision, rows)
 	if err != nil {
 		return nil, err
 	}

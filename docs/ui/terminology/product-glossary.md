@@ -1294,3 +1294,10 @@ The [structural profile](../../../packages/contracts/focus/NOTICE.md) derives th
 | 적용 조건 | Operating conditions | شروط التشغيل | Explicitly confirmed or denied, otherwise unresolved. |
 | 공급사 전용 크레딧 등으로 가격 표시 | Consumption currency such as provider credits | عملة استهلاك مثل أرصدة المزوّد | Provider units of value, distinct from metered usage quantity. |
 | 미리 보기 규격 | Preview | معاينة | SkuPrice may change. No support or compliance claim follows. |
+
+## Sample mapping (HYB-538)
+
+| KO | EN | AR candidate | Meaning and boundary |
+|---|---|---|---|
+| 샘플 매핑 선언 | Declare sample mapping | إعلان ربط تجريبي | Register a revision for a sample provider. Use requires separate adoption. |
+| FOCUS 1.5 · Usage | FOCUS 1.5 · Usage | FOCUS 1.5 · Usage | Usage is the literal ChargeCategory value in the synthetic USD profile. No other category or provider capability is implied. |

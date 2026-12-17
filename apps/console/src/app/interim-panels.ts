@@ -32,8 +32,8 @@ export const hybridBillingSteps = [
 export const mergedSteps: readonly string[] = ["S1", "S2.3", "S2.4", "S4.1", "S5.2", "S7.1b", "S7.4", "S8.1a", "S9.4"];
 
 export const interimEntries: readonly InterimEntry[] = [
-  {
-    screen: "B11",
+  ...["balances", "reservations", "cases", "payment-terms"].map((tab): InterimEntry => ({
+    screen: "B11", tab,
     step: "S7.3c",
     purpose: [
       "이 화면에서는 고객 잔액, 크레딧, 예약 금액과 청구 문의를 보여 줄 예정입니다.",
@@ -47,7 +47,7 @@ export const interimEntries: readonly InterimEntry[] = [
       "Meanwhile, check each customer's payment terms in {link}.",
       "في الأثناء، تحقّق من شروط الدفع لكل عميل في {link}.",
     ],
-  },
+  })),
   {
     screen: "I02",
     step: "S8.2a",

@@ -107,8 +107,15 @@ func closingRefusals(kind string) []commands.Code {
 func (s *Server) closingDefinitions() []commands.Definition {
 	out := []commands.Definition{}
 	for _, kind := range append(append([]string(nil), closingCommandOrder...), billRunCommandOrder...) {
+		reasons := closingReasons
+		if kind == billRunOpPropose || kind == billRunOpApprove {
+			reasons = append(append([]string(nil), closingReasons...), "adjustment_pending", "adjustment_superseded", "adjustment_missing")
+		}
+		if kind == closingOpWaiverApprove {
+			reasons = append(append([]string(nil), closingReasons...), "adjustment_superseded")
+		}
 		out = append(out, commands.Definition{ID: closingCommandID(kind), Permission: commands.Permission{Action: closingCommandRights[kind], Kind: gate.InstallationKind},
-			Mutating: true, Rationale: true, Fields: closingFields(kind), Refusals: closingRefusals(kind), Reasons: closingReasons, Handler: closingHandler{s: s, kind: kind}})
+			Mutating: true, Rationale: true, Fields: closingFields(kind), Refusals: closingRefusals(kind), Reasons: reasons, Handler: closingHandler{s: s, kind: kind}})
 	}
 	return out
 }
@@ -381,6 +388,14 @@ func (h closingHandler) cycleWrite(ctx commands.Context, rec closingRecord) (com
 	s, c := h.s, h.s.closing
 	ws, id := ctx.Workspace, ctx.Target
 	rec.CycleID, rec.Contract, rec.Stage, rec.Reason = id, ctx.Fields["contract"], ctx.Fields["stage"], ctx.Fields["reason"]
+	if h.kind == closingOpWaiverApprove {
+		if !s.adjustments.usable() {
+			return commands.Outcome{}, refuse(commands.DependencyUnavailable)
+		}
+		if cycle, err := c.registry.CycleOf(ws, id); err == nil && s.adjustments.active(ws, rec.Contract, cycle.Cycle.Period) != nil {
+			return commands.Outcome{}, correctionRefuse("adjustment_superseded")
+		}
+	}
 	if c.closed(ws, id) && (h.kind == closingOpTargetsAdd || rec.Stage == closing.StageApprove) {
 		return commands.Outcome{}, refuse(commands.PrerequisiteFailed, reasonRunClosed)
 	}

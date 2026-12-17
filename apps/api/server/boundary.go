@@ -122,6 +122,7 @@ func (s *Server) Handler() http.Handler {
 	s.exportRoutes(mux)
 	s.sharedPoolRoutes(mux)
 	s.correctionRoutes(mux)
+	s.adjustmentRoutes(mux)
 	s.billRunExplainRoutes(mux)
 	s.reportRoutes(mux)
 	s.customerRoutes(mux)

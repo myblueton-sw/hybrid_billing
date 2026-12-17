@@ -1283,3 +1283,16 @@ HYB-534 (HYB-492 step S8.1a) builds I03 under the `handoff-and-delivery` entry a
 | document-replaced | Document replaced in the bill run (enterprise: Statement replaced in the chargeback run) | 청구 실행에서 문서 교체됨 | استُبدل المستند في تشغيل الفوترة | The file's source document is no longer the one recorded as issued. The file stays valid evidence of the document it was built from; it can no longer be confirmed. |
 | source-not-loaded | Source document not loaded on the server | 원본 문서가 서버에 로드되지 않음 | المستند المصدر غير محمّل على الخادم | The server no longer holds the document, so it cannot check it. The file stays valid evidence. |
 | data-digest | Data digest | 데이터 다이제스트 | بصمة البيانات | The SHA-256 over the file's rows; the confirmer checks it. Not a signature. |
+
+## B11 pre-issuance adjustments (HYB-537)
+
+The [adjustment design](../../features/HYB-492/s7-2b-design.md) and server adjustment check at `aaf4ed4a` define these amounts. AI technical-writing review covered KO, EN and AR. Native and practitioner review remain open.
+
+| KO | EN | AR candidate | Boundary |
+|---|---|---|---|
+| 조정 | Adjustment | تعديل | A change before issue. It is never an issued credit note. |
+| 조정 전 공급가액 | Original net | الصافي الأصلي | Rated customer amount before adjustment, distinct from provider cost. |
+| 공급가액 증감 | Net change | صافي التغيير | Signed difference in one currency. |
+| 조정 후 공급가액 | Adjusted net | الصافي بعد التعديل | Excludes document tax. A draft has no billing effect. |
+| 승인 요청 | Submit for approval | إرسال للموافقة | Requests independent review. |
+| 승인 후 적용 | Approve and release | الموافقة والتطبيق | Binds the approved difference without issuing a document. |

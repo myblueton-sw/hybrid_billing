@@ -132,6 +132,9 @@ func (s *Server) Close() error {
 	if s.sharedPools != nil {
 		errs = append(errs, s.sharedPools.journal.Close())
 	}
+	if s.adjustments != nil {
+		errs = append(errs, s.adjustments.journal.Close())
+	}
 	if s.corrections != nil {
 		errs = append(errs, s.corrections.journal.Close())
 	}

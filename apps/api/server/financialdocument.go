@@ -25,6 +25,7 @@ type financialDocumentLine struct {
 }
 
 type financialDocumentBasis struct {
+	Adjustment                                                                                       *adjustmentProof `json:"adjustment,omitempty"`
 	ID, Mode, Profile, Evidence, Workspace, Request, RequestDigest, Candidate, CandidateDigest, Path string
 	Document                                                                                         organizations.DocumentKey
 	Connection                                                                                       erpledger.ConnectionView
@@ -85,6 +86,9 @@ func documentSubmission(b financialDocumentBasis, c chargeCandidate, subject app
 	if err != nil {
 		return bad()
 	}
+	if restateAdjustment(b.Adjustment, c, charges, conn.Scale) != nil {
+		return bad()
+	}
 	profile, err := decimal.NewProfile(candidateProfile())
 	if err != nil {
 		return bad()
@@ -120,7 +124,12 @@ func documentSubmission(b financialDocumentBasis, c chargeCandidate, subject app
 		seen[line.Line] = true
 		sub.Lines = append(sub.Lines, erpledger.Line{ID: "line-" + source, Source: "source-" + source, Product: line.Product, TaxCode: line.TaxCode, Quantity: line.Quantity, Net: charge.Amount, Tax: line.Tax})
 	}
-	if net.String() != subject.Amount || b.ExpectedNet != net.String() || b.ExpectedTax != tax.String() {
+	matches := net.String() == subject.Amount && b.ExpectedNet == net.String()
+	if b.Adjustment != nil {
+		_, parseErr := documentNumber(profile, b.ExpectedNet, conn.Scale, true)
+		matches = parseErr == nil && sameAmount(net.String(), b.Adjustment.Total) && sameAmount(net.String(), b.ExpectedNet)
+	}
+	if !matches || b.ExpectedTax != tax.String() {
 		return bad()
 	}
 	required := map[string]bool{"customer\x00" + in.Customer: true}

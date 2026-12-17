@@ -1,0 +1,4 @@
+interface:
+  display_name: "Hybrid Billing Product Fit"
+  short_description: "Compare billing journeys with the original product plan"
+  default_prompt: "Use $hb-product-fit to check whether the current Hybrid Billing service delivers the requested settlement outcomes in the original plan."

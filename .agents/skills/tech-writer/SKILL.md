@@ -1,9 +1,11 @@
 ---
 name: tech-writer
-description: Write or review evidence-backed English Hybrid Billing documentation and user-facing terminology, with docs/ Markdown in OKF v0.2 form and one clear purpose per document.
+description: Write and review English Hybrid Billing documentation, evidence records and localized product terminology against verified sources.
 ---
 
 # Technical writing
+
+Keep original requirements, later decisions, observed implementation and recommendations separately attributable. Use accurate terms for supplier invoice, customer charge, internal allocation and ERP handoff.
 
 Adapted from GitHub awesome-copilot `documentation-writer` (MIT; see `NOTICE.md`). The verbatim original is under `upstream/` for review only. AGENTS.md and `.agents/rules/` take precedence over this skill and the upstream text. Read `.agents/rules/knowledge-format.md` and, for user-facing copy, `.agents/rules/product-terminology.md` and `docs/ui/design-system/terminology.md`.
 

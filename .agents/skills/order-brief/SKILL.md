@@ -1,9 +1,11 @@
 ---
 name: order-brief
-description: Write the delegation brief root sends to a Hybrid Billing implementer or read-only reviewer agent, so the agent has the goal, inputs, permitted edits, validation and result format it needs and nothing it must not touch.
+description: Prepare a bounded Hybrid Billing delegation brief when a reviewer or implementer is already authorized.
 ---
 
 # Delegation brief
+
+Specify the business outcome, exact source sections, revision, evidence already accepted and excluded actions. Do not turn a review request into a request for fixes.
 
 A delegated agent knows only its brief. Write it so a capable peer with no conversation history can finish the work and report results root can verify. AGENTS.md and `.agents/rules/task-assignment.md` decide whether to delegate at all; do not delegate to fill role counts.
 

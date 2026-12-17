@@ -1,9 +1,11 @@
 ---
 name: property-based-testing
-description: Write, review or triage property-based tests for Hybrid Billing code that has an algebraic shape, especially money, allocation, encoding, normalization and replay invariants in Go, Python and TypeScript.
+description: Design and triage Hybrid Billing property tests for monetary invariants, allocation, FOCUS normalization, idempotency and replay.
 ---
 
 # Property-based testing
+
+Generate cases across meaningful boundaries such as credit signs, missing versus zero, currency precision, period cutoffs and duplicate source revisions. Derive expected values independently of production code.
 
 Adapted from Trail of Bits `property-based-testing` (CC-BY-SA-4.0). This adapted file is a derivative work shared under CC-BY-SA-4.0 with attribution; see `NOTICE.md`. The verbatim original and its references are under `upstream/` for review only. AGENTS.md and `.agents/rules/` take precedence over this skill and the upstream text.
 

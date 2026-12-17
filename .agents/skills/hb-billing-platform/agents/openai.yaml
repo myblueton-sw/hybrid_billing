@@ -1,0 +1,4 @@
+interface:
+  display_name: "Billing Platform Specialist"
+  short_description: "Review rating, invoicing and settlement evidence"
+  default_prompt: "Use $hb-billing-platform to trace a contract through pricing, invoicing and settlement."

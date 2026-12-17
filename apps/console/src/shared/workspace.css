@@ -13,7 +13,7 @@
 
   @media (min-width: 1280px) {
     .service-shell .shell-header {
-      grid-template-columns: minmax(max-content, 1fr) minmax(12rem, min(28vw, 460px)) minmax(max-content, 1fr);
+      grid-template-columns: minmax(max-content, 1fr) minmax(12rem, min(28vw, 400px)) minmax(max-content, 1fr);
       padding-inline: 20px 8px;
     }
     .service-shell .shell-header .brand-logo {
@@ -21,7 +21,7 @@
     }
     .service-shell .shell-header .header-control {
       font-size: 13px;
-      padding-inline: 10px;
+      padding-inline: 12px;
     }
   }
   .service-shell .planning-layout:has(> .planning-sidebar[data-nav="persistent"]) {

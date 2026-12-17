@@ -1,4 +1,4 @@
-import { DataSource, dataSourceKind } from "./DataSource";
+import { DataSource, dataSourceKind, useHeaderDisclosure } from "./DataSource";
 import { scopeSignature } from "../shared/scope-signature";
 import { previewLabel, previewScenarios } from "../shared/state-view/preview";
 import RemainingEntryShell from "./RemainingEntryShell";
@@ -75,6 +75,8 @@ const personas = ["all", "OP", "AM", "PR", "BL", "AP", "CP", "AU", "CU", "IA"];
 export default function App() {
   const serviceSession = useService();
   const operating = useOperatingMode();
+  const workDisclosure = useHeaderDisclosure();
+  const helpDisclosure = useHeaderDisclosure();
   const [mobile, setMobile] = useState(() => window.innerWidth < 768);
   const [wide, setWide] = useState(() => window.innerWidth >= 1024);
   const [navOpen, setNavOpen] = useState(false);
@@ -418,7 +420,7 @@ export default function App() {
   const closeJobs = () => setJobsOpen(false);
   const tools = (
     <>
-      <details className="planning-work shell-disclosure">
+      <details ref={workDisclosure} className="planning-work shell-disclosure">
         <summary className="header-control">
           {local(l, ["내 작업", "My work", "أعمالي"])}
           <span className="shell-chevron" aria-hidden="true" />
@@ -441,7 +443,7 @@ export default function App() {
           )}
         </div>
       </details>
-      <details className="planning-help shell-disclosure">
+      <details ref={helpDisclosure} className="planning-help shell-disclosure">
         <summary className="header-control">
           {local(l, ["도움말", "Help", "المساعدة"])}
           <span className="shell-chevron" aria-hidden="true" />

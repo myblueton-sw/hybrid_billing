@@ -25,3 +25,9 @@ These files are derivations made by Hybrid Billing contributors:
 - the files name the profile `synthetic-local-v1` used by the Python import path; the Go server parses FOCUS uploads under its own exact profile `focus-exact` instead.
 
 They are an unverified subset. They are not the specification, and they do not certify FOCUS conformance. The Go build embeds `1.2.json` through `embed.go` and compiles the column IDs of `columns.go`, so distributed binaries carry this derivation and need this notice.
+
+## FOCUS 1.5 structural profile
+
+`1.5.json` is a separate derivation of [FOCUS v1.5](https://github.com/FinOps-Open-Cost-and-Usage-Spec/FOCUS_Spec/tree/09d09ab07fbbb098eea09452222154c5d14eb407/specification/datasets) by Hybrid Billing contributors for HYB-538 on 2026-12-17. The attribution, licence and warranty terms above apply. The upstream licence blob is unchanged. Distributions embedding this file must carry this notice.
+
+For each of the five datasets the derivation extracts the Column ID, feature level, null flag, data type and operating conditions from the column files. It encodes JSON root shape from the requirements and the consumption currency rules from the CostAndUsage dataset text. It encodes the dataset triggers from data_model.md. SkuPrice is preview. This profile tests structure only. It accepts a bounded subset of decimal, currency, timestamp and extension forms and cannot determine whether non-null values, grouped costs, metadata or business semantics satisfy the specification. A successful check never permits ingestion or billing.

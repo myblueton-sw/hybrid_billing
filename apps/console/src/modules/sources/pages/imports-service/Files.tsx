@@ -1,3 +1,4 @@
+import { FocusHeader } from "./FocusHeader";
 import { useState } from "react";
 import { CommandPanel } from "../../../../shared/preservation/CommandPanel";
 import { pc } from "../../../../shared/preservation/copy";
@@ -76,6 +77,7 @@ export function Files({ ctx }: { ctx: IntakeContext }) {
         {selected && <FileDetail ctx={ctx} id={selected} onClose={() => { setSelected(""); requestAnimationFrame(() => document.getElementById("ik-files")?.focus()); }} />}
       </div>
       <Proposals ctx={ctx} />
+      {list.read.state === "ready" && <FocusHeader key={JSON.stringify([ctx.session.workspace, ctx.session.user, ctx.session.role, subject, generation])} l={l} />}
     </>
   );
 }

@@ -1283,3 +1283,14 @@ HYB-534 (HYB-492 step S8.1a) builds I03 under the `handoff-and-delivery` entry a
 | document-replaced | Document replaced in the bill run (enterprise: Statement replaced in the chargeback run) | 청구 실행에서 문서 교체됨 | استُبدل المستند في تشغيل الفوترة | The file's source document is no longer the one recorded as issued. The file stays valid evidence of the document it was built from; it can no longer be confirmed. |
 | source-not-loaded | Source document not loaded on the server | 원본 문서가 서버에 로드되지 않음 | المستند المصدر غير محمّل على الخادم | The server no longer holds the document, so it cannot check it. The file stays valid evidence. |
 | data-digest | Data digest | 데이터 다이제스트 | بصمة البيانات | The SHA-256 over the file's rows; the confirmer checks it. Not a signature. |
+
+## S03 FOCUS 1.5 header comparison (HYB-538)
+
+The [structural profile](../../../packages/contracts/focus/NOTICE.md) derives these distinctions from the final v1.5 datasets and currency format. AI TW review covered KO, EN and AR. Native and practitioner review remain open.
+
+| KO | EN | AR candidate | Meaning and boundary |
+|---|---|---|---|
+| 열 비교 | Compare columns | مقارنة الأعمدة | Local name comparison only. Neither certification nor approval to bill. |
+| 적용 조건 | Operating conditions | شروط التشغيل | Explicitly confirmed or denied, otherwise unresolved. |
+| 공급사 전용 크레딧 등으로 가격 표시 | Consumption currency such as provider credits | عملة استهلاك مثل أرصدة المزوّد | Provider units of value, distinct from metered usage quantity. |
+| 미리 보기 규격 | Preview | معاينة | SkuPrice may change. No support or compliance claim follows. |

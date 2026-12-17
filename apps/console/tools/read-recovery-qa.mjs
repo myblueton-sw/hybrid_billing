@@ -15,7 +15,7 @@ const evidence={outcome:'running',renders:[],errors:[]};page.on('pageerror',e=>e
 const lines=(await readFile(args.activation,'utf8')).trim().split('\n'),link=new URL(lines.find(l=>l.startsWith((args.user||'admin@example.invalid')+' ')).split(' ')[1]);
 try{
  await page.goto(base+'/activate?lang=en'+link.hash);await page.locator('#link-new').fill(password);await page.locator('#link-confirm').fill(password);await page.locator('form button[type=submit]').click();await page.locator('a.service-button-link').waitFor();
- await page.goto(base+'/?service=api&lang=en');await page.locator('#signin-workspace').fill('sample-workspace');await page.locator('#signin-email').fill(args.user||'admin@example.invalid');await page.locator('#signin-password').fill(password);await page.locator('form button[type=submit]').click();await page.locator('.service-session').waitFor();
+ await page.goto(base+'/?service=api&lang=en');await page.locator('#signin-email').fill(args.user||'admin@example.invalid');await page.locator('#signin-password').fill(password);await page.locator('form button[type=submit]').click();await page.locator('.service-session').waitFor();
 
 
  const expected=(lang,count)=>lang==='en'?`List updated. ${count}. Filters applied: 0.`:lang==='ko'?`목록을 새로 고쳤습니다. ${count}. 적용된 필터 0개.`:`تم تحديث القائمة. ${count}. عوامل التصفية المطبّقة: 0.`;

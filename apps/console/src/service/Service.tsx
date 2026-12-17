@@ -4,7 +4,7 @@ import HeaderSelect from "../app/HeaderSelect";
 import logo from "../../../../packages/design-system/assets/logo/hb-lockup-reverse.svg";
 import { BillingDrawing } from "./BillingDrawing";
 import { c, retryPhrase } from "./copy";
-import { fragmentToken, serviceClient, ServiceError, type LinkInfo, type ServiceClient, type Session } from "./api";
+import { fragmentToken, serviceClient, ServiceError, type LinkInfo, type OrganizationChoice, type ServiceClient, type Session } from "./api";
 import { ServiceContext } from "./context";
 import { adminClient } from "./admin";
 import { ServiceAccountRecoveryProvider } from "../modules/identity/pages/service-accounts/recovery-context";
@@ -180,13 +180,15 @@ function failureMessage(l: Locale, e: unknown, fallback = c.failed): string {
 export function SignIn({ locale: l, client, status, onSession, notice }: {
   locale: Locale; client: ServiceClient; status: string; onSession: (s: Session) => void; notice?: ReactNode;
 }) {
-  const [workspace, setWorkspace] = useState(""), [email, setEmail] = useState(""), [password, setPassword] = useState("");
+  const [choice, setChoice] = useState<(OrganizationChoice & { expires: number }) | null>(null);
+  const [selected, setSelected] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [email, setEmail] = useState(""), [password, setPassword] = useState("");
   const [problems, setProblems] = useState<Problems>([]), [message, setMessage] = useState(""), [busy, setBusy] = useState(false), [tick, setTick] = useState(0);
   const loginButton = useRef<HTMLButtonElement>(null);
   const preview = localPreviewLogin(typeof location === "undefined" ? "" : location.hostname, typeof __LOCAL_PREVIEW_LOGIN__ === "undefined" ? null : __LOCAL_PREVIEW_LOGIN__);
   const fillPreview = () => {
     if (!preview || busy) return;
-    setWorkspace(preview.workspace);
     setEmail(preview.email);
     setPassword(preview.password);
     setProblems([]);
@@ -199,10 +201,25 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
     void loadDemoSignIn().then((d) => { if (live) setDemo(d); });
     return () => { live = false; };
   }, []);
-  const signInAs = async (ws: string, login: string, secret: string) => {
+  useEffect(() => {
+    if (!choice) return;
+    heading.current?.focus();
+    const timeout = window.setTimeout(() => {
+      setChoice(null);
+      setMessage(c.ended(l));
+      setTick(n => n + 1);
+    }, Math.max(0, choice.expires - Date.now()));
+    return () => window.clearTimeout(timeout);
+  }, [choice, l]);
+  const signInAs = async (login: string, secret: string) => {
     setBusy(true);
     try {
-      onSession(await client.login(ws, login, secret));
+      const result = await client.login(login, secret);
+      setPassword("");
+      if ("workspaces" in result) {
+        setSelected("");
+        setChoice({ ...result, expires: Date.now() + 120000 });
+      } else onSession(result);
     } catch (err) {
       setPassword("");
       setMessage(failureMessage(l, err));
@@ -213,25 +230,62 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
   };
   const signInDemo = (login: string, secret: string) => {
     if (!demo || busy) return;
-    setWorkspace(demo.workspace);
     setEmail(login);
     setPassword(secret);
     setProblems([]);
     setMessage("");
-    void signInAs(demo.workspace, login, secret);
+    void signInAs(login, secret);
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
     const found: Problems = [];
-    if (!workspace.trim()) found.push({ field: "signin-workspace", message: c.enterWorkspace(l) });
     if (!email.trim()) found.push({ field: "signin-email", message: c.enterEmail(l) });
     if (!password) found.push({ field: "signin-password", message: c.enterPassword(l) });
     setProblems(found);
     setMessage("");
     if (found.length) { setTick((n) => n + 1); return; }
-    await signInAs(workspace.trim(), email.trim(), password);
+    await signInAs(email.trim(), password);
   };
+  if (choice) {
+    const choose = async (e: FormEvent) => {
+      e.preventDefault();
+      if (!selected || busy) return;
+      setBusy(true);
+      try {
+        onSession(await client.chooseOrganization(choice.selection_token, selected));
+      } catch (err) {
+        setChoice(null);
+        setMessage(failureMessage(l, err, c.ended));
+        setTick(n => n + 1);
+      } finally {
+        setBusy(false);
+      }
+    };
+    return (
+      <div className="service-columns">
+        <section className="service-task">
+          {notice}
+          <h1 ref={heading} tabIndex={-1} id="organization-heading">{c.chooseOrganization(l)}</h1>
+          <p className="service-lead"><bdi dir="ltr">{email}</bdi></p>
+          <form onSubmit={choose} aria-busy={busy}>
+            <fieldset className="service-organizations" aria-labelledby="organization-heading" disabled={busy}>
+              {choice.workspaces.map(id => (
+                <label key={id}>
+                  <input type="radio" name="organization" value={id} checked={selected === id} onChange={() => setSelected(id)} required />
+                  <bdi dir="ltr">{id}</bdi>
+                </label>
+              ))}
+            </fieldset>
+            <div className="service-actions">
+              <Button type="submit" variant="primary" blocked={busy || !selected}>{busy ? c.signingIn(l) : c.continueSignIn(l)}</Button>
+              <Button variant="ghost" blocked={busy} onClick={() => { setChoice(null); requestAnimationFrame(() => document.getElementById("signin-email")?.focus()); }}>{c.backSignIn(l)}</Button>
+            </div>
+          </form>
+        </section>
+      </div>
+    );
+  }
   const error = (f: string) => problems.find((p) => p.field === f)?.message;
   return (
     <div className="service-columns service-signin">
@@ -240,12 +294,10 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
         {status === "signed-out" && <p className="service-status" role="status">{c.signedOut(l)}</p>}
         {status === "ended" && <p className="service-status" role="status">{c.ended(l)}</p>}
         <h1>{c.signIn(l)}</h1>
-        <p className="service-lead">{c.lead(l)}</p>
         {(problems.length > 0 || message) && (
           <Summary locale={l} title={message || c.check(l)} problems={problems} focusKey={tick} />
         )}
         <form noValidate onSubmit={submit} aria-busy={busy}>
-          <TextField locale={l} id="signin-workspace" label={c.workspace(l)} value={workspace} onChange={setWorkspace} autoComplete="off" error={error("signin-workspace")} />
           <TextField locale={l} id="signin-email" label={c.email(l)} value={email} onChange={setEmail} type="email" autoComplete="username" error={error("signin-email")} />
           <PasswordField locale={l} id="signin-password" label={c.password(l)} value={password} onChange={setPassword} autoComplete="current-password" error={error("signin-password")} />
           <div className="service-actions">

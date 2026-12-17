@@ -140,6 +140,7 @@ type Server struct {
 	commands         *commands.Registry
 	policy           *authpolicy.Registry
 	domain           sync.RWMutex
+	loginChoices     map[string]loginChoice
 	counter          uint64
 	mutating         map[string]bool
 	sessions         *sessions

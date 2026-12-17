@@ -34,36 +34,29 @@ export const c = {
   signIn: (l: Locale) => t(l, "Sign in", "로그인", "تسجيل الدخول"),
   signingIn: (l: Locale) => t(l, "Signing in…", "로그인 중…", "جارٍ تسجيل الدخول…"),
   signOut: (l: Locale) => t(l, "Sign out", "로그아웃", "تسجيل الخروج"),
-  lead: (l: Locale) =>
-    t(
-      l,
-      "Use the workspace and email address your administrator gave you.",
-      "관리자에게 안내받은 업무 공간과 이메일 주소를 사용하세요.",
-      "استخدم مساحة العمل والبريد الإلكتروني اللذين زوّدك بهما المسؤول.",
-    ),
+  chooseOrganization: (l: Locale) => t(l, "Choose an organization", "조직 선택", "اختر مؤسسة"),
+  continueSignIn: (l: Locale) => t(l, "Continue", "계속", "متابعة"),
   cantSignIn: (l: Locale) =>
     t(l, "Can't sign in?", "로그인할 수 없나요?", "لا يمكنك تسجيل الدخول؟"),
-  helpTitle: (l: Locale) =>
-    t(l, "Your organization’s workspace", "소속 조직의 업무 공간", "مساحة عمل مؤسستك"),
+  helpTitle: (l: Locale) => t(l, "Organization access", "조직 접근 권한", "الوصول إلى المؤسسة"),
   helpBody: (l: Locale) =>
     t(
       l,
-      "Use the workspace provided by your administrator. An email address alone does not grant membership.",
-      "관리자에게 안내받은 업무 공간을 입력하세요. 이메일 주소만으로 조직에 가입되지 않습니다.",
-      "استخدم مساحة العمل التي وفرها المسؤول. البريد الإلكتروني وحده لا يمنح العضوية.",
+      "Sign in with your email and password. If you can access more than one organization, choose one to continue. Contact your administrator if an organization is missing.",
+      "이메일과 비밀번호로 로그인하세요. 접근할 수 있는 조직이 여러 개면 사용할 조직을 선택하세요. 필요한 조직이 보이지 않으면 관리자에게 문의하세요.",
+      "سجّل الدخول ببريدك الإلكتروني وكلمة المرور. إذا كان بإمكانك الوصول إلى عدة مؤسسات، فاختر إحداها للمتابعة. إذا لم تظهر مؤسستك، فتواصل مع المسؤول.",
     ),
   check: (l: Locale) =>
     t(l, "Check the following", "입력 내용을 확인해 주세요", "يُرجى مراجعة ما يلي"),
   errorPrefix: (l: Locale) => t(l, "Error:", "오류:", "خطأ:"),
-  enterWorkspace: (l: Locale) => t(l, "Enter your workspace", "업무 공간을 입력하세요", "أدخل مساحة العمل"),
   enterEmail: (l: Locale) => t(l, "Enter your email address", "이메일 주소를 입력하세요", "أدخل بريدك الإلكتروني"),
   enterPassword: (l: Locale) => t(l, "Enter your password", "비밀번호를 입력하세요", "أدخل كلمة المرور"),
   failed: (l: Locale) =>
     t(
       l,
-      "We could not sign you in. Check your workspace, email address and password, then try again.",
-      "로그인할 수 없습니다. 업무 공간, 이메일 주소, 비밀번호를 확인한 뒤 다시 시도해 주세요.",
-      "تعذّر تسجيل الدخول. تحقّق من مساحة العمل والبريد الإلكتروني وكلمة المرور، ثم أعد المحاولة.",
+      "We could not sign you in. Check your email address and password, then try again.",
+      "로그인할 수 없습니다. 이메일 주소와 비밀번호를 확인한 뒤 다시 시도해 주세요.",
+      "تعذّر تسجيل الدخول. تحقّق من البريد الإلكتروني وكلمة المرور، ثم أعد المحاولة.",
     ),
   limited: (l: Locale, when: string) =>
     t(

@@ -1,6 +1,7 @@
 export const operatingProfiles = ["msp", "single_enterprise", "group"] as const;
 export type OperatingProfile = (typeof operatingProfiles)[number];
 export type OperatingMode = { profile: OperatingProfile; known: boolean };
+export type OrganizationChoice = { selection_token: string; workspaces: string[] };
 export type Session = {
   user: string;
   workspace: string;
@@ -124,6 +125,12 @@ export function serviceClient(f: Fetch = fetch.bind(globalThis)) {
       return s;
     }
   };
+  const signedIn = (body: Record<string, unknown>) => {
+    if (![body.user, body.workspace, body.role, body.login, body.csrf_token].every(v => typeof v === "string" && v.length > 0)) {
+      throw new ServiceError("unavailable");
+    }
+    return withProfile(session(body));
+  };
   return {
     async current(): Promise<Session | null> {
       try {
@@ -135,9 +142,21 @@ export function serviceClient(f: Fetch = fetch.bind(globalThis)) {
         throw e;
       }
     },
-    async login(workspace: string, login: string, password: string) {
-      const r = await post("/auth/login", { workspace, login, password });
-      return withProfile(session(await r.json()));
+    async login(login: string, password: string): Promise<Session | OrganizationChoice> {
+      const body = await (await post("/auth/login", { login, password })).json();
+      if ("selection_token" in body || "workspaces" in body) {
+        if (typeof body.selection_token !== "string" || !body.selection_token ||
+            !Array.isArray(body.workspaces) || body.workspaces.length < 2 ||
+            !body.workspaces.every((id: unknown) => typeof id === "string" && id.length > 0) ||
+            new Set(body.workspaces).size !== body.workspaces.length) throw new ServiceError("unavailable");
+        return { selection_token: body.selection_token, workspaces: body.workspaces };
+      }
+      return signedIn(body);
+    },
+    async chooseOrganization(selection_token: string, workspace: string) {
+      const body = await (await post("/auth/login", { selection_token, workspace })).json();
+      if (body.workspace !== workspace) throw new ServiceError("unavailable");
+      return signedIn(body);
     },
     async logout(s: Session) {
       await send(f, "/auth/logout", {

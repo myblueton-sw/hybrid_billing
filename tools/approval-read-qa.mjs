@@ -16,7 +16,7 @@ try {
  const lines=(await readFile(args.activation,'utf8')).trim().split('\n');
  const link=new URL(lines.find(l=>l.startsWith('admin@example.invalid ')).split(' ')[1]);
  await page.goto(args.url+'/activate?lang=en'+link.hash);await page.locator('#link-new').fill(password);await page.locator('#link-confirm').fill(password);await page.locator('form button[type=submit]').click();await page.locator('a.service-button-link').waitFor();
- await page.goto(args.url+'/?service=api&lang=en');await page.locator('#signin-workspace').fill('sample-workspace');await page.locator('#signin-email').fill('admin@example.invalid');await page.locator('#signin-password').fill(password);await page.locator('form button[type=submit]').click();await page.locator('.service-session').waitFor();
+ await page.goto(args.url+'/?service=api&lang=en');await page.locator('#signin-email').fill('admin@example.invalid');await page.locator('#signin-password').fill(password);await page.locator('form button[type=submit]').click();await page.locator('.service-session').waitFor();
  for(const lang of (args.journey?[]:args.lang?[args.lang]:['en','ko','ar']))for(const width of (args.width?[Number(args.width)]:[1440,1024,390])) {
   await page.setViewportSize({width,height:1000});
   await page.goto("about:blank");
@@ -71,7 +71,7 @@ try {
   mode='success';
   const secondLink=new URL(lines.find(l=>l.startsWith('admin2@example.invalid ')).split(' ')[1]);
   await page.goto(args.url+'/activate?lang=en'+secondLink.hash);await page.locator('#link-new').fill(password);await page.locator('#link-confirm').fill(password);await page.locator('form button[type=submit]').click();await page.locator('a.service-button-link').waitFor();
-  await page.goto(args.url+'/?service=api&lang=en');await page.locator('#signin-workspace').fill('sample-workspace');await page.locator('#signin-email').fill('admin2@example.invalid');await page.locator('#signin-password').fill(password);await page.locator('form button[type=submit]').click();await page.locator('.service-session').waitFor();
+  await page.goto(args.url+'/?service=api&lang=en');await page.locator('#signin-email').fill('admin2@example.invalid');await page.locator('#signin-password').fill(password);await page.locator('form button[type=submit]').click();await page.locator('.service-session').waitFor();
   await page.goto(args.url+'/?service=api&lang=en#/approvals?lang=en&view=decisions');await page.locator('[data-b09-record="sample-approval-030"]:visible').waitFor();release();const navigationDelivery=await delivery;await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   assert.ok((await page.locator('.b09-page-status').innerText()).includes('sample-admin-2'));assert.equal(await page.locator('[data-b09-record="sample-approval-001"]:visible').count(),0);
   assert.equal(await page.locator('[data-b09-record="sample-approval-030"]:visible').count(),1);

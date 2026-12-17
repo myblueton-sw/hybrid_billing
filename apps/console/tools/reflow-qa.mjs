@@ -28,7 +28,7 @@ const evidence={outcome:'running',renders:[],errors:[]};page.on('pageerror',e=>e
 const lines=(await readFile(args.activation,'utf8')).trim().split('\n'),link=new URL(lines.find(l=>l.startsWith((args.user||'admin@example.invalid')+' ')).split(' ')[1]);
 try{
  await page.goto(base+'/activate?lang=en'+link.hash);await page.locator('#link-new').fill(password);await page.locator('#link-confirm').fill(password);await page.locator('form button[type=submit]').click();await page.locator('a.service-button-link').waitFor();
- await page.goto(base+'/?service=api&lang=en');await page.locator('#signin-workspace').fill('sample-workspace');await page.locator('#signin-email').fill(args.user||'admin@example.invalid');await page.locator('#signin-password').fill(password);await page.locator('form button[type=submit]').click();await page.locator('.service-session').waitFor();
+ await page.goto(base+'/?service=api&lang=en');await page.locator('#signin-email').fill(args.user||'admin@example.invalid');await page.locator('#signin-password').fill(password);await page.locator('form button[type=submit]').click();await page.locator('.service-session').waitFor();
  const catalogs=(await Promise.all(['identity','administration'].map(async n=>JSON.parse(await readFile(new URL('../src/modules/'+n+'/screens.json',import.meta.url),'utf8'))))).flat();
  for(const lang of ['en','ko','ar'])for(const id of (args.alternate?['P06','P07']:['M01','P06','P07']))for(const [width,zoom] of (args.alternate?[[320,1],[640,2],[1440,1]]:[[320,1],[640,1],[640,2],[768,1],[1024,1],[1199,1],[1440,1]])){
   await page.setViewportSize({width,height:1000});await page.goto('about:blank');const screen=catalogs.find(s=>s.id===id),view=args.alternate?(id==='P06'?'failures':'offline'):screen.tabs[0].key;

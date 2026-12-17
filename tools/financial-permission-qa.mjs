@@ -18,7 +18,7 @@ async function login(email){
  const password=randomBytes(24).toString('base64url');
  await page.goto(url+'/activate?lang=en'+link.hash);
  await page.locator('#link-new').fill(password);await page.locator('#link-confirm').fill(password);await page.locator('form button[type=submit]').click();await page.locator('a.service-button-link').waitFor();
- await page.goto(url+'/?service=api&lang=en');await page.locator('#signin-workspace').fill('sample-workspace');await page.locator('#signin-email').fill(email);await page.locator('#signin-password').fill(password);await page.locator('form button[type=submit]').click();await page.locator('.service-session').waitFor();
+ await page.goto(url+'/?service=api&lang=en');await page.locator('#signin-email').fill(email);await page.locator('#signin-password').fill(password);await page.locator('form button[type=submit]').click();await page.locator('.service-session').waitFor();
  return page;
 }
 async function command(page,id,target,values,revision){return page.evaluate(async ({id,target,values,revision})=>{

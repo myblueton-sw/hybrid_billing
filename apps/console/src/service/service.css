@@ -442,3 +442,38 @@
     --prelaunch-edge: var(--space-16);
   }
 }
+
+.service-signin .service-task h1 {
+  margin-block-end: 24px;
+}
+.service-organizations {
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-block-start: 1px solid var(--border-divider);
+}
+.service-organizations label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 48px;
+  padding: 8px 12px;
+  border-block-end: 1px solid var(--border-divider);
+  cursor: pointer;
+}
+.service-organizations label:hover {
+  background: var(--surface-hover);
+}
+.service-organizations label:has(:checked) {
+  background: var(--hb-brand-100);
+  color: var(--hb-brand-900);
+  font-weight: 600;
+}
+.service-organizations bdi {
+  font-family: "IBM Plex Mono", monospace;
+  overflow-wrap: anywhere;
+}
+.service-organizations + .service-actions .button {
+  min-block-size: 44px;
+}

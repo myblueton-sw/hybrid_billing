@@ -45,7 +45,7 @@ try {
   await page.locator("#link-new").fill(password); await page.locator("#link-confirm").fill(password);
   await page.locator("form button[type=submit]").click(); await page.locator("a.service-button-link").waitFor();
   await page.goto(`${base}/?service=api&lang=en`);
-  await page.locator("#signin-workspace").fill("sample-workspace"); await page.locator("#signin-email").fill("admin@example.invalid");
+  await page.locator("#signin-email").fill("admin@example.invalid");
   await page.locator("#signin-password").fill(password); await page.locator("form button[type=submit]").click();
   await page.locator(".service-session").waitFor();
 
@@ -176,7 +176,7 @@ try {
     await other.locator("#link-new").fill(secret); await other.locator("#link-confirm").fill(secret);
     await other.locator("form button[type=submit]").click(); await other.locator("a.service-button-link").waitFor();
     await other.goto(`${base}/?service=api&lang=en`);
-    await other.locator("#signin-workspace").fill("sample-workspace"); await other.locator("#signin-email").fill("admin2@example.invalid");
+    await other.locator("#signin-email").fill("admin2@example.invalid");
     await other.locator("#signin-password").fill(secret); await other.locator("form button[type=submit]").click();
     await other.locator(".service-session").waitFor();
     const without = (v) => (Array.isArray(v) ? v.filter((x) => !(x && typeof x === "object" && x.label === label && !("summary" in x))).map(without) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, without(x)])) : v);

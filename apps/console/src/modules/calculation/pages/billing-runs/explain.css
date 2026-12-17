@@ -321,3 +321,98 @@
     white-space: normal;
   }
 }
+
+.b08x-accounts-view {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+.b08x-charge-total {
+  padding-block: 16px 24px;
+  border-block-start: 1px solid var(--border-section);
+}
+.b08x-charge-total h2 {
+  color: var(--text-muted);
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.b08x-charge-total .b08r-amount {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 600;
+}
+.b08x-accounts-view h3 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+.b08x-accounts-view ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.b08x-accounts-view .b08x-account-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(165px, 0.8fr);
+  gap: 24px;
+  padding: 16px 12px;
+  border-block-end: 1px solid var(--border-divider);
+  overflow-wrap: anywhere;
+}
+.b08x-account-row > :last-child {
+  text-align: end;
+  font-weight: 600;
+}
+.b08x-account-row strong {
+  display: block;
+  font-size: 16px;
+  margin-block-end: 4px;
+}
+.b08x-accounts-view .b08x-account-labels {
+  padding-block: 10px;
+  background: var(--surface-muted);
+  font-weight: 600;
+}
+.b08x-accounts-view :is(.b08x-account-labels, .b08r-muted) {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.b08x-services summary, .b08x-calculation > summary, .cc-preview th summary {
+  color: var(--text-link);
+  cursor: pointer;
+  width: fit-content;
+  padding-block: 6px;
+}
+.b08x-calculation {
+  border-block-start: 1px solid var(--border-section);
+}
+.b08x-calculation > summary {
+  padding-block: 14px;
+  font-weight: 600;
+}
+@container (max-width: 680px) {
+  .b08x-accounts-view .b08x-account-labels {
+    display: none;
+  }
+  .b08x-accounts-view li.b08x-account-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    padding-inline: 0;
+    gap: 8px 12px;
+    border-block-start: 1px solid var(--border-divider);
+    border-block-end: 0;
+  }
+  .b08x-account-row > :nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .b08x-services summary {
+    padding-block: 12px;
+  }
+}
+.b08x-customer {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  vertical-align: baseline;
+}
+.b08x-title-period {
+  white-space: nowrap;
+}

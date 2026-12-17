@@ -10,6 +10,7 @@ import { appendLines } from "./explain-model";
 import { problemOf, type Problem } from "./runs-read";
 import { x } from "./explain-copy";
 import { c } from "./runs-copy";
+import { AccountCharges } from "./AccountCharges";
 import { ExplainLayers, ExplainLines, ExplainTop, ExplainTotals, linesStep } from "./ExplainParts";
 import { ExplainBounds, ExplainEvidence, ExplainExcluded, ExplainFees, ExplainNotCharged } from "./ExplainMore";
 import "./explain.css";
@@ -52,23 +53,24 @@ export function ExplanationBody({ l, data, items, shown = linesStep, next, exact
   }
   return (
     <div className="b08x-body">
-      <ExplainTop l={l} data={data} exact={exact} />
       <ExplainBounds l={l} data={data} />
-      {data.withheld || !data.lines ? (
-        <p className="b08x-withheld" role="note">{x(l, "withheld")}</p>
-      ) : (
-        <>
-          <ExplainLines l={l} data={data} lines={data.lines} items={items} shown={shown} next={next} exact={exact} lang={lang} more={more} moreFailed={moreFailed} onMore={onMore} />
-        </>
-      )}
-      <JumpLinks l={l} data={data} />
-      <ExplainLayers l={l} data={data} />
-      {!data.withheld && data.lines && <>
-        <ExplainExcluded l={l} data={data} />
-        <ExplainFees l={l} data={data} exact={exact} />
-      </>}
-      <ExplainNotCharged l={l} data={data} lang={lang} />
-      {!data.withheld && <ExplainEvidence l={l} data={data} />}
+      {data.withheld || !data.lines ? <p className="b08x-withheld" role="note">{x(l, "withheld")}</p> :
+        <AccountCharges l={l} data={data} exact={exact} />}
+      <details className="b08x-calculation" open={data.withheld || !data.lines || !data.top.candidates.length}>
+        <summary>{x(l, "calculationDetails")}</summary>
+        <div className="b08x-body">
+          <ExplainTop l={l} data={data} exact={exact} />
+          {!data.withheld && data.lines && <ExplainLines l={l} data={data} lines={data.lines} items={items} shown={shown} next={next} exact={exact} lang={lang} more={more} moreFailed={moreFailed} onMore={onMore} />}
+          <JumpLinks l={l} data={data} />
+          <ExplainLayers l={l} data={data} />
+          {!data.withheld && data.lines && <>
+            <ExplainExcluded l={l} data={data} />
+            <ExplainFees l={l} data={data} exact={exact} />
+          </>}
+          <ExplainNotCharged l={l} data={data} lang={lang} />
+          {!data.withheld && <ExplainEvidence l={l} data={data} />}
+        </div>
+      </details>
     </div>
   );
 }

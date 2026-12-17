@@ -4,7 +4,7 @@ import type { Reader } from "./runs-api";
 import type { Explanation } from "./explain-api";
 import { monthHref } from "./runs-model";
 import { x, xRaw } from "./explain-copy";
-import { Fill, Id, Ltr, RowBadge } from "./RunParts";
+import { Fill, Ltr, RowBadge } from "./RunParts";
 import { ChargeExplanation } from "./ChargeExplanation";
 import { PageHeader } from "../../../../shared/page-header/PageHeader";
 
@@ -31,11 +31,11 @@ export function ChargeDetail({ l, reader, period, contract, query, exact, names,
           { label: period, href: monthHref(period, query, { row: contract }) },
           { label: name },
         ]}
-        title={<><Fill text={xRaw(l, "pageTitle")} values={{ name: <span dir="auto">{name}</span> }} /> <span className="b08x-title-period">· <Ltr v={period} /></span></>}
+        title={<><Fill text={xRaw(l, "pageTitle")} values={{ name: <bdi className="b08x-customer">{name}</bdi> }} /> <span className="b08x-title-period">· <Ltr v={period} /></span></>}
       />
       <div className="b08x-page-meta">
         {data && <RowBadge l={l} status={data.top.status} />}
-        <span className="b08r-muted"><Fill text={xRaw(l, "periodLine")} values={{ period: <Ltr v={period} /> }} /> · <Id v={contract} /></span>
+        {data?.top.name && data.top.name !== name && <span className="b08r-muted">{x(l, "contract")} · <bdi>{data.top.name}</bdi></span>}
         {tools}
       </div>
       <ChargeExplanation l={l} reader={reader} period={period} contract={contract} exact={exact} lang={lang} onLoaded={loaded} />

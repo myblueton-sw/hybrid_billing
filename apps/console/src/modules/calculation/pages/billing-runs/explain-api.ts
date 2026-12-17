@@ -2,7 +2,7 @@ import { Malformed, rowOf, type ApprovalState, type Money, type Reader, type Row
 
 export type Step = { name: string; basis: string; parameter: string; outcome: string };
 export type Trace = { rule: string; total: string; steps: Step[] };
-export type Layer = { candidate: string; account: string; provider: string; currency: string; held: boolean; traces: Trace[] };
+export type Layer = { providerName?: string; services?: string[]; candidate: string; account: string; provider: string; currency: string; held: boolean; traces: Trace[] };
 export type LineCharge = { rule: string; kind: string; amount: string; currency: string };
 export type Origin = { kind: string; document: string; key: string; chunk: number; position: number; digest: string; line: string };
 export type Line = {
@@ -97,7 +97,9 @@ function ref(o: Obj, where: string) {
 function layerOf(v: unknown, where: string): Layer {
   const o = obj(v, where);
   return {
-    ...ref(o, where), currency: shaped(o, "currency", currencyForm, where), held: flag(o, "has_held_rule", where),
+    ...ref(o, where), providerName: text(o, "provider_name", where, true),
+    services: list(o.services === undefined ? [] : o.services, where).map((service) => text({ service }, "service", where)),
+    currency: shaped(o, "currency", currencyForm, where), held: flag(o, "has_held_rule", where),
     traces: list(o.traces, `${where}.traces`).map((t, i) => {
       const tr = obj(t, `${where}.traces[${i}]`);
       return {

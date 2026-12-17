@@ -132,7 +132,7 @@ func TestDemoLoadRunsOnceThroughThePublicCommands(t *testing.T) {
 	}
 	period := dataSet.Chargeable().Format("2006-01")
 	explanation := explainGet(f, admin, period, "demo-contract-fintech", "")
-	if explanation.status != 200 || !strings.Contains(explanation.raw, `"product_name":"`) {
+	if explanation.status != 200 || !strings.Contains(explanation.raw, `"product_name":"`) || !strings.Contains(explanation.raw, `"provider_name":"Microsoft Azure"`) || !strings.Contains(explanation.raw, `"services":[`) {
 		t.Fatalf("missing FOCUS service in explanation, status %d", explanation.status)
 	}
 	_, refs, _, err := f.s.billRunTargetCandidates(SampleWorkspace, "demo-contract-fintech", period)
@@ -141,12 +141,12 @@ func TestDemoLoadRunsOnceThroughThePublicCommands(t *testing.T) {
 	}
 	in := refs[0].view.Envelope.Input
 	remaining := 4096
-	if len(f.s.chargeProducer.productNames("other", in, &remaining)) != 0 {
+	if len(f.s.chargeProducer.productNames("other", in, &remaining, nil)) != 0 {
 		t.Fatal("foreign workspace")
 	}
 	in.Normalized.Rows = append([]normalizedRowOrigin(nil), in.Normalized.Rows...)
 	in.Normalized.Rows[0].Digest = ""
-	if f.s.chargeProducer.productNames(SampleWorkspace, in, &remaining)[in.Normalized.Rows[0].Line] != "" {
+	if f.s.chargeProducer.productNames(SampleWorkspace, in, &remaining, nil)[in.Normalized.Rows[0].Line] != "" {
 		t.Fatal("stale product")
 	}
 	f.s.demoLoad.mu.Lock()

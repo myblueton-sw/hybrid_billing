@@ -152,17 +152,22 @@ export function Preview({ l, api, request }: { l: Locale; api: AdminClient; requ
     <div className="cc-preview">
       <div className="live-note-rule cc-not-issued" role="status"><p><strong>{c.notIssuedLabel(l)}</strong> {c.notIssued(l)}</p></div>
       <Facts rows={[
-        [c.seal(l), <Mono v={`${p.seal} · ${p.request} · ${p.candidate}`} />], [c.period(l), <Mono v={`${p.period} · ${p.from} → ${p.to}`} />],
+        [c.period(l), <Mono v={`${p.period} · ${p.from} → ${p.to}`} />],
         ...(["issuer", "buyer", "customer", "contract", "profile"] as const).map((k, i): [string, ReactNode] => [pc[i], <Mono v={p.parties[k]} />]),
         [c.net(l), <bdi dir="ltr">{`${p.net} ${p.currency}`}</bdi>], [c.tax(l), p.tax === "not_computed" ? c.taxNot(l) : <Mono v={p.tax} />],
       ]} />
       <h4>{c.charges(l)}</h4>
-      <Table cols={[4, 3, 5, 6, 1, 2, 0, ...(fxLines ? [7, 8, 9] : [])].map((i) => ({ label: lc[i], num: i >= 5, col: i >= 6 ? "amount" : undefined }))}>{p.lines.map((x, i) => (
-        <tr key={x.line || `rule-${i}`}><th scope="row"><bdi dir="auto">{x.productName || x.service || "—"}</bdi>{x.productName && x.service && x.productName !== x.service && <> <Mono v={x.service} /></>}</th>{txt(lc[3], x.sku)}
+      <Table cols={[4, 5, 6, ...(fxLines ? [7, 8, 9] : [])].map((i) => ({ label: lc[i], num: i >= 5, col: i >= 6 ? "amount" : undefined }))}>{p.lines.map((x, i) => (
+        <tr key={`${x.line}-${i}`}><th scope="row">
+          <bdi>{x.productName || x.service || x.kind || "—"}</bdi>
+          <details><summary>{c.itemDetails(l)}</summary>
+            <Facts rows={[[lc[3], <Mono v={x.sku || "—"} />], [lc[4], <Mono v={x.service || "—"} />], [lc[1], x.kind], [lc[2], <Mono v={x.rule} />], [lc[0], <Mono v={x.line || "—"} />]]} />
+          </details>
+        </th>
           {num(lc[5], x.quantity && `${x.quantity} ${x.unit}`)}{num(lc[6], `${x.amount} ${p.currency}`)}
-          {txt(lc[1], x.kind)}{txt(lc[2], x.rule)}{txt(lc[0], x.line)}
           {fxLines && <>{num(lc[7], x.source && `${x.source} ${p.sourceCurrency}`)}{num(lc[8], x.converted && `${x.converted} ${p.currency}`)}{num(lc[9], x.fee && `${x.fee} ${p.currency}`)}</>}</tr>
       ))}</Table>
+      <Facts rows={[[c.seal(l), <Mono v={`${p.seal} · ${p.request} · ${p.candidate}`} />]]} />
       {fx.length > 0 && <><h4>{c.fx(l)}</h4><Facts rows={fx.map(([k, v]): [string, ReactNode] => [fxLabel(l, k) || k, <Mono v={v} />])} /></>}
       {p.billing && (
         <>

@@ -134,3 +134,15 @@ test("the recorded product and SKU precede rule details without replacing the se
     assert.ok(html.indexOf("Azure SQL Database") < html.indexOf("b08x-steps"));
   }
 });
+
+test("account summary matches the recorded candidate and defers SKU and cost", () => {
+  const b = body();
+  Object.assign(b.layers[0], { provider_name: "Google Cloud", services: ["Compute Engine", "Cloud Storage", "Cloud SQL", "BigQuery"] });
+  const html = render(parsed(b));
+  const [summary, details] = html.split('<details class="b08x-calculation">');
+  assert.match(visible(summary), /Google Cloud .*Compute Engine .*Cloud Storage .*Cloud SQL .*1 more .*8,904\.20 USD/);
+  assert.doesNotMatch(summary, /SKU|b08x-lines-table|b08x-kpi/);
+  assert.match(details, /b08x-lines-table/);
+  b.layers[0].candidate = "different";
+  assert.doesNotMatch(render(parsed(b)), /Google Cloud|Compute Engine/);
+});

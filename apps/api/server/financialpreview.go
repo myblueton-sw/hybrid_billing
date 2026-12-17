@@ -226,7 +226,7 @@ func (s *Server) chargePreviewOf(workspace, id, digest string, subject approvals
 		return chargePreview{}, err
 	}
 	remaining := 4096
-	names := s.chargeProducer.productNames(workspace, in, &remaining)
+	names := s.chargeProducer.productNames(workspace, in, &remaining, nil)
 	for i, item := range items {
 		items[i].ProductName = names[item.Line]
 	}

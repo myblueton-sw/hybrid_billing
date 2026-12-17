@@ -1314,3 +1314,7 @@ The [structural profile](../../../packages/contracts/focus/NOTICE.md) derives th
 Source: apps/console/src/modules/onboarding/setup/connections.ts at aaf097d3. Native-language confirmation remains open.
 
 The list uses “Held revision” / “보류된 리비전 있음” / “مراجعة محتجَزة” and “Rejected revision” / “거부된 리비전 있음” / “مراجعة مرفوضة” for the corresponding held and refused outcomes. Neither state implies the revision belongs to the displayed delivery period.
+
+## B08 account charges (HYB-538)
+
+“Charges by account” / “계정별 청구 내역” / “الرسوم حسب الحساب” shows each matching calculation in its rating currency. “Services in the source data” / “원본에 기록된 서비스” / “الخدمات المسجلة في بيانات المصدر” can include credits and exclusions. This list does not allocate the account amount across products. “Line details” / “항목 상세” / “تفاصيل البند” in the preview contains technical identifiers including SKU. Independent terminology review passed for the source strings. Native-language confirmation remains open.

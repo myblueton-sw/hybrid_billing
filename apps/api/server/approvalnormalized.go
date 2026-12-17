@@ -431,7 +431,7 @@ func (p *normalizedCharges) sourceAmount(text string) (string, error) {
 	return value.String(), nil
 }
 
-func (p *normalizedCharges) productNames(workspace string, in chargeInput, remaining *int) map[string]string {
+func (p *normalizedCharges) productNames(workspace string, in chargeInput, remaining *int, layer *explainLayer) map[string]string {
 	o := in.Normalized
 	if p == nil || p.normal == nil || p.page < 1 || workspace == "" || workspace != in.Workspace ||
 		o.Run == "" || !focusVersion(o.Mapping.SourceVersion) || o.Mapping.Provider != o.Binding.Provider ||
@@ -440,6 +440,10 @@ func (p *normalizedCharges) productNames(workspace string, in chargeInput, remai
 	}
 	*remaining -= len(o.Rows)
 	names := make(map[string]string)
+	var provider string
+	var mixed bool
+	var services []string
+	listed := map[string]bool{}
 	seen := make(map[string]bool)
 	for offset := 0; offset < len(o.Rows); {
 		page, err := p.normal.Rows(workspace, o.Run, offset, min(p.page, len(o.Rows)-offset))
@@ -453,21 +457,44 @@ func (p *normalizedCharges) productNames(workspace string, in chargeInput, remai
 			}
 			seen[ref.Line] = true
 			offset++
-			cell := row.Cells["service_name"]
-			if cell.State != normalize.Value || cell.Text == "" || len(cell.Text) > 256 || !utf8.ValidString(cell.Text) {
-				continue
+			if digest, err := normalizedDigest(row); err != nil || digest != ref.Digest {
+				return nil
 			}
-			safe := true
-			for _, r := range cell.Text {
-				if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
-					safe = false
-					break
+			label := func(key string) string {
+				cell := row.Cells[key]
+				if cell.State != normalize.Value || len(cell.Text) > 256 || !utf8.ValidString(cell.Text) {
+					return ""
+				}
+				for _, r := range cell.Text {
+					if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+						return ""
+					}
+				}
+				return cell.Text
+			}
+			name := label("service_name")
+			if name != "" {
+				names[ref.Line] = name
+				if !listed[name] {
+					services = append(services, name)
+					listed[name] = true
 				}
 			}
-			if digest, err := normalizedDigest(row); safe && err == nil && digest == ref.Digest {
-				names[ref.Line] = cell.Text
+			current := label("service_provider_name")
+			if current == "" && o.Mapping.SourceVersion == focusExport {
+				current = label("provider_name_legacy")
 			}
+			if current == "" || (provider != "" && provider != current) {
+				mixed = true
+			}
+			provider = current
 		}
+	}
+	if layer != nil {
+		if !mixed {
+			layer.ProviderName = provider
+		}
+		layer.Services = services
 	}
 	return names
 }

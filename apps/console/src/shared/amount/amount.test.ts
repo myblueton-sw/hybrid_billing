@@ -4,9 +4,9 @@ import { readFile } from "node:fs/promises";
 import { amountText, normalizeDisplay, plausibleRounding, representationEqual, zeroEquivalent, type AmountInput, type Axes } from "./amount-model";
 import { bases, meanings, words } from "./copy";
 
-test("six meanings and four cost bases are distinct in every language", () => {
+test("nine meanings and four cost bases are distinct in every language", () => {
   for (const i of [0, 1, 2] as const) {
-    assert.equal(new Set(Object.values(meanings).map((w) => w[i])).size, 6);
+    assert.equal(new Set(Object.values(meanings).map((w) => w[i])).size, 9);
     assert.equal(new Set(Object.values(bases).map((w) => w[1])).size, 4);
   }
 });

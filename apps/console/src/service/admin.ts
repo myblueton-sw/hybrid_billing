@@ -670,6 +670,7 @@ export type CommandId =
   | "bill_run.close_approve"
   | "bill_run.close_withdraw"
   | "bill_run.issue_complete"
+  | `adjustment.${"open" | "add" | "remove" | "submit" | "release" | "withdraw" | "decline" | "retire_request" | "retire_cancel" | "retire_approve"}`
   | `correction.${"request" | "approve" | "withdraw"}`
   | "export.generate"
   | "export.confirm"

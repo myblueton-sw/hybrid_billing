@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/contracts"
@@ -428,4 +429,45 @@ func (p *normalizedCharges) sourceAmount(text string) (string, error) {
 		return "", err
 	}
 	return value.String(), nil
+}
+
+func (p *normalizedCharges) productNames(workspace string, in chargeInput, remaining *int) map[string]string {
+	o := in.Normalized
+	if p == nil || p.normal == nil || p.page < 1 || workspace == "" || workspace != in.Workspace ||
+		o.Run == "" || !focusVersion(o.Mapping.SourceVersion) || o.Mapping.Provider != o.Binding.Provider ||
+		len(o.Rows) == 0 || len(o.Rows) != len(in.Lines) || len(o.Rows) > *remaining {
+		return nil
+	}
+	*remaining -= len(o.Rows)
+	names := make(map[string]string)
+	seen := make(map[string]bool)
+	for offset := 0; offset < len(o.Rows); {
+		page, err := p.normal.Rows(workspace, o.Run, offset, min(p.page, len(o.Rows)-offset))
+		if err != nil || len(page.Rows) == 0 || len(page.Rows) > len(o.Rows)-offset || !normalize.FormatAccepted(page.Format.Result) || page.Billing.Result != normalize.Ready {
+			return nil
+		}
+		for _, row := range page.Rows {
+			ref := o.Rows[offset]
+			if ref.Line == "" || seen[ref.Line] || in.Lines[offset].ID != ref.Line || row.Key != ref.Key || row.Chunk != ref.Chunk || row.Position != ref.Position {
+				return nil
+			}
+			seen[ref.Line] = true
+			offset++
+			cell := row.Cells["service_name"]
+			if cell.State != normalize.Value || cell.Text == "" || len(cell.Text) > 256 || !utf8.ValidString(cell.Text) {
+				continue
+			}
+			safe := true
+			for _, r := range cell.Text {
+				if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+					safe = false
+					break
+				}
+			}
+			if digest, err := normalizedDigest(row); safe && err == nil && digest == ref.Digest {
+				names[ref.Line] = cell.Text
+			}
+		}
+	}
+	return names
 }

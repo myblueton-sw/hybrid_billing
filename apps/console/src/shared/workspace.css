@@ -1,0 +1,159 @@
+@media screen {
+  :is(.service-shell, .entry-shell) {
+    --radius-xs: 0;
+    --radius-sm: 0;
+    --radius-md: 0;
+    --radius-lg: 0;
+    --elev-1: none;
+    --nav-item-h: 32px;
+    --sidenav-w: 240px;
+    background: var(--surface-base);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .service-shell .planning-layout:has(> .planning-sidebar[data-nav="persistent"]) {
+    background-image: none;
+  }
+  .service-shell .planning-sidebar[data-nav="persistent"] {
+    background: var(--surface-muted);
+    min-block-size: calc(100dvh - var(--topbar-h));
+  }
+  .service-shell .service-navigation :is(summary, a) {
+    padding-inline: var(--space-12);
+    min-block-size: 32px;
+  }
+  .service-shell .service-navigation details a {
+    padding-inline-start: var(--space-24);
+  }
+  .service-shell .service-navigation a[aria-current="page"] {
+    color: var(--text-body);
+    background: var(--border-divider);
+    font-weight: 600;
+  }
+  .service-shell .planning-main {
+    padding-inline: clamp(16px, 2vw, 32px);
+    background: var(--surface-base);
+  }
+  .service-shell .planning-main > #content {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  .service-shell .header-demo-loaded {
+    padding: 4px 0;
+    min-block-size: 32px;
+    border: 0;
+    border-block-end: 1px solid var(--border-divider);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: var(--text-12);
+  }
+  .service-shell .header-demo-loaded::before {
+    content: none;
+  }
+  .service-shell .page-header h1 {
+    font-size: clamp(22px, 2vw, 28px);
+    line-height: 1.3;
+    font-weight: 600;
+  }
+  .service-shell .page-header-description {
+    max-inline-size: 72ch;
+    color: var(--text-muted);
+  }
+  .service-shell :is(.planning-tabs, .tab-list) [aria-selected="true"] {
+    color: var(--text-body);
+    border-block-end-color: currentColor;
+  }
+  .service-shell #content :is(.box-panel, .panel, .src-box, .u01-section, .b08x-section, .b08r-summary, .b08r-table-area, .m01-filters, .unified-filters, .kpi-group) {
+    background: var(--surface-base);
+    border: 0;
+    border-block-start: 1px solid var(--border-section);
+    padding: var(--space-16) 0;
+    box-shadow: none;
+  }
+  .service-shell #content :is(.u01-section, .b08x-section, .src-box, .panel, .box-panel) > :is(h2, h3) {
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 600;
+  }
+  .service-shell #content :is(.u01-tiles, .kpi-grid, .b08r-summary-grid, .b08x-figures) {
+    gap: 1px;
+    background: var(--border-divider);
+    border: 0;
+  }
+  .service-shell #content :is(.u01-tile, .kpi-tile, .b08r-tile, .b08x-figures > div) {
+    border: 0;
+    background: var(--surface-base);
+    padding: 8px 16px;
+    box-shadow: none;
+  }
+  .service-shell #content :is(.u01-value, .kpi-value, .b08r-kpi, .b08x-kpi .b08r-amount) {
+    font-size: 20px;
+    line-height: 1.4;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .service-shell #content :is(.u01-tile dt, .kpi-label, .b08x-figures dt, .b08x-facts dt, .service-field > label) {
+    font-size: var(--text-12);
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .service-shell #content .m01-filter-fields {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: var(--space-12);
+  }
+  .service-shell #content .m01-filter-fields > .service-field {
+    flex: 1 1 160px;
+    max-inline-size: 100%;
+  }
+  .service-shell #content .m01-filter-fields > .m01-search {
+    flex-basis: 300px;
+  }
+  .service-shell #content :is(.dt, .table-wrap) {
+    border-inline: 0;
+    box-shadow: none;
+  }
+  .service-shell #content table thead th {
+    font-size: var(--text-12);
+    line-height: 18px;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: var(--surface-muted);
+    border-block-end: 1px solid var(--border-container);
+  }
+  .service-shell #content table :is(.num, .amount, .b08r-amount) {
+    font-family: "IBM Plex Mono", monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  .service-shell #content .b08x-lines-table col.b08x-c-service {
+    inline-size: 200px;
+  }
+  .charge-product {
+    display: grid;
+    gap: 2px;
+    overflow-wrap: anywhere;
+  }
+  .charge-product > span {
+    font-size: var(--text-12);
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+  .charge-product > bdi:empty {
+    display: none;
+  }
+  .charge-product > bdi:empty ~ span {
+    font-size: inherit;
+    color: inherit;
+    font-weight: 600;
+  }
+  .service-shell #content .b08x-jump ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    padding: 0;
+    list-style: none;
+  }
+}

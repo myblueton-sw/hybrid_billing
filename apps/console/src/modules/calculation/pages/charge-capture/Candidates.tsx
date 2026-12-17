@@ -157,9 +157,10 @@ export function Preview({ l, api, request }: { l: Locale; api: AdminClient; requ
         [c.net(l), <bdi dir="ltr">{`${p.net} ${p.currency}`}</bdi>], [c.tax(l), p.tax === "not_computed" ? c.taxNot(l) : <Mono v={p.tax} />],
       ]} />
       <h4>{c.charges(l)}</h4>
-      <Table cols={(fxLines ? lc : lc.slice(0, 7)).map((label, i) => ({ label, num: i >= 5, col: i >= 6 ? "amount" : undefined }))}>{p.lines.map((x, i) => (
-        <tr key={x.line || `rule-${i}`}><th scope="row"><Mono v={x.line || "—"} /></th>{txt(lc[1], x.kind)}{txt(lc[2], x.rule)}{txt(lc[3], x.sku)}{txt(lc[4], x.service)}
+      <Table cols={[4, 3, 5, 6, 1, 2, 0, ...(fxLines ? [7, 8, 9] : [])].map((i) => ({ label: lc[i], num: i >= 5, col: i >= 6 ? "amount" : undefined }))}>{p.lines.map((x, i) => (
+        <tr key={x.line || `rule-${i}`}><th scope="row"><bdi dir="auto">{x.productName || x.service || "—"}</bdi>{x.productName && x.service && x.productName !== x.service && <> <Mono v={x.service} /></>}</th>{txt(lc[3], x.sku)}
           {num(lc[5], x.quantity && `${x.quantity} ${x.unit}`)}{num(lc[6], `${x.amount} ${p.currency}`)}
+          {txt(lc[1], x.kind)}{txt(lc[2], x.rule)}{txt(lc[0], x.line)}
           {fxLines && <>{num(lc[7], x.source && `${x.source} ${p.sourceCurrency}`)}{num(lc[8], x.converted && `${x.converted} ${p.currency}`)}{num(lc[9], x.fee && `${x.fee} ${p.currency}`)}</>}</tr>
       ))}</Table>
       {fx.length > 0 && <><h4>{c.fx(l)}</h4><Facts rows={fx.map(([k, v]): [string, ReactNode] => [fxLabel(l, k) || k, <Mono v={v} />])} /></>}

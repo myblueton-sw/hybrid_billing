@@ -6,7 +6,7 @@ export type Layer = { candidate: string; account: string; provider: string; curr
 export type LineCharge = { rule: string; kind: string; amount: string; currency: string };
 export type Origin = { kind: string; document: string; key: string; chunk: number; position: number; digest: string; line: string };
 export type Line = {
-  candidate: string; provider: string; id: string; cls: string; sku: string; service: string; group: string; cost: string; quantity: string; currency: string;
+  candidate: string; provider: string; id: string; cls: string; sku: string; productName?: string; service: string; group: string; cost: string; quantity: string; currency: string;
   account: string; excluded: string; notSold: string; charges: LineCharge[]; sources: Origin[];
 };
 export type Totals = { count: number; listed: number; excluded: number; notSold: number; cost: Money[]; lineCharge: Money[]; unattached: Money[]; complete: boolean };
@@ -123,7 +123,7 @@ function lineOf(v: unknown, where: string): Line {
   const o = obj(v, where);
   const line: Line = {
     candidate: shaped(o, "candidate", idForm, where), provider: text(o, "provider", where), id: text(o, "id", where), cls: text(o, "class", where), sku: text(o, "sku", where),
-    service: text(o, "service", where), group: text(o, "group", where), cost: shaped(o, "cost", decimalForm, where, true), quantity: shaped(o, "quantity", decimalForm, where, true),
+    productName: text(o, "product_name", where, true), service: text(o, "service", where), group: text(o, "group", where), cost: shaped(o, "cost", decimalForm, where, true), quantity: shaped(o, "quantity", decimalForm, where, true),
     currency: shaped(o, "currency", currencyForm, where, true), account: text(o, "account", where), excluded: text(o, "excluded_reason", where, true), notSold: text(o, "not_sold_outcome", where, true),
     charges: list(o.charges, `${where}.charges`).map((c, i) => {
       const ch = obj(c, `${where}.charges[${i}]`);

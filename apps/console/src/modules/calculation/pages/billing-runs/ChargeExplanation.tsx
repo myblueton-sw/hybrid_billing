@@ -54,17 +54,19 @@ export function ExplanationBody({ l, data, items, shown = linesStep, next, exact
     <div className="b08x-body">
       <ExplainTop l={l} data={data} exact={exact} />
       <ExplainBounds l={l} data={data} />
-      <JumpLinks l={l} data={data} />
-      <ExplainLayers l={l} data={data} />
       {data.withheld || !data.lines ? (
         <p className="b08x-withheld" role="note">{x(l, "withheld")}</p>
       ) : (
         <>
           <ExplainLines l={l} data={data} lines={data.lines} items={items} shown={shown} next={next} exact={exact} lang={lang} more={more} moreFailed={moreFailed} onMore={onMore} />
-          <ExplainExcluded l={l} data={data} />
-          <ExplainFees l={l} data={data} exact={exact} />
         </>
       )}
+      <JumpLinks l={l} data={data} />
+      <ExplainLayers l={l} data={data} />
+      {!data.withheld && data.lines && <>
+        <ExplainExcluded l={l} data={data} />
+        <ExplainFees l={l} data={data} exact={exact} />
+      </>}
       <ExplainNotCharged l={l} data={data} lang={lang} />
       {!data.withheld && <ExplainEvidence l={l} data={data} />}
     </div>

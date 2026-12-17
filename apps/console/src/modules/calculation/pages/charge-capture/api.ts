@@ -74,7 +74,7 @@ export function candidateDetailOf(body: Raw): CandidateDetail {
   };
 }
 
-export type PreviewLine = { line: string; kind: string; rule: string; sku: string; service: string; quantity: string; unit: string; amount: string; source: string; converted: string; fee: string };
+export type PreviewLine = { productName?: string; line: string; kind: string; rule: string; sku: string; service: string; quantity: string; unit: string; amount: string; source: string; converted: string; fee: string };
 export type Preview = {
   state: string; request: string; candidate: string; seal: string; period: string; from: string; to: string; currency: string; sourceCurrency: string; net: string; tax: string;
   parties: Record<string, string>; lines: PreviewLine[]; fx: Raw | null;
@@ -89,7 +89,7 @@ export function previewOf(body: Raw): Preview {
     state: str(body.state), request: str(body.request), candidate: str(body.candidate), seal: str(body.seal_label), period: str(body.period), from: str(body.from), to: str(body.to),
     currency: str(body.currency), sourceCurrency: str(body.source_currency), net: amount(body.net), tax: str(body.tax),
     parties: { issuer: str(p.issuer_legal_entity), buyer: str(p.buyer_legal_entity), customer: str(p.customer), contract: `${str(p.contract)} r${num(p.contract_revision)}`, profile: `${str(p.billing_profile)} r${num(p.billing_profile_revision)}` },
-    lines: list(body.lines).map((x) => ({ line: str(x.line), kind: str(x.kind), rule: str(x.rule), sku: str(x.sku), service: str(x.service), quantity: amount(x.quantity), unit: str(x.unit), amount: amount(x.amount), source: amount(x.source_amount), converted: amount(x.converted_amount), fee: amount(x.fee) })),
+    lines: list(body.lines).map((x) => ({ productName: str(x.product_name), line: str(x.line), kind: str(x.kind), rule: str(x.rule), sku: str(x.sku), service: str(x.service), quantity: amount(x.quantity), unit: str(x.unit), amount: amount(x.amount), source: amount(x.source_amount), converted: amount(x.converted_amount), fee: amount(x.fee) })),
     fx: body.fx && typeof body.fx === "object" ? obj(body.fx) : null,
     billing: b && {
       from: str(b.from), to: str(b.to_exclusive), run: str(b.run), account: str(b.account), binding: str(b.binding), version: num(b.binding_version), digest: str(b.binding_digest),

@@ -18,13 +18,13 @@ const render = (data: Explanation, l: (typeof locales)[number] = "en") =>
   renderToStaticMarkup(<ExplanationBody l={l} data={data} items={data.lines?.items ?? []} next={data.lines?.next ?? ""} exact={false} lang={l} more={false} moreFailed={false} onMore={() => undefined} />);
 const parsed = (b = body()) => explanationOf(b, "2027-01", "demo-contract-retail");
 
-test("the charge explanation shows top, layer order, lines, excluded groups, fees, accounts and evidence in order", () => {
+test("the charge explanation shows top, lines, layer order, excluded groups, fees, accounts and evidence in order", () => {
   const html = render(parsed());
   const text = visible(html);
-  const order = ["Cost, charge and margin", "Pricing layer order", "Lines", "Excluded lines", "Fees not tied to a line", "Accounts not charged", "Evidence"].map((h) => html.search(new RegExp(`<(h3|span class="b08r-summary-title")[^>]*>${h}</(h3|span)>`)));
+  const order = ["Cost, charge and margin", "Lines", "Pricing layer order", "Excluded lines", "Fees not tied to a line", "Accounts not charged", "Evidence"].map((h) => html.search(new RegExp(`<(h3|span class="b08r-summary-title")[^>]*>${h}</(h3|span)>`)));
   assert.ok(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1])), String(order));
   assert.match(html, /<ol class="b08x-steps">/);
-  for (const h of ["Service", "SKU", "Quantity", "Unit cost", "Cost", "Rule and rate", "Charge", "Source"]) assert.match(html, new RegExp(`data-label="${h}"`));
+  for (const h of ["Service", "Quantity", "Unit cost", "Cost", "Rule and rate", "Charge", "Source"]) assert.match(html, new RegExp(`data-label="${h}"`));
   assert.doesNotMatch(html, /data-label="Account"/);
   assert.match(text, /Account 0SYNTH-RETAIL-000001 · sample-provider-03/);
   assert.match(html, /<nav class="b08x-jump"/);
@@ -123,4 +123,14 @@ test("only the first 50 lines show at first", () => {
   const data = parsed(b);
   const text = visible(render(data));
   assert.match(text, /50 of 117 lines shown/);
+});
+
+test("the recorded product and SKU precede rule details without replacing the service ID", () => {
+  const b = body();
+  Object.assign(b.lines.items[0], { product_name: "Azure SQL Database", service: "sql-service", sku: "sql-gp-gen5" });
+  for (const l of locales) {
+    const html = render(parsed(b), l);
+    assert.match(visible(html), /Azure SQL Database sql-service SKU sql-gp-gen5/);
+    assert.ok(html.indexOf("Azure SQL Database") < html.indexOf("b08x-steps"));
+  }
 });

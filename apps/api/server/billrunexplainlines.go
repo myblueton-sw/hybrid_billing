@@ -24,8 +24,9 @@ type explainCharge struct {
 }
 
 type explainLine struct {
-	Candidate string `json:"candidate"`
-	Provider  string `json:"provider"`
+	ProductName string `json:"product_name,omitempty"`
+	Candidate   string `json:"candidate"`
+	Provider    string `json:"provider"`
 	candidateLine
 	Excluded string               `json:"excluded_reason,omitzero"`
 	NotSold  string               `json:"not_sold_outcome,omitzero"`

@@ -4,7 +4,7 @@ title: Enterprise cloud billing and FOCUS 1.5 readiness
 description: MSP billing workflow, gaps against the ratified standard and screen-specific acceptance scenarios for Hybrid Billing.
 status: draft
 ticket: HYB-538
-updated: 2026-12-17
+updated: 2026-12-18
 sources:
   - resource: ../HYB-492/design.md
   - resource: ../../planning/v1.16/domain-contracts.md
@@ -221,3 +221,33 @@ Use typed Go input for already decoded records to avoid prescribing a provider t
 Design correction. Require a nonblank DatasetInstanceName for every declared instance and a valid metadata-level RecencyLastUpdated even when the optional Recency collection is absent. Missing reports still imply unknown completeness. Retain extension names in the layout and require independent normalized extension types from the artifact reference.
 
 Independent design re-review and implementation review PASS after adding required instance names and metadata timestamps. PASS on mac_mini, 2026-12-17 with `go test -count=1 -run '^Test(Metadata15|Structure15|SourceRules)$' .` in packages/contracts/focus. Includes a five-dataset snapshot, out-of-order sectors without input mutation, an extension and missing and incomplete reports. The normalized type vocabulary uses the structural catalogue's String, Decimal, Date/Time, Object and Array. Time series have a local 65,536-sector limit per report. Data acquisition and historical versions remain outside this check.
+
+### Customer invoice readability, 2026-12-18
+
+The owner wants customers to identify what they are paying for on the invoice itself and requested a comparison with external billing services. Root owns the comparison at 561f4040 on mac_mini. Evidence is from public documentation accessed on 2026-12-18 and the local synthetic demo. No supplier account, real invoice or customer data was used.
+
+| Official evidence | Surface and observed capability | Application to Hybrid Billing |
+|---|---|---|
+| [AWS Bills](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/getting-viewing-bill.html) | The console exposes account, service and region breakdowns and separates invoices. | Show supplier and service first. Keep the account and region available for disputes. |
+| [Azure invoice](https://learn.microsoft.com/en-us/azure/cost-management-billing/understand/understand-invoice) | The documented subscription invoice explains service, meter, region, billable quantity and rate. This format does not establish a universal Azure template. | For metered items show the customer's applicable rate, its unit and billable quantity. Identify fixed charges as fixed. |
+| [Google Cloud cost table](https://docs.cloud.google.com/billing/docs/how-to/cost-table) | The invoice-month report groups by project, service, SKU and consumption model, with a downloadable breakdown. | Link the invoice subtotal to the exact billed resources and usage periods, preserving credits and rounding. |
+| [Microsoft CSP](https://learn.microsoft.com/en-us/partner-center/developer/get-invoice-billed-unbilled-consumption) | Full rated usage includes product and meter names missing from the basic projection. This is partner reconciliation evidence. | Retain human names at ingestion, distinguish customer subscriptions and publish only authorized sale information. |
+| [AWS Billing Conductor](https://docs.aws.amazon.com/billingconductor/latest/userguide/understanding-proforma.html) | Pro forma charges can include pricing rules, fees and credits, distinct from the AWS payable bill. | Label seller, underlying provider and document state separately. A supplier bill or a calculated estimate cannot stand in for the customer invoice. |
+| [Cloudmore reseller API v1, p. 4](https://www.web.cloudmore.com/hubfs/Cloudmore_API_Documentation%20V1.0.pdf#page=4) | The historical integration guide describes a monthly billing report per organization covering multiple services. It does not establish current UI behavior. | Organize the customer statement by billed organization and month before grouping the underlying services. |
+| [Stripe Invoicing](https://docs.stripe.com/invoicing/group-line-items) | Invoice templates can display a group subtotal while hiding line detail. | Keep understandable service subtotals on the document even if a detailed annex is available. Never hide a material fee inside an unexplained total. |
+
+#### Observed gap
+
+The demo home showed USD 60,779.16 for four customers in January 2027, all pending approval. The Fintech explanation showed USD 32,508.83 and a missing service label beside SKU azure-support-standard. The support charge was USD 1,301.09. These are calculation observations, not an issued invoice. The source catalogue at apps/api/demoload/catalog.go:55–67 identifies Azure Support (Standard). The source includes ServiceName (dataset.go:16,206). The demo binding in customers.go:106–107 maps the SKU but omits service. Directly reusing the display name as a pricing key could invalidate spaced names (modules/rating/rate.go:361–365 and types.go:22–34) and affect matching and claim fingerprints (apps/api/server/candidateread.go:268).
+
+The explanation reads line.Service (apps/api/server/billrunexplainlines.go:112), as does the pre-issue preview (financialpreview.go:249). The synthetic ERP document path generates a row ID and component description (financialdocument.go:299). Reconstructed exports do likewise (exportssource.go:96). The invoice inspector shows line.text (apps/console/src/modules/issuance/pages/invoices/Detail.tsx:48). Changing only the operator's explanation leaves the issued description unresolved.
+
+#### Recommended customer contract
+
+1. Show the MSP seller, billed customer, contract or subscription label, service period, currency, state and total. Use document number, issue date and payment terms only from their authoritative records. Keep aggregate operator amounts out of customer documents.
+2. Put the recognizable provider, service or plan, customer-facing account alias and subtotal on the invoice. For example, a proposed line for the observed pending calculation reads “Microsoft Azure · Azure Support (Standard) · January 2027 · USD 1,301.09”. It describes one charge only. Show consumption dates separately from invoice month for late items.
+3. Provide customer-safe details by region, SKU, usage quantity and unit, pricing quantity and unit where different, applicable customer rate or tier, currency and final charge. Where pricing aggregates several usage records show the charge once with its contributing records. Never substitute supplier unit cost, infer zero for an unallocated row, or reconstruct a selling rate by division. Separately identify applicable support, managed services, discounts, credits, adjustments, taxes and rounding. Reconcile the detail to each subtotal and the subtotals to the payable total in each currency.
+4. Carry approved customer-facing descriptions independently of rating identifiers from the reviewed source revision through preview, immutable issue and export. Require the same workspace, customer, contract, period and revision for supporting evidence. Exclude wholesale cost, markup rules, margin, internal IDs and unapproved resource names or tags. Preserve previously issued bytes and digests. For new documents route unresolved service identities to operator review before issuance, without guessing from SKU. Historical documents must not be silently relabeled.
+5. Verify a multi-service month, repeated SKUs across accounts, time-shifted credits, fees, aggregated rows, missing names, stale revisions, cross-customer denial and exact currency totals. This is a proposal. No runtime change, provider certification, production invoice, native-language approval or completed customer acceptance is implied.
+
+Verification on mac_mini, 2026-12-18. PASS for the root comparison of public documentation, prior synthetic session observations and cited source paths. Independent static review PASS on the customer contract, financial boundaries and local gap analysis at 561f4040 plus the proposal. External sources, including the supplementary historical Cloudmore reference, and live amounts were not independently verified. PASS for `git diff --check`. Runtime tests NOT_RUN for this document-only change.

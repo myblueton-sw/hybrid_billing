@@ -25,6 +25,7 @@ func Contract15() []byte { return append([]byte(nil), v15...) }
 
 type column15 struct {
 	ID, Kind, Level string
+	extension       string
 	Nullable        bool
 	When            []string
 }
@@ -125,6 +126,9 @@ func (d dataset15) layout(conditions map[string]bool, names []string) ([]column1
 		col, ok := known[name]
 		if !ok && !extension15.MatchString(name) {
 			return nil, errors.New("unknown column")
+		}
+		if !ok {
+			col.extension = name
 		}
 		fields[i] = col
 	}

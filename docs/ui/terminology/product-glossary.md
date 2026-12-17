@@ -1301,3 +1301,16 @@ The [structural profile](../../../packages/contracts/focus/NOTICE.md) derives th
 |---|---|---|---|
 | 샘플 매핑 선언 | Declare sample mapping | إعلان ربط تجريبي | Register a revision for a sample provider. Use requires separate adoption. |
 | FOCUS 1.5 · Usage | FOCUS 1.5 · Usage | FOCUS 1.5 · Usage | Usage is the literal ChargeCategory value in the synthetic USD profile. No other category or provider capability is implied. |
+
+## S01 collection timing (HYB-538)
+
+| KO | EN | AR candidate | Meaning and boundary |
+|---|---|---|---|
+| 마지막 확인 | Last checked | آخر فحص | Connection.lastCheckedAt in UTC. A check does not guarantee a delivery. |
+| 대상 월 | Period | الفترة | Delivery.period on the latest counted export. Separate from the month of arrival. |
+| 리비전 | Revision | المراجعة | Delivery.revision on that export. Held and rejected revisions are indicated separately without implying sequence. |
+| {rows}행 | {rows} rows | عدد الصفوف {rows} | Row count on that delivery. No implication of invoice approval or completeness. |
+
+Source: apps/console/src/modules/onboarding/setup/connections.ts at aaf097d3. Native-language confirmation remains open.
+
+The list uses “Held revision” / “보류된 리비전 있음” / “مراجعة محتجَزة” and “Rejected revision” / “거부된 리비전 있음” / “مراجعة مرفوضة” for the corresponding held and refused outcomes. Neither state implies the revision belongs to the displayed delivery period.

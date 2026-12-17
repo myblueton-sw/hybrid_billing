@@ -258,7 +258,7 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
             <div className="service-demo-accounts">
               {demo?.accounts.map((a) => (
                 <Button key={a.login} blocked={busy} onClick={() => signInDemo(a.login, a.password)}>
-                  <span className="sr-only">{c.signInAsDemo(l)} </span><bdi dir="ltr">{a.login}</bdi><span aria-hidden="true">{l === "ar" ? "←" : "→"}</span>
+                  <span className="sr-only">{c.signInAsDemo(l)} </span><bdi dir="ltr">{a.login}</bdi><span className="entry-direction" aria-hidden="true" />
                 </Button>
               ))}
               {preview && <Button blocked={busy} onClick={fillPreview}>{c.fillLocalSample(l)}</Button>}

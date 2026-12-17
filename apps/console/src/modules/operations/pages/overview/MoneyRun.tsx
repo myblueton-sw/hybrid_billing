@@ -91,7 +91,6 @@ export function MoneyBody({ l, money, period }: { l: Locale; money: Money; perio
   const currencies = [...new Set([...money.charge.map((r) => r.currency), ...money.margin.map((r) => r.currency)])].sort();
   return (
     <>
-      <p className="u01-muted">{h.basisNote(l)}</p>
       {currencies.length === 0 ? (
         <p className="u01-unknown-line">{h.noCharge(l)}</p>
       ) : (
@@ -103,7 +102,6 @@ export function MoneyBody({ l, money, period }: { l: Locale; money: Money; perio
           return (
             <section key={currency} className="u01-currency" aria-label={h.currencyGroup(l, { currency })}>
               <h3><bdi dir="ltr">{currency}</bdi></h3>
-              {shared && <p className="u01-muted">{changeAbsent(l, shared, { period: previous, currency })}</p>}
               <dl className="u01-tiles">
                 <Tile
                   label={h.charge(l)}
@@ -114,6 +112,7 @@ export function MoneyBody({ l, money, period }: { l: Locale; money: Money; perio
                   <Tile label={h.margin(l)} value={<span className="u01-unknown">{h.notAvailable(l)}</span>} />
                 )}
               </dl>
+              {shared && <p className="u01-muted">{changeAbsent(l, shared, { period: previous, currency })}</p>}
             </section>
           );
         })
@@ -125,6 +124,7 @@ export function MoneyBody({ l, money, period }: { l: Locale; money: Money; perio
         {money.waivedCount > 0 && <li>{h.waived(l, { n: money.waivedCount })}</li>}
         {money.notCalculated === 0 && money.customers > 0 && <li>{h.allCalculated(l)}</li>}
       </ul>
+      <p className="u01-muted">{h.basisNote(l)}</p>
       {money.notCalculated > 0 && <p className="u01-muted">{h.notCalculatedNote(l)}</p>}
       {money.waived.length > 0 && (
         <p className="u01-muted">

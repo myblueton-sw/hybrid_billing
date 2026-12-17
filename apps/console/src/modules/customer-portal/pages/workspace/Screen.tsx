@@ -211,7 +211,7 @@ function Overview(p: Props) {
                     "مبلغ التسوية المفصح عنه",
                   ])}
                 </p>
-                <strong>{t(l, unknown)}</strong>
+                <span className="ops-unknown">{t(l, unknown)}</span>
                 <p>
                   {t(l, [
                     "통화·확정 여부·기준시각 미연결",

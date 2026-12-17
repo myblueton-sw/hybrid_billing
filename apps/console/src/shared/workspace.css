@@ -5,7 +5,7 @@
     --radius-md: 0;
     --radius-lg: 0;
     --elev-1: none;
-    --nav-item-h: 32px;
+    --nav-item-h: 40px;
     --sidenav-w: 240px;
     background: var(--surface-base);
     font-variant-numeric: tabular-nums;
@@ -22,8 +22,32 @@
     padding-inline: var(--space-12);
     min-block-size: 32px;
   }
+  .service-navigation [data-section="home"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-home.svg"); }
+  .service-navigation [data-section="billing"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-billing.svg"); }
+  .service-navigation [data-section="customers"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-customers.svg"); }
+  .service-navigation [data-section="pricing"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-pricing.svg"); }
+  .service-navigation [data-section="costs"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-costs.svg"); }
+  .service-navigation [data-section="data"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-data.svg"); }
+  .service-navigation [data-section="reports"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-reports.svg"); }
+  .service-navigation [data-section="administration"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-administration.svg"); }
+  .service-shell .service-navigation :is(summary, .service-direct > a) {
+    min-block-size: var(--nav-item-h);
+    justify-content: start;
+    gap: 10px;
+  }
+  .service-shell .service-navigation :is(details > summary, .service-direct > a)::before {
+    content: "";
+    flex: 0 0 18px;
+    block-size: 18px;
+    background: currentColor;
+    mask: var(--section-icon) center / contain no-repeat;
+    transform: none;
+  }
+  .service-shell .service-navigation summary::after {
+    margin-inline-start: auto;
+  }
   .service-shell .service-navigation details a {
-    padding-inline-start: var(--space-24);
+    padding-inline-start: 40px;
   }
   .service-shell .service-navigation a[aria-current="page"] {
     color: var(--text-body);
@@ -107,7 +131,7 @@
   }
   .service-shell #content .m01-filter-fields > .service-field {
     flex: 1 1 160px;
-    max-inline-size: 100%;
+    max-inline-size: min(100%, 320px);
   }
   .service-shell #content .m01-filter-fields > .m01-search {
     flex-basis: 300px;
@@ -155,5 +179,153 @@
     gap: 8px 20px;
     padding: 0;
     list-style: none;
+  }
+}
+
+@media screen {
+  .entry-direction {
+    flex: 0 0 16px;
+    block-size: 16px;
+    background: currentColor;
+    mask: url("../../../../packages/design-system/assets/icons/chevron-down.svg") center / contain no-repeat;
+    transform: rotate(-90deg);
+  }
+  [dir="rtl"] .entry-direction {
+    transform: rotate(90deg);
+  }
+  .service-shell .planning-main .page-header {
+    row-gap: 6px;
+    margin-block-end: 20px;
+  }
+  .service-shell .page-header-crumbs {
+    font-size: 13px;
+  }
+  .service-shell .page-header-crumbs a:not(:hover) {
+    text-decoration: none;
+  }
+  .service-shell #content :is(
+    .u01-top, .b09-toolbar, .i03-scope, .o04-scope, .o03-scope, .o01-scope,
+    .o02-scope, .pricing-toolbar, .b05-source-context, .b06-toolbar, .b07-toolbar,
+    .r01-scope, .p01-scope, .p02-scope, .p03-scope, .p04-scope, .p05-scope,
+    .list-filters, .ops-screen > .ops-scope
+  ) {
+    background: var(--surface-muted);
+    padding: 12px 16px;
+    border: 0;
+    box-shadow: none;
+    min-inline-size: 0;
+  }
+  .service-shell #content :is(
+    .u02-list, .u02-policy, .b08r-list, .rs-block, .b09-inbox, .i01-block,
+    .i03-block, .o04-block, .live-list, .live-panel, .o02-target,
+    .pricing-editor, .pricing-picker, .b05-editor, .b05-picker, .b01-panel,
+    .b03-panel, .b06-groups, .b07-list, .pv-section, .cloud-hub, .planning-panel,
+    .retained-connection-list-area, .r01-block, .p02-section, .p04-section,
+    .p05-list, .p05-section, .ops-panel, .interim-panel
+  ) {
+    min-inline-size: 0;
+    padding-inline: 0;
+    padding-block: 16px;
+    border: 0;
+    border-block-start: 1px solid var(--border-section);
+    box-shadow: none;
+    background: var(--surface-base);
+  }
+  .service-shell #content :is(.list-filter-grid, .live-toolbar, .ops-form) {
+    gap: 12px 16px;
+  }
+  .service-shell #content :is(.list-filter-grid, .live-toolbar, .ops-scope) :is(select, input[type="search"]) {
+    max-inline-size: min(100%, 320px);
+    min-inline-size: 0;
+  }
+  .service-shell #content :is(.live-list, .ops-panel, .i01-block, .r01-block, .pv-section, .u02-list, .interim-panel) > h2 {
+    font-size: 18px;
+    line-height: 24px;
+    margin-block: 0 12px;
+    font-weight: 600;
+  }
+  .service-shell #content .interim-panel {
+    max-inline-size: none;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+  }
+  .service-shell #content .interim-panel p {
+    max-inline-size: 72ch;
+    margin: 0;
+  }
+  .service-shell #content .u01-tile:first-child .b08r-amount {
+    font-size: clamp(22px, 2.2vw, 32px);
+    line-height: 1.2;
+  }
+  .service-shell #content .u01-tiles .u01-tile:first-child {
+    padding-inline-start: 0;
+  }
+  .service-shell #content .u01-tile .u01-value bdi {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .service-shell #content .u01-section > .u01-muted,
+  .service-shell #content .u01-currency > .u01-muted {
+    font-size: 13px;
+    margin: 0;
+  }
+  .service-shell #content .u01-counts {
+    gap: 8px 24px;
+  }
+  .service-shell.planning-portal .planning-portal-nav {
+    gap: 8px;
+    background: var(--surface-base);
+    border-block-end: 1px solid var(--border-divider);
+  }
+  .service-shell.planning-portal .planning-portal-nav button[aria-current="page"] {
+    color: var(--text-body);
+    font-weight: 600;
+    background: var(--surface-muted);
+    border-color: transparent;
+    text-decoration: underline;
+    text-underline-offset: 5px;
+  }
+  .service-shell.planning-portal #content .ops-screen .ops-panel {
+    padding-inline: 0;
+    border: 0;
+    border-block-start: 1px solid var(--border-section);
+    box-shadow: none;
+  }
+  .service-shell.planning-portal #content .ops-unknown {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  @container (min-width: 52rem) {
+    .service-shell #content .u01-tiles {
+      grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 640px) {
+    .service-shell #content .u01-scope .u01-field select {
+      min-inline-size: 0;
+      max-inline-size: 100%;
+    }
+    .service-shell #content .u01-tiles .u01-tile:first-child {
+      grid-column: 1 / -1;
+    }
+    .service-shell #content .u01-tiles {
+      grid-template-columns: 1fr;
+    }
+    .service-shell #content .u01-tiles .u01-tile {
+      display: flex;
+      flex-flow: row wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 4px 12px;
+      padding-inline: 0;
+    }
+    .service-shell #content .u01-tile dd {
+      min-inline-size: 0;
+    }
+    .service-shell .service-navigation :is(summary, a) {
+      min-block-size: 44px;
+    }
   }
 }

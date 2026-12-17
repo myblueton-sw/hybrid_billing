@@ -121,16 +121,14 @@
 }
 .o04-table .o04-cell-name .o04-name {
   display: block;
-  max-inline-size: 12rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .o04-next {
   white-space: nowrap;
 }
 .o04-table .dt-table .o04-cell-next {
-  min-inline-size: 12rem;
+  min-inline-size: 11rem;
 }
 .o04-table .dt-table .o04-cell-wrap {
   min-inline-size: 9rem;
@@ -147,7 +145,10 @@
 }
 .o04-table .dt-table .o04-cell-wrap > * {
   display: block;
-  max-inline-size: 10rem;
+  max-inline-size: 14rem;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
   margin-inline-start: auto;
 }
 .o04-split {
@@ -175,25 +176,25 @@
   vertical-align: top;
 }
 .o04-table .dt-table col.o04-c-name {
-  inline-size: 12rem;
+  inline-size: 14rem;
 }
 .o04-table .dt-table col.o04-c-next {
-  inline-size: 12rem;
+  inline-size: 11rem;
 }
 .o04-table .dt-table col.o04-c-accounts {
-  inline-size: 10rem;
+  inline-size: 8rem;
 }
 .o04-table .dt-table col.o04-c-type {
   inline-size: 9rem;
 }
 .o04-table .dt-table col.o04-c-status {
-  inline-size: 10rem;
+  inline-size: 8rem;
 }
 .o04-table .dt-table col.o04-c-money {
   inline-size: 12rem;
 }
 .o04-table .dt-table col.o04-c-change {
-  inline-size: 11rem;
+  inline-size: 14rem;
 }
 .o04-table-area .o04-table .dt-table {
   min-inline-size: var(--o04-table-min);

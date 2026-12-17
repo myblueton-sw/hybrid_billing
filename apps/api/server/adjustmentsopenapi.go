@@ -38,7 +38,7 @@ func adjustmentReadPaths() map[string]any {
 		return map[string]any{"get": map[string]any{"operationId": operation, "x-admission": rights, "x-admission-rule": "any one of the listed installation rights in the session's workspace", "x-kind": gate.InstallationKind,
 			"parameters": params, "x-session": true, "x-csrf": true, "x-query": query,
 			"x-scope":   "Session workspace only. Unknown and foreign IDs have identical 404 responses.",
-			"x-money":   "Exact billed currency amounts. Totals omit drafts and are absent on partial reads. Release unavailable until document integration.",
+			"x-money":   "Exact billed currency amounts. Totals omit drafts and are absent on partial reads. Released amounts are included only for current or frozen binding evidence.",
 			"responses": responses}}
 	}
 	return map[string]any{
@@ -49,5 +49,5 @@ func adjustmentReadPaths() map[string]any {
 	}
 }
 
-var adjustmentSeparation = map[string]string{"adjustment.withdraw": "Opener only", "adjustment.decline": "Independent closing approver, excluding all participants", "adjustment.release": "Independent closing approver, excluding all participants including past submitters. Blocked until document integration."}
+var adjustmentSeparation = map[string]string{"adjustment.retire_approve": "The approver must differ from the retirement requester.", "adjustment.retire_cancel": "Requester only.", "adjustment.withdraw": "Opener only", "adjustment.decline": "Independent closing approver, excluding all participants", "adjustment.release": "Independent closing approver, excluding all participants including past submitters. Requires a verified document path."}
 var adjustmentBodies = map[string]string{"adjustment.add": "Line required. Quantity is refused with no_unit_price. Specify amount for fixed or target for target_total. Evidence contains 1 to 8 comma-separated IDs. Source errors require finding."}

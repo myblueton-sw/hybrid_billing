@@ -162,6 +162,10 @@ func (s *Server) billRunSnapshot(workspace string, cycle closing.CycleView) ([]b
 	}
 	out := []billRunCustomer{}
 	for _, target := range targets {
+		proof, err := s.adjustmentBinding(workspace, target, cycle.Cycle.Period)
+		if err != nil {
+			return nil, err
+		}
 		switch items[[2]string{target, closing.StageApprove}].State {
 		case closing.ItemWaived:
 			out = append(out, billRunCustomer{Contract: target, State: closingCustomerWaived})
@@ -172,7 +176,10 @@ func (s *Server) billRunSnapshot(workspace string, cycle closing.CycleView) ([]b
 				return nil, refuse(commands.DependencyUnavailable)
 			}
 			if ok {
-				out = append(out, billRunCustomer{Contract: target, State: closingCustomerApproved, Candidates: candidates})
+				if proof != nil && !coveredCandidate(candidates, proof.Run, proof.Digest) {
+					return nil, correctionRefuse("adjustment_missing")
+				}
+				out = append(out, billRunCustomer{Contract: target, State: closingCustomerApproved, Candidates: candidates, Adjustment: proof})
 				continue
 			}
 		}
@@ -224,7 +231,7 @@ func (h closingHandler) billRun(ctx commands.Context, rec closingRecord) (comman
 			return commands.Outcome{}, refuse(commands.EvidenceStale)
 		}
 		customers, err := s.billRunSnapshot(ws, cycle)
-		if failure, ok := err.(*commands.Failure); ok && (failure.Code == commands.DependencyUnavailable || failure.Code == commands.PrerequisiteFailed && len(failure.Fields) == 1 && failure.Fields[0] == "adjustment_pending") {
+		if failure, ok := err.(*commands.Failure); ok && (failure.Code == commands.DependencyUnavailable || adjustmentBlocked(err)) {
 			return commands.Outcome{}, err
 		}
 		if err != nil || billRunDigest(customers) != current.Digest {

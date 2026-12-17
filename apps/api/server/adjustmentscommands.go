@@ -3,11 +3,11 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"github.com/myblueton-sw/hybrid_billing/modules/adjustments"
 	"maps"
 	"strconv"
 	"strings"
 
-	"github.com/myblueton-sw/hybrid_billing/modules/adjustments"
 	"github.com/myblueton-sw/hybrid_billing/modules/appendjournal"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
@@ -20,13 +20,16 @@ type adjustmentHandler struct {
 }
 
 var adjustmentFields = map[string][]commands.Field{
-	"open":     {{Name: "candidate", Type: commands.ID, Required: true}, {Name: "candidate_digest", Type: commands.ID, Required: true}},
-	"add":      {{Name: "revision", Type: commands.ID, Required: true}, {Name: "entry", Type: commands.ID, Required: true}, {Name: "kind", Type: commands.Enum, Values: []string{"fixed", "target_total", "quantity"}, Required: true}, {Name: "line", Type: commands.ID}, {Name: "amount", Type: commands.Text}, {Name: "target", Type: commands.Text}, {Name: "reason", Type: commands.Enum, Values: []string{"source_error", "contract_term", "goodwill", "rounding", "measurement", "other"}, Required: true}, {Name: "evidence", Type: commands.Text, Required: true}, {Name: "finding", Type: commands.ID}, {Name: "from", Type: commands.ID}, {Name: "to", Type: commands.ID}},
-	"remove":   {{Name: "revision", Type: commands.ID, Required: true}, {Name: "entry", Type: commands.ID, Required: true}},
-	"submit":   {{Name: "revision", Type: commands.ID, Required: true}, {Name: "digest", Type: commands.ID, Required: true}},
-	"release":  {{Name: "revision", Type: commands.ID, Required: true}, {Name: "subject", Type: commands.ID, Required: true}},
-	"withdraw": {{Name: "revision", Type: commands.ID, Required: true}},
-	"decline":  {{Name: "revision", Type: commands.ID, Required: true}},
+	"retire_request": {{Name: "subject", Type: commands.ID, Required: true}, {Name: "request", Type: commands.ID, Required: true}},
+	"retire_approve": {{Name: "subject", Type: commands.ID, Required: true}, {Name: "request", Type: commands.ID, Required: true}, {Name: "request_digest", Type: commands.ID, Required: true}},
+	"retire_cancel":  {{Name: "subject", Type: commands.ID, Required: true}, {Name: "request", Type: commands.ID, Required: true}, {Name: "request_digest", Type: commands.ID, Required: true}},
+	"open":           {{Name: "candidate", Type: commands.ID, Required: true}, {Name: "candidate_digest", Type: commands.ID, Required: true}, {Name: "replaces", Type: commands.ID}, {Name: "replaces_subject", Type: commands.ID}},
+	"add":            {{Name: "revision", Type: commands.ID, Required: true}, {Name: "entry", Type: commands.ID, Required: true}, {Name: "kind", Type: commands.Enum, Values: []string{"fixed", "target_total", "quantity"}, Required: true}, {Name: "line", Type: commands.ID}, {Name: "amount", Type: commands.Text}, {Name: "target", Type: commands.Text}, {Name: "reason", Type: commands.Enum, Values: []string{"source_error", "contract_term", "goodwill", "rounding", "measurement", "other"}, Required: true}, {Name: "evidence", Type: commands.Text, Required: true}, {Name: "finding", Type: commands.ID}, {Name: "from", Type: commands.ID}, {Name: "to", Type: commands.ID}},
+	"remove":         {{Name: "revision", Type: commands.ID, Required: true}, {Name: "entry", Type: commands.ID, Required: true}},
+	"submit":         {{Name: "revision", Type: commands.ID, Required: true}, {Name: "digest", Type: commands.ID, Required: true}},
+	"release":        {{Name: "revision", Type: commands.ID, Required: true}, {Name: "subject", Type: commands.ID, Required: true}},
+	"withdraw":       {{Name: "revision", Type: commands.ID, Required: true}},
+	"decline":        {{Name: "revision", Type: commands.ID, Required: true}},
 }
 
 func validAdjustmentFields(op string, f map[string]string) bool {
@@ -47,10 +50,10 @@ func validAdjustmentFields(op string, f map[string]string) bool {
 }
 func (s *Server) adjustmentDefinitions() []commands.Definition {
 	out := []commands.Definition{}
-	for _, op := range []string{"open", "add", "remove", "submit", "release", "withdraw", "decline"} {
+	for _, op := range []string{"open", "add", "remove", "submit", "release", "withdraw", "decline", "retire_request", "retire_approve", "retire_cancel"} {
 		right := gate.OperateClosing
 		codes := []commands.Code{commands.EvidenceStale}
-		if op == "release" || op == "decline" {
+		if op == "release" || op == "decline" || op == "retire_approve" {
 			right = gate.ApproveClosing
 			codes = append(codes, commands.SelfApprovalDenied)
 		}
@@ -121,6 +124,9 @@ func (s *Server) runAdjustment(r adjustmentRecord) (map[string]string, error) {
 	} else if op != "open" {
 		return nil, refuse(commands.PermissionDenied)
 	}
+	if strings.HasPrefix(op, "retire_") {
+		return s.resolveAdjustment(e, r)
+	}
 	if op != "withdraw" && op != "decline" {
 		run, digest := f["candidate"], f["candidate_digest"]
 		if e != nil {
@@ -135,8 +141,11 @@ func (s *Server) runAdjustment(r adjustmentRecord) (map[string]string, error) {
 				r.Check = &check
 			}
 			if op == "release" {
-				a := adjustments.Actor{ID: r.Actor, Kind: adjustments.KindHuman}
-				q := adjustments.Release{Request: "adjustment-release:" + id, Revision: rev, Subject: f["subject"], Base: v.Draft.Base, Approval: "adjustment-approval:" + id, Approvers: []adjustments.Actor{a}}
+				q, err := e.releaseInput(r)
+				if err != nil {
+					return nil, err
+				}
+				a := q.Approvers[0]
 				if err := h.registry.Ready(ws, id, q, a); err != nil {
 					return nil, adjustmentFailure(err, op)
 				}
@@ -149,12 +158,23 @@ func (s *Server) runAdjustment(r adjustmentRecord) (map[string]string, error) {
 		if err != nil {
 			return nil, err
 		}
+		if e != nil {
+			if err := s.checkReplacement(ws, e.view.Draft, e.records[0].Fields); err != nil {
+				return nil, err
+			}
+		}
 		if op == "release" {
-			return nil, correctionRefuse("document_path_unavailable")
+			if err := s.adjustmentPreflight(ws, e, c); err != nil {
+				return nil, err
+			}
+			r.Proof = e.proof()
 		}
 		if op == "open" {
 			r.Draft, err = adjustmentDraft(id, c)
 			if err != nil {
+				return nil, err
+			}
+			if err := s.checkReplacement(ws, *r.Draft, f); err != nil {
 				return nil, err
 			}
 			r.Profile = c.Envelope.Input.Normalized.Binding.BillingProfile
@@ -172,7 +192,27 @@ func (s *Server) persistAdjustment(r adjustmentRecord) (map[string]string, error
 	switch r.Op {
 	case "open":
 		reserve++
-	case "withdraw", "decline":
+	case "withdraw", "decline", "release":
+		reserve--
+	}
+	for _, e := range h.entries {
+		if e.active() {
+			reserve += 2
+			if e.retirement != nil {
+				reserve--
+			}
+		}
+	}
+	switch r.Op {
+	case "release":
+		reserve += 2
+	case "retire_cancel":
+		reserve++
+	case "retire_request":
+		if h.entry(r.Workspace, r.ID).retirement == nil {
+			reserve--
+		}
+	case "retire_approve":
 		reserve--
 	}
 	if err != nil || len(data) > appendjournal.MaxLine-256 || h.journal.Size()+int64(len(data)+256+reserve*8192) > 64*mib {
@@ -194,11 +234,12 @@ func (s *Server) persistAdjustment(r adjustmentRecord) (map[string]string, error
 }
 
 var adjustmentReasons = map[string]string{
+	"retire_request": "limit", "retire_approve": "limit", "retire_cancel": "limit",
 	"open":     "candidate_mismatch candidate_not_current contract_waived document_issued fx_unsupported limit negative_quantity nonpositive_line run_closed scale_unsupported target_missing",
 	"add":      "candidate_not_current contract_waived document_issued limit line_required line_unknown negative_total no_unit_price nonpositive_line outside_period released run_closed scale_unsupported target_missing withdrawn zero_difference",
 	"remove":   "candidate_not_current contract_waived document_issued entry_removed entry_unknown limit negative_total nonpositive_line released run_closed target_missing withdrawn",
 	"submit":   "candidate_not_current contract_waived document_issued limit negative_total nothing_to_adjust released run_closed target_missing withdrawn zero_difference",
-	"release":  "already_released base_consumed candidate_not_current contract_waived document_issued document_path_unavailable limit negative_total not_submitted nothing_to_adjust run_closed target_missing withdrawn zero_difference",
+	"release":  "already_released base_consumed candidate_not_current contract_waived document_issued document_path_unavailable limit negative_total not_submitted nothing_to_adjust run_closed scale_unsupported target_missing withdrawn zero_difference",
 	"withdraw": "limit not_opener released withdrawn",
 	"decline":  "limit released withdrawn",
 }

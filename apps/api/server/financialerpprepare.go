@@ -88,6 +88,9 @@ func (a *financialERP) validateDocumentLocked(b financialDocumentBasis) (financi
 	if err != nil {
 		return financialDocumentRecord{}, err
 	}
+	if !a.server.adjustmentDocumentCurrent(b, c) {
+		return financialDocumentRecord{}, errCandidateConflict
+	}
 	if _, _, err = documentSubmission(b, c, binding.Subject, b.ID); err != nil {
 		return financialDocumentRecord{}, err
 	}
@@ -173,6 +176,9 @@ func (a *financialERP) prepareLocked(workspace, id, digest, key, consumer string
 	}
 	candidate, err := a.server.chargeProducer.candidates.financialCandidate(workspace, b.Candidate)
 	if err != nil {
+		return fail(commands.EvidenceStale)
+	}
+	if !a.server.adjustmentDocumentCurrent(b, candidate) {
 		return fail(commands.EvidenceStale)
 	}
 	sub, total, err := documentSubmission(b, candidate, subject, key)

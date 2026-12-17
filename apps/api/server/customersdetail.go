@@ -54,6 +54,7 @@ type customerSummary struct {
 	Run          *customerRunRead         `json:"run"`
 	Status       string                   `json:"status"`
 	Contracts    []customerContractStatus `json:"contracts"`
+	Adjusted     []billRunMoney           `json:"charge_after_adjustments,omitempty"`
 	Charge       *[]customerMoney         `json:"charge"`
 	Margin       *[]customerMargin        `json:"margin"`
 	Waived       *[]billRunMoney          `json:"waived"`
@@ -113,6 +114,7 @@ type customerChargeMonth struct {
 	Period    string          `json:"period"`
 	RunClosed bool            `json:"run_closed"`
 	Status    string          `json:"status"`
+	Adjusted  []billRunMoney  `json:"charge_after_adjustments,omitempty"`
 	Charge    []billRunMoney  `json:"charge"`
 	Margin    []billRunMargin `json:"margin"`
 	Waived    []billRunMoney  `json:"waived"`
@@ -312,6 +314,7 @@ func (s *Server) customerChargesOf(workspace string, contracts []*contractMeta, 
 			if totals.allWaived {
 				month.Absent = absentWaived
 			}
+			month.Adjusted = totals.adjusted
 			month.Charge, month.Margin, month.Waived = totals.money, totals.margins, totals.waived
 			if len(totals.partial) > 0 {
 				month.Partial = totals.partial
@@ -386,7 +389,7 @@ func (s *Server) customerMoneySections(workspace, id, period string, contracts [
 	if err != nil {
 		return err
 	}
-	summary := &customerSummary{Status: customerStatusOf(current, current.rows[id]), Contracts: []customerContractStatus{}, Charge: figures.charge, Margin: figures.margin,
+	summary := &customerSummary{Status: customerStatusOf(current, current.rows[id]), Contracts: []customerContractStatus{}, Adjusted: figures.adjusted, Charge: figures.charge, Margin: figures.margin,
 		Waived: figures.waived, Partial: figures.partial, PrevPartial: figures.previousPartial, ChargeAbsent: figures.chargeAbsent, ChangeAbsent: figures.changeAbsent, NextAction: customerNextOf(current, id, standing, current.rows[id])}
 	if current.exists {
 		summary.Run = &customerRunRead{Cycle: current.cycle, Status: current.status}

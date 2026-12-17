@@ -57,6 +57,7 @@ func pinnedCommandReasons() map[string][]string {
 		pinned[id] = pinnedClosingReasons
 	}
 	issue := append(append([]string(nil), pinnedClosingReasons...), "document_mismatch", "document_not_issued")
+	issue = append(issue, "adjustment_superseded", "adjustment_missing")
 	slices.Sort(issue)
 	pinned["bill_run.issue_complete"] = issue
 	exportReasons := []string{"document_mismatch", "document_not_current", "document_not_issued", "document_unavailable", "export_confirmed", "issue_not_recorded", "limit"}
@@ -73,15 +74,19 @@ func pinnedCommandReasons() map[string][]string {
 		pinned[id] = pinnedCorrectionReasons
 	}
 	for _, id := range []string{"bill_run.close_approve", "bill_run.close_propose"} {
-		pinned[id] = append([]string{"adjustment_pending"}, pinnedClosingReasons...)
+		pinned[id] = append([]string{"adjustment_missing", "adjustment_pending", "adjustment_superseded"}, pinnedClosingReasons...)
 	}
 	pinned["adjustment.open"] = strings.Fields("candidate_mismatch candidate_not_current contract_waived document_issued fx_unsupported limit negative_quantity nonpositive_line run_closed scale_unsupported target_missing")
 	pinned["adjustment.add"] = strings.Fields("candidate_not_current contract_waived document_issued limit line_required line_unknown negative_total no_unit_price nonpositive_line outside_period released run_closed scale_unsupported target_missing withdrawn zero_difference")
 	pinned["adjustment.remove"] = strings.Fields("candidate_not_current contract_waived document_issued entry_removed entry_unknown limit negative_total nonpositive_line released run_closed target_missing withdrawn")
 	pinned["adjustment.submit"] = strings.Fields("candidate_not_current contract_waived document_issued limit negative_total nothing_to_adjust released run_closed target_missing withdrawn zero_difference")
-	pinned["adjustment.release"] = strings.Fields("already_released base_consumed candidate_not_current contract_waived document_issued document_path_unavailable limit negative_total not_submitted nothing_to_adjust run_closed target_missing withdrawn zero_difference")
+	pinned["adjustment.release"] = strings.Fields("already_released base_consumed candidate_not_current contract_waived document_issued document_path_unavailable limit negative_total not_submitted nothing_to_adjust run_closed scale_unsupported target_missing withdrawn zero_difference")
 	pinned["adjustment.withdraw"] = strings.Fields("limit not_opener released withdrawn")
 	pinned["adjustment.decline"] = strings.Fields("limit released withdrawn")
+	for _, op := range []string{"retire_request", "retire_cancel", "retire_approve"} {
+		pinned["adjustment."+op] = []string{"limit"}
+	}
+	pinned["closing.waiver_approve"] = append([]string{"adjustment_superseded"}, pinnedClosingReasons...)
 	return pinned
 }
 

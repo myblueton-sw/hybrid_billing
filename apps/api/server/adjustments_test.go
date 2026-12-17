@@ -74,7 +74,10 @@ func TestAdjustmentHTTP(t *testing.T) {
 	if r := call(maker, "release", release); !strings.Contains(r.raw, string(commands.SelfApprovalDenied)) {
 		t.Fatal(r.raw)
 	}
+	erp := s.documentERP
+	s.documentERP = nil
 	wantReasons(t, "gated", call(other, "release", release), "document_path_unavailable")
+	s.documentERP = erp
 	tally, err := adjustmentTally(s)
 	if err != nil || tally[SampleAdmin] != 1 || adjustmentProposalStores[0].rechecked {
 		t.Fatal(tally, err)

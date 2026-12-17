@@ -222,6 +222,9 @@ func adjustmentTally(s *Server) (map[string]int, error) {
 		return nil, gate.ErrUnavailable
 	}
 	for k, e := range s.adjustments.entries {
+		if k.workspace == s.bootWorkspace && e.retirement != nil {
+			out[e.retirement.Actor]++
+		}
 		if k.workspace == s.bootWorkspace && e.view.State == adjustments.StateOpen {
 			out[e.view.Opener.ID]++
 		}

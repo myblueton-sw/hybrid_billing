@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -18,6 +19,7 @@ import (
 )
 
 type adjustmentRecord struct {
+	Proof                               *adjustmentProof `json:",omitempty"`
 	V                                   int
 	Op, Workspace, ID, Actor, Rationale string
 	At                                  time.Time
@@ -28,9 +30,11 @@ type adjustmentRecord struct {
 }
 type adjustmentKey struct{ workspace, id string }
 type adjustmentHistory struct {
-	view    adjustments.View
-	records []adjustmentRecord
-	results []map[string]string
+	resolution, replacedBy string
+	retirement             *adjustmentRecord
+	view                   adjustments.View
+	records                []adjustmentRecord
+	results                []map[string]string
 }
 type adjustmentHost struct {
 	journal  *appendjournal.Journal
@@ -119,11 +123,17 @@ func (h *adjustmentHost) apply(r adjustmentRecord) (adjustments.View, error) {
 	if (r.Op == "open") != (e == nil) || (r.Op == "open") != (r.Draft != nil) || (r.Op == "submit") != (r.Check != nil) {
 		return bad()
 	}
+	if (r.Op == "release") != (r.Proof != nil) {
+		return bad()
+	}
 	h.at = r.At
 	if r.Op == "open" {
 		d := *r.Draft
 		if d.ID != id || d.Base.Issued || d.Base.Run != f["candidate"] || d.Base.Digest != f["candidate_digest"] || r.Profile == "" || !validAdjustmentDraft(d) {
 			return bad()
+		}
+		if err := h.replacement(ws, d, f); err != nil {
+			return adjustments.View{}, err
 		}
 		d.Lines = append([]adjustments.SourceLine(nil), d.Lines...)
 		for i := range d.Lines {
@@ -132,6 +142,9 @@ func (h *adjustmentHost) apply(r adjustmentRecord) (adjustments.View, error) {
 			}
 		}
 		return h.registry.Open(ws, d, actor)
+	}
+	if strings.HasPrefix(r.Op, "retire_") {
+		return e.view, e.checkRetire(r)
 	}
 	rev, err := strconv.Atoi(f["revision"])
 	if err != nil || rev < 1 || strconv.Itoa(rev) != f["revision"] || r.Profile != "" || r.Snapshot != "" {
@@ -170,6 +183,26 @@ func (h *adjustmentHost) apply(r adjustmentRecord) (adjustments.View, error) {
 			return bad()
 		}
 		return h.registry.Validate(ws, id, *r.Check, adjustments.Actor{ID: "adjustment-check", Kind: adjustments.KindSystem})
+	case "release":
+		q, err := e.releaseInput(r)
+		if err != nil {
+			return adjustments.View{}, err
+		}
+		old := h.active(ws, v.Draft.Contract, v.Draft.From[:7])
+		link := e.records[0].Fields
+		if err := h.replacement(ws, v.Draft, link); err != nil {
+			return adjustments.View{}, err
+		}
+		if old != nil && old.view.Draft.ID != link["replaces"] {
+			return adjustments.View{}, correctionRefuse("document_path_unavailable")
+		}
+		if !reflect.DeepEqual(r.Proof, e.proof()) {
+			return bad()
+		}
+		if _, err = h.registry.Release(ws, id, q, actor); err != nil {
+			return adjustments.View{}, err
+		}
+		return h.registry.Of(ws, id)
 	case "withdraw", "decline":
 		if r.Op == "withdraw" && v.Opener.ID != r.Actor {
 			return adjustments.View{}, correctionRefuse("not_opener")
@@ -202,6 +235,27 @@ func (h *adjustmentHost) remember(r adjustmentRecord, v adjustments.View) map[st
 	result := adjustmentResult(v)
 	e.view = v
 	e.records = append(e.records, r)
+	result["subject"] = e.subject(v.Subject)
+	switch r.Op {
+	case "release":
+		result["approver"] = r.Actor
+		result["released_at"] = correctionTime(r.At)
+		if old := h.entry(r.Workspace, e.records[0].Fields["replaces"]); old != nil {
+			old.resolution = "replaced"
+			old.replacedBy = r.ID
+			old.retirement = nil
+		}
+	case "retire_request":
+		e.retirement = &r
+		result["request_digest"] = e.retireDigest(r)
+		result["state"] = "retirement_pending"
+	case "retire_cancel":
+		e.retirement = nil
+	case "retire_approve":
+		e.retirement = nil
+		e.resolution = "retired"
+		result["state"] = "retired"
+	}
 	e.results = append(e.results, result)
 	return result
 }

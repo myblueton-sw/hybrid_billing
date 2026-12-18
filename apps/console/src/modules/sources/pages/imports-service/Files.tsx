@@ -1,3 +1,4 @@
+import { FocusReplay } from "./FocusReplay";
 import { FocusHeader } from "./FocusHeader";
 import { useState } from "react";
 import { CommandPanel } from "../../../../shared/preservation/CommandPanel";
@@ -68,6 +69,7 @@ export function Files({ ctx }: { ctx: IntakeContext }) {
         </section>
         {selected && <FileDetail ctx={ctx} id={selected} onClose={() => { setSelected(""); requestAnimationFrame(() => document.getElementById("ik-files")?.focus()); }} />}
       </div>
+      {list.read.state === "ready" && ctx.session.role === "administrator" && <FocusReplay key={JSON.stringify([ctx.session.workspace,ctx.session.user,generation])} l={l} session={ctx.session} />}
       <section className="pv-section" aria-labelledby="ik-upload-title">
         <div className="pv-head">
           <h3 id="ik-upload-title">{ic.upload(l)}</h3>

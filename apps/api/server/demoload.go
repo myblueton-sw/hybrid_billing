@@ -30,6 +30,7 @@ type demoLoadStep struct {
 }
 
 type demoLoadJob struct {
+	started time.Time
 	mu      sync.Mutex
 	state   string
 	steps   []demoLoadStep
@@ -38,8 +39,10 @@ type demoLoadJob struct {
 }
 
 type demoLoadView struct {
-	State string         `json:"state"`
-	Steps []demoLoadStep `json:"steps"`
+	Replay []demoload.ReplayRow `json:"replay,omitempty"`
+	Period string               `json:"period,omitempty"`
+	State  string               `json:"state"`
+	Steps  []demoLoadStep       `json:"steps"`
 }
 
 var errDemoLoadStopped = errors.New("the API is stopping")
@@ -107,7 +110,17 @@ func (s *Server) readDemoLoad(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, r.Header.Get("X-Request-Id"), s.demoLoad.view())
+	view := s.demoLoad.view()
+	if s.cfg.replay != nil && view.State == demoLoadDone {
+		d, rows, err := s.cfg.replay.Project(s.demoLoad.started)
+		if err != nil {
+			failCode(w, commands.DependencyUnavailable, r.Header.Get("X-Request-Id"))
+			return
+		}
+		view.Replay = rows
+		view.Period = d.Chargeable().Format("2006-01")
+	}
+	writeJSON(w, http.StatusOK, r.Header.Get("X-Request-Id"), view)
 }
 
 func (s *Server) startDemoLoad(w http.ResponseWriter, r *http.Request) {
@@ -125,6 +138,7 @@ func (s *Server) startDemoLoad(w http.ResponseWriter, r *http.Request) {
 			failCode(w, commands.DependencyUnavailable, request)
 			return
 		}
+		j.started = s.clock()
 		j.retry = j.state == demoLoadFailed
 		j.state, j.steps = demoLoadRunning, nil
 		s.workers.Add(1)
@@ -201,7 +215,7 @@ func (s *Server) runDemoLoad() {
 			case <-ctx.Done():
 			}
 		}()
-		o := demoload.Options{Base: base, Origins: s.cfg.Origins[:1], Client: client, Today: s.clock(), Step: j.add, Context: ctx}
+		o := demoload.Options{Base: base, Origins: s.cfg.Origins[:1], Client: client, Replay: s.cfg.replay, Today: j.started, Step: j.add, Context: ctx}
 		s.demoFocusOptions(ctx, &o)
 		err = demoload.Run(o)
 		cancel()

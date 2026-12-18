@@ -103,6 +103,11 @@ func (s *Server) seedDemoGrants(now time.Time) error {
 			return err
 		}
 	}
+	if s.cfg.replay != nil {
+		if err := s.seedReplayERPGrants(now); err != nil {
+			return err
+		}
+	}
 	s.log.Info("demo grants active for sample users", "hours", int(demoGrantValidity/time.Hour))
 	return nil
 }
@@ -119,7 +124,7 @@ func (s *Server) demoTwoPerson(proposer, approver, domain, decide, id string, fi
 	propose := "propose"
 	if _, ok := fields["ceiling"]; ok {
 		propose = "propose_human"
-	} else if _, ok := fields["capability"]; ok || domain == "financial_request_permission" {
+	} else if _, ok := fields["capability"]; ok || domain == "financial_request_permission" || domain == "erp_final_request_permission" {
 		propose = "propose_console"
 	}
 	proposed, err := s.demoRun(proposer, domain+"."+propose, id, fields)
@@ -165,4 +170,71 @@ func (s *Server) demoRun(login, command, target string, fields map[string]string
 	}
 	out["state"] = result.State
 	return out, nil
+}
+
+func (s *Server) seedReplayERPGrants(now time.Time) error {
+	times := map[string]string{"not_before": now.Format(time.RFC3339Nano), "not_after": now.Add(12 * time.Hour).Format(time.RFC3339Nano)}
+	for _, domain := range []string{"issuance_protected_authority", "issuance_term_authority"} {
+		for _, g := range []struct{ recipient, first, second string }{{SampleAdmin, Admin2Login, Admin3Login}, {SampleAdmin2, AdminLogin, Admin3Login}} {
+			id := "replay-" + domain + "-" + g.recipient
+			fields := maps.Clone(times)
+			fields["capability"] = "inspect"
+			grant, err := s.demoTwoPerson(g.first, g.second, domain, "approve", id+"-console", fields)
+			if err != nil {
+				return err
+			}
+			fields["recipient"], fields["ceiling"] = g.recipient, grant
+			if _, err = s.demoTwoPerson(g.first, g.second, domain, "approve", id+"-human", fields); err != nil {
+				return err
+			}
+		}
+	}
+	for _, domain := range []string{"document_authority", "result_authority"} {
+		action := "prepare"
+		if domain == "result_authority" {
+			action = "apply"
+		}
+		for _, capability := range []string{"propose", action, "inspect", "confirm"} {
+			id := "demo-" + domain + "-" + capability
+			fields := maps.Clone(times)
+			fields["capability"] = capability
+			grant, err := s.demoTwoPerson(AdminLogin, Admin2Login, domain, "approve", id+"-console", fields)
+			if err != nil {
+				return err
+			}
+			for _, recipient := range []string{SampleAdmin2, SampleAdmin3} {
+				if capability != "inspect" && (recipient == SampleAdmin3) != (capability == "confirm") {
+					continue
+				}
+				other := Admin3Login
+				if recipient == SampleAdmin3 {
+					other = Admin2Login
+				}
+				fields["ceiling"], fields["recipient"] = grant, recipient
+				if _, err := s.demoTwoPerson(AdminLogin, other, domain, "approve", id+"-"+recipient, fields); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	policy := map[string]string{"policy_revision": "2", "approvals": "1", "validity_hours": "24", "required": "input,result"}
+	if _, err := s.demoTwoPerson(AdminLogin, Admin2Login, "erp_final_policy", "confirm", "demo-final-policy", policy); err != nil {
+		return err
+	}
+	grant, err := s.demoTwoPerson(AdminLogin, Admin2Login, "erp_final_request_permission", "approve", "demo-final-console", times)
+	if err != nil {
+		return err
+	}
+	requester := maps.Clone(times)
+	requester["recipient"], requester["ceiling"] = SampleAdmin3, grant
+	if _, err = s.demoTwoPerson(AdminLogin, Admin2Login, "erp_final_request_permission", "approve", "demo-final-requester", requester); err != nil {
+		return err
+	}
+	times["recipient"] = SampleAdmin
+	if _, err = s.demoTwoPerson(Admin2Login, Admin3Login, "erp_final_permission", "approve", "demo-final-approval", times); err != nil {
+		return err
+	}
+	limit := map[string]string{"recipient": SampleAdmin, "currency": "USD", "limit": "1000", "from": now.UTC().Format(time.DateOnly), "to": now.UTC().Add(demoGrantValidity).Format(time.DateOnly)}
+	_, err = s.demoTwoPerson(Admin2Login, Admin3Login, "erp_final_authority", "confirm", "demo-final-limit", limit)
+	return err
 }

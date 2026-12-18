@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/myblueton-sw/hybrid_billing/apps/api/demoload"
 	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/erpledger"
@@ -38,6 +39,14 @@ func (s *Server) seedDocumentERP() error {
 	_, err = r.Survey(s.Workspace(), erpledger.Survey{Connection: connection, Customer: c.Envelope.Input.Customer, Period: "2026-10", Outcome: erpledger.SurveyComplete, Evidence: "synthetic-survey"}, actor)
 	if err != nil {
 		return err
+	}
+	if s.cfg.replay != nil {
+		if _, err = r.Map(s.Workspace(), erpledger.Mapping{Connection: connection, Kind: "customer", Platform: "demo-retail", External: "synthetic-retail"}, actor); err != nil {
+			return err
+		}
+		if _, err = r.Survey(s.Workspace(), erpledger.Survey{Connection: connection, Customer: "demo-retail", Period: demoload.FirstMonthAfter(s.clock()).Format("2006-01"), Outcome: erpledger.SurveyComplete, Evidence: "synthetic-retail-survey"}, actor); err != nil {
+			return err
+		}
 	}
 	s.documentERP, err = newFinancialERP(s, r)
 	return err

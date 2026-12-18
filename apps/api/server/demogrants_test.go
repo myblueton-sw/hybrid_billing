@@ -270,3 +270,15 @@ func TestDemoProvisioningKeepsFourEyes(t *testing.T) {
 		return false, nil
 	}))
 }
+
+func TestReplaySetupInspection(t *testing.T) {
+	f := setupDemo(t, SeedSample, true).demoReady()
+	defer f.s.Close()
+	drafts := issuanceGrantCount(f, draftGrantAuthority)
+	if err := f.s.seedReplayERPGrants(*f.now); err != nil {
+		t.Fatal(err)
+	}
+	if issuanceGrantCount(f, protectedGrantAuthority) != 4 || issuanceGrantCount(f, termGrantAuthority) != 4 || issuanceGrantCount(f, draftGrantAuthority) != drafts {
+		t.Fatal("unexpected issuance grant scope")
+	}
+}

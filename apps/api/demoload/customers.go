@@ -14,7 +14,7 @@ const (
 )
 
 func (l *loader) customers() error {
-	for _, c := range demoCustomers {
+	for _, c := range l.targets() {
 		if c.Existing {
 			continue
 		}
@@ -86,7 +86,7 @@ func (l *loader) onboard() error {
 }
 
 func (l *loader) price() error {
-	for _, c := range demoCustomers {
+	for _, c := range l.targets() {
 		if err := l.priceCustomer(c); err != nil {
 			return err
 		}

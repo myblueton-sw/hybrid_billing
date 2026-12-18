@@ -112,6 +112,18 @@ func contains(list []string, v string) bool {
 	return false
 }
 
+func (l *loader) targets() []DemoCustomer {
+	if l.data.Version != "FOCUS 1.0 replay" {
+		return demoCustomers
+	}
+	var targets []DemoCustomer
+	for _, c := range demoCustomers {
+		if l.primary(c.ID).Account.Primary {
+			targets = append(targets, c)
+		}
+	}
+	return targets
+}
 func (l *loader) load() error {
 	if err := l.loadedBefore(); err != nil {
 		return err
@@ -120,6 +132,10 @@ func (l *loader) load() error {
 		if err := step(); err != nil {
 			return err
 		}
+	}
+	if l.data.Version == "FOCUS 1.0 replay" {
+		l.say("done", "FOCUS 1.0 replay", fmt.Sprintf("5488359 source rows, %d synthetic monthly lines for %s", l.data.Rows(), l.data.Chargeable().Format("2006-01")))
+		return nil
 	}
 	l.say("done", "demo data", fmt.Sprintf("%s loaded for %s to %s: %d providers, %d customers, %d accounts, %d rows; charges for %s",
 		DatasetVersion, l.data.Months[0].Format("2006-01"), l.data.Chargeable().Format("2006-01"), len(demoProviders), len(demoCustomers), len(demoAccounts), l.data.Rows(),
@@ -178,7 +194,8 @@ func (l *loader) loadedBefore() error {
 }
 
 func (l *loader) lastRequest() string {
-	return l.runID(l.primary(demoCustomers[len(demoCustomers)-1].ID)) + "-charge"
+	targets := l.targets()
+	return l.runID(l.primary(targets[len(targets)-1].ID)) + "-charge"
 }
 
 func (l *loader) requested(id string) (bool, error) {

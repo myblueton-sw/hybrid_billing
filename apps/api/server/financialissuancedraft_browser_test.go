@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/myblueton-sw/hybrid_billing/modules/closing"
+	"github.com/myblueton-sw/hybrid_billing/modules/draftauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 )
 
@@ -77,4 +79,54 @@ func TestFinancialDraftLiveBrowserJourney(t *testing.T) {
 		}
 	}
 	t.Log(string(output))
+}
+
+func TestInvoiceIssueBrowser(t *testing.T) {
+	runner, dist := os.Getenv("HB_DRAFT_BROWSER_RUNNER"), os.Getenv("HB_DRAFT_BROWSER_DIST")
+	if runner == "" || dist == "" {
+		t.Skip("explicit synthetic browser runner and built console required")
+	}
+	w := submittedIssueWorld(t)
+	f := w.f
+	w.j.grant(t, f, "issuance_draft_authority", draftauthority.Inspect, SampleAdmin)
+	w.approveDraft(t)
+	admin := f.as(AdminLogin)
+	w.completeApprove(t, admin)
+	before := issueItem(t, f, w.cycle, w.contract)
+	inspected := documentRead(f, admin, "issuance_draft.inspect", w.draft, map[string]string{})
+	customer := field(inspected, "customer_id")
+	if customer == "" || before.State != closing.ItemOpen {
+		t.Fatal("missing approved draft or issue item")
+	}
+	files := http.FileServer(http.Dir(dist))
+	live := httptest.NewUnstartedServer(http.HandlerFunc(func(out http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			f.h.ServeHTTP(out, r)
+			return
+		}
+		files.ServeHTTP(out, r)
+	}))
+	f.must(f.s.Bind(live.Listener.Addr()))
+	origin := "http://" + live.Listener.Addr().String()
+	f.s.origins = map[string]bool{origin: true}
+	live.Start()
+	defer live.Close()
+	input, err := json.Marshal(map[string]any{"origin": origin, "period": w.period, "customer": customer, "contract": w.contract, "draft": w.draft,
+		"operator": map[string]string{"name": admin.cookie.Name, "value": admin.cookie.Value}})
+	f.must(err)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, "node", runner)
+	command.Stdin = bytes.NewReader(input)
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("invoice browser %v %s", err, output)
+	}
+	after := issueItem(t, f, w.cycle, w.contract)
+	if after.State != closing.ItemDone || len(after.History) != len(before.History)+1 || issueItem(t, f, w.cycle, "sample-contract-03").State != closing.ItemOpen {
+		t.Fatal("unexpected issue transition")
+	}
+	last := after.History[len(after.History)-1]
+	if last.Actor != SampleAdmin || last.Evidence != (closing.Evidence{Kind: closing.EvidenceInternal, Reference: w.draft}) {
+		t.Fatal("wrong invoice evidence")
+	}
 }

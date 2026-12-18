@@ -31,8 +31,9 @@ export function ScopeBar({ l, query, periods, names, busy, onRefresh }: { l: Loc
       {periods.length > 0 && (
         <label className="i03-field">
           <span>{t(l, "month")}</span>
-          <select value={scope.period && periods.includes(scope.period) ? scope.period : ""} onChange={(e) => go(listHref(query, { period: e.target.value || null, customer: null }))}>
+          <select value={scope.period} onChange={(e) => go(listHref(query, { period: e.target.value || null, customer: null }))}>
             <option value="">{t(l, "latestMonth", { period: periods[0] })}</option>
+            {scope.period && !periods.includes(scope.period) && <option value={scope.period} disabled>{scope.period}</option>}
             {periods.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
         </label>
@@ -190,7 +191,7 @@ export function ListView({ ctx, reader, width, onPhase }: { ctx: Context; reader
       {notice && <p className="i03-notice" role="status">{notice}</p>}
       {phase.kind === "loading" ? <StateView l={l} evidence={{ kind: "loading" }} note={t(l, "loading")} />
         : phase.kind === "problem" ? <ListProblem l={l} problem={phase.problem} onRetry={refresh} />
-        : phase.kind === "no_run" ? <section className="i03-block"><p className="i03-text">{t(l, "noRun")}</p></section>
+        : phase.kind === "no_run" ? <section className="i03-block"><p className="i03-text">{t(l, scope.period ? "missingMonth" : "noRun")}</p></section>
         : (
           <>
             <ReadyTable ctx={ctx} list={phase.list} period={phase.period} onDone={done} />

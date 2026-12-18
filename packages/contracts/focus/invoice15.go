@@ -83,6 +83,9 @@ func (l Layout15) CheckIssuedInvoice(s Statement15, period []*string, details, u
 			}
 			line := lines[id]
 			if dataset == "InvoiceDetail" {
+				if f["InvoiceDetailCreated"] > p["BillingPeriodLastUpdated"] {
+					return errors.New("detail created after period close")
+				}
 				if line != nil || f["InvoiceIssueStatus"] != "Issued" || !decimal15.MatchString(s.Details[id]) {
 					return errors.New("duplicate, provisional or unmatched detail")
 				}
@@ -143,7 +146,7 @@ func (l Layout15) invoiceFields(dataset string, cells []*string) map[string]stri
 	f := map[string]string{}
 	for i, c := range l.fields[dataset] {
 		switch c.ID {
-		case "InvoiceIssuerName", "BillingPeriodStart", "BillingPeriodEnd", "BillingPeriodStatus", "InvoiceId", "InvoiceDetailId", "InvoiceIssueStatus", "BillingAccountId", "BillingCurrency", "ChargeCategory", "BilledCost":
+		case "InvoiceDetailCreated", "BillingPeriodLastUpdated", "InvoiceIssuerName", "BillingPeriodStart", "BillingPeriodEnd", "BillingPeriodStatus", "InvoiceId", "InvoiceDetailId", "InvoiceIssueStatus", "BillingAccountId", "BillingCurrency", "ChargeCategory", "BilledCost":
 			if cells[i] != nil {
 				f[c.ID] = *cells[i]
 			}

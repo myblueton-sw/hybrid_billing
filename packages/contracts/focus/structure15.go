@@ -151,7 +151,7 @@ func (l Layout15) CheckRow(dataset string, cells []*string) error {
 	if !ok || len(cells) != len(fields) {
 		return errors.New("dataset or row width mismatch")
 	}
-	times := map[string]string{}
+	values := map[string]string{}
 	size := 0
 	for i, p := range cells {
 		col := fields[i]
@@ -171,17 +171,15 @@ func (l Layout15) CheckRow(dataset string, cells []*string) error {
 		if !col.valid(*p) {
 			return errors.New("unsupported value " + col.ID)
 		}
-		if col.Kind == "Date/Time" {
-			times[col.ID] = *p
-		}
+		values[col.ID] = *p
 	}
 	for _, prefix := range []string{"BillingPeriod", "ChargePeriod", "ContractPeriod", "ContractCommitmentPeriod", "SkuPriceEffective"} {
-		start, end := times[prefix+"Start"], times[prefix+"End"]
+		start, end := values[prefix+"Start"], values[prefix+"End"]
 		if start != "" && end != "" && end <= start {
 			return errors.New("invalid interval " + prefix)
 		}
 	}
-	return nil
+	return rowRules15(dataset, values)
 }
 func (c column15) valid(v string) bool {
 	switch c.Kind {
@@ -189,7 +187,7 @@ func (c column15) valid(v string) bool {
 		if strings.HasSuffix(c.ID, "Currency") {
 			return currency15.MatchString(v)
 		}
-		return strings.TrimSpace(v) != ""
+		return strings.TrimSpace(v) != "" && allowedValue15(c.ID, v)
 	case "Date/Time":
 		const layout = "2006-01-02T15:04:05Z"
 		t, err := time.Parse(layout, v)

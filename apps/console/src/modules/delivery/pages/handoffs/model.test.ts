@@ -3,7 +3,7 @@ import test from "node:test";
 import { AdminError } from "../../../../service/admin";
 import { DownloadMismatch, downloadFile, exportDetailOf, exportListOf, loadExports } from "./api";
 import { exportDetail, exportList, exportRow } from "./fixtures";
-import { chosenPeriod, confirmGate, customerOptions, downloadGate, fileHref, fileRole, listHref, orphanCount, scopeOf, shortTime, shownExports } from "./model";
+import { invoicesHref, chosenPeriod, confirmGate, customerOptions, downloadGate, fileHref, fileRole, listHref, orphanCount, scopeOf, shortTime, shownExports } from "./model";
 import { handoffCopy, refusalKeys, textKeys } from "./copy";
 import { refusalCodes } from "./model";
 
@@ -53,6 +53,8 @@ test("orphaned files are hidden until asked for, and routes keep the scope", () 
   const q = new URLSearchParams("lang=ar&period=2026-11&customer=sample-le-north&junk=1");
   assert.deepEqual(scopeOf(q), { period: "2026-11", customer: "sample-le-north" });
   assert.equal(listHref(q), "#/handoffs?lang=ar&period=2026-11&customer=sample-le-north");
+  assert.equal(invoicesHref(q), "#/invoices?lang=ar&period=2026-11&customer=sample-le-north");
+  assert.equal(chosenPeriod(scopeOf(q), ["2026-12"]), "");
   assert.equal(fileHref("xp-1", q, "reconciliation"), "#/handoffs/xp-1/reconciliation?lang=ar&period=2026-11&customer=sample-le-north");
   assert.equal(chosenPeriod({ period: "", customer: "" }, ["2026-11", "2026-10"]), "2026-11");
   assert.equal(chosenPeriod({ period: "2026-10", customer: "" }, ["2026-11", "2026-10"]), "2026-10");

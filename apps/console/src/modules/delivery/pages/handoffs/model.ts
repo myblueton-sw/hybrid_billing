@@ -39,10 +39,11 @@ export type FileTab = "files" | "reconciliation";
 
 export const fileHref = (id: string, query: URLSearchParams, tab: FileTab = "files") => withQuery(`/handoffs/${encodeURIComponent(id)}/${tab}`, scoped(query));
 
-export const invoicesHref = (query: URLSearchParams) => withQuery("/invoices", scoped(query, { customer: null }));
+export const invoicesHref = (query: URLSearchParams) => withQuery("/invoices", scoped(query));
 
 export function chosenPeriod(scope: Scope, periods: readonly string[]): string {
-  return scope.period && periods.includes(scope.period) ? scope.period : (periods[0] ?? "");
+  if (!scope.period) return periods[0] ?? "";
+  return periods.includes(scope.period) ? scope.period : "";
 }
 
 export type FileRole = "xlsx" | "detail" | "machine";

@@ -129,6 +129,21 @@ func TestStructure15Values(t *testing.T) {
 			if example, ok := examples15[col.ID]; ok {
 				v = example
 			}
+			if choices := allowed15[col.ID]; len(choices) > 0 {
+				v = choices[0]
+			}
+			switch col.ID {
+			case "ContractCommitmentPaymentUpfrontPercentage", "QuantityTierMinimum":
+				v = "0"
+			case "QuantityTierMaximum", "ContractCommitmentDiscountPercentage":
+				v = "1"
+			case "UnitPriceType":
+				v = "Contracted"
+			case "ChargeCategory":
+				if h.Dataset == "SkuPrice" {
+					v = "Purchase"
+				}
+			}
 			cells = append(cells, &v)
 		}
 		if err := l.CheckRow(h.Dataset, cells); err != nil {
@@ -139,8 +154,36 @@ func TestStructure15Values(t *testing.T) {
 		}
 		for i, col := range l.fields[h.Dataset] {
 			original := cells[i]
+			if _, found := allowed15[col.ID]; found {
+				invalid := "invalid"
+				cells[i] = &invalid
+				if l.CheckRow(h.Dataset, cells) == nil {
+					t.Fatal(col.ID)
+				}
+				cells[i] = original
+			}
+			if col.ID == h.Dataset+"LastUpdated" {
+				earlier := "2025-01-01T00:00:00Z"
+				cells[i] = &earlier
+				if l.CheckRow(h.Dataset, cells) == nil {
+					t.Fatal(col.ID)
+				}
+				cells[i] = original
+			}
 			cells[i] = nil
-			if err := l.CheckRow(h.Dataset, cells); (err == nil) != col.Nullable {
+			nullable := col.Nullable
+			switch h.Dataset {
+			case "ContractCommitment":
+				switch col.ID {
+				case "BillingCurrency", "ContractCommitmentCost", "PricingCurrencyContractCommitmentCost", "ContractCommitmentUnit", "ContractCommitmentQuantity", "ContractCommitmentDiscountPercentage":
+					nullable = false
+				}
+			case "SkuPrice":
+				if col.ID == "PurchasePaymentModel" || col.ID == "ContractId" {
+					nullable = false
+				}
+			}
+			if err := l.CheckRow(h.Dataset, cells); (err == nil) != nullable {
 				t.Fatal(col.ID, err)
 			}
 			cells[i] = original
@@ -164,6 +207,35 @@ func TestStructure15Values(t *testing.T) {
 				}
 			}
 			cells[i] = original
+		}
+	}
+}
+
+func TestConditionalRows15(t *testing.T) {
+	sku := map[string]string{"ChargeCategory": "Usage", "UnitPriceType": "List"}
+	commitment := map[string]string{"ContractCommitmentCategory": "Usage", "ContractCommitmentQuantity": "1", "ContractCommitmentUnit": "Hours", "ContractCommitmentPaymentModel": "No Upfront"}
+	for _, x := range []struct {
+		dataset    string
+		fields     map[string]string
+		key, value string
+		valid      bool
+	}{
+		{"SkuPrice", sku, "QuantityTierMinimum", "", true},
+		{"SkuPrice", sku, "QuantityTierMinimum", "1", true},
+		{"SkuPrice", sku, "QuantityTierMaximum", "1", false},
+		{"SkuPrice", sku, "QuantityTierMaximum", "1.000000000000000001", true},
+		{"SkuPrice", sku, "PurchasePaymentModel", "No Upfront", false},
+		{"ContractCommitment", commitment, "ContractCommitmentPaymentUpfrontPercentage", "", true},
+		{"ContractCommitment", commitment, "ContractCommitmentPaymentModel", "Partial Upfront", false},
+		{"ContractCommitment", commitment, "ContractCommitmentPaymentUpfrontPercentage", "0.999999999999999999", true},
+		{"ContractCommitment", commitment, "ContractCommitmentPaymentUpfrontPercentage", "1", false},
+		{"ContractCommitment", commitment, "ContractCommitmentPaymentModel", "All Upfront", false},
+		{"ContractCommitment", commitment, "ContractCommitmentPaymentInterval", "One-Time", true},
+		{"ContractCommitment", commitment, "ContractCommitmentUnit", "", false},
+	} {
+		x.fields[x.key] = x.value
+		if err := rowRules15(x.dataset, x.fields); (err == nil) != x.valid {
+			t.Fatal(x.key, x.value, err)
 		}
 	}
 }

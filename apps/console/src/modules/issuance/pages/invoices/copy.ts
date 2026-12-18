@@ -109,6 +109,7 @@ const text = {
   evFinal: ["Final amount request", "최종 금액 요청", "طلب المبلغ النهائي"],
   evConfiguration: ["Issuance configuration", "발행 설정", "إعداد الإصدار"],
   runHead: ["Bill run", "청구 실행", "تشغيل الفوترة"],
+  handoffs: ["View handoffs for this customer", "이 고객의 인계·전달 내역 보기", "عرض عمليات التسليم لهذا العميل"],
   runMonth: ["Open the {period} bill run", "{period} 청구 실행 열기", "فتح تشغيل الفوترة لشهر {period}"],
   record: ["Record as issued for the bill run", "청구 실행에 발행됨으로 기록", "تسجيل كصادر لتشغيل الفوترة"],
   recordNote: [
@@ -153,6 +154,7 @@ const modeText: Record<Exclude<OperatingProfile, "msp">, Partial<Record<Key, Tr>
     back: ["Back to chargeback statements", "내부 비용 청구 명세서 목록으로", "العودة إلى كشوف التحميل الداخلي"],
     factCustomer: ["Department", "부서", "القسم"],
     runHead: ["Chargeback run", "내부 비용 청구 실행", "تشغيل التحميل الداخلي"],
+    handoffs: ["View internal handoffs", "내부 인계 내역 보기", "عرض عمليات التسليم الداخلية"],
     runMonth: ["Open the {period} chargeback run", "{period} 내부 비용 청구 실행 열기", "فتح تشغيل التحميل الداخلي لشهر {period}"],
     record: ["Record as issued for the chargeback run", "내부 비용 청구 실행에 발행됨으로 기록", "تسجيل كصادر لتشغيل التحميل الداخلي"],
     recordNote: [

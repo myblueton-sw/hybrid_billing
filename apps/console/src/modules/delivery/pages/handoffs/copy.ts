@@ -92,6 +92,7 @@ const text = {
   unavailableBadge: ["Source document not loaded on the server. The file remains valid evidence.", "원본 문서가 서버에 로드되지 않음. 파일은 유효한 증빙으로 남습니다.", "المستند المصدر غير محمّل على الخادم. يبقى الملف دليلًا صالحًا."],
   issuedBadge: ["Issued", "발행됨", "صادر"],
   showOrphaned: ["Show {n} unconfirmed files whose document was replaced or is not loaded", "문서가 교체되었거나 로드되지 않은 미확인 파일 {n}개 표시", "إظهار {n} من الملفات غير المؤكدة التي استُبدل مستندها أو لم يُحمَّل"],
+  missingMonth: ["The selected month is unavailable.", "선택한 월의 내역을 확인할 수 없습니다.", "الشهر المحدد غير متاح."],
   noRun: ["No bill run yet, so there is nothing to hand off.", "청구 실행이 아직 없어 인계할 항목이 없습니다.", "لا يوجد تشغيل فوترة بعد، لذا لا شيء للتسليم."],
   noReady: ["Record documents as issued in {link} first.", "먼저 {link}에서 문서를 발행됨으로 기록하세요.", "سجّل المستندات كصادرة في {link} أولًا."],
   invoicesLink: ["Invoices", "청구서", "الفواتير"],

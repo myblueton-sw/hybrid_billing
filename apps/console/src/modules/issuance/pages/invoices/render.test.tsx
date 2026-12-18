@@ -124,3 +124,16 @@ test("customer invoice links never widen to other customers or months", () => {
     assert.ok(bar.includes("missing"));
   }
 });
+
+test("recorded handoffs use the approved row's customer and month, never stale URL filters", () => {
+  for (const l of ["en", "ko", "ar"] as const) {
+    const row = summaryRow();
+    const query = new URLSearchParams({ lang: l, period: "2025-01", customer: "other", token: "ignored" });
+    const render = (link: ReturnType<typeof runLinkOf>, doc = row) => within("msp",
+      <DocumentBody l={l} row={doc} inspection={inspection()} link={link} query={query} more="idle" onMore={noop} action={null} />);
+    const done = runLinkOf(loadedRun([runRow("sample-contract-01", "done", "done", "invoiced")]), row.contract);
+    assert.ok(render(done).includes(`href="#/handoffs?lang=${l}&amp;period=2026-11&amp;customer=sample-le-north"`));
+    assert.doesNotMatch(render(runLinkOf(read(), row.contract)), /#\/handoffs/);
+    assert.doesNotMatch(render(done, summaryRow({ review_state: "prepared" })), /#\/handoffs/);
+  }
+});

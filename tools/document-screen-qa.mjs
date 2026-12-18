@@ -20,9 +20,26 @@ const panel=()=>page.locator('[data-document-panel]:visible');
 async function capture(state,lang,width,selector='[data-document-panel]:visible'){
  const root=page.locator(selector);await root.scrollIntoViewIfNeeded();await root.screenshot({path:`${args.output}/${state}-${lang}-${width}.png`});await page.screenshot({path:`${args.output}/page-${state}-${lang}-${width}.png`,fullPage:true});
  const result=await root.evaluate(el=>{
-  const allowed=new Set(),probe=document.createElement('span');el.append(probe);
-  for(const token of ['--border-section','--border-row','--border-control','--text-body']){probe.style.borderColor=`var(${token})`;allowed.add(getComputedStyle(probe).borderTopColor);}probe.remove();
-  let unexpectedBorders=0;for(const node of [el,...el.querySelectorAll('*')]){if(!node.getClientRects().length)continue;const style=getComputedStyle(node);for(const side of ['Top','Right','Bottom','Left'])if(parseFloat(style[`border${side}Width`])>0&&style[`border${side}Style`]!=='none'&&!allowed.has(style[`border${side}Color`]))unexpectedBorders++;}
+  const unexpected=[];
+  for(const node of [el,...el.querySelectorAll('*')]){
+   if(!node.getClientRects().length)continue;
+   const style=getComputedStyle(node);
+   const tokens=['--border-section','--border-row','--border-control','--text-body'];
+   if(node.matches('button.button[data-variant="secondary"]')){
+    tokens.push('--border-input');
+    if(node.matches(':hover'))tokens.push('--n-border-control-hover');
+    if(node.matches('[aria-disabled="true"]'))tokens.push('--n-fill-disabled');
+   }
+   const probe=document.createElement('span');
+   el.append(probe);
+   const allowed=tokens.map(token=>{probe.style.borderColor='var('+token+')';return getComputedStyle(probe).borderTopColor;});
+   probe.remove();
+   for(const side of ['Top','Right','Bottom','Left']){
+    const color=style['border'+side+'Color'];
+    if(parseFloat(style['border'+side+'Width'])>0&&!allowed.includes(color))unexpected.push([node.tagName,color]);
+   }
+  }
+  const unexpectedBorders=unexpected.length;
   return{overflow:document.documentElement.scrollWidth>innerWidth,direction:getComputedStyle(el).direction,font:getComputedStyle(el).fontFamily,containerWidth:el.getBoundingClientRect().width,unexpectedBorders,clipped:[...el.querySelectorAll('input,textarea,button')].filter(e=>e.getClientRects().length&&(e.getBoundingClientRect().right>innerWidth+1||e.getBoundingClientRect().left< -1)).length};
  });
  assert.equal(result.overflow,false);assert.equal(result.direction,lang==='ar'?'rtl':'ltr');assert.equal(result.clipped,0);assert.equal(result.unexpectedBorders,0);assert.match(result.font,/IBM Plex/);evidence.cases.push({state,lang,width,...result});
@@ -47,9 +64,9 @@ try{
  stage='form-matrix';
  for(const lang of (args.mode?[]:['en','ko','ar']))for(const width of [1440,1024,390]){
   await page.setViewportSize({width,height:1000});
-  await page.evaluate(({lang,request})=>{location.hash=`#/approvals?lang=${lang}&view=history&approval-q=${request}`;},{lang,request:args.request});
-  await page.locator(`[data-b09-record="${args.request}"]:visible`).waitFor();
-  if(!await panel().count())await page.locator(`[data-b09-record="${args.request}"]:visible`).click();
+  await page.goto('about:blank');
+  await page.goto(`${args.url}/?service=api&lang=${lang}#/approvals?lang=${lang}&view=history&approval-q=${args.request}`);
+  await page.locator(`[data-b09-record="${args.request}"]:visible`).click();
   await panel().waitFor();
   const newLabel={en:'Enter new document evidence',ko:'새 문서 근거 입력',ar:'إدخال أدلة مستند جديد'}[lang];
   await panel().locator('[data-document-new]').click();await panel().locator('form').waitFor();
@@ -59,7 +76,7 @@ try{
   await fillPacket(panel().locator('form'));await panel().locator('form button[type=submit]').click();await panel().locator('.b09-doc-review').waitFor();await capture('proposal-review',lang,width);await panel().locator('.b09-doc-review button').first().click();
  }
  await page.setViewportSize({width:1440,height:1000});
- await page.evaluate(request=>{location.hash=`#/approvals?lang=en&view=history&approval-q=${request}`;},args.request);
+ if(!args.mode){await page.goto('about:blank');await page.goto(`${args.url}/?service=api&lang=en#/approvals?lang=en&view=history&approval-q=${args.request}`);}
  if(!args.mode)await page.locator(`[data-b09-record="${args.request}"]:visible`).click();await panel().locator('[data-document-new]').click();
  stage='proposal';const form=panel().locator('form');await form.waitFor();
  if(!args.mode){await fillPacket(form);await form.locator('.b09-doc-lines fieldset').first().locator('input').first().fill('0');await form.locator('input[id$="-net"]').fill('14');await form.locator('input[id$="-tax"]').fill('2');await form.locator('textarea').fill('가'.repeat(700));await form.locator('button[type=submit]').click();await form.locator('[role=alert]').waitFor();assert.ok(await form.getByText('Enter a positive canonical decimal within the displayed ERP scale and at most 12 integer digits.',{exact:true}).count());assert.ok(await form.getByText('Enter a nonblank reason of at most 2,000 UTF-8 bytes.',{exact:true}).count());await capture('partial-validation','en',1440);await fillPacket(form);}

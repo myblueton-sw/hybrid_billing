@@ -4,7 +4,7 @@ title: Enterprise cloud billing and FOCUS 1.5 readiness
 description: MSP billing workflow, gaps against the ratified standard and screen-specific acceptance scenarios for Hybrid Billing.
 status: draft
 ticket: HYB-538
-updated: 2026-12-18
+updated: 2026-12-19
 sources:
   - resource: ../HYB-492/design.md
   - resource: ../../planning/v1.16/domain-contracts.md
@@ -437,3 +437,28 @@ The contract form supports pass-through, markup and target margin for a single r
 - Server regression, TestCommitmentUsageToApprovedPreview. FOCUS 1.2 input of USD 100 was normalized, rated and approved through separate actors. The USD 15 unused portion remained unsold. Approved preview by SKU was USD 66 and 27.50. The initial fixture omitted the quantity but retained a consumed unit on unused usage. Clearing both made the fixture conformant. Targeted tests passed for ordinary outcomes, commitment status validation, source binding and independent approvals.
 - Console. Scoped TypeScript checks and tests passed for pricing, capture, approval inbox rendering and customer invoice scope. The below-cost warning calculated USD −6.50 in the model test. The UI designer found no desktop blockers after the conditional border concern was checked. With focus elsewhere the expanded and collapsed controls both computed to rgb(125, 135, 145).
 - Limits. The chapter 45 fixture and browser exercise are separate. ERP result processing, actual draft creation and issuance were not exercised end to end. Run prefill reads the first 100 results and capture lists the first 50 bindings. No full FOCUS 1.5 coverage, owner acceptance, mobile or localized visual acceptance is claimed.
+
+### ERP and provider verification design
+
+Use isolated, synthetic browser sessions for document preparation, ERP results, final decisions and I01 issue recording. The issuing operator must retain the exact independently approved draft as evidence on the intended contract and cycle. No external posting, delivery or customer credentials are involved. Verify the official FOCUS Sample Data repository separately using immutable Git and LFS identities. Process the CSV exports through bounded intake batches and compare exact per-currency totals with an independent decimal reader. Read SQL as inert data. The repository's 1.0 data cannot certify 1.5. Independent ERP and CMP design reviews passed against 4b98416e.
+
+### Verification on mac_mini, 2026-12-19
+
+- Independent change review passed for the synthetic tests and the FOCUS checks. Server tests passed for the ERP result journey, two approved drafts, closing with the approved document and refusal across period or workspace. The ERP result browser test passed in English, Korean and Arabic at 1440, 1024 and 390 pixels including recovery. The optional demo discovery 404 remains visible in evidence. The separate English I01 browser case started from an approved document. A single issue record was added for its contract, with the expected actor and draft. The second contract stayed open. This verifies an internal record only.
+- Deferred after two attempts each. TestFinancialFinalRequestScreenBrowser stopped on the input border assertion including the textarea at rgb(75, 85, 96). TestFinancialFinalDecisionScreenBrowser stopped on the unexpected border list at financial-decision-screen-qa.mjs line 78. TestDocumentActualScreenBrowser failed the form-matrix assertion. TestFinancialDraftLiveBrowserJourney reached the approve action from History but timed out before confirming the customer invoice link. The page reported no eligible action. No uninterrupted ERP to invoice browser pass, external publishing or delivery.
+- I01 to I03 navigation passed independent design and change review. Claude CLI ui-designer read the synthetic issued.png and recommended an inline link under the month link. The destination supports customer and month, so the label describes that scope. Only approved matching documents with a recorded contract offer the link. I03 retains the customer on return and refuses to substitute a newer period. Scoped TypeScript and 22 render and model tests passed. Final rendered designer and owner acceptance are pending.
+
+### Official samples and 1.5 boundaries
+
+The [sample repository revision](https://github.com/FinOps-Open-Cost-and-Usage-Spec/FOCUS-Sample-Data/tree/adbdd17a132984d6e8583c149c236d2199c3f5bc/FOCUS-1.0) supplies five data files, all version 1.0. Original data and license remain under the ignored local dataset directory. Git blob identities and LFS payload digests were checked. Run `PYTHONPATH=. python3 tests/focus_import/official_samples.py .local/datasets/focus/official/adbdd17a132984d6e8583c149c236d2199c3f5bc/FOCUS-1.0` from the repository root with these files in place.
+
+| Input | Rows | USD billed cost | USD effective cost | Missing currency |
+| --- | ---: | ---: | ---: | ---: |
+| Small CSV | 1,000 | 20.52022672899 | 14.97651418586 | 0 |
+| Medium CSV | 10,000 | 151.43009124197 | 101.36188970754 | 0 |
+| Large CSV | 100,000 | 1426.92236906705 | 914.59995454424 | 4 |
+| Full CSV and SQL, each | 5,488,359 | 103121.71404690744 | 74923.43740661209 | 227 |
+
+The CSV intake batches reconciled to independent Decimal totals. The full CSV used 924 batches. The SQL tuples matched separately without executing SQL. Missing currency was counted separately with zero costs. The test maps currency and two costs only. It does not publish rows, join batches into a production snapshot or add duplicate formats together.
+
+The [pinned 1.5 column rules](https://github.com/FinOps-Open-Cost-and-Usage-Spec/FOCUS_Spec/tree/09d09ab07fbbb098eea09452222154c5d14eb407/specification/datasets) informed selected enumerations, timestamp ordering, spend and usage conditions, payment and benefit checks, preview SKU price conditions and closed-period invoice detail creation. Scoped Go checks passed including TestUsage15FromAdoptionToReviewedCharge on the existing synthetic usage subset. Full conformance, remaining cross-record and provider rules, general production ingestion, customer delivery and remaining ADM workflows are open.

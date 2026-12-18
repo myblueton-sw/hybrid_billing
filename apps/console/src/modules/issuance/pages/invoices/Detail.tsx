@@ -4,7 +4,8 @@ import type { AdminClient } from "../../../../service/admin";
 import { Button } from "../../../../shared/controls/Button";
 import { StateView } from "../../../../shared/state-view/StateView";
 import { loadDocuments, loadLines, loadRunRows, problemOf, type DraftReader, type Inspection, type Problem, type Reader, type RunRead, type Summary } from "./api";
-import { customerName, lineSums, listHref, monthHref, runLinkOf, withName, type RunLink } from "./model";
+import { listHref as handoffsHref } from "../../../delivery/pages/handoffs/model";
+import { reviewOf, runStateOf, customerName, lineSums, listHref, monthHref, runLinkOf, withName, type RunLink } from "./model";
 import { useInvoiceCopy } from "./copy";
 import { Amount, ChargeLink, Ltr, ReviewBadge, RunCell } from "./Parts";
 import { ListProblem } from "./List";
@@ -131,6 +132,9 @@ export function DocumentBody({ l, row, inspection, link, query, more, onMore, ac
           <h3 id="i01-run-title">{t(l, "runHead")}</h3>
           <p><RunCell l={l} link={link} /></p>
           {link.kind !== "no_run" && <p><a href={monthHref(row.period, query)}>{t(l, "runMonth", { period: row.period })}</a></p>}
+          {reviewOf(row) === "issued" && runStateOf(link) === "recorded" && (
+            <p><a href={handoffsHref(query, { period: row.period, customer: row.customer_id })}>{t(l, "handoffs")}</a></p>
+          )}
           {action}
         </section>
       </div>

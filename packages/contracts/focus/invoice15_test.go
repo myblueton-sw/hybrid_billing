@@ -19,7 +19,7 @@ func TestInvoice15(t *testing.T) {
 	s := Statement15{"Issuer", "Account", "Invoice", "USD", start, end, "95", map[string]string{"usage": "100", "credit": "-10", "tax": "5"}}
 	row := func(dataset, id, category, cost string) []*string {
 		var cells []*string
-		values := map[string]string{"InvoiceIssuerName": s.Issuer, "BillingAccountId": s.Account, "InvoiceId": s.Invoice, "BillingCurrency": s.Currency, "InvoiceDetailId": id, "InvoiceIssueStatus": "Issued", "BillingPeriodStatus": "Closed", "BilledCost": cost, "ChargeCategory": category}
+		values := map[string]string{"ChargeFrequency": "Usage-Based", "InvoiceIssuerName": s.Issuer, "BillingAccountId": s.Account, "InvoiceId": s.Invoice, "BillingCurrency": s.Currency, "InvoiceDetailId": id, "InvoiceIssueStatus": "Issued", "BillingPeriodStatus": "Closed", "BilledCost": cost, "ChargeCategory": category}
 		for _, col := range l.fields[dataset] {
 			v, ok := values[col.ID]
 			if !ok {
@@ -70,6 +70,11 @@ func TestInvoice15(t *testing.T) {
 		r[i] = &v
 		return func() { r[i] = prev }
 	}
+	undoUpdate := set("InvoiceDetail", details[0], "InvoiceDetailLastUpdated", end)
+	undoCreate := set("InvoiceDetail", details[0], "InvoiceDetailCreated", end)
+	check("detail created after period close")
+	undoCreate()
+	undoUpdate()
 	restore := set("InvoiceDetail", details[1], "InvoiceDetailId", "usage")
 	check("duplicate, provisional or unmatched detail")
 	restore()

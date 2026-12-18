@@ -1,12 +1,12 @@
 import type { Kind } from "./api";
 
-const rule = (id: string, level: string) => ({ ID: id, Level: level, Key: "", Type: "pass_through", Rate: "", Margin: "", Price: { Amount: "", Per: 0 }, Included: "", Tiers: [], Amount: "", Discounts: [], Minimum: "", Maximum: "" });
+export const rule = (id: string, level: string) => ({ ID: id, Level: level, Key: "", Type: "pass_through", Rate: "", Margin: "", Price: { Amount: "", Per: 0 }, Included: "", Tiers: [], Amount: "", Discounts: [], Minimum: "", Maximum: "" });
 const syntheticProfile = { ID: "synthetic-charge", Revision: "1", InputIntegerDigits: 12, InputScale: 4, ResultIntegerDigits: 14, ResultScale: 4, IntermediateDigits: 60 };
 const syntheticLimits = { Rules: 20, Tiers: 20, Discounts: 20, Lines: 1000, Intermediate: 60 };
-const policy = (id: string, r: ReturnType<typeof rule>) => ({ ID: id, Version: "1", Currency: "USD", CostBasis: "billed", Quantum: "0.01", Mode: "half_even", Path: "resale", Eligible: ["csp_usage"], Rules: [r] });
+export const policy = (id: string, r: ReturnType<typeof rule>) => ({ ID: id, Version: "1", Currency: "USD", CostBasis: "billed", Quantum: "0.01", Mode: "half_even", Path: "resale", Eligible: ["csp_usage"], Rules: [r] });
 
-const focusProfile = { ID: "focus-rating", Revision: "1", InputIntegerDigits: 20, InputScale: 18, ResultIntegerDigits: 26, ResultScale: 18, IntermediateDigits: 80 };
-const focusLimits = { ...syntheticLimits, Intermediate: 80 };
+export const focusProfile = { ID: "focus-rating", Revision: "1", InputIntegerDigits: 20, InputScale: 18, ResultIntegerDigits: 26, ResultScale: 18, IntermediateDigits: 80 };
+export const focusLimits = { ...syntheticLimits, Intermediate: 80 };
 
 export const focusPeriod = { from: "2027-01-01", to: "2027-02-01", policyTo: "2027-04-01", account: "synthetic-account-a" };
 export const syntheticPeriod = { from: "2027-01-01", to: "2027-02-01", policyTo: "2027-04-01" };

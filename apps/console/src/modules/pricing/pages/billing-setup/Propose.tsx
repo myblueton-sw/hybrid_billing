@@ -12,7 +12,10 @@ import { example } from "./examples";
 import { commandOf, preparedOf, pretty, proposeValues, refusalOf, specField, specProblem, suggestedId, type Prepared } from "./model";
 import { Button } from "../../../../shared/controls/Button";
 
-export type Draft = { kind: Kind; spec: string; supersedes: Summary | null };
+import { contractSpec, resale, type Rate } from "./contract-rate";
+import { RateFields } from "./RateFields";
+
+export type Draft = { contract?: string; kind: Kind; spec: string; supersedes: Summary | null };
 
 const idValid = (v: string) => /^[A-Za-z0-9._:-]{1,128}$/.test(v);
 
@@ -31,6 +34,15 @@ export async function inspectText(api: AdminClient, kind: Kind, id: string): Pro
   return pretty((kind === "binding" ? out.fields.mapping : out.fields.spec) ?? "");
 }
 
+export async function approvalRevision(api: AdminClient, kind: Kind, record: Summary, reviewed: string) {
+  const out = await api.command(commandOf(kind, "inspect"), record.id, "", "", {}, {request:attempt().request, key:""});
+  const fields = out.fields;
+  const spec = kind === "binding" ? fields.mapping : fields.spec;
+  if (!spec || pretty(spec) !== reviewed || fields[kind] !== record.id || !record.digest || fields.digest !== record.digest ||
+      fields.recorded_state !== "pending" || !out.revision) return "";
+  return out.revision;
+}
+
 export function SpecView({ l, text }: { l: Locale; text: string }) {
   return <pre dir="ltr" className="live-mono bs-pre" tabIndex={0} aria-label={b.specTitle(l)}>{text}</pre>;
 }
@@ -42,7 +54,12 @@ export function ProposeForm({ l, api, draft, templates, approved, workspace, rev
   const base = `bs-propose-${kind}`;
   const title = useRef<HTMLHeadingElement>(null);
   const [id, setId] = useState(() => suggestedId(kind, new Date()));
-  const [spec, setSpec] = useState(draft.spec);
+  const [raw, setSpec] = useState(draft.spec);
+  const contract = draft.contract ?? "";
+  const [read, retry] = useDetail(contract || null, () => api.contract(contract));
+  const scope = read.status === "ready" ? resale(read.value, contract) : null;
+  const [rate, setRate] = useState<Rate>({ from:"", until:"", method:"pass_through", percent:"", quantum:"", fees:false });
+  const spec = contract ? contractSpec(scope, workspace, id, rate) : raw;
   const [template, setTemplate] = useState("");
   const [source, setSource] = useState("");
   const [errors, setErrors] = useState<{ id?: string; spec?: string }>({});
@@ -65,7 +82,7 @@ export function ProposeForm({ l, api, draft, templates, approved, workspace, rev
   useEffect(() => { title.current?.focus(); }, [prepared]);
   const chosen = templates.find((x) => x.id === template) ?? null;
   const prepare = async () => {
-    if (busy) return;
+    if (busy || (contract && !spec)) return;
     const found = { id: idValid(id) ? undefined : b.idInvalid(l), spec: problemText(l, specProblem(spec, kind)) };
     const pickProblem = binding ? picksProblem(ready, picks) : "";
     setErrors(found);
@@ -102,6 +119,7 @@ export function ProposeForm({ l, api, draft, templates, approved, workspace, rev
   };
   const heading = draft.supersedes ? `${b.newVersion(l)} · ${draft.supersedes.id}` : b.propose(l, kind);
   const described = (name: string, error?: string) => [`${base}-${name}-hint`, error ? `${base}-${name}-error` : ""].filter(Boolean).join(" ");
+  const guided = scope && <RateFields l={l} scope={scope} rate={rate} change={setRate} locked={!!prepared || busy} />;
   if (prepared) {
     const facts: [string, ReactNode][] = [[b.recordId(l), <Mono v={prepared.id} />], [b.preparation(l), <Mono v={prepared.digest} />]];
     if (kind === "policy") facts.push([b.targetFacts(l), <Mono v={`${prepared.target.contract_revision} · ${prepared.target.billing_revision} · ${prepared.target.target_fingerprint}`} />]);
@@ -111,8 +129,9 @@ export function ProposeForm({ l, api, draft, templates, approved, workspace, rev
       <div className="bs-propose">
         <h4 className="pv-panel-title" ref={title} tabIndex={-1}>{heading}</h4>
         <p className="live-note-rule" role="status">{b.prepared(l)}</p>
+        {guided}
         <CommandPanel l={l} api={api} command={commandOf(kind, "propose")} target={prepared.id} expected={revision} proposal action={b.propose(l, kind)} refusalTitle={b.refusedTitle(l)}
-          fixed={proposeValues(prepared, { supersedes: draft.supersedes, template: chosen })} facts={facts} note={<><p>{b.proposeNote(l)}</p><SpecView l={l} text={pretty(prepared.spec)} /></>} describe={describe(l)}
+          fixed={proposeValues(prepared, { supersedes: draft.supersedes, template: chosen })} facts={facts} note={<><p>{b.proposeNote(l)}</p><details open={!contract}><summary>{b.specTitle(l)}</summary><SpecView l={l} text={pretty(prepared.spec)} /></details></>} describe={describe(l)}
           final={(err) => refusalOf(err) === "stale"} onSignedOut={onSignedOut} onClose={() => setPrepared(null)} onDone={() => onDone(prepared.id)} />
         <div className="live-buttons"><Button type="button" onClick={() => setPrepared(null)}>{b.edit(l)}</Button></div>
       </div>
@@ -128,6 +147,8 @@ export function ProposeForm({ l, api, draft, templates, approved, workspace, rev
         <input id={`${base}-id`} dir="ltr" value={id} autoComplete="off" spellCheck={false} aria-invalid={!!errors.id || undefined} aria-describedby={described("id", errors.id)} onChange={(e) => { setId(e.target.value); setErrors((x) => ({ ...x, id: undefined })); }} />
         <p className="service-hint" id={`${base}-id-hint`}>{b.recordIdHint(l)}</p>
       </div>
+      {contract ? guided || (read.status === "error" ? <Button type="button" onClick={retry}>{b.readFailed(l)}</Button> : read.status === "ready" ?
+        <p role="alert">{l === "ko" ? "단일 재판매 계약과 판매자 청구 대상 클라우드 사용량이 필요합니다." : l === "ar" ? "يلزم عقد إعادة بيع بإصدار واحد واستخدام سحابي يفوتره البائع." : "This form requires a single resale revision with seller-billable cloud usage."}</p> : <p>{b.loading(l)}</p>) : <>
       {kind === "policy" && (
         <div className="service-field">
           <label htmlFor={`${base}-template`}>{b.usesTemplate(l)}</label>
@@ -186,9 +207,11 @@ export function ProposeForm({ l, api, draft, templates, approved, workspace, rev
           </div>
         )}
       </div>
+      </>}
+      {scope && !spec && <p className="service-hint">{l === "ko" ? "적용 기간과 반올림 단위(예: 0.01)를 입력하세요. 목표 마진은 0% 초과 100% 미만입니다." : l === "ar" ? "أدخل الفترة ووحدة التقريب مثل 0.01 والهامش المستهدف بين 0 و100 بالمئة حصراً." : "Enter a date range and rounding unit (e.g. 0.01). Target margin must be above 0% and below 100%."}</p>}
       {binding && waiting && targets.status !== "ready" && <p className="live-note-rule" role="status">{targets.status === "error" ? k.blockedFailed(l) : k.blockedLoading(l)}</p>}
       <div className="live-buttons">
-        <Button type="submit" blocked={busy}>{busy ? b.preparing(l) : b.prepare(l)}</Button>
+        <Button type="submit" blocked={busy || (!!contract && !spec)}>{busy ? b.preparing(l) : b.prepare(l)}</Button>
         <Button type="button" onClick={onClose}>{b.close(l)}</Button>
       </div>
     </form>

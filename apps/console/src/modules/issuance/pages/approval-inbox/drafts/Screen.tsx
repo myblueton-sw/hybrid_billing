@@ -1,3 +1,4 @@
+import { detailHref } from "../../invoices/model";
 import { DraftActions } from "./Actions";
 import { DraftEvidence } from "./Evidence";
 import { DraftOutcomes } from "./Outcomes";
@@ -40,7 +41,8 @@ export default function DraftScreen({locale:l,onState,onDirty}:{locale:Locale;on
    <section className="b09-draft-detail" aria-label={t(l,"Draft details","초안 상세","تفاصيل المسودة")}>
     <DraftFeedback locale={l} loading={state.inspection.loading} error={state.inspection.error}/>
     {!state.selected&&<p>{t(l,"Select a draft to inspect its frozen evidence and latest review.","초안을 선택하여 고정된 근거와 마지막 검토를 확인하세요.","اختر مسودة للاطلاع على أدلتها المثبتة وآخر مراجعة لها.")}</p>}
-    {draft&&<><h3 tabIndex={-1} ref={heading}>{t(l,"Draft details","초안 상세","تفاصيل المسودة")}</h3><dl>
+    {draft&&<><h3 tabIndex={-1} ref={heading}>{t(l,"Draft details","초안 상세","تفاصيل المسودة")}</h3>
+     <p><a href={detailHref(draft.draft,new URLSearchParams({lang:l,customer:draft.customer_id,period:draft.period}))}>{t(l,"View customer invoice","고객 청구서 보기","عرض فاتورة العميل")}</a></p><dl>
      <dt>{t(l,"Draft ID","초안 ID","معرّف المسودة")}</dt><dd>{mono(draft.draft)}</dd>
      <dt>{t(l,"Customer ID","고객 ID","معرّف العميل")}</dt><dd>{mono(draft.customer_id)}</dd>
      <dt>{t(l,"Billing period","과금 기간","فترة الفوترة")}</dt><dd>{mono(draft.period)}</dd>

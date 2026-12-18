@@ -53,7 +53,7 @@ function Outcome({entry:e,locale:l,binding:b}:{entry:Entry;locale:Locale;binding
  useEffect(()=>{if(previous.current!==e.phase&&heading.current?.parentElement?.contains(document.activeElement))heading.current.focus();previous.current=e.phase;},[e.phase]);
  return <section className="b09-final-outcome" data-final-request-outcome={e.phase} aria-busy={e.phase==="pending"}><h4 ref={heading} tabIndex={-1}>{copy(l,e.phase)}</h4><Summary preview={e.intent.preview} rationale={e.intent.rationale} locale={l}/>
   {e.phase==="unknown"&&<><p>{copy(l,"unknownHelp")}</p><p>{copy(l,"sessionOnly")}</p></>}
-  {e.phase==="recorded"&&<><p>{copy(l,"recordedHelp")}</p><a href={`#/approvals?lang=${l}&view=history&approval-kind=final_erp_amount&approval-q=${encodeURIComponent(e.intent.preview.target)}`}>{copy(l,"open")}</a></>}
+  {e.phase==="recorded"&&<><p>{copy(l,"recordedHelp")}</p><a href={`#/approvals?lang=${l}&view=pending&approval-kind=final_erp_amount&approval-q=${encodeURIComponent(e.intent.preview.target)}`}>{copy(l,"open")}</a></>}
   {e.error&&<p role="alert"><bdi dir="ltr">{e.error}</bdi></p>}
   <div className="b09-final-actions">{e.error==="reauthentication_required"&&b.reauthenticate&&<Button type="button" onClick={()=>void b.reauthenticate?.()}>{copy(l,"reauth")}</Button>}{e.phase==="unknown"&&<Button type="button" data-final-request-retry blocked={b.state.entries.some(other=>other.phase==="pending")} onClick={()=>void b.store?.retry(e.intent.attempt.key)}>{copy(l,"retry")}</Button>}</div>
  </section>;

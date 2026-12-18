@@ -33,6 +33,13 @@ export function ScopeBar({ l, query, docs, busy, onRefresh }: { l: Locale; query
   const periods = periodsOf(rows);
   const period = chosenPeriod(scope, rows);
   const customers = customersOf(rows, period);
+  if (scope.customer && docs && !customers.some(c => c.id === scope.customer)) return (
+    <div className="i01-scope">
+      <p><bdi>{period}</bdi> · <bdi>{scope.customer}</bdi></p>
+      <a href={listHref(query, {customer:null, period:null})}>{l === "ko" ? "모든 고객 보기" : l === "ar" ? "عرض كل العملاء" : "Show all customers"}</a>
+      <Button onClick={onRefresh} busy={busy}>{t(l, "refresh")}</Button>
+    </div>
+  );
   return (
     <div className="i01-scope" role="group" aria-label={t(l, "scopeLabel")}>
       {periods.length > 0 && (
@@ -90,7 +97,7 @@ export function ListTable({ l, docs, run, query, width, onRefresh, corrections }
   const { c: cc } = useCorrectionCopy();
   const scope = scopeOf(query);
   const period = chosenPeriod(scope, docs.rows);
-  const customer = customersOf(docs.rows, period).some((c) => c.id === scope.customer) ? scope.customer : "";
+  const customer = scope.customer;
   const rows = shownRows(docs.rows, period, customer);
   const sums = approvedTotals(rows);
   const columns: Column<Summary>[] = [
@@ -105,7 +112,7 @@ export function ListTable({ l, docs, run, query, width, onRefresh, corrections }
     { key: "run", header: t(l, "colRun"), label: t(l, "colRun"), col: "i01-c-run", cell: (r) => <RunCell l={l} link={runLinkOf(run, r.contract)} short /> },
     { key: "charge", header: t(l, "colCharge"), label: t(l, "colCharge"), col: "i01-c-charge", cellClass: () => "i01-cell-wrap", cell: (r) => <ChargeLink l={l} row={r} query={query} /> },
   ];
-  if (docs.count === 0) return <section className="i01-block" aria-labelledby="i01-empty-title"><h2 id="i01-empty-title">{t(l, "pageLabel")}</h2><p className="i01-text">{t(l, "noDocuments")}</p>{onRefresh && <div><Button onClick={onRefresh}>{t(l, "refresh")}</Button></div>}</section>;
+  if (docs.count === 0) return <section className="i01-block" aria-labelledby="i01-empty-title"><h2 id="i01-empty-title">{t(l, "pageLabel")}</h2>{scope.customer && <p><bdi>{period}</bdi> · <bdi>{scope.customer}</bdi></p>}<p className="i01-text">{t(l, "noDocuments")}</p>{onRefresh && <div><Button onClick={onRefresh}>{t(l, "refresh")}</Button></div>}</section>;
   return (
     <section className="i01-block i01-table-area" aria-labelledby="i01-table-title">
       <h2 id="i01-table-title">{t(l, "tableLabel", { period })}</h2>

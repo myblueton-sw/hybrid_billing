@@ -58,6 +58,10 @@ func (c *Compiled) readAliases(policy Policy) error {
 		}
 	}
 	c.sellable = map[string]bool{}
+	if len(policy.Sellable) == 1 && policy.Sellable[0] == "Used" {
+		c.sellable["Used"] = true
+		return nil
+	}
 	for _, outcome := range policy.Sellable {
 		if !outcomes[outcome] || c.sellable[outcome] {
 			return ErrInvalid

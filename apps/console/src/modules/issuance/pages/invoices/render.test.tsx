@@ -113,3 +113,14 @@ test("record as issued is a primary action for an open item, the same action rep
   const enterprise = visible(within("single_enterprise", <RecordIssued l="ko" api={api} row={row} inspection={inspection()} link={runLinkOf(read(), row.contract)} revision="r-1" query={new URLSearchParams()} onDone={noop} onReload={noop} />));
   assert.match(enterprise, /내부 비용 청구 실행에 발행됨으로 기록/);
 });
+
+test("customer invoice links never widen to other customers or months", () => {
+  for (const period of ["2026-11", "2025-01"]) {
+    const query = new URLSearchParams({customer:"missing",period});
+    const text = visible(within("msp", <ListTable l="en" docs={docs()} run={null} query={query} width="wide" />));
+    assert.doesNotMatch(text,/North Holdings|2026-10/);
+    assert.ok(text.includes(period));
+    const bar = visible(within("msp", <ScopeBar l="en" query={query} docs={docs()} busy={false} onRefresh={noop}/>));
+    assert.ok(bar.includes("missing"));
+  }
+});

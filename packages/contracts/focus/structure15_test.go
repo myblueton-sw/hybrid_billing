@@ -173,6 +173,11 @@ func TestStructure15Values(t *testing.T) {
 			cells[i] = nil
 			nullable := col.Nullable
 			switch h.Dataset {
+			case "CostAndUsage":
+				switch col.ID {
+				case "ConsumedQuantity", "ConsumedUnit", "PricingQuantity", "PricingUnit", "SkuPriceId", "CommitmentDiscountId", "CommitmentDiscountStatus":
+					nullable = false
+				}
 			case "ContractCommitment":
 				switch col.ID {
 				case "BillingCurrency", "ContractCommitmentCost", "PricingCurrencyContractCommitmentCost", "ContractCommitmentUnit", "ContractCommitmentQuantity", "ContractCommitmentDiscountPercentage":

@@ -31,7 +31,7 @@ export function CreateDraft({locale:l,binding,request,digest,onDirty,onOpen}:{lo
     {c.readiness==="configuration_missing" || c.readiness==="terms_missing" ? <>
       <p>{c.readiness==="configuration_missing"
         ? t(l,"No approved issuance settings were found for this billing month.","이 청구월에 적용할 승인된 발행 설정이 없습니다.","لا توجد إعدادات إصدار معتمدة لشهر الفوترة هذا.")
-        : t(l,"Payment terms are missing for this billing month.","이 청구월에 적용할 납부 조건이 없습니다.","شروط الدفع غير متوفرة لشهر الفوترة هذا.")}</p>
+        : t(l,"Check the applicable payment terms and protected issuance settings.","적용할 납부 조건과 보호된 발행 설정을 확인하세요.","تحقق من شروط الدفع وإعدادات الإصدار المحمية.")}</p>
       <p><a href={`#/contracts?${new URLSearchParams({lang:l,view:c.readiness==="terms_missing"?"payment-terms":"documents",buyer:c.customer_id,on:c.period+"-01"})}`}>
         {t(l,"Select the customer’s contract","고객 계약 선택","اختيار عقد العميل")}
       </a></p>

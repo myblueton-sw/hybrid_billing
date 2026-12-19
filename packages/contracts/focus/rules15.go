@@ -116,3 +116,39 @@ func allowedValue15(id, value string) bool {
 	values, ok := allowed15[id]
 	return !ok || slices.Contains(values, value)
 }
+
+func costRules15(fields []column15, f map[string]string) error {
+	has := func(id string) bool { return slices.ContainsFunc(fields, func(c column15) bool { return c.ID == id }) }
+	category := f["ChargeCategory"]
+	usage := category == "Usage"
+	regular := f["ChargeClass"] != "Correction" && (usage || category == "Purchase")
+	consumed, priced := f["ConsumedQuantity"] != "", f["PricingQuantity"] != ""
+	if consumed != (f["ConsumedUnit"] != "") || priced != (f["PricingUnit"] != "") {
+		return errors.New("quantity and unit must occur together")
+	}
+	unused := f["CommitmentDiscountStatus"] == "Unused"
+	if consumed && (!usage || unused) || usage && !unused && regular && has("ConsumedQuantity") && !consumed {
+		return errors.New("invalid consumed quantity")
+	}
+	if regular && !priced || category == "Tax" && priced {
+		return errors.New("invalid pricing quantity")
+	}
+	if has("SkuPriceId") && f["SkuPriceId"] == "" && (priced || consumed) {
+		return errors.New("quantity without SKU price")
+	}
+	for _, id := range []string{"SkuId", "SkuPriceId"} {
+		if regular && has(id) && f[id] == "" || category == "Tax" && f[id] != "" {
+			return errors.New("invalid charge SKU")
+		}
+	}
+	if has("CommitmentDiscountId") && has("CommitmentDiscountStatus") {
+		discount, status := f["CommitmentDiscountId"], f["CommitmentDiscountStatus"]
+		if discount == "" && status != "" || discount != "" && usage && status == "" {
+			return errors.New("invalid commitment status")
+		}
+		if usage && unused && has("ResourceId") && f["ResourceId"] != discount {
+			return errors.New("unused commitment resource mismatch")
+		}
+	}
+	return nil
+}

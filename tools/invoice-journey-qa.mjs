@@ -61,7 +61,7 @@ try{
   await action('Save review');
   await button('Approve draft').waitFor();
   await action('Approve draft');
-  await page.waitForLoadState('networkidle');
+  await page.locator('.b09-draft-detail').getByText('Draft approved',{exact:true}).first().waitFor();
   await shot('reviewed');
   stage='draft to invoice';
   await page.getByRole('link',{name:'View customer invoice'}).click();

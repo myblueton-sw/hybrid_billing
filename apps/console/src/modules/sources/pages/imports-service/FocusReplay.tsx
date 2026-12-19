@@ -50,7 +50,8 @@ export function ReplayTable({ l, data }: { l: Locale; data: Replay }) {
   return <section className="pv-section replay-cost" aria-labelledby="replay-title">
     <h3 id="replay-title">FOCUS 1.0 · {t("Source costs", "원본 비용", "تكاليف المصدر")}</h3>
     <p>{t("Original service costs in USD. Demo contracts use monthly totals for", "원본 비용은 USD 기준입니다. 데모 계약에 적용한 정산월", "تكاليف المصدر بالدولار الأمريكي. شهر تسوية العقود التجريبية")} <bdi>{data.period}</bdi>.
-    {" "}{t("Google Cloud is billed as one monthly bundle. Supplier taxes and Oracle are held for review.", "Google Cloud는 월 단위로 묶어 계산합니다. 공급자 세금과 Oracle은 청구에서 보류했습니다.", "تجمع خدمات Google Cloud في بند شهري واحد. أوقفت فوترة ضرائب المورد وOracle للمراجعة.")}</p>
+    {" "}{data.rows.some(r=>r.provider==="Oracle"&&r.customer) ? t("Google Cloud is billed as one monthly bundle. Oracle September 2024 USD usage groups networking and storage separately. Supplier taxes are excluded.", "Google Cloud는 월 단위로 묶어 계산합니다. Oracle의 2024년 9월 USD 사용료 중 네트워크와 스토리지는 각각 묶어 계산합니다. 공급자 세금은 제외합니다.", "تجمع خدمات Google Cloud في بند شهري واحد. يُجمع استخدام Oracle لشهر سبتمبر 2024 بالدولار الأمريكي للشبكات والتخزين كل على حدة. تُستبعد ضرائب المورد.")
+      : t("Google Cloud is billed as one monthly bundle. Supplier taxes and Oracle are held for review.", "Google Cloud는 월 단위로 묶어 계산합니다. 공급자 세금과 Oracle은 청구에서 보류했습니다.", "تجمع خدمات Google Cloud في بند شهري واحد. أوقفت فوترة ضرائب المورد وOracle للمراجعة.")}</p>
     <div className="replay-filters">
       {select(t("Provider","공급자","المورد"),"provider",provider,setProvider)}
       {select(t("Source month","원본 청구월","شهر المصدر"),"month",month,setMonth)}
@@ -77,7 +78,7 @@ export function ReplayTable({ l, data }: { l: Locale; data: Replay }) {
         <th scope="row"><strong dir="auto">{r.service}</strong><small><bdi>{r.provider} · {r.month}</bdi> · {labels[r.charge] ?? r.charge}</small></th>
         <td>{count([r])}</td><td>{r.currency ? money(r.billed) : "—"}</td><td>{r.currency ? money(r.effective) : "—"}</td>
         <td>{!r.currency ? missing : !r.customer ? t("Held","보류","معلق") : <>
-          <a href={`#/customers/${r.customer}?lang=${l}&period=${data.period}`}>{r.customer === "demo-retail" ? "Demo Retail" : r.customer === "demo-fintech" ? "Demo Fintech" : "North"}</a>
+          <a href={`#/customers/${r.customer}?lang=${l}&period=${data.period}`}>{r.customer === "demo-retail" ? "Demo Retail" : r.customer === "demo-fintech" ? "Demo Fintech" : r.customer === "demo-media" ? "Demo Media" : r.customer === "sample-le-north" ? "North" : r.customer}</a>
           <small><a href={`#/contracts?lang=${l}&contract=${r.contract}`}>{contract}</a> · <a href={`#/approvals?lang=${l}&view=history&approval-q=${r.request}`}>{t("Approval","승인","الموافقة")}</a></small>
         </>}</td>
       </tr>)}</tbody></table>

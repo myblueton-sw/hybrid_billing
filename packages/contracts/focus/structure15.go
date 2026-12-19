@@ -179,6 +179,9 @@ func (l Layout15) CheckRow(dataset string, cells []*string) error {
 			return errors.New("invalid interval " + prefix)
 		}
 	}
+	if dataset == "CostAndUsage" {
+		return costRules15(fields, values)
+	}
 	return rowRules15(dataset, values)
 }
 func (c column15) valid(v string) bool {

@@ -13,6 +13,9 @@ import (
 	"time"
 )
 
+var oracleProvider = DemoProvider{ID: "sample-provider-05", Name: "Oracle", Publisher: "Oracle", Issuer: "Oracle", Short: "oci"}
+var oracleAccount = DemoAccount{Key: "media-oci", Customer: "demo-media", Provider: oracleProvider.ID, ID: "synthetic-oci-media", Name: "Demo Media Oracle (synthetic)", Sub: "synthetic-oci-media-sub", SubName: "media-oci (synthetic)", Primary: true}
+
 type Replay struct {
 	Rows []ReplayRow `json:"rows"`
 }
@@ -59,7 +62,7 @@ func (r *Replay) Project(today time.Time) (Dataset, []ReplayRow, error) {
 	period := FirstMonthAfter(today)
 	d := Dataset{Version: "FOCUS 1.0 replay", Reference: today, Months: []time.Time{period}}
 	rows := append([]ReplayRow(nil), r.Rows...)
-	for _, account := range demoAccounts {
+	for _, account := range append(DemoAccounts(), oracleAccount) {
 		if !account.Primary {
 			continue
 		}
@@ -82,6 +85,12 @@ func (r *Replay) Project(today time.Time) (Dataset, []ReplayRow, error) {
 			if row.Provider != provider || row.Month != month || row.Currency != "USD" || !contains([]string{"Usage", "Purchase", "Credit"}, row.Charge) {
 				continue
 			}
+			if provider == "Oracle" && (row.Service == "KMS" || row.Service == "TELEMETRY") {
+				if strings.Trim(row.Billed, "0.") != "" || strings.Trim(row.Effective, "0.") != "" {
+					return Dataset{}, nil, errors.New("unexpected nonzero Oracle cost")
+				}
+				continue
+			}
 			row.Customer = account.Customer
 			row.Contract = customerOf(account.Customer).Contract
 			row.Request = request
@@ -90,23 +99,43 @@ func (r *Replay) Project(today time.Time) (Dataset, []ReplayRow, error) {
 		if len(selected) == 0 {
 			return Dataset{}, nil, errors.New("empty provider projection")
 		}
-		if provider == "Google Cloud" {
-			var billed, effective []string
-			for _, v := range selected {
-				billed = append(billed, v.Billed)
-				effective = append(effective, v.Effective)
+		grouped := make([]ReplayRow, 0, len(selected))
+		groups := map[string]int{}
+		for _, v := range selected {
+			if provider == "Google Cloud" {
+				v.Service, v.Category = "Google Cloud services", "Other"
+			} else if provider == "Oracle" {
+				switch v.Service {
+				case "ORALB", "OCI_NATIVE_DNS", "NETWORK":
+					v.Service, v.Category = "Oracle networking", "Networking"
+				case "BLOCK_STORAGE", "FILESTORAGESERVICE", "OBJECTSTORE":
+					v.Service, v.Category = "Oracle storage", "Storage"
+				default:
+					grouped = append(grouped, v)
+					continue
+				}
+			} else {
+				grouped = append(grouped, v)
+				continue
 			}
-			b, err := exactSum(billed)
+			n, ok := groups[v.Service]
+			if !ok {
+				groups[v.Service] = len(grouped)
+				grouped = append(grouped, v)
+				continue
+			}
+			g := &grouped[n]
+			var err error
+			g.Billed, err = exactSum([]string{g.Billed, v.Billed})
 			if err != nil {
 				return Dataset{}, nil, err
 			}
-			e, err := exactSum(effective)
+			g.Effective, err = exactSum([]string{g.Effective, v.Effective})
 			if err != nil {
 				return Dataset{}, nil, err
 			}
-			selected = []ReplayRow{{Service: "Google Cloud services", Category: "Other", Charge: "Usage", Month: month, Billed: b, Effective: e}}
 		}
-		if err := file.encodeReplay(p, selected); err != nil {
+		if err := file.encodeReplay(p, grouped); err != nil {
 			return Dataset{}, nil, err
 		}
 		d.Files = append(d.Files, file)
@@ -134,7 +163,9 @@ func (f *DatasetFile) encodeReplay(p DemoProvider, groups []ReplayRow) error {
 			consumed, consumedUnit = qty, unit
 		}
 		desc := strings.Join([]string{"FOCUS 1.0", v.Month, v.Service, v.Charge}, " / ")
-		if v.Category == "" {
+		if p.ID == oracleProvider.ID && (v.Category == "" || v.Category == "Others") {
+			v.Category = "Other"
+		} else if v.Category == "" {
 			v.Category = "Unclassified"
 		}
 		record := []string{a.ID, a.Name, a.Sub, a.SubName, datasetCurrency, start, end, start, end, v.Charge, "", desc, v.Service, v.Category, "", sku, sku, "", "", "", "{}", p.Name, p.Publisher, p.Issuer, v.Billed, v.Effective, price, price, consumed, qty, price, price, consumedUnit, unit}

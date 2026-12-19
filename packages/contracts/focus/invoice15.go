@@ -57,6 +57,8 @@ func (l Layout15) CheckIssuedInvoice(s Statement15, period []*string, details, u
 	}
 	var total, net comparison15
 	lines := map[string]*invoiceLine15{}
+	type skuTerms struct{ parent, unit, category string }
+	prices := map[[2]string]skuTerms{}
 	for _, dataset := range []string{"InvoiceDetail", "CostAndUsage"} {
 		rows := details
 		if dataset == "CostAndUsage" {
@@ -100,6 +102,29 @@ func (l Layout15) CheckIssuedInvoice(s Statement15, period []*string, details, u
 					net.stated.Add(&net.stated, amount)
 				}
 				continue
+			}
+			if price := f["SkuPriceId"]; price != "" {
+				key := [2]string{f["ServiceProviderName"], price}
+				prev := prices[key]
+				if sku := f["SkuId"]; sku != "" {
+					if prev.parent != "" && prev.parent != sku {
+						return errors.New("inconsistent SKU parent")
+					}
+					prev.parent = sku
+				}
+				if unit := f["PricingUnit"]; unit != "" {
+					if prev.unit != "" && prev.unit != unit {
+						return errors.New("inconsistent SKU pricing unit")
+					}
+					prev.unit = unit
+				}
+				if cat == "Usage" || cat == "Purchase" {
+					if prev.category != "" && prev.category != cat {
+						return errors.New("inconsistent SKU charge category")
+					}
+					prev.category = cat
+				}
+				prices[key] = prev
 			}
 			if line == nil || (cat == "Tax") != (line.category == "Tax") {
 				return errors.New("unmatched usage or tax")
@@ -146,7 +171,7 @@ func (l Layout15) invoiceFields(dataset string, cells []*string) map[string]stri
 	f := map[string]string{}
 	for i, c := range l.fields[dataset] {
 		switch c.ID {
-		case "InvoiceDetailCreated", "BillingPeriodLastUpdated", "InvoiceIssuerName", "BillingPeriodStart", "BillingPeriodEnd", "BillingPeriodStatus", "InvoiceId", "InvoiceDetailId", "InvoiceIssueStatus", "BillingAccountId", "BillingCurrency", "ChargeCategory", "BilledCost":
+		case "SkuPriceId", "SkuId", "ServiceProviderName", "PricingUnit", "InvoiceDetailCreated", "BillingPeriodLastUpdated", "InvoiceIssuerName", "BillingPeriodStart", "BillingPeriodEnd", "BillingPeriodStatus", "InvoiceId", "InvoiceDetailId", "InvoiceIssueStatus", "BillingAccountId", "BillingCurrency", "ChargeCategory", "BilledCost":
 			if cells[i] != nil {
 				f[c.ID] = *cells[i]
 			}

@@ -16,7 +16,11 @@ type charged struct {
 
 func (l *loader) mappings() error {
 	names := []string{}
-	for _, p := range demoProviders {
+	providers := demoProviders
+	if l.data.Version == "FOCUS 1.0 replay" {
+		providers = append(DemoProviders(), oracleProvider)
+	}
+	for _, p := range providers {
 		if l.data.Version == "FOCUS 1.0 replay" && p.Short == "vsphere" {
 			continue
 		}

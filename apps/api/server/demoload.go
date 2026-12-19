@@ -30,12 +30,13 @@ type demoLoadStep struct {
 }
 
 type demoLoadJob struct {
-	started time.Time
-	mu      sync.Mutex
-	state   string
-	steps   []demoLoadStep
-	retry   bool
-	closing bool
+	setupERP func(time.Time) error
+	started  time.Time
+	mu       sync.Mutex
+	state    string
+	steps    []demoLoadStep
+	retry    bool
+	closing  bool
 }
 
 type demoLoadView struct {
@@ -234,5 +235,10 @@ func (s *Server) runDemoLoad() {
 	case err != nil && !errors.Is(err, demoload.ErrAlreadyLoaded):
 		j.add("fail", err.Error())
 		state = demoLoadFailed
+	case j.setupERP != nil:
+		if err := j.setupERP(j.started); err != nil {
+			j.add("fail", "Unable to prepare synthetic ERP mappings and surveys")
+			state = demoLoadFailed
+		}
 	}
 }

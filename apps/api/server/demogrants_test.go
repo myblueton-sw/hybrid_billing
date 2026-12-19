@@ -278,7 +278,31 @@ func TestReplaySetupInspection(t *testing.T) {
 	if err := f.s.seedReplayERPGrants(*f.now); err != nil {
 		t.Fatal(err)
 	}
-	if issuanceGrantCount(f, protectedGrantAuthority) != 4 || issuanceGrantCount(f, termGrantAuthority) != 4 || issuanceGrantCount(f, draftGrantAuthority) != drafts {
+	if issuanceGrantCount(f, protectedGrantAuthority) != 10 || issuanceGrantCount(f, termGrantAuthority) != 12 || issuanceGrantCount(f, draftGrantAuthority) != drafts+4 {
 		t.Fatal("unexpected issuance grant scope")
+	}
+
+	for _, c := range []struct {
+		domain            grantAuthorityDomain
+		capability, login string
+	}{
+		{protectedGrantAuthority, "register_channel", Admin3Login},
+		{protectedGrantAuthority, "admit_channel", AdminLogin},
+		{protectedGrantAuthority, "request_change", ""},
+		{protectedGrantAuthority, "verify_change", ""},
+		{protectedGrantAuthority, "approve_change", ""},
+		{termGrantAuthority, "record", Admin2Login}, {termGrantAuthority, "approve", AdminLogin}, {termGrantAuthority, "bind", Admin2Login}, {termGrantAuthority, "approve_binding", AdminLogin}, {draftGrantAuthority, "submit", Admin2Login}, {draftGrantAuthority, "approve", AdminLogin},
+	} {
+		terms, err := c.domain.terms(SampleWorkspace, c.capability)
+		f.must(err)
+		request := gate.Request{Action: terms.Action, Kind: terms.Kind, Fields: terms.Fields, Resource: gate.Resource{WorkspaceID: SampleWorkspace}}
+		for _, login := range []string{AdminLogin, Admin2Login, Admin3Login} {
+			f.must(inputAuthorityAs(f, f.as(login), func() error {
+				if f.s.gate.Decide(f.s.answer, ConsoleClient, request).Allowed != (login == c.login) {
+					t.Fatal(c.capability, login)
+				}
+				return nil
+			}))
+		}
 	}
 }

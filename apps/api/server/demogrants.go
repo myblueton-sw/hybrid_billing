@@ -14,6 +14,8 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 	"github.com/myblueton-sw/hybrid_billing/modules/inputauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/pricingauthority"
+	"github.com/myblueton-sw/hybrid_billing/modules/protectedauthority"
+	"github.com/myblueton-sw/hybrid_billing/modules/termsauthority"
 )
 
 const (
@@ -174,19 +176,30 @@ func (s *Server) demoRun(login, command, target string, fields map[string]string
 
 func (s *Server) seedReplayERPGrants(now time.Time) error {
 	times := map[string]string{"not_before": now.Format(time.RFC3339Nano), "not_after": now.Add(12 * time.Hour).Format(time.RFC3339Nano)}
-	for _, domain := range []string{"issuance_protected_authority", "issuance_term_authority"} {
-		for _, g := range []struct{ recipient, first, second string }{{SampleAdmin, Admin2Login, Admin3Login}, {SampleAdmin2, AdminLogin, Admin3Login}} {
-			id := "replay-" + domain + "-" + g.recipient
-			fields := maps.Clone(times)
-			fields["capability"] = "inspect"
-			grant, err := s.demoTwoPerson(g.first, g.second, domain, "approve", id+"-console", fields)
-			if err != nil {
-				return err
-			}
-			fields["recipient"], fields["ceiling"] = g.recipient, grant
-			if _, err = s.demoTwoPerson(g.first, g.second, domain, "approve", id+"-human", fields); err != nil {
-				return err
-			}
+	for _, c := range []demoCapability{
+		{"issuance_protected_authority", protectedauthority.Inspect, SampleAdmin, Admin2Login, Admin3Login},
+		{"issuance_protected_authority", protectedauthority.Inspect, SampleAdmin2, AdminLogin, Admin3Login},
+		{"issuance_protected_authority", protectedauthority.Inspect, SampleAdmin3, AdminLogin, Admin2Login},
+		{"issuance_protected_authority", protectedauthority.RegisterChannel, SampleAdmin3, AdminLogin, Admin2Login},
+		{"issuance_protected_authority", protectedauthority.AdmitChannel, SampleAdmin, Admin2Login, Admin3Login},
+		{"issuance_term_authority", termsauthority.Inspect, SampleAdmin, Admin2Login, Admin3Login},
+		{"issuance_term_authority", termsauthority.Inspect, SampleAdmin2, AdminLogin, Admin3Login},
+		{"issuance_term_authority", termsauthority.RecordTerm, SampleAdmin2, AdminLogin, Admin3Login},
+		{"issuance_term_authority", termsauthority.ApproveTerm, SampleAdmin, Admin2Login, Admin3Login},
+		{"issuance_term_authority", termsauthority.BindTerm, SampleAdmin2, AdminLogin, Admin3Login},
+		{"issuance_term_authority", termsauthority.ApproveBinding, SampleAdmin, Admin2Login, Admin3Login},
+		{"issuance_draft_authority", draftauthority.Submit, SampleAdmin2, AdminLogin, Admin3Login},
+		{"issuance_draft_authority", draftauthority.Approve, SampleAdmin, Admin2Login, Admin3Login},
+	} {
+		id := "replay-" + c.domain + "-" + c.capability + "-" + c.recipient
+		fields := demoFields(times, c)
+		grant, err := s.demoTwoPerson(c.proposer, c.approver, c.domain, "approve", id+"-console", fields)
+		if err != nil {
+			return err
+		}
+		fields["recipient"], fields["ceiling"] = c.recipient, grant
+		if _, err = s.demoTwoPerson(c.proposer, c.approver, c.domain, "approve", id+"-human", fields); err != nil {
+			return err
 		}
 	}
 	for _, domain := range []string{"document_authority", "result_authority"} {

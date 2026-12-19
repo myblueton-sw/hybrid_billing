@@ -20,6 +20,13 @@ func TestInvoice15(t *testing.T) {
 	row := func(dataset, id, category, cost string) []*string {
 		var cells []*string
 		values := map[string]string{"ChargeFrequency": "Usage-Based", "InvoiceIssuerName": s.Issuer, "BillingAccountId": s.Account, "InvoiceId": s.Invoice, "BillingCurrency": s.Currency, "InvoiceDetailId": id, "InvoiceIssueStatus": "Issued", "BillingPeriodStatus": "Closed", "BilledCost": cost, "ChargeCategory": category}
+		if dataset == "CostAndUsage" && (category == "Usage" || category == "Purchase") {
+			values["SkuId"], values["SkuPriceId"] = "sku", "price"
+			values["PricingQuantity"], values["PricingUnit"] = "1", "Hours"
+			if category == "Usage" {
+				values["ConsumedQuantity"], values["ConsumedUnit"] = "1", "Hours"
+			}
+		}
 		for _, col := range l.fields[dataset] {
 			v, ok := values[col.ID]
 			if !ok {
@@ -85,7 +92,7 @@ func TestInvoice15(t *testing.T) {
 		{"CostAndUsage", "InvoiceIssuerName", "Other", "invoice scope mismatch"},
 		{"CostAndUsage", "InvoiceDetailId", "other", "unmatched usage or tax"},
 		{"CostAndUsage", "InvoiceDetailId", "credit", "missing or misclassified usage"},
-		{"CostAndUsage", "ChargeCategory", "Tax", "unmatched usage or tax"},
+		{"CostAndUsage", "ChargeCategory", "Tax", "invalid consumed quantity"},
 		{"CostAndUsage", "BillingCurrency", "EUR", "invoice scope mismatch"},
 		{"CostAndUsage", "BillingAccountId", "Direct", "invoice scope mismatch"},
 		{"CostAndUsage", "BilledCost", "99", ""},
@@ -95,6 +102,28 @@ func TestInvoice15(t *testing.T) {
 		check(x.err)
 		undo()
 	}
+	original := u[0]
+	u[0] = row("CostAndUsage", "usage", "Tax", "100")
+	check("unmatched usage or tax")
+	u[0] = original
+	for _, x := range []struct{ key, value, want string }{{"SkuId", "different", "inconsistent SKU parent"}, {"PricingUnit", "GB", "inconsistent SKU pricing unit"}, {"ServiceProviderName", "different", ""}} {
+		extra := row("CostAndUsage", "usage", "Usage", "0")
+		set("CostAndUsage", extra, x.key, x.value)
+		if x.key == "ServiceProviderName" {
+			set("CostAndUsage", extra, "PricingUnit", "GB")
+		}
+		u = append(u, extra)
+		check(x.want)
+		u = u[:3]
+	}
+	u = append(u, row("CostAndUsage", "usage", "Purchase", "0"))
+	check("inconsistent SKU charge category")
+	u = u[:3]
+	correction := row("CostAndUsage", "usage", "Credit", "-2")
+	set("CostAndUsage", correction, "ChargeClass", "Correction")
+	u = append(u, correction, row("CostAndUsage", "usage", "Adjustment", "2"))
+	check("")
+	u = u[:3]
 	s.Total = "94"
 	check("statement total mismatch")
 	s.Total = "95"

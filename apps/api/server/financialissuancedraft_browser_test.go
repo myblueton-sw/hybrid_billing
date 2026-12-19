@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -39,6 +40,7 @@ func TestFinancialDraftLiveBrowserJourney(t *testing.T) {
 		}
 		files.ServeHTTP(w, r)
 	}))
+	origins := f.s.origins
 	f.must(f.s.Bind(live.Listener.Addr()))
 	origin := "http://" + live.Listener.Addr().String()
 	f.s.origins = map[string]bool{origin: true}
@@ -77,6 +79,16 @@ func TestFinancialDraftLiveBrowserJourney(t *testing.T) {
 		if review.DraftID != draft.Spec.ID || review.Actor != "configured-draft-reviewer" || review.State != "approved" || view.Approver != review.Actor || view.Approver == draft.Submitter || view.Coverage == nil || *view.Coverage != review.Coverage {
 			t.Fatal("browser receipt lacks independent module approval and exact coverage")
 		}
+		source, err := draftOriginSource(draft)
+		f.must(err)
+		w := issuedWorld{f: f, draft: draft.Spec.ID, contract: source.Basis.Contract.ContractID, period: source.Basis.Period}
+		live.Close()
+		f.must(f.s.Bind(&net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 8820}))
+		f.s.origins = origins
+		closingCalendar(t, f)
+		w.cycle = closingCycle(t, f, w.period, w.contract, "sample-contract-03")
+		provisionIssuanceCapability(t, f, "issuance_draft_authority", draftauthority.Inspect, SampleAdmin, "browser-issue-")
+		issueApprovedInBrowser(t, w, runner, dist)
 	}
 	t.Log(string(output))
 }
@@ -90,6 +102,12 @@ func TestInvoiceIssueBrowser(t *testing.T) {
 	f := w.f
 	w.j.grant(t, f, "issuance_draft_authority", draftauthority.Inspect, SampleAdmin)
 	w.approveDraft(t)
+	issueApprovedInBrowser(t, w, runner, dist)
+}
+
+func issueApprovedInBrowser(t *testing.T, w issuedWorld, runner, dist string) {
+	t.Helper()
+	f := w.f
 	admin := f.as(AdminLogin)
 	w.completeApprove(t, admin)
 	before := issueItem(t, f, w.cycle, w.contract)

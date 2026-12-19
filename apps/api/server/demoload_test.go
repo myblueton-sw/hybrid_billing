@@ -18,6 +18,7 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/apps/api/demoload"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/erpledger"
 	"github.com/myblueton-sw/hybrid_billing/modules/normalize"
 )
 
@@ -322,6 +323,35 @@ func (f world) demoBillRunInReview(t *testing.T, a actor) {
 	for _, item := range rows {
 		if row, _ := item.(map[string]any); row["status"] != billRunInReview {
 			t.Fatalf("a demo row %v", row)
+		}
+	}
+}
+
+func TestReplayCustomerERP(t *testing.T) {
+	path := os.Getenv("HB_FOCUS_REPLAY_TEST")
+	if path == "" {
+		t.Skip("pinned replay summary required")
+	}
+	f := setupDemo(t, SeedSample, true)
+	replay, err := demoload.ReadReplay(path)
+	f.must(err)
+	f.s.cfg.replay = replay
+	f = f.demoReady()
+	defer f.s.Close()
+	ledger := f.s.documentERP.ledger
+	next := demoload.FirstMonthAfter(*f.now)
+	period := demoload.FirstMonthAfter(next).Format("2006-01")
+	f.must(f.s.demoLoad.setupERP(next))
+	for id, want := range map[string]string{"sample-le-north": "synthetic-customer", "demo-fintech": "synthetic-fintech", "demo-media": "synthetic-media", "demo-retail": "synthetic-retail"} {
+		m, err := ledger.MappingOf(SampleWorkspace, syntheticDocumentConnection, "customer", id)
+		f.must(err)
+		v, err := ledger.SurveyOf(SampleWorkspace, syntheticDocumentConnection, id, period)
+		f.must(err)
+		if m.Mapping.External != want || v.Survey.Outcome != erpledger.SurveyComplete || v.Survey.Customer != id || v.Survey.Period != period {
+			t.Fatal(id, m, v)
+		}
+		if _, err := ledger.SurveyOf("different-workspace", syntheticDocumentConnection, id, period); err == nil {
+			t.Fatal("cross-workspace survey")
 		}
 	}
 }

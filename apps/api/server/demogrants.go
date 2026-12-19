@@ -247,7 +247,7 @@ func (s *Server) seedReplayERPGrants(now time.Time) error {
 	if _, err = s.demoTwoPerson(Admin2Login, Admin3Login, "erp_final_permission", "approve", "demo-final-approval", times); err != nil {
 		return err
 	}
-	limit := map[string]string{"recipient": SampleAdmin, "currency": "USD", "limit": "1000", "from": now.UTC().Format(time.DateOnly), "to": now.UTC().Add(demoGrantValidity).Format(time.DateOnly)}
+	limit := map[string]string{"recipient": SampleAdmin, "currency": "USD", "limit": "1200", "from": now.UTC().Format(time.DateOnly), "to": now.UTC().Add(demoGrantValidity).Format(time.DateOnly)}
 	_, err = s.demoTwoPerson(Admin2Login, Admin3Login, "erp_final_authority", "confirm", "demo-final-limit", limit)
 	return err
 }

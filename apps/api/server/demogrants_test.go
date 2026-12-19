@@ -278,6 +278,10 @@ func TestReplaySetupInspection(t *testing.T) {
 	if err := f.s.seedReplayERPGrants(*f.now); err != nil {
 		t.Fatal(err)
 	}
+	f.must(f.s.currentOwnedFinancialAuthorityCoverage(SampleWorkspace, SampleAdmin, erpFinalPolicyStage, "USD", "1133.85"))
+	if f.s.currentOwnedFinancialAuthorityCoverage(SampleWorkspace, SampleAdmin, erpFinalPolicyStage, "USD", "1200.01") == nil {
+		t.Fatal("the replay final ceiling was exceeded")
+	}
 	if issuanceGrantCount(f, protectedGrantAuthority) != 10 || issuanceGrantCount(f, termGrantAuthority) != 12 || issuanceGrantCount(f, draftGrantAuthority) != drafts+4 {
 		t.Fatal("unexpected issuance grant scope")
 	}

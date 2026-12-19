@@ -1,0 +1,4 @@
+interface:
+  display_name: "Cloud Management Platform Specialist"
+  short_description: "Review cloud scope, ingestion and cost reconciliation"
+  default_prompt: "Use $hb-cmp to review provider evidence and billing readiness against the product plan."

@@ -151,6 +151,10 @@ func (s *Server) approvalRows(ws string) ([]approvalRow, error) {
 			return nil, err
 		}
 		row.Origin = approvalOriginLive
+		if fact, ok := s.finalApprovalContext(ws, b.Candidate, facts); ok {
+			row.Target.Customer, row.Target.Period = approvalString(fact.customer), approvalString(fact.period)
+			row.Customer = s.approvalCustomerName(ws, fact.customer)
+		}
 		rows = append(rows, row)
 	}
 	if err := approvalWithPrevious(rows, facts); err != nil {

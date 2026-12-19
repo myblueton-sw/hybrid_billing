@@ -115,3 +115,20 @@ func approvalWithPrevious(rows []approvalRow, facts map[string]approvalChargeFac
 	}
 	return nil
 }
+
+func (s *Server) finalApprovalContext(ws string, c financialFinalCandidate, facts map[string]approvalChargeFact) (approvalChargeFact, bool) {
+	if s.documentERP == nil {
+		return approvalChargeFact{}, false
+	}
+	_, result, err := s.documentERP.resultRecord(ws, c.ResultID, c.ResultDigest)
+	if err != nil || result.Document.Workspace != ws {
+		return approvalChargeFact{}, false
+	}
+	doc := result.Document
+	charge, ok := s.financialCharges[doc.Request]
+	fact, found := facts[doc.Request]
+	if !ok || !found || !fact.approved || charge.Workspace != ws || charge.Digest != doc.RequestDigest || charge.Candidate != doc.Candidate || charge.CandidateDigest != doc.CandidateDigest || fact.customer == "" || fact.customer != result.Packet.Customer || fact.period == "" || fact.period != result.Packet.Period {
+		return approvalChargeFact{}, false
+	}
+	return fact, true
+}

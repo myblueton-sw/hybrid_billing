@@ -6,8 +6,8 @@ import { t } from "./screen-copy";
 import { displayDate, Ltr, ProblemNote } from "./parts";
 import { optionLabel } from "./steps";
 import { nextKey, stateKey } from "./states";
-import type { Connections } from "./connections";
-import { ConnectionState, connNextKey, DeliveryText } from "./Connection";
+import { utcTime, type Connections } from "./connections";
+import { ConnectionState, connNextKey } from "./Connection";
 import { Button } from "../../../shared/controls/Button";
 
 export type HubData = { status: "loading" } | { status: "error"; problem: Problem } | { status: "ready"; rows: SetupRow[]; next: number | null; more: "idle" | "loading" | Problem };
@@ -65,7 +65,7 @@ export function HubView({ l, data, conns = { status: "loading" }, params, select
       {data.status === "ready" && data.rows.length > 0 && (
         <>
           <div className="table-wrap cloud-table-wrap">
-            <table className="data-table row-list cloud-table">
+            <table className="data-table row-list cloud-table" data-delivery={delivery || undefined}>
               <caption className="sr-only">{t(l, "hub.rows")}</caption>
               <thead>
                 <tr>
@@ -100,13 +100,31 @@ export function HubView({ l, data, conns = { status: "loading" }, params, select
                       </th>
                       <td data-label={t(l, "col.cloud")}>{row.cloud === "aws" ? t(l, "cloud.aws") : <Ltr>{row.cloud}</Ltr>}</td>
                       <td data-label={t(l, "col.scope")}>{scopeText(l, row)}</td>
-                      <td data-label={t(l, "col.state")}>{conn ? <ConnectionState l={l} connection={conn} /> : t(l, stateKey(state))}</td>
+                      <td data-label={t(l, "col.state")} data-row-wide="">
+                        {conn ? <ConnectionState l={l} connection={conn} /> : t(l, stateKey(state))}
+                        {conn && (
+                          <span className="cloud-timing">
+                            {conn.lastCheckedAt ? <>{t(l, "conn.lastChecked")} <Ltr>{utcTime(conn.lastCheckedAt)}</Ltr></> : t(l, "conn.notChecked")}
+                          </span>
+                        )}
+                      </td>
                       {delivery && (
-                        <td data-label={t(l, "col.delivery")}>
+                        <td data-label={t(l, "col.delivery")} data-row-wide="">
                           {conn ? (
                             <>
-                              <DeliveryText l={l} delivery={conn.latest} />
-                              {conn.held.length > 0 && <span className="cell-secondary cloud-conn-why">{t(l, "conn.heldShort")}</span>}
+                              {conn.latest ? (
+                                <>
+                                  <Ltr>{utcTime(conn.latest.at)}</Ltr>
+                                  <span className="cloud-timing">
+                                    {t(l, "hub.period")} <Ltr>{conn.latest.period}</Ltr> · {t(l, "hub.revision")} <Ltr>{conn.latest.revision}</Ltr>
+                                  </span>
+                                  <span className="cloud-timing">
+                                    {t(l, conn.latest.rows === 1 ? "hub.oneRow" : "hub.rowsCount", { rows: conn.latest.rows })} · {t(l, conn.latest.late ? "conn.deliveryLate" : "conn.deliveryCounted")}
+                                  </span>
+                                </>
+                              ) : t(l, "conn.deliveryNone")}
+                              {conn.held.some((h) => h.outcome === "held") && <span className="cell-secondary cloud-conn-why">{t(l, "conn.heldShort")}</span>}
+                              {conn.held.some((h) => h.outcome === "refused") && <span className="cell-secondary cloud-conn-why">{t(l, "conn.refusedShort")}</span>}
                             </>
                           ) : (
                             t(l, conns.status === "ready" ? "conn.notConnected" : "conn.unknown")

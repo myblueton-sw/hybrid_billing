@@ -5,14 +5,19 @@ export function serviceMode(loc: Pick<Location, "pathname" | "search">): boolean
   return loc.pathname === "/activate" || new URLSearchParams(loc.search).get("service") === "api";
 }
 
-export function localeOf(search: string): Locale {
-  const v = new URLSearchParams(search).get("lang");
-  return v === "en" || v === "ar" ? v : "ko";
+export function defaultLocale(browser = globalThis.navigator?.language || globalThis.navigator?.languages?.[0], system?: string): Locale {
+  const tag = browser || system || Intl.DateTimeFormat().resolvedOptions().locale;
+  const language = tag.split(/[-_]/, 1)[0].toLowerCase();
+  return language === "ko" || language === "ar" ? language : "en";
+}
+
+export function localeOf(search: string, fallback?: Locale): Locale {
+  const lang = new URLSearchParams(search).get("lang");
+  return lang === "ko" || lang === "ar" || lang === "en" ? lang : fallback ?? defaultLocale();
 }
 
 export function shellLocale(hash: string, fallback: Locale): Locale {
-  const q = new URLSearchParams(hash.split("?")[1] ?? "");
-  return q.has("lang") ? localeOf("?" + q.toString()) : fallback;
+  return localeOf(hash.split("?")[1] ?? "", fallback);
 }
 
 export function serviceUrl(view: "signin" | "help", l: Locale, status = ""): string {

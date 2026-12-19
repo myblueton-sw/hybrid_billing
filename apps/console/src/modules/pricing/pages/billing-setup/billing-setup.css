@@ -78,3 +78,21 @@
   grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
   gap: var(--space-8) var(--space-16);
 }
+.bs-rate {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: end;
+  gap: var(--space-16);
+  min-inline-size: 0;
+  border: 0;
+  padding: var(--space-12) 0;
+}
+.bs-rate .service-field {
+  display: grid;
+  gap: var(--space-8);
+  margin: 0;
+}
+.bs-rate :is(input:not([type=checkbox]), select) {
+  min-inline-size: 0;
+  inline-size: 100%;
+}

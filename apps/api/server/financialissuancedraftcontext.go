@@ -84,14 +84,6 @@ func (a *financialIssuance) currentDraftContext(workspace, actor, request, diges
 		return
 	}
 	at := a.server.clock().UTC().Round(0)
-	refs, err := a.configuredReferences(*c, at)
-	if err != nil {
-		f["readiness"] = "unavailable"
-		if draftContextMissingSetup(err) {
-			f["readiness"] = "terms_missing"
-		}
-		return
-	}
 	choices, err := a.contextBindingChoices(*c, at)
 	if err != nil {
 		f["readiness"] = "unavailable"
@@ -102,6 +94,14 @@ func (a *financialIssuance) currentDraftContext(workspace, actor, request, diges
 	}
 	if len(choices) == 0 {
 		f["readiness"] = "terms_missing"
+		return
+	}
+	refs, err := a.configuredReferences(*c, at)
+	if err != nil {
+		f["readiness"] = "unavailable"
+		if p.Evidence.Existing == nil && draftContextMissingSetup(err) {
+			f["readiness"] = "terms_missing"
+		}
 		return
 	}
 	location, err := time.LoadLocation(c.Spec.Zone)

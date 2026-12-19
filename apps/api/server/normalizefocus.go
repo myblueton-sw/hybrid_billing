@@ -47,6 +47,9 @@ func newFocusSource(normal *normalize.Registry, inputs *intake.Registry) (focusS
 }
 
 func (p *normalizedCharges) targetFor(sourceVersion string) normalize.Target {
+	if sourceVersion == focusUsage15 {
+		return p.usage15.target
+	}
 	if sourceVersion == focusExport {
 		return p.focus.target
 	}
@@ -58,6 +61,9 @@ func (p *normalizedCharges) declarable(key normalize.MappingKey) bool {
 }
 
 func (p *normalizedCharges) profileFor(sourceVersion string) (decimal.Profile, string) {
+	if sourceVersion == focusUsage15 {
+		return p.usage15.profile, usageProfile15
+	}
 	if sourceVersion == focusExport {
 		return p.focus.profile, p.focus.profile.ID()
 	}
@@ -67,6 +73,9 @@ func (p *normalizedCharges) profileFor(sourceVersion string) (decimal.Profile, s
 func (p *normalizedCharges) declaredEntries(sourceVersion string) []normalize.Entry {
 	if sourceVersion == focusExport {
 		return append([]normalize.Entry(nil), p.focus.entries...)
+	}
+	if sourceVersion == focusUsage15 {
+		return append([]normalize.Entry(nil), p.usage15.entries...)
 	}
 	return syntheticCloudEntries(p.target)
 }
@@ -117,6 +126,8 @@ func (p *normalizedCharges) profileNamed(id string) (decimal.Profile, bool) {
 	switch id {
 	case "", p.sourceProfile.ID():
 		return p.sourceProfile, true
+	case usageProfile15:
+		return p.usage15.profile, p.usageRow15 != nil
 	case p.focus.profile.ID():
 		return p.focus.profile, true
 	}
@@ -153,4 +164,42 @@ func (p *normalizedCharges) ignorableColumns(sourceVersion string) map[string]bo
 		delete(out, entry.Source)
 	}
 	return out
+}
+
+func (p *normalizedCharges) registerUsage15() error {
+	spec := focusProfile()
+	spec.ID = usageProfile15
+	profile, err := decimal.NewProfile(spec)
+	if err != nil {
+		return err
+	}
+	target, entries, err := normalize.ContractMapping(focus.Usage15(), focus.UsageDigest15)
+	if err != nil || target.ID != focusTarget15 || target.Subset == nil || target.Subset.SpecCommit != focus.SpecCommit15 {
+		return normalize.ErrInvalid
+	}
+	names := make([]string, len(entries))
+	for i, e := range entries {
+		names[i] = e.Source
+	}
+	layout, err := focus.UsageLayout15(names)
+	if err != nil {
+		return err
+	}
+	target.Profile = profile.ID()
+	if err = p.normal.AddProfile(profile); err != nil {
+		return err
+	}
+	if err = p.intake.AddProfile(profile); err != nil {
+		return err
+	}
+	if err = p.normal.DeclareTarget(target); err != nil {
+		return err
+	}
+	p.usage15 = focusSource{target: target, entries: entries, profile: profile}
+	p.usageRow15 = layout.CheckRow
+	return nil
+}
+
+func usage15Mapping() string {
+	return pyDigest(map[string]any{"source": focusEvidenceSource, "contract": focus.UsageDigest15, "structure": focus.Digest15, "target": focusTarget15})
 }

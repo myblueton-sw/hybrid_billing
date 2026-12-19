@@ -1,9 +1,11 @@
 ---
 name: pm
-description: Scope a Hybrid Billing request into a ticketed work item with goal, acceptance criteria, ownership, owner decisions and residuals before any planning or execution starts.
+description: Scope Hybrid Billing tickets, ownership, owner decisions and acceptance criteria when defining work.
 ---
 
 # Product and project management
+
+Route questions about the original purpose or current product coverage to hb-product-fit. Preserve the intended operating profile and record any later scope change separately from the original requirement.
 
 Root owns PM responsibility. Use this skill when a request arrives, when scope is unclear, when a step finishes or stops, and when residuals must be filed. AGENTS.md and `.agents/rules/workflow.md` remain authoritative; this skill does not grant deployment, payment, message, merge, real-account or customer-data permission.
 

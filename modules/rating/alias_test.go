@@ -186,3 +186,25 @@ func TestAliasesAndOutcomesComposeAndEncode(t *testing.T) {
 		}
 	}
 }
+
+func TestCommitmentOutcomesAreExclusive(t *testing.T) {
+	p := policy(byDefault(PassThrough, nil))
+	p.Sellable = []string{"Used"}
+	compiled, err := Compile(profileOf(t, 12, 4, 14), testLimits(), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, status := range []string{"", "succeeded", "unknown", "used"} {
+		line := cost("usage", "100")
+		line.Outcome = status
+		if _, err := compiled.Rate([]Line{line}); err == nil {
+			t.Fatalf("accepted status %q", status)
+		}
+	}
+	for _, outcomes := range [][]string{{"Used", "succeeded"}, {"Unused"}, {"Used", "Unused"}} {
+		p.Sellable = outcomes
+		if _, err := Compile(profileOf(t, 12, 4, 14), testLimits(), p); err == nil {
+			t.Fatalf("accepted %v", outcomes)
+		}
+	}
+}

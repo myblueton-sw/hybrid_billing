@@ -269,6 +269,9 @@ func (s *Server) manifestRows(workspace string, at intake.Subject, number uint64
 		if err != nil {
 			return nil, mapIntake(err)
 		}
+		if (stored.Spec.Profile == usageProfile15) != (expect.Profile.ID() == usageProfile15) {
+			return nil, refuse(commands.InvalidStage, normalize.RecordMismatch)
+		}
 		if stored.Spec.Role != intake.Original {
 			return nil, refuse(commands.PrerequisiteFailed, "derived_rows_unsupported")
 		}
@@ -287,6 +290,9 @@ func (s *Server) manifestRows(workspace string, at intake.Subject, number uint64
 		}
 		parsed := checked.Rows()
 		checked.Wipe()
+		if expect.Profile.ID() == usageProfile15 && !p.validUsage15(at, parsed) {
+			return nil, refuse(commands.InvalidStage, normalize.RecordMismatch)
+		}
 		if len(parsed) != len(byArtifact[id]) {
 			return nil, refuse(commands.InvalidStage, normalize.RecordMismatch)
 		}
@@ -334,6 +340,12 @@ func (s *Server) runNormalization(ctx commands.Context) (map[string]string, erro
 	expect := sourcefile.Expect{Layout: sourcefile.Cells, Allow: func(name string) bool { return allow[name] }, Ignore: func(name string) bool { return ignore[name] },
 		Required: []string{cost, currency}, Amount: cost, Currency: currency, Profile: profile}
 	at := intake.Subject{WorkspaceID: ctx.Workspace, Provider: key.Provider, Scope: f["scope"], Period: f["period"]}
+	if key.SourceVersion == focusUsage15 && (cost != "BilledCost" || currency != "BillingCurrency" || s.cfg.Seed != SeedSample) {
+		return nil, refuse(commands.InvalidRequest, "source_version")
+	}
+	if s.usageVersionConflict(at, key.SourceVersion == focusUsage15) {
+		return nil, refuse(commands.InvalidStage, normalize.RecordMismatch)
+	}
 	rows, err := s.manifestRows(ctx.Workspace, at, number, expect)
 	if err != nil {
 		return nil, err
@@ -511,7 +523,7 @@ func (s *Server) normalizeDefinitions() []commands.Definition {
 	mapping := []commands.Field{id("provider"), id("source_version"), integer("revision")}
 	roles := []string{string(onboarding.Setup), string(onboarding.ExportWriter), string(onboarding.CollectorReader)}
 	return []commands.Definition{
-		define(mappingDeclareKind, []commands.Code{commands.ApprovalStale}, id("provider"), enum("source_version", syntheticCloud, focusExport), integer("expected"),
+		define(mappingDeclareKind, []commands.Code{commands.ApprovalStale}, id("provider"), enum("source_version", syntheticCloud, focusExport, focusUsage15), integer("expected"),
 			text("ignored_columns")),
 		define(mappingAdoptProposeKind, nil, mapping...),
 		define(mappingAdoptApproveKind, approvals, mapping...),

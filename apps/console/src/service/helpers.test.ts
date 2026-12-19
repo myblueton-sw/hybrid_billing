@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { afterSignIn, asciiLower, emailValid, localeOf, loginValid, passwordProblem, serviceMode, serviceUrl, shellLocale, utf8Length } from "./helpers";
+import { afterSignIn, asciiLower, defaultLocale, emailValid, localeOf, loginValid, passwordProblem, serviceMode, serviceUrl, shellLocale, utf8Length } from "./helpers";
 import { retryPhrase } from "./copy";
 test("service mode is entered only by /activate or service=api", () => {
   assert.equal(serviceMode({ pathname: "/activate", search: "" }), true);
@@ -9,10 +9,22 @@ test("service mode is entered only by /activate or service=api", () => {
   assert.equal(serviceMode({ pathname: "/", search: "" }), false);
   assert.equal(serviceMode({ pathname: "/activate/x", search: "" }), false);
 });
-test("locales default to Korean and follow the shell hash", () => {
+test("the primary browser language takes precedence over the system locale", () => {
+  for (const tag of ["ko", "ko-KR", "KO_kr"]) assert.equal(defaultLocale(tag, "en-US"), "ko");
+  for (const tag of ["ar", "ar-SA", "ar-EG", "ar-AE", "ar-001"]) assert.equal(defaultLocale(tag, "ko-KR"), "ar");
+  for (const tag of ["fr-FR", "en-KR", "ja-JP", "fa-IR", "de"]) assert.equal(defaultLocale(tag, "ar-SA"), "en");
+  assert.equal(defaultLocale("", "ko-KR"), "ko");
+  assert.equal(defaultLocale("", "ar-QA"), "ar");
+  assert.equal(defaultLocale("", "zh-CN"), "en");
+});
+test("explicit supported languages override automatic defaults and follow the shell hash", () => {
   assert.equal(localeOf("?lang=en"), "en");
   assert.equal(localeOf("?lang=ar"), "ar");
-  assert.equal(localeOf("?lang=fr"), "ko");
+  assert.equal(localeOf("?lang=ko", "en"), "ko");
+  assert.equal(localeOf("?lang=fr", "en"), "en");
+  assert.equal(localeOf("?service=api", "ar"), "ar");
+  assert.equal(shellLocale("#/home?lang=fr", "ar"), "ar");
+  assert.equal(shellLocale("#/home?lang=ko", "en"), "ko");
   assert.equal(shellLocale("#/home?lang=ar", "en"), "ar");
   assert.equal(shellLocale("#/home", "en"), "en");
   assert.equal(serviceUrl("help", "en", "signed-out"), "/?service=api&lang=en&view=help&status=signed-out");

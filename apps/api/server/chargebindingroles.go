@@ -22,7 +22,7 @@ const (
 
 const focusTarget = "focus-1.2-subset"
 
-var usageQuantities = map[string][]string{focusTarget: {"consumed_quantity", "pricing_quantity"}}
+var usageQuantities = map[string][]string{focusTarget15: {"consumed_quantity", "pricing_quantity"}, focusTarget: {"consumed_quantity", "pricing_quantity"}}
 
 var bindingRoles = []bindingRole{roleClass, roleSKU, roleService, roleGroup, roleUsage, roleOutcome, roleQuantity, roleCostBasis, roleCurrency}
 

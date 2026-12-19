@@ -76,6 +76,7 @@ const text = {
     "문서는 청구 전체와 연결됩니다. 문서의 각 항목은 아직 개별 청구 행과 연결되지 않습니다.",
     "يرتبط المستند بالرسوم ككل. لا ترتبط بنوده بعد ببنود الرسوم الفردية.",
   ],
+  reviewHistory: ["Submission and review", "제출 및 검토 내역", "التقديم والمراجعة"],
   linesHead: ["Document lines", "문서 항목", "بنود المستند"],
   colLine: ["Line", "항목", "البند"],
   colDescription: ["Description", "설명", "الوصف"],
@@ -108,6 +109,7 @@ const text = {
   evFinal: ["Final amount request", "최종 금액 요청", "طلب المبلغ النهائي"],
   evConfiguration: ["Issuance configuration", "발행 설정", "إعداد الإصدار"],
   runHead: ["Bill run", "청구 실행", "تشغيل الفوترة"],
+  handoffs: ["View handoffs for this customer", "이 고객의 인계·전달 내역 보기", "عرض عمليات التسليم لهذا العميل"],
   runMonth: ["Open the {period} bill run", "{period} 청구 실행 열기", "فتح تشغيل الفوترة لشهر {period}"],
   record: ["Record as issued for the bill run", "청구 실행에 발행됨으로 기록", "تسجيل كصادر لتشغيل الفوترة"],
   recordNote: [
@@ -152,6 +154,7 @@ const modeText: Record<Exclude<OperatingProfile, "msp">, Partial<Record<Key, Tr>
     back: ["Back to chargeback statements", "내부 비용 청구 명세서 목록으로", "العودة إلى كشوف التحميل الداخلي"],
     factCustomer: ["Department", "부서", "القسم"],
     runHead: ["Chargeback run", "내부 비용 청구 실행", "تشغيل التحميل الداخلي"],
+    handoffs: ["View internal handoffs", "내부 인계 내역 보기", "عرض عمليات التسليم الداخلية"],
     runMonth: ["Open the {period} chargeback run", "{period} 내부 비용 청구 실행 열기", "فتح تشغيل التحميل الداخلي لشهر {period}"],
     record: ["Record as issued for the chargeback run", "내부 비용 청구 실행에 발행됨으로 기록", "تسجيل كصادر لتشغيل التحميل الداخلي"],
     recordNote: [

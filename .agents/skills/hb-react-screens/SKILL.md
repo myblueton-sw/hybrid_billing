@@ -1,9 +1,11 @@
 ---
 name: hb-react-screens
-description: Implement or refactor Hybrid Billing React screens and shared components against the existing screen designs, including async state, scoped review and portable frontend tooling.
+description: Implement authorized Hybrid Billing React screens and shared UI changes against actual service contracts and localized designs.
 ---
 
 # React screen implementation
+
+Resolve the live route, audience and selected tab before editing. Keep service and product names readable ahead of raw identifiers. Preserve unavailable, provisional, zero and final amount states.
 
 Use the current repository AGENTS.md and applicable rules. This skill adds implementation guidance; it does not select a bundler, React version, backend API or authentication system. Preserve existing local skills and the owner's design decisions.
 

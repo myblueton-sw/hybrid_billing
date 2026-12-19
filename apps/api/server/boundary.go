@@ -269,7 +269,7 @@ func (s *Server) current(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, CodeOrigin, request)
 		return
 	}
-	found, ok := s.lookup(r)
+	found, ok := s.sessionFromCookie(r)
 	if !ok {
 		failCode(w, commands.Unauthenticated, request)
 		return

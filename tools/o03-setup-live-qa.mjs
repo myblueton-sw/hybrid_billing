@@ -14,6 +14,8 @@ const words={
  'Register verification channel':['검증 채널 등록','تسجيل قناة التحقق'],
  'Accept verification channel':['검증 채널 수락','قبول قناة التحقق'],
  'Withdraw statement':['진술 철회','سحب الإفادة'],
+ 'Request protected settings change: Document recipient':['보호된 설정 변경 요청: 문서 수신자','طلب تغيير الإعدادات المحمية: مستلم المستند'],
+ 'Request protected settings change: Document template':['보호된 설정 변경 요청: 문서 템플릿','طلب تغيير الإعدادات المحمية: قالب المستند'],
  'Request protected settings change: Payment account':['보호된 설정 변경 요청: 결제 계좌','طلب تغيير الإعدادات المحمية: حساب الدفع'],
  'Request protected settings change':['보호된 설정 변경 요청','طلب تغيير الإعدادات المحمية'],
  'Verify protected settings change':['보호된 설정 변경 검증','التحقق من تغيير الإعدادات المحمية'],
@@ -30,7 +32,7 @@ for(const name of people){cookies[name]=process.env['HB_ISSUANCE_SETUP_BROWSER_'
 const {chromium}=createRequire(import.meta.url)(args['playwright-module']);const browser=await chromium.launch({headless:true,executablePath:args.chromium});
 await mkdir(args.output,{recursive:true});
 const evidence={mode:'actual isolated server and separate synthetic human sessions',lang,errors:[],commands:[],refusals:[],cases:[]};let stage='setup';
-async function client(who){const cookie=cookies[who],context=await browser.newContext({viewport:{width:1440,height:1000}}),page=await context.newPage(),split=cookie.indexOf('=');await context.addCookies([{name:cookie.slice(0,split),value:cookie.slice(split+1),url:args.url,httpOnly:true,sameSite:'Strict'}]);page.on('pageerror',()=>evidence.errors.push('page_runtime_error'));await page.route('**/api/**',async route=>{const u=new URL(route.request().url());if(u.pathname.includes('/commands/'))evidence.commands.push(who.toLowerCase()+' '+u.pathname.split('/').at(-1));if(drop&&route.request().method()==='POST'&&u.pathname.endsWith(drop)){evidence.dropped=(evidence.dropped??0)+1;drop='';await route.abort('failed');return;}const response=await route.fetch({url:args.api+u.pathname+u.search});if(response.status()>=400){const body=await response.json().catch(()=>({}));evidence.refusals.push({who:who.toLowerCase(),path:u.pathname,status:response.status(),code:typeof body.code==='string'&&/^[a-z_]{1,80}$/.test(body.code)?body.code:'unavailable'});}await route.fulfill({response});});return page;}
+async function client(who){const cookie=cookies[who],context=await browser.newContext({viewport:{width:1440,height:1000}}),page=await context.newPage(),split=cookie.indexOf('=');await context.addCookies([{name:cookie.slice(0,split),value:cookie.slice(split+1),url:args.url,httpOnly:true,sameSite:'Strict'}]);page.on('pageerror',()=>evidence.errors.push('page_runtime_error'));await page.route('**/api/**',async route=>{const u=new URL(route.request().url());if(u.pathname.includes('/commands/'))evidence.commands.push(who.toLowerCase()+' '+u.pathname.split('/').at(-1));if(drop&&route.request().method()==='POST'&&u.pathname.endsWith(drop)){evidence.dropped=(evidence.dropped??0)+1;drop='';await route.abort('failed');return;}const response=await route.fetch({url:args.api+u.pathname+u.search});if(response.status()>=400){const body=await response.json().catch(()=>({}));if(!(u.pathname==='/api/v1/auth/demo'&&response.status()===404&&body.code==='unsupported_command'))evidence.refusals.push({who:who.toLowerCase(),path:u.pathname,status:response.status(),code:typeof body.code==='string'&&/^[a-z_]{1,80}$/.test(body.code)?body.code:'unavailable'});}await route.fulfill({response});});return page;}
 const pages={};for(const name of people)pages[name]=await client(name);
 const {FIRST:first,SECOND:second,THIRD:third,MEMBER:member,REQUESTER:requester,VERIFIER:verifier}=pages;
 const all=Object.values(pages);
@@ -44,7 +46,8 @@ const shot=(p,name)=>p.screenshot({path:`${args.output}/${name}.png`,fullPage:tr
 const text=p=>p.locator('main').innerText();
 const done=check=>evidence.cases.push({check});
 const row=p=>p.locator('.o03-changes-table tbody button');
-const changes=async p=>{await documents(p,'changes','.o03-field-cards');await p.locator('.o03-field-cards > li').nth(2).locator('button').click();await p.locator('#o03-change-steps').waitFor();await idle(p);};
+let fieldIndex=2;
+const changes=async p=>{await documents(p,'changes','.o03-field-cards');await p.locator('.o03-field-cards > li').nth(fieldIndex).locator('button').count() && await p.locator('.o03-field-cards > li').nth(fieldIndex).locator('button').click();await p.locator('#o03-change-steps').waitFor();await idle(p);};
 try{
  if(phase==='lost'){
  stage='lost-propose';await documents(first,'rules','#o03-rule-steps');
@@ -66,7 +69,7 @@ try{
  }else if(phase==='changes'){
  const requestChange=async(n,reason,outcome=0)=>{
   stage='change-request-'+n;await changes(requester);
-  await button(requester,w('Request protected settings change: Payment account')).click();await requester.locator('#o03-change-channel').waitFor();
+  await button(requester,w('Request protected settings change: '+['Document recipient','Document template','Payment account'][fieldIndex])).click();await requester.locator('#o03-change-channel').waitFor();
   await steps(requester).locator('input[name=o03-change-reference]').nth(0).check();
   const offered=await requester.locator('#o03-change-channel option').evaluateAll(list=>list.map(o=>o.value).filter(Boolean));assert.equal(offered.length,1,'verification channels offered: '+offered.length);await requester.locator('#o03-change-channel').selectOption(offered[0]);
   await steps(requester).locator('input[name=o03-change-provenance]').nth(0).check();await steps(requester).locator('input[name=o03-change-instruction]').nth(0).check();
@@ -85,6 +88,13 @@ try{
  await requestChange(2,'Synthetic reason: the issuing entity changed bank');
  await steps(second).locator('input[name=o03-change-verdict]').nth(0).check();
  await send(second,w('Decide protected settings change'));await row(second).waitFor({state:'detached'});await idle(second);await shot(second,'change-approved');done('a second change for the same setting requested, verified and approved');
+
+ for(fieldIndex of [0,1]){
+  await requestChange(0,'Synthetic issuance reference approval');
+  await steps(second).locator('input[name=o03-change-verdict]').first().check();
+  await send(second,w('Decide protected settings change'));
+  await row(second).waitFor({state:'detached'});await idle(second);
+ }
 
  stage='statement-withdraw';await documents(third,'statements','#o03-statement-steps');await third.locator('.o03-statements-table tbody tr').first().waitFor();await idle(third);
  assert.equal(await third.locator('.o03-statements-table tbody button').count(),1,'withdrawal is offered on other than the one unused statement of this person');
@@ -135,6 +145,20 @@ try{
  await first.locator('section.o03-results').getByRole('button',{name:w('Recover recorded attempt'),exact:true}).click();await retry.waitFor({state:'detached'});await idle(first);
  if(lang==='en'){assert.ok((await first.locator('.o03-part-table').innerText()).includes('Accepted'));}assert.equal(await first.evaluate(()=>{const e=new Event('beforeunload',{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented;}),false,'leaving is still guarded after recovery');done('an acceptance with an unknown outcome completed by recovering the recorded attempt');
  await idle(first);await shot(first,'channel-accepted');done('channel accepted by a separate person with a statement');
+
+ for(const subject of [0,2]){
+  await documents(third,'channels','#o03-channel-steps');
+  await button(third,w('Register verification channel')).click();
+  for(const [field,index] of [['subject',subject],['kind',2],['reference',0]]) await steps(third).locator('input[name=o03-channel-'+field+']').nth(index).check();
+  await third.locator('#o03-register-statement').fill('Synthetic registration for an issuance reference.');
+  await third.locator('#o03-register-reason').fill('Synthetic verification channel for issuance.');
+  await send(third,w('Register verification channel'));await outcome(third,1);
+  await documents(first,'channels','#o03-channel-steps');
+  await first.locator('.o03-part-table tbody button').click();
+  await first.locator('#o03-accept-statement').fill('Synthetic acceptance of the reference channel.');
+  const reason=first.locator('#o03-accept-reason');if(await reason.count())await reason.fill('Synthetic independent confirmation.');
+  await send(first,w('Accept verification channel'));await outcome(first,1);
+ }
 
  stage='term-record';await terms(third);
  await button(third,w('Record payment terms')).click();await third.locator('#o03-term-days').fill('45');await third.locator('#o03-term-reason').fill('Synthetic reason agreed with the customer');

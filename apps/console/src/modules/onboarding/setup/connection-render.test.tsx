@@ -71,12 +71,25 @@ test("hub rows take their state and last delivery from the connection read", () 
     assert.ok(text.includes(t(l, "hub.noticeReading")) && !text.includes(t(l, "hub.notice")), l);
     assert.ok(html.includes('<bdi dir="ltr">2026-11-16 09:00 UTC</bdi>'), l);
   }
-  assert.ok(plain(hub(read(receiving))).includes("2026-11-16 09:00 UTC · 3 rows · Counted"));
+  for (const l of locales) {
+    const text = plain(hub(read({ ...receiving, lastCheckedAt: "2026-12-08T11:30:00Z" }), l));
+    assert.ok(text.includes(t(l, "conn.lastChecked") + " 2026-12-08 11:30 UTC"), l);
+    assert.ok(text.includes(t(l, "hub.period") + " 2026-11 · " + t(l, "hub.revision") + " 1"), l);
+    assert.ok(text.includes(t(l, "hub.rowsCount", { rows: 3 }) + " · " + t(l, "conn.deliveryCounted")), l);
+    assert.ok(!plain(hub(read(waiting), l)).includes("2026-11-16 09:00 UTC"));
+    assert.ok(plain(hub(read(waiting), l)).includes(t(l, "conn.notChecked")));
+  }
   const waitingText = plain(hub(read(waiting)));
   assert.ok(waitingText.includes("Waiting for access") && waitingText.includes("None yet") && waitingText.includes("Finish the AWS steps"));
   const attentionText = plain(hub(read(attention)));
-  assert.ok(attentionText.includes("Needs attention") && attentionText.includes(t("en", "conn.reason.multiple_files")) && attentionText.includes("A newer revision is held"));
+  assert.ok(attentionText.includes("Needs attention") && attentionText.includes(t("en", "conn.reason.multiple_files")) && attentionText.includes(t("en", "conn.heldShort")));
   assert.ok(attentionText.includes(t("en", "conn.next.open")) && !attentionText.includes(t("en", "conn.next.attention")));
+  const refused: Connection = { ...attention, latest: { ...receiving.latest!, rows: 1 }, held: [{ ...attention.held[0], active: null, period: "2026-10", outcome: "refused" }] };
+  for (const l of locales) {
+    const text = plain(hub(read(refused), l));
+    assert.ok(text.includes(t(l, "conn.refusedShort")) && !text.includes(t(l, "conn.heldShort")), l);
+    assert.ok(text.includes(t(l, "hub.oneRow", { rows: 1 })), l);
+  }
   const noReader = plain(hub(read({ ...waiting, readerConfigured: false })));
   assert.ok(noReader.includes(t("en", "hub.noticeNoReader")));
 });

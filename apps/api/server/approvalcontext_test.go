@@ -350,3 +350,37 @@ func TestApprovalReviewOpenAPIDocumentsTheAdditions(t *testing.T) {
 		t.Fatalf("previous approved rule %v", get)
 	}
 }
+
+func TestFinalApprovalCustomerAndMonth(t *testing.T) {
+	w, digest := finalHTTPWorld(t)
+	provisionFinalHTTPRights(t, w)
+	f := w.f
+	f.ok(t, "request", finalRequest(f, w.actors[Admin3Login], "context-final", digest), "pending", "")
+	_, basis, err := f.s.documentERP.resultRecord(SampleWorkspace, "public-result", digest)
+	f.must(err)
+	rows, err := f.s.approvalRows(SampleWorkspace)
+	f.must(err)
+	for _, row := range rows {
+		if row.ID != "context-final" {
+			continue
+		}
+		if row.Target.Customer == nil || *row.Target.Customer != basis.Packet.Customer || row.Target.Period == nil || *row.Target.Period != basis.Packet.Period {
+			t.Fatal("missing ERP customer or period")
+		}
+		candidate := f.s.financialFinals[row.ID].Candidate
+		facts := map[string]approvalChargeFact{basis.Document.Request: {approved: true, customer: basis.Packet.Customer, period: "1999-01"}}
+		if _, ok := f.s.finalApprovalContext(SampleWorkspace, candidate, facts); ok {
+			t.Fatal("mismatched period")
+		}
+		facts[basis.Document.Request] = approvalChargeFact{approved: true, customer: basis.Packet.Customer, period: basis.Packet.Period}
+		if _, ok := f.s.finalApprovalContext("other", candidate, facts); ok {
+			t.Fatal("foreign workspace")
+		}
+		candidate.ResultDigest = "invalid"
+		if _, ok := f.s.finalApprovalContext(SampleWorkspace, candidate, facts); ok {
+			t.Fatal("invalid result")
+		}
+		return
+	}
+	t.Fatal("missing request")
+}

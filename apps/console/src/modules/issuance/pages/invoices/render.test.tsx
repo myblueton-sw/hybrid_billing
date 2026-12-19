@@ -76,12 +76,13 @@ test("the detail links the document to its charge, says lines are not traced yet
   const html = within("msp", <DocumentBody l="en" row={row} inspection={inspection()} link={link} query={new URLSearchParams("lang=en")} more="idle" onMore={noop} action={null} />);
   const text = visible(html);
   assert.match(text, /Document draft-north-01 · North Holdings \(sample\)/);
-  assert.match(text, /Total 16\.00 USD Review state Approved Submitted by/);
+  assert.match(text, /Total 16\.00 USD Review state Approved/);
+  assert.match(text, /Submission and review Submitted by/);
   assert.match(text, /Issue date 2026-11-16 Due date 2026-12-16 Payment term Net 30 days/);
   assert.match(text, /This document was drafted from the North Holdings \(sample\) charge for 2026-11\./);
   assert.match(html, /href="#\/billing-runs\/2026-11\/sample-contract-01\?lang=en"/);
   assert.match(text, /The document traces to the charge as a whole\. Its lines are not yet traced to individual charge lines\./);
-  assert.match(text, /Line Description Amount Tax line Charge line 1 Cloud usage, November 2026 15\.00 USD No — Not traced to a charge line yet 2 Synthetic tax 1\.00 USD Yes/);
+  assert.match(text, /Line Description Amount Tax line 1 Cloud usage, November 2026 15\.00 USD No 2 Synthetic tax 1\.00 USD Yes/);
   assert.match(text, /Line sums Lines that are not tax 15\.00 USD Tax lines 1\.00 USD Document total 16\.00 USD/);
   assert.doesNotMatch(text, /do not add up/);
   assert.match(text, /Charge Compare the total of lines that are not tax with the charge in the charge explanation\.|Compare the total of lines that are not tax/);
@@ -111,4 +112,28 @@ test("record as issued is a primary action for an open item, the same action rep
   assert.match(norev, /The current revision could not be read/);
   const enterprise = visible(within("single_enterprise", <RecordIssued l="ko" api={api} row={row} inspection={inspection()} link={runLinkOf(read(), row.contract)} revision="r-1" query={new URLSearchParams()} onDone={noop} onReload={noop} />));
   assert.match(enterprise, /내부 비용 청구 실행에 발행됨으로 기록/);
+});
+
+test("customer invoice links never widen to other customers or months", () => {
+  for (const period of ["2026-11", "2025-01"]) {
+    const query = new URLSearchParams({customer:"missing",period});
+    const text = visible(within("msp", <ListTable l="en" docs={docs()} run={null} query={query} width="wide" />));
+    assert.doesNotMatch(text,/North Holdings|2026-10/);
+    assert.ok(text.includes(period));
+    const bar = visible(within("msp", <ScopeBar l="en" query={query} docs={docs()} busy={false} onRefresh={noop}/>));
+    assert.ok(bar.includes("missing"));
+  }
+});
+
+test("recorded handoffs use the approved row's customer and month, never stale URL filters", () => {
+  for (const l of ["en", "ko", "ar"] as const) {
+    const row = summaryRow();
+    const query = new URLSearchParams({ lang: l, period: "2025-01", customer: "other", token: "ignored" });
+    const render = (link: ReturnType<typeof runLinkOf>, doc = row) => within("msp",
+      <DocumentBody l={l} row={doc} inspection={inspection()} link={link} query={query} more="idle" onMore={noop} action={null} />);
+    const done = runLinkOf(loadedRun([runRow("sample-contract-01", "done", "done", "invoiced")]), row.contract);
+    assert.ok(render(done).includes(`href="#/handoffs?lang=${l}&amp;period=2026-11&amp;customer=sample-le-north"`));
+    assert.doesNotMatch(render(runLinkOf(read(), row.contract)), /#\/handoffs/);
+    assert.doesNotMatch(render(done, summaryRow({ review_state: "prepared" })), /#\/handoffs/);
+  }
 });

@@ -58,8 +58,8 @@ export function Section({ l, anchor, children }: { l: Locale; anchor: Anchor; ch
   );
 }
 
-export function HomeBody({ l, summary, query, recent, narrow, onJump }: {
-  l: Locale; summary: Summary; query: URLSearchParams; recent: Recent; narrow: boolean; onJump?: (a: Anchor) => void;
+export function HomeBody({ l, summary, query, recent, narrow, onJump, scope }: {
+  l: Locale; summary: Summary; query: URLSearchParams; recent: Recent; narrow: boolean; scope?: ReactNode; onJump?: (a: Anchor) => void;
 }) {
   const { h, anchorLabel } = useHomeCopy();
   const keep = carried(query);
@@ -92,7 +92,7 @@ export function HomeBody({ l, summary, query, recent, narrow, onJump }: {
           </ul>
         </nav>
       </div>
-      {narrow ? order.map(section) : (
+      {narrow ? <>{section("actions")}{scope}{order.slice(1).map(section)}</> : (
         <>
           {section("money")}
           <div className="u01-work" data-dues={summary.dues ? "true" : "false"}>{order.filter((a) => work.includes(a)).map(section)}</div>
@@ -206,11 +206,14 @@ export default function Screen({ locale: l, onState }: ScreenProps & { view?: st
       </section>
     );
   }
-  return (
-    <section className="u01-home" data-layout="containers" data-u01-state={phase.kind} aria-label={h.pageLabel(l)}>
+  const scope = (
       <div className="u01-top">
         <ScopeBar l={l} summary={summary} periods={periods} query={query} refresh={<Button onClick={() => setTurn((n) => n + 1)} busy={phase.kind === "loading"}>{h.refresh(l)}</Button>} />
       </div>
+  );
+  return (
+    <section className="u01-home" data-layout="containers" data-u01-state={phase.kind} aria-label={h.pageLabel(l)}>
+      {(!narrow || !summary) && scope}
       {phase.kind === "loading" && <StateView l={l} evidence={{ kind: "loading" }} note={h.loading(l)} />}
       {problem?.kind === "signed-out" && <SignedOut l={l} />}
       {problem && problem.kind !== "signed-out" && (
@@ -221,7 +224,7 @@ export default function Screen({ locale: l, onState }: ScreenProps & { view?: st
           <TechnicalRef l={l} code={problem.kind === "failed" ? problem.code : "unsupported_command"} />
         </section>
       )}
-      {summary && <HomeBody l={l} summary={summary} query={query} recent={recent} narrow={narrow} onJump={jump} />}
+      {summary && <HomeBody l={l} summary={summary} query={query} recent={recent} narrow={narrow} onJump={jump} scope={scope} />}
     </section>
   );
 }

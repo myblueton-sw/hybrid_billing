@@ -1,0 +1,129 @@
+.ik-live .focus-header {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  background: var(--surface-base);
+  border: 1px solid var(--border-container);
+  padding: 20px;
+  margin-block: 16px;
+  display: grid;
+  gap: 16px;
+  font-size: var(--text-14);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.focus-header :is(h3, h4, p, pre) {
+  margin: 0;
+  max-inline-size: 72ch;
+}
+.focus-header h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.focus-header :is(textarea, select) {
+  display: block;
+  padding: 8px 12px;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+  background: var(--surface-base);
+  color: var(--text-body);
+  border: 1px solid var(--border-container);
+  font: inherit;
+  border-radius: 0;
+  margin-block-start: 6px;
+}
+.focus-header textarea {
+  inline-size: min(640px, 100%);
+  resize: vertical;
+  font: 13px/1.6 var(--font-mono);
+}
+.focus-header pre {
+  white-space: pre-wrap;
+}
+.focus-header summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.focus-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.focus-compare > div {
+  min-inline-size: 0;
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+.focus-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 16px;
+  margin-block-start: 16px;
+}
+.focus-grid fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+.focus-grid label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-end: 12px;
+  min-block-size: 36px;
+}
+.focus-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.focus-header .focus-actions button {
+  inline-size: auto;
+  border-radius: 0;
+  min-block-size: 32px;
+}
+.focus-field {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 1fr;
+  gap: 8px;
+  border-block-start: 1px solid var(--border-container);
+  padding-block: 8px;
+}
+.focus-field bdi {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.focus-header :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+@media (max-width: 1050px) {
+  .focus-compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .focus-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .focus-header .focus-actions button,
+  .focus-grid label {
+    min-block-size: 44px;
+  }
+}
+.ik-live .focus-header select {
+  inline-size: min(100%, 32rem);
+  padding-inline: 12px 32px;
+  text-align: start;
+}
+.ik-live .focus-header .focus-actions button {
+  border-color: transparent;
+}
+.ik-live .focus-header .focus-actions button:last-child {
+  border-color: var(--border-container);
+}
+[dir="rtl"] .focus-field bdi {
+  text-align: right;
+}

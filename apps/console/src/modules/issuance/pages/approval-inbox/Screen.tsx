@@ -340,8 +340,8 @@ function ApprovalScreen({
             <small id="b09-live-only-help">{ix(l, "liveOnlyHelp")}</small>
           </label>
           <div className="filter-bar-actions">
-            <Button type="submit">{t(l, "Search", "검색", "بحث")}</Button>
-            <Button blocked={current?.error === "unauthenticated"} reasonId={signedOutTitleId} data-blocked={current?.error === "unauthenticated" ? "signed-out" : undefined} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
+            <Button type="submit" variant="primary" icon="search">{t(l, "Search", "검색", "بحث")}</Button>
+            <Button variant="ghost" blocked={current?.error === "unauthenticated"} reasonId={signedOutTitleId} data-blocked={current?.error === "unauthenticated" ? "signed-out" : undefined} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
               {t(l, "New query", "새 조회", "استعلام جديد")}
             </Button>
           </div>

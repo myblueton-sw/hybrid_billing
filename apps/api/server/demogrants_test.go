@@ -270,3 +270,43 @@ func TestDemoProvisioningKeepsFourEyes(t *testing.T) {
 		return false, nil
 	}))
 }
+
+func TestReplaySetupInspection(t *testing.T) {
+	f := setupDemo(t, SeedSample, true).demoReady()
+	defer f.s.Close()
+	drafts := issuanceGrantCount(f, draftGrantAuthority)
+	if err := f.s.seedReplayERPGrants(*f.now); err != nil {
+		t.Fatal(err)
+	}
+	f.must(f.s.currentOwnedFinancialAuthorityCoverage(SampleWorkspace, SampleAdmin, erpFinalPolicyStage, "USD", "1133.85"))
+	if f.s.currentOwnedFinancialAuthorityCoverage(SampleWorkspace, SampleAdmin, erpFinalPolicyStage, "USD", "1200.01") == nil {
+		t.Fatal("the replay final ceiling was exceeded")
+	}
+	if issuanceGrantCount(f, protectedGrantAuthority) != 10 || issuanceGrantCount(f, termGrantAuthority) != 12 || issuanceGrantCount(f, draftGrantAuthority) != drafts+4 {
+		t.Fatal("unexpected issuance grant scope")
+	}
+
+	for _, c := range []struct {
+		domain            grantAuthorityDomain
+		capability, login string
+	}{
+		{protectedGrantAuthority, "register_channel", Admin3Login},
+		{protectedGrantAuthority, "admit_channel", AdminLogin},
+		{protectedGrantAuthority, "request_change", ""},
+		{protectedGrantAuthority, "verify_change", ""},
+		{protectedGrantAuthority, "approve_change", ""},
+		{termGrantAuthority, "record", Admin2Login}, {termGrantAuthority, "approve", AdminLogin}, {termGrantAuthority, "bind", Admin2Login}, {termGrantAuthority, "approve_binding", AdminLogin}, {draftGrantAuthority, "submit", Admin2Login}, {draftGrantAuthority, "approve", AdminLogin},
+	} {
+		terms, err := c.domain.terms(SampleWorkspace, c.capability)
+		f.must(err)
+		request := gate.Request{Action: terms.Action, Kind: terms.Kind, Fields: terms.Fields, Resource: gate.Resource{WorkspaceID: SampleWorkspace}}
+		for _, login := range []string{AdminLogin, Admin2Login, Admin3Login} {
+			f.must(inputAuthorityAs(f, f.as(login), func() error {
+				if f.s.gate.Decide(f.s.answer, ConsoleClient, request).Allowed != (login == c.login) {
+					t.Fatal(c.capability, login)
+				}
+				return nil
+			}))
+		}
+	}
+}

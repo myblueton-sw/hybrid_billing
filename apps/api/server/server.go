@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/myblueton-sw/hybrid_billing/apps/api/demoload"
 	"github.com/myblueton-sw/hybrid_billing/modules/accesschange"
 	"github.com/myblueton-sw/hybrid_billing/modules/accesshistory"
 	"github.com/myblueton-sw/hybrid_billing/modules/appendjournal"
@@ -75,6 +76,8 @@ var (
 var DefaultOrigins = []string{"http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"}
 
 type Config struct {
+	ReplayPath      string
+	replay          *demoload.Replay
 	Origins         []string
 	Data            string
 	Seed            string
@@ -140,6 +143,7 @@ type Server struct {
 	commands         *commands.Registry
 	policy           *authpolicy.Registry
 	domain           sync.RWMutex
+	loginChoices     map[string]loginChoice
 	counter          uint64
 	mutating         map[string]bool
 	sessions         *sessions
@@ -338,6 +342,16 @@ func cutScheme(origin string) (string, bool) {
 }
 
 func New(cfg Config) (*Server, error) {
+	if cfg.ReplayPath != "" {
+		if cfg.Seed != SeedSample || !cfg.DemoGrants {
+			return nil, ErrConfig
+		}
+		replay, err := demoload.ReadReplay(cfg.ReplayPath)
+		if err != nil {
+			return nil, err
+		}
+		cfg.replay = replay
+	}
 	if cfg.License.Installation != "" && !validRequestID(cfg.License.Installation) || cfg.License.Installation == "" && cfg.License.Authority != nil {
 		return nil, ErrConfig
 	}

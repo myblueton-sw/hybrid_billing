@@ -44,7 +44,7 @@ For new or revised service screens and user-facing copy, also follow `.agents/ru
 
 ## Skills and ownership
 
-Read only the relevant `.agents/skills/<name>/SKILL.md`: pm for scope, planner for dependencies, order-brief for delegation, architect for boundaries, review for actual change review, qa for scenarios, dba for data/accuracy, ui-ux for screens, systematic-debugging for root causes, property-based-testing for invariants and tech-writer for evidence-backed OKF documents.
+Read only the relevant `.agents/skills/<name>/SKILL.md`: hb-product-fit for original-plan versus service coverage, hb-billing-platform for pricing and settlement, hb-cmp for cloud cost integration, hb-react-screens for React implementation, hb-screen-regression for rendered regression checks, pm for scope, planner for dependencies, order-brief for delegation, architect for boundaries, review for actual change review, qa for scenarios, dba for data/accuracy, ui-ux for screens, systematic-debugging for root causes, property-based-testing for invariants and tech-writer for evidence-backed OKF documents.
 
 Root owns PM/planner responsibility and result integration. Use `.agents/rules/task-assignment.md` to choose the smallest necessary expert/reviewer set. Small tasks may be performed and checked directly; do not delegate just to fill role counts. Important independent reviews require a reviewer separate from the writer.
 

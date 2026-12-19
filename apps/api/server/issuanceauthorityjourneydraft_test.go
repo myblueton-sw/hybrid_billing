@@ -206,6 +206,8 @@ func TestIssuanceJourneyDraftApprovalIsRefusedWhileAProtectedReferenceIsMissing(
 			reviewer := provisionJourneyDrafts(t, f, j)
 			a := f.s.financialIssuance
 			f.ok(t, "submit", draftRun(f, f.as(MemberLogin), "issuance_draft.submit", "journey-draft-missing", journeySubmission(j.configuration, "issuance-final", final)), "submitted", "")
+			read := draftContextRead(f, f.as(reviewer), "issuance-final", final)
+			assertDraftContext(t, read, map[string]string{"readiness": "unavailable", "prepare_action": "evidence_unavailable", "binding_count": "0"})
 			got := draftRun(f, f.as(reviewer), "issuance_draft.prepare_approval", "journey-draft-missing-review", map[string]string{"draft": "journey-draft-missing", "draft_digest": a.drafts["journey-draft-missing"].Digest, "binding": j.binding, "binding_digest": j.bindingDigest})
 			f.code(t, "prepare without the "+missing+" reference", got, 422, string(commands.PrerequisiteFailed))
 			if len(a.draftReviews) != 0 || len(a.draftReviewOrders["journey-draft-missing"]) != 0 {

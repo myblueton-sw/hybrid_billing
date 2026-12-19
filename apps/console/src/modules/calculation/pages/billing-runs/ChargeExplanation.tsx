@@ -10,8 +10,11 @@ import { appendLines } from "./explain-model";
 import { problemOf, type Problem } from "./runs-read";
 import { x } from "./explain-copy";
 import { c } from "./runs-copy";
+import { AccountCharges, ProductCharges } from "./AccountCharges";
 import { ExplainLayers, ExplainLines, ExplainTop, ExplainTotals, linesStep } from "./ExplainParts";
 import { ExplainBounds, ExplainEvidence, ExplainExcluded, ExplainFees, ExplainNotCharged } from "./ExplainMore";
+import { ServiceCharges } from "./ServiceCharges";
+import { serviceCharges } from "./service-charges";
 import "./explain.css";
 
 type Phase = { kind: "loading" } | { kind: "loaded"; data: Explanation; items: Line[]; next: string } | { kind: "problem"; problem: Problem };
@@ -50,23 +53,34 @@ export function ExplanationBody({ l, data, items, shown = linesStep, next, exact
       </div>
     );
   }
+  const providers = serviceCharges(data, items, next);
   return (
     <div className="b08x-body">
-      <ExplainTop l={l} data={data} exact={exact} />
       <ExplainBounds l={l} data={data} />
-      <JumpLinks l={l} data={data} />
-      <ExplainLayers l={l} data={data} />
-      {data.withheld || !data.lines ? (
-        <p className="b08x-withheld" role="note">{x(l, "withheld")}</p>
-      ) : (
+      {data.withheld || !data.lines ? <p className="b08x-withheld" role="note">{x(l, "withheld")}</p> :
         <>
-          <ExplainLines l={l} data={data} lines={data.lines} items={items} shown={shown} next={next} exact={exact} lang={lang} more={more} moreFailed={moreFailed} onMore={onMore} />
-          <ExplainExcluded l={l} data={data} />
-          <ExplainFees l={l} data={data} exact={exact} />
-        </>
-      )}
-      <ExplainNotCharged l={l} data={data} lang={lang} />
-      {!data.withheld && <ExplainEvidence l={l} data={data} />}
+          {providers && <ServiceCharges l={l} data={data} providers={providers} exact={exact} />}
+          <details className="statement-accounts">
+            <summary>{x(l, "accountAmounts")}</summary>
+            <AccountCharges l={l} data={data} exact={exact} />
+          </details>
+        </>}
+      {!providers && !data.withheld && data.lines && <ProductCharges l={l} data={data} items={items.slice(0, shown)} exact={exact} hasMore={!!next || shown < items.length} more={more} moreFailed={moreFailed} onMore={onMore} />}
+      <details className="b08x-calculation" open={data.withheld || !data.lines || !data.top.candidates.length}>
+        <summary>{x(l, "calculationDetails")}</summary>
+        <div className="b08x-body">
+          <ExplainTop l={l} data={data} exact={exact} />
+          {!data.withheld && data.lines && <ExplainLines l={l} data={data} lines={data.lines} items={items} shown={shown} next={next} exact={exact} lang={lang} more={more} moreFailed={moreFailed} onMore={onMore} />}
+          <JumpLinks l={l} data={data} />
+          <ExplainLayers l={l} data={data} />
+          {!data.withheld && data.lines && <>
+            <ExplainExcluded l={l} data={data} />
+            <ExplainFees l={l} data={data} exact={exact} />
+          </>}
+          <ExplainNotCharged l={l} data={data} lang={lang} />
+          {!data.withheld && <ExplainEvidence l={l} data={data} />}
+        </div>
+      </details>
     </div>
   );
 }

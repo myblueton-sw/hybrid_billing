@@ -18,6 +18,7 @@ import (
 
 	"github.com/myblueton-sw/hybrid_billing/apps/api/demoload"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/erpledger"
 	"github.com/myblueton-sw/hybrid_billing/modules/normalize"
 )
 
@@ -126,6 +127,29 @@ func TestDemoLoadRunsOnceThroughThePublicCommands(t *testing.T) {
 	}
 	f.demoDatasetLoaded(t)
 	f.demoBillRunInReview(t, admin)
+	dataSet, err := demoload.BuildDataset(f.s.clock())
+	if err != nil {
+		t.Fatal(err)
+	}
+	period := dataSet.Chargeable().Format("2006-01")
+	explanation := explainGet(f, admin, period, "demo-contract-fintech", "")
+	if explanation.status != 200 || !strings.Contains(explanation.raw, `"product_name":"`) || !strings.Contains(explanation.raw, `"provider_name":"Microsoft Azure"`) || !strings.Contains(explanation.raw, `"services":[`) {
+		t.Fatalf("missing FOCUS service in explanation, status %d", explanation.status)
+	}
+	_, refs, _, err := f.s.billRunTargetCandidates(SampleWorkspace, "demo-contract-fintech", period)
+	if err != nil || len(refs) == 0 {
+		t.Fatal("missing candidates")
+	}
+	in := refs[0].view.Envelope.Input
+	remaining := 4096
+	if len(f.s.chargeProducer.productNames("other", in, &remaining, nil)) != 0 {
+		t.Fatal("foreign workspace")
+	}
+	in.Normalized.Rows = append([]normalizedRowOrigin(nil), in.Normalized.Rows...)
+	in.Normalized.Rows[0].Digest = ""
+	if f.s.chargeProducer.productNames(SampleWorkspace, in, &remaining, nil)[in.Normalized.Rows[0].Line] != "" {
+		t.Fatal("stale product")
+	}
 	f.s.demoLoad.mu.Lock()
 	f.s.demoLoad.state, f.s.demoLoad.steps, f.s.demoLoad.retry = demoLoadIdle, nil, false
 	f.s.demoLoad.mu.Unlock()
@@ -299,6 +323,35 @@ func (f world) demoBillRunInReview(t *testing.T, a actor) {
 	for _, item := range rows {
 		if row, _ := item.(map[string]any); row["status"] != billRunInReview {
 			t.Fatalf("a demo row %v", row)
+		}
+	}
+}
+
+func TestReplayCustomerERP(t *testing.T) {
+	path := os.Getenv("HB_FOCUS_REPLAY_TEST")
+	if path == "" {
+		t.Skip("pinned replay summary required")
+	}
+	f := setupDemo(t, SeedSample, true)
+	replay, err := demoload.ReadReplay(path)
+	f.must(err)
+	f.s.cfg.replay = replay
+	f = f.demoReady()
+	defer f.s.Close()
+	ledger := f.s.documentERP.ledger
+	next := demoload.FirstMonthAfter(*f.now)
+	period := demoload.FirstMonthAfter(next).Format("2006-01")
+	f.must(f.s.demoLoad.setupERP(next))
+	for id, want := range map[string]string{"sample-le-north": "synthetic-customer", "demo-fintech": "synthetic-fintech", "demo-media": "synthetic-media", "demo-retail": "synthetic-retail"} {
+		m, err := ledger.MappingOf(SampleWorkspace, syntheticDocumentConnection, "customer", id)
+		f.must(err)
+		v, err := ledger.SurveyOf(SampleWorkspace, syntheticDocumentConnection, id, period)
+		f.must(err)
+		if m.Mapping.External != want || v.Survey.Outcome != erpledger.SurveyComplete || v.Survey.Customer != id || v.Survey.Period != period {
+			t.Fatal(id, m, v)
+		}
+		if _, err := ledger.SurveyOf("different-workspace", syntheticDocumentConnection, id, period); err == nil {
+			t.Fatal("cross-workspace survey")
 		}
 	}
 }

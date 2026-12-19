@@ -1,9 +1,11 @@
 ---
 name: dba
-description: Design or review Hybrid Billing data structures, migrations and queries for PostgreSQL and candidate analytical stores, with exact money, immutable revisions and enforced tenant keys.
+description: Review Hybrid Billing data models, queries, migrations, exact monetary arithmetic and reconciliation across storage engines.
 ---
 
 # Data design and accuracy review
+
+Check monetary grain, currency, source revision and effective period before joining costs to charges. Verify that a many-to-many mapping cannot multiply totals and that unallocated balances remain explicit.
 
 Adapted from wshobson `postgresql-table-design` (MIT; see `NOTICE.md`). The verbatim original and its details reference are under `upstream/` for review only. AGENTS.md and `.agents/rules/` take precedence over this skill and the upstream text.
 

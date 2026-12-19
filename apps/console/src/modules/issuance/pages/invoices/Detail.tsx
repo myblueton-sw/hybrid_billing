@@ -4,7 +4,8 @@ import type { AdminClient } from "../../../../service/admin";
 import { Button } from "../../../../shared/controls/Button";
 import { StateView } from "../../../../shared/state-view/StateView";
 import { loadDocuments, loadLines, loadRunRows, problemOf, type DraftReader, type Inspection, type Problem, type Reader, type RunRead, type Summary } from "./api";
-import { customerName, lineSums, listHref, monthHref, runLinkOf, withName, type RunLink } from "./model";
+import { listHref as handoffsHref } from "../../../delivery/pages/handoffs/model";
+import { reviewOf, runStateOf, customerName, lineSums, listHref, monthHref, runLinkOf, withName, type RunLink } from "./model";
 import { useInvoiceCopy } from "./copy";
 import { Amount, ChargeLink, Ltr, ReviewBadge, RunCell } from "./Parts";
 import { ListProblem } from "./List";
@@ -29,7 +30,15 @@ function Facts({ l, row, inspection }: { l: Locale; row: Summary; inspection: In
   ];
   if (review) facts.push([t(l, "factReviewer"), <Ltr v={review.actor} />], [t(l, "factReviewed"), <Ltr v={stamp(review.reviewed_at)} />]);
   if (due) facts.push([t(l, "factIssue"), <Ltr v={due.issue_date} />], [t(l, "factDue"), <Ltr v={due.due_date} />], [t(l, "factTerm"), t(l, "netDays", { n: due.net_days })]);
-  return <dl className="i01-facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
+  const renderFact = ([k, v]: [string, ReactNode]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>;
+  const auditEnd = review ? 8 : 6;
+  return <>
+    <dl className="i01-facts">{facts.slice(0, 4).map(renderFact)}{facts.slice(auditEnd).map(renderFact)}</dl>
+    <details className="i01-audit">
+      <summary>{t(l, "reviewHistory")}</summary>
+      <dl className="i01-facts">{facts.slice(4, auditEnd).map(renderFact)}</dl>
+    </details>
+  </>;
 }
 
 function Lines({ l, inspection, more, onMore }: { l: Locale; inspection: Inspection; more: "idle" | "busy" | "failed"; onMore: () => void }) {
@@ -37,10 +46,9 @@ function Lines({ l, inspection, more, onMore }: { l: Locale; inspection: Inspect
   return (
     <section className="i01-block" aria-labelledby="i01-lines-title">
       <h3 id="i01-lines-title">{t(l, "linesHead")}</h3>
-      <p className="i01-text">{t(l, "traceNote")}</p>
       <div className="table-wrap i01-lines-wrap" tabIndex={0} role="region" aria-labelledby="i01-lines-title">
         <table className="data-table row-list i01-lines-table">
-          <thead><tr><th scope="col">{t(l, "colLine")}</th><th scope="col">{t(l, "colDescription")}</th><th scope="col" className="cell-num">{t(l, "colAmount")}</th><th scope="col">{t(l, "colTax")}</th><th scope="col">{t(l, "colTrace")}</th></tr></thead>
+          <thead><tr><th scope="col">{t(l, "colLine")}</th><th scope="col">{t(l, "colDescription")}</th><th scope="col" className="cell-num">{t(l, "colAmount")}</th><th scope="col">{t(l, "colTax")}</th></tr></thead>
           <tbody>
             {inspection.lines.map((line) => (
               <tr key={line.index}>
@@ -48,12 +56,12 @@ function Lines({ l, inspection, more, onMore }: { l: Locale; inspection: Inspect
                 <th scope="row" data-label={t(l, "colDescription")} dir="auto">{line.text}</th>
                 <td className="cell-num" data-label={t(l, "colAmount")}><Amount amount={line.amount} currency={inspection.currency} /></td>
                 <td data-label={t(l, "colTax")}>{line.tax ? t(l, "yes") : t(l, "no")}</td>
-                <td data-label={t(l, "colTrace")} className="i01-muted" title={t(l, "lineTrace")}><span aria-hidden="true">—</span><span className="sr-only">{t(l, "lineTrace")}</span></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      <p className="i01-text i01-muted">{t(l, "traceNote")}</p>
       <LineSums l={l} inspection={inspection} />
       <p className="i01-count" role="status">{inspection.next ? t(l, "linesOf", { n: inspection.lines.length, total: inspection.count }) : t(l, "linesAll", { total: inspection.count })}</p>
       {more === "failed" && <p className="i01-error" role="alert">{t(l, "moreFailed")}</p>}
@@ -105,6 +113,7 @@ export function DocumentBody({ l, row, inspection, link, query, more, onMore, ac
         <Facts l={l} row={row} inspection={inspection} />
         <p className="i01-muted i01-text">{t(l, "synthetic")}</p>
       </section>
+      <Lines l={l} inspection={inspection} more={more} onMore={onMore} />
       <div className="i01-two">
         <section className="i01-block" aria-labelledby="i01-charge-title">
           <h3 id="i01-charge-title">{t(l, "chargeHead")}</h3>
@@ -123,11 +132,13 @@ export function DocumentBody({ l, row, inspection, link, query, more, onMore, ac
           <h3 id="i01-run-title">{t(l, "runHead")}</h3>
           <p><RunCell l={l} link={link} /></p>
           {link.kind !== "no_run" && <p><a href={monthHref(row.period, query)}>{t(l, "runMonth", { period: row.period })}</a></p>}
+          {reviewOf(row) === "issued" && runStateOf(link) === "recorded" && (
+            <p><a href={handoffsHref(query, { period: row.period, customer: row.customer_id })}>{t(l, "handoffs")}</a></p>
+          )}
           {action}
         </section>
       </div>
       {corrections}
-      <Lines l={l} inspection={inspection} more={more} onMore={onMore} />
       <Evidence l={l} row={row} inspection={inspection} />
     </>
   );

@@ -1,0 +1,48 @@
+import type { Locale } from "../../../../shared/types";
+import type { Explanation } from "./explain-api";
+import { x } from "./explain-copy";
+import { groupDigits } from "./explain-model";
+import { Amount, MoneyLines } from "./RunParts";
+import type { Provider } from "./service-charges";
+
+export function ServiceCharges({ l, data, providers, exact }: {
+  l: Locale; data: Explanation; providers: Provider[]; exact: boolean;
+}) {
+  if (data.withheld || !data.lines) return null;
+  const fees = data.lines.totals.unattached;
+  if (!providers.length && !fees.length) return null;
+  return (
+    <section className="service-statement" aria-labelledby="service-statement-title">
+      <h2 id="service-statement-title">{x(l, "serviceSummary")}</h2>
+      {providers.map((provider) => (
+        <section key={provider.key} className="statement-provider">
+          <h3>
+            <bdi>{provider.name || x(l, "notGiven")}</bdi>
+            <Amount amount={provider.amount} currency={provider.currency} exact={exact} />
+          </h3>
+          {provider.services.map((service) => (
+            <details key={service.key}>
+              <summary>
+                <bdi>{service.name || x(l, "notGiven")}</bdi>
+                <Amount amount={service.amount} currency={service.currency} exact={exact} />
+              </summary>
+              <ul>
+                {service.entries.map(({ line, amount }) => (
+                  <li key={JSON.stringify([line.candidate, line.id])}>
+                    <div>
+                      <strong><bdi>{line.sku || line.productName || line.service || x(l, "notGiven")}</bdi></strong>
+                      <span>{x(l, "colAccount")} <bdi dir="ltr">{line.account || x(l, "notGiven")}</bdi></span>
+                    </div>
+                    <span>{x(l, "colQuantity")} <bdi dir="ltr">{line.quantity ? groupDigits(line.quantity) : x(l, "notGiven")}</bdi></span>
+                    <Amount amount={amount} currency={service.currency} exact={exact} />
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+        </section>
+      ))}
+      {fees.length > 0 && <div className="statement-fees">{x(l, "totalsFees")}<MoneyLines l={l} money={fees} exact={exact} /></div>}
+    </section>
+  );
+}

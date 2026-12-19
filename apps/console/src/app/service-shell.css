@@ -75,7 +75,8 @@
 }
 .shell-header .brand {
   flex: none;
-  padding-block: var(--space-12);
+  block-size: var(--topbar-h);
+  padding-block: 0;
 }
 .shell-header .brand-logo {
   block-size: 24px;
@@ -109,19 +110,22 @@
   white-space: nowrap;
   cursor: pointer;
 }
+.shell-header .button.header-control {
+  --button-hover-bg: var(--topbar-hover);
+  --button-hover-fg: var(--topbar-text);
+}
 .shell-header .header-control {
   block-size: var(--topbar-h);
   border-radius: 0;
   color: var(--topbar-text);
 }
-.shell-header .header-control:hover,
-.shell-header .header-control[aria-expanded="true"],
-.shell-header details[open] > .header-control {
+.shell-header :is(.header-control, .data-source > summary):is(:hover, :active, [aria-expanded="true"]),
+.shell-header details[open]:is(.shell-disclosure, .data-source) > summary {
   background: var(--topbar-hover);
   color: var(--topbar-text);
 }
-.shell-header :is(a, button, summary, input):focus-visible {
-  outline-color: var(--topbar-focus);
+.shell-header :is(.brand, .header-control, .data-source > summary):focus-visible {
+  outline: var(--focus-ring-width) solid var(--topbar-focus);
   outline-offset: -2px;
 }
 .shell-header .language-code {
@@ -129,12 +133,12 @@
   background: var(--topbar-badge);
   color: var(--topbar-text);
 }
-.shell-header .header-select .icon,
+.shell-header .header-select > .header-control .icon,
 .shell-header .planning-search-icon {
   filter: invert(1);
 }
-.shell-utilities .header-control:hover,
-.shell-utilities details[open] > .header-control {
+.planning-sidebar .shell-utilities .header-control:is(:hover, [aria-expanded="true"]),
+.planning-sidebar .shell-utilities details[open] > .header-control {
   background: var(--surface-active);
 }
 .planning-search {
@@ -163,6 +167,7 @@
   color: var(--topbar-text);
 }
 .shell-header .planning-search input::placeholder {
+  opacity: 1;
   color: var(--topbar-text-secondary);
 }
 .shell-header .planning-search input:hover {
@@ -197,6 +202,19 @@
   border: 1px solid var(--border-container);
   border-radius: var(--radius-md);
   box-shadow: var(--elev-2);
+}
+.shell-header :is(.header-options, .shell-popover, .account-menu-popover, .data-source-panel) {
+  inset-block-start: 100%;
+  box-shadow: none;
+  color: var(--text-body);
+}
+.shell-header :is(.header-options, .shell-popover, .account-menu-popover, .data-source-panel) :is(button, a, summary, input):focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.shell-header .header-options [role="option"]:hover {
+  background: var(--surface-active);
+  color: var(--text-body);
 }
 .shell-popover > button,
 .account-menu-popover [role="menuitem"] {
@@ -270,7 +288,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-8);
-  min-block-size: var(--control-h);
+  min-block-size: var(--topbar-h);
   padding: 0;
   border: 0;
   cursor: pointer;
@@ -305,7 +323,7 @@
   color: var(--topbar-text-secondary);
   text-decoration-color: transparent;
 }
-.shell-header .data-source > summary:hover .data-source-about {
+.shell-header .data-source:is(:hover, [open]) > summary .data-source-about {
   color: var(--topbar-text);
   text-decoration-color: currentColor;
 }

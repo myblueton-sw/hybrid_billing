@@ -1,0 +1,738 @@
+@media screen {
+  :is(.service-shell, .entry-shell) {
+    --radius-xs: 0;
+    --radius-sm: 0;
+    --radius-md: 0;
+    --radius-lg: 0;
+    --elev-1: none;
+    --nav-item-h: 36px;
+    --sidenav-w: 240px;
+    background: var(--surface-base);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (min-width: 1280px) {
+    .service-shell .shell-header {
+      grid-template-columns: minmax(max-content, 1fr) minmax(12rem, min(28vw, 400px)) minmax(max-content, 1fr);
+      padding-inline: 20px 8px;
+    }
+    .service-shell .shell-header .brand-logo {
+      block-size: 28px;
+    }
+    .service-shell .shell-header .header-control {
+      font-size: 13px;
+      padding-inline: 12px;
+    }
+  }
+  .service-shell .planning-layout:has(> .planning-sidebar[data-nav="persistent"]) {
+    background-image: none;
+  }
+  .service-shell .planning-sidebar[data-nav="persistent"] {
+    background: var(--surface-muted);
+    min-block-size: calc(100dvh - var(--topbar-h));
+  }
+  .service-shell .service-navigation :is(summary, a) {
+    padding-inline: var(--space-12);
+    min-block-size: 32px;
+  }
+  .service-navigation [data-section="home"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-home.svg"); }
+  .service-navigation [data-section="billing"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-billing.svg"); }
+  .service-navigation [data-section="customers"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-customers.svg"); }
+  .service-navigation [data-section="pricing"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-pricing.svg"); }
+  .service-navigation [data-section="costs"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-costs.svg"); }
+  .service-navigation [data-section="data"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-data.svg"); }
+  .service-navigation [data-section="reports"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-reports.svg"); }
+  .service-navigation [data-section="administration"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-administration.svg"); }
+  .service-shell .service-navigation :is(summary, .service-direct > a) {
+    min-block-size: var(--nav-item-h);
+    justify-content: start;
+    gap: 10px;
+  }
+  .service-shell .service-navigation :is(details > summary, .service-direct > a)::before {
+    content: "";
+    flex: 0 0 18px;
+    block-size: 18px;
+    background: currentColor;
+    mask: var(--section-icon) center / contain no-repeat;
+    transform: none;
+  }
+  .service-shell .service-navigation summary::after {
+    margin-inline-start: auto;
+  }
+  .service-shell .service-navigation details a {
+    padding-inline-start: 40px;
+  }
+  .service-shell .service-navigation a[aria-current="page"] {
+    color: var(--text-body);
+    background: var(--hb-brand-100);
+    font-weight: 600;
+  }
+  .service-shell .service-navigation a:has(.interim-suffix) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-block: 6px;
+    overflow-wrap: anywhere;
+  }
+  .service-shell .service-navigation .service-direct a:has(.interim-suffix) {
+    grid-template-columns: 18px minmax(0, 1fr);
+    column-gap: 10px;
+  }
+  .service-direct a:has(.interim-suffix) .interim-suffix {
+    grid-column: 2;
+  }
+  .service-shell .service-navigation .interim-suffix {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--text-muted);
+    white-space: normal;
+  }
+  .service-shell .service-navigation details:not([open]) summary,
+  .service-shell .service-navigation .service-direct a:not([aria-current]) {
+    color: var(--hb-brand-900);
+  }
+  .service-shell .service-navigation details > a:not([aria-current]) {
+    color: var(--text-muted);
+  }
+  .service-shell .service-navigation details > a:hover {
+    color: var(--text-body);
+  }
+  .service-shell .planning-main {
+    padding-inline: clamp(16px, 2vw, 32px);
+    background: var(--surface-base);
+  }
+  .service-shell .planning-main > #content {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  .service-shell .header-demo-loaded {
+    padding: 4px 0;
+    min-block-size: 32px;
+    border: 0;
+    border-block-end: 1px solid var(--border-divider);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: var(--text-12);
+  }
+  .service-shell .header-demo-loaded::before {
+    content: none;
+  }
+  .service-shell .data-source-panel {
+    max-block-size: calc(100dvh - var(--topbar-h) - 56px);
+    overflow: auto;
+  }
+  .service-shell .data-source-notes .header-demo-loaded {
+    margin: 0;
+    border: 0;
+    font-size: 14px;
+  }
+  .service-shell .data-source-notes .header-demo-steps[open] {
+    flex-basis: 100%;
+  }
+  .service-shell .data-source-notes .header-demo-steps[open] > ol {
+    position: static;
+    inline-size: 100%;
+    max-block-size: none;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .service-shell .page-header h1 {
+    color: var(--hb-brand-900);
+    letter-spacing: -0.02em;
+    font-size: clamp(22px, 2vw, 28px);
+    line-height: 1.3;
+    font-weight: 600;
+  }
+  .service-shell .page-header-description {
+    max-inline-size: 80ch;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--text-muted);
+  }
+  .service-shell :is(.planning-tabs, .tab-list) [aria-selected="true"] {
+    color: var(--text-body);
+    border-block-end-color: currentColor;
+  }
+  .service-shell #content :is(.box-panel, .panel, .src-box, .u01-section, .b08x-section, .b08r-summary, .b08r-table-area, .m01-filters, .unified-filters, .kpi-group) {
+    background: var(--surface-base);
+    border: 0;
+    border-block-start: 1px solid var(--border-section);
+    padding: var(--space-16) 0;
+    box-shadow: none;
+  }
+  .service-shell #content :is(.u01-section, .b08x-section, .src-box, .panel, .box-panel) > :is(h2, h3) {
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 600;
+  }
+  .service-shell #content :is(.u01-tiles, .kpi-grid, .b08r-summary-grid, .b08x-figures) {
+    gap: 1px;
+    background: var(--border-divider);
+    border: 0;
+  }
+  .service-shell #content :is(.u01-tile, .kpi-tile, .b08r-tile, .b08x-figures > div) {
+    border: 0;
+    background: var(--surface-base);
+    padding: 8px 16px;
+    box-shadow: none;
+  }
+  .service-shell #content :is(.u01-value, .kpi-value, .b08r-kpi, .b08x-kpi .b08r-amount) {
+    font-size: 20px;
+    line-height: 1.4;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .service-shell #content :is(.u01-tile dt, .kpi-label, .b08x-figures dt, .b08x-facts dt, .service-field > label) {
+    font-size: var(--text-12);
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .service-shell #content .m01-filter-fields {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: var(--space-12);
+  }
+  .service-shell #content .m01-filter-fields > .service-field {
+    flex: 1 1 160px;
+    max-inline-size: min(100%, 320px);
+  }
+  .service-shell #content .m01-filter-fields > .m01-search {
+    flex-basis: 300px;
+  }
+  .service-shell #content :is(.dt, .table-wrap) {
+    border-inline: 0;
+    box-shadow: none;
+  }
+  .service-shell #content .dt-table tbody :is(.cell-amount, .cell-num) {
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+  .service-shell #content table thead th {
+    font-size: var(--text-12);
+    line-height: 18px;
+    font-weight: 600;
+    color: var(--hb-brand-900);
+    padding-block: 10px;
+    background: var(--hb-brand-50);
+    border-block-end: 1px solid var(--border-container);
+  }
+  .service-shell #content table :is(.num, .amount, .b08r-amount) {
+    font-family: "IBM Plex Mono", monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  .service-shell #content .b08x-lines-table col.b08x-c-service {
+    inline-size: 200px;
+  }
+  .charge-product {
+    display: grid;
+    gap: 2px;
+    overflow-wrap: anywhere;
+  }
+  .charge-product > span {
+    font-size: var(--text-12);
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+  .charge-product > bdi:empty {
+    display: none;
+  }
+  .charge-product > bdi:empty ~ span {
+    font-size: inherit;
+    color: inherit;
+    font-weight: 600;
+  }
+  .service-shell #content .b08x-jump ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+@media screen {
+  .entry-direction {
+    flex: 0 0 16px;
+    block-size: 16px;
+    background: currentColor;
+    mask: url("../../../../packages/design-system/assets/icons/chevron-down.svg") center / contain no-repeat;
+    transform: rotate(-90deg);
+  }
+  [dir="rtl"] .entry-direction {
+    transform: rotate(90deg);
+  }
+  .service-shell .planning-main .page-header {
+    row-gap: 4px;
+    margin-block-end: 16px;
+  }
+  .service-shell .page-header-crumbs {
+    font-size: 13px;
+  }
+  .service-shell .page-header-crumbs a:not(:hover) {
+    text-decoration: none;
+  }
+  .service-shell #content :is(
+    .b09-toolbar, .i03-scope, .o04-scope, .o03-scope, .o01-scope,
+    .o02-scope, .pricing-toolbar, .b05-source-context, .b06-toolbar, .b07-toolbar,
+    .r01-scope, .p01-scope, .p02-scope, .p03-scope, .p04-scope, .p05-scope,
+    .list-filters, .ops-screen > .ops-scope
+  ) {
+    background: var(--surface-muted);
+    padding: 12px 16px;
+    border: 0;
+    box-shadow: none;
+    min-inline-size: 0;
+  }
+  .service-shell #content :is(
+    .u02-list, .u02-policy, .b08r-list, .rs-block, .b09-inbox, .i01-block,
+    .i03-block, .o04-block, .live-list, .live-panel, .o02-target,
+    .pricing-editor, .pricing-picker, .b05-editor, .b05-picker, .b01-panel,
+    .b03-panel, .b06-groups, .b07-list, .pv-section, .cloud-hub, .planning-panel,
+    .retained-connection-list-area, .r01-block, .p02-section, .p04-section,
+    .p05-list, .p05-section, .ops-panel, .interim-panel
+  ) {
+    min-inline-size: 0;
+    padding-inline: 0;
+    padding-block: 16px;
+    border: 0;
+    border-block-start: 1px solid var(--border-section);
+    box-shadow: none;
+    background: var(--surface-base);
+  }
+  .service-shell #content :is(.list-filter-grid, .live-toolbar, .ops-form) {
+    gap: 12px 16px;
+  }
+  .service-shell #content :is(.list-filter-grid, .live-toolbar, .ops-scope) :is(select, input[type="search"]) {
+    max-inline-size: min(100%, 320px);
+    min-inline-size: 0;
+  }
+  .service-shell #content :is(.live-list, .ops-panel, .i01-block, .r01-block, .pv-section, .u02-list, .interim-panel) > h2 {
+    font-size: 18px;
+    line-height: 24px;
+    margin-block: 0 12px;
+    font-weight: 600;
+  }
+  .service-shell #content .interim-panel {
+    max-inline-size: none;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+  }
+  .service-shell #content .interim-panel p {
+    max-inline-size: 72ch;
+    margin: 0;
+  }
+  .service-shell #content .u01-top {
+    border: 0;
+    border-block: 1px solid var(--border-divider);
+    padding: 12px 0;
+    box-shadow: none;
+  }
+  .service-shell #content .u01-scope {
+    align-items: center;
+    gap: 8px 16px;
+  }
+  .service-shell #content .u01-scope .u01-field {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .service-shell #content .u01-scope .u01-field select {
+    min-inline-size: 0;
+    inline-size: 200px;
+    max-inline-size: 100%;
+  }
+  .service-shell #content .u01-tile:first-child .b08r-amount {
+    font-size: clamp(22px, 2.2vw, 32px);
+    line-height: 1.2;
+  }
+  .service-shell #content .u01-tiles .u01-tile:first-child {
+    padding-inline-start: 0;
+  }
+  .service-shell #content .u01-tile .u01-value bdi {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .service-shell #content .u01-section > .u01-muted,
+  .service-shell #content .u01-currency > .u01-muted {
+    font-size: 13px;
+    margin: 0;
+  }
+  .service-shell #content .u01-counts {
+    gap: 8px 24px;
+  }
+  .service-shell.planning-portal .planning-portal-nav {
+    gap: 8px;
+    background: var(--surface-base);
+    border-block-end: 1px solid var(--border-divider);
+  }
+  .service-shell.planning-portal .planning-portal-nav button[aria-current="page"] {
+    color: var(--text-body);
+    font-weight: 600;
+    background: var(--surface-muted);
+    border-color: transparent;
+    text-decoration: underline;
+    text-underline-offset: 5px;
+  }
+  .service-shell.planning-portal #content .ops-screen .ops-panel {
+    padding-inline: 0;
+    border: 0;
+    border-block-start: 1px solid var(--border-section);
+    box-shadow: none;
+  }
+  .service-shell.planning-portal #content .ops-unknown {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  @container (min-width: 52rem) {
+    .service-shell #content .u01-tiles {
+      grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 640px) {
+    .service-shell #content .u01-scope .u01-field select {
+      min-inline-size: 0;
+      max-inline-size: 100%;
+    }
+    .service-shell #content .u01-tiles .u01-tile:first-child {
+      grid-column: 1 / -1;
+    }
+    .service-shell #content .u01-tiles {
+      grid-template-columns: 1fr;
+    }
+    .service-shell #content .u01-tiles .u01-tile {
+      display: flex;
+      flex-flow: row wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 4px 12px;
+      padding-inline: 0;
+    }
+    .service-shell #content .u01-tile dd {
+      min-inline-size: 0;
+    }
+    .service-shell .service-navigation :is(summary, a) {
+      min-block-size: 44px;
+    }
+  }
+}
+
+.account-workspace {
+  display: none;
+}
+@media screen and (min-width: 1280px) {
+  .service-shell .shell-header .account-menu-text {
+    display: grid;
+    text-align: start;
+    line-height: 16px;
+    max-inline-size: 10rem;
+  }
+  .account-menu-text bdi {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .account-menu-text .account-workspace {
+    color: var(--topbar-text-secondary);
+    font-size: 12px;
+  }
+}
+
+@media screen {
+  .service-shell .page-header .page-header-description,
+  .service-shell #content :is(.b01-text, .b03-text, .i01-text, .i03-text, .pv-note, .pv-lead, .u02-text, .p01-text, .p02-rights, .p03-text, .p04-text, .p05-text) {
+    max-inline-size: 76ch;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .service-shell .file-handoff-link {
+    display: inline-flex;
+    align-items: center;
+    padding-inline: 16px;
+    min-block-size: 32px;
+    background: var(--hb-ink-primary);
+    color: white;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .service-shell .file-handoff-link:hover {
+    text-decoration: underline;
+  }
+  .service-shell #content :is(.portal-connection, .b01-empty, .b03-empty, .interim-panel) {
+    padding: 16px 20px;
+    background: var(--surface-muted);
+    border-block: 1px solid var(--border-section);
+    max-inline-size: none;
+  }
+  .service-shell .portal-connection {
+    margin-block-end: 16px;
+    font-weight: 600;
+  }
+  .service-shell #content .interim-panel > h2 {
+    margin: 0;
+  }
+  .service-shell #content .interim-panel a {
+    font-weight: 600;
+  }
+  .service-shell #content :is(.i01-lines-table, .o04-table, .b09-table, .i03-table) .cell-num {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+  .service-shell #content .i01-lines-table tbody th {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .service-shell #content .i01-facts > div:nth-child(3) dd {
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 600;
+  }
+  .service-shell #content :is(.i01-rights, .i03-rights, .u01-scope-note, .pv-note, .p02-rights) {
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--text-muted);
+  }
+  .service-shell #content :is(.p01-scope-facts, .p02-scope-facts, .p03-scope-facts, .p04-scope-facts, .p05-scope-facts) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 28px;
+    margin: 0;
+    min-inline-size: 0;
+  }
+  .service-shell #content :is(.p01-scope-facts, .p02-scope-facts, .p03-scope-facts, .p04-scope-facts, .p05-scope-facts) dt {
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .service-shell #content .r01-months ol {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    list-style: none;
+    gap: 8px 24px;
+    padding: 0;
+  }
+  .service-shell #content .r01-months li {
+    border-block-start: 1px solid var(--border-section);
+    padding-block: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .service-shell #content .r01-months li:not([data-state="no_bill_run"]) {
+    font-weight: 600;
+  }
+  .service-shell #content .r01-months li[data-state="no_bill_run"] {
+    color: var(--text-muted);
+  }
+  .service-shell #content :is(.b08r-due, .r01-months) bdi {
+    white-space: nowrap;
+  }
+  .service-shell #content :is(.p01-scope, .p02-scope, .p03-scope, .p04-scope, .p05-scope, .o01-scope, .o02-scope, .o03-scope, .o04-scope, .m01-filters, .unified-filters, .pricing-toolbar, .i03-scope, .b09-toolbar) {
+    gap: 12px 16px;
+    padding: 12px 16px;
+  }
+  .service-shell #content .ik-subject .list-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    max-inline-size: 66rem;
+  }
+  .service-shell #content .ik-live .pv-section {
+    padding-block: 12px;
+  }
+  .service-shell #content .b09-toolbar .filter-bar-actions {
+    margin-inline-start: 0;
+    align-self: start;
+  }
+  .service-shell #content .b09-screen .b09-meta.attach-row {
+    border: 0;
+    padding: 6px 16px;
+    font-size: var(--text-12);
+    line-height: 18px;
+  }
+  .service-shell #content .b09-requests .dt-table col.b09-c-period {
+    inline-size: 12ch;
+  }
+  @media (min-width: 1024px) {
+    .service-shell #content .ik-subject {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 8px 16px;
+    }
+    .service-shell #content .ik-subject :is(h3, .service-field-error) {
+      flex-basis: 100%;
+    }
+    .service-shell #content .ik-subject .list-filter-grid {
+      flex: 1 1 42rem;
+    }
+  }
+  @media (max-width: 767px) {
+    .service-shell .page-header-title {
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .service-shell .page-header .page-header-description {
+      font-size: 13px;
+      line-height: 19px;
+    }
+    .service-shell .page-header .page-header-actions {
+      inline-size: auto;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .service-shell .service-related-toggle {
+      min-block-size: 32px;
+      font-size: 13px;
+      padding-inline: 10px;
+    }
+    .service-shell .planning-tabs {
+      scrollbar-width: thin;
+      scroll-padding-inline: 12px;
+      scroll-snap-type: inline proximity;
+    }
+    .service-shell .planning-tabs [role="tab"] {
+      scroll-snap-align: start;
+      padding-inline: 10px;
+    }
+    .service-shell #content .u01-scope {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      gap: 6px 12px;
+    }
+    .service-shell #content .u01-scope > p {
+      grid-column: 1 / -1;
+      font-size: 13px;
+      line-height: 18px;
+    }
+    .service-shell #content .u01-refresh {
+      grid-area: 1 / 2;
+    }
+    .service-shell #content :is(.u01-home, .u01-work, .ik-live, .b09-inbox, .o04-scope, .r01-scope) {
+      gap: 12px;
+    }
+    .service-shell #content :is(.u01-section, .p02-section, .pv-section, .i03-block, .o04-block, .i01-block, .live-panel, .b09-inbox) {
+      padding-block: 12px;
+    }
+  }
+}
+
+@media screen and (max-width: 767px) {
+  .service-shell .mobile-related {
+    margin-block-start: 20px;
+    padding-block: 16px;
+    border-block-start: 1px solid var(--border-section);
+  }
+  .service-shell .mobile-related .service-related-menu {
+    position: static;
+    margin-block-start: 4px;
+    max-inline-size: 100%;
+  }
+}
+
+@media screen {
+  .service-shell #content .button[data-variant="secondary"] {
+    --button-fg: var(--hb-brand-900);
+    --button-border: var(--n-border-control);
+    --button-hover-bg: var(--hb-brand-50);
+    --button-hover-fg: var(--text-link);
+    --button-hover-border: var(--text-link);
+    padding-inline: var(--space-12);
+  }
+  .service-shell #content :is(.filter-toolbar, .filter-bar, .list-filters, .list-pager) :is(input, select):enabled:not([aria-invalid="true"]):hover {
+    border-color: var(--n-border-control-hover);
+  }
+  .service-shell #content :is(.filter-toolbar, .filter-bar, .list-filters, .list-pager) :is(input, select):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  .service-shell #content :is(.planning-tabs, .tab-list) [role="tab"]:not([aria-selected="true"], [aria-disabled="true"], :disabled):hover {
+    background: var(--hb-brand-50);
+    color: var(--hb-brand-900);
+  }
+  .service-shell #content :is(.list-pager, .b05-pager, .b06-pager, .b07-pager, .b08-pager, .b11-pager, .pricing-pager, .vm-pager, .rs-pager) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px 8px;
+    margin-block: 0;
+    padding: 6px 12px;
+    min-block-size: 44px;
+    background: var(--surface-muted);
+    border-block: 0;
+    color: var(--text-muted);
+    font-size: var(--text-14);
+    font-variant-numeric: tabular-nums;
+  }
+  .service-shell #content :is(.b05-pager, .b06-pager, .b07-pager, .b08-pager, .pricing-pager) > bdi {
+    order: -1;
+    margin-inline-end: auto;
+    color: var(--text-body);
+  }
+  .service-shell #content .list-pager-size {
+    margin-inline-end: auto;
+  }
+  .service-shell #content .list-pager-size .b09-count {
+    color: var(--hb-brand-900);
+    font-weight: 600;
+  }
+  .service-shell #content .list-pager-nav {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .service-shell #content :is(.list-pager-nav, .b05-pager, .b06-pager, .b07-pager, .b08-pager, .b11-pager, .pricing-pager, .vm-pager, .rs-pager) > button {
+    flex: 0 1 auto;
+    gap: 4px;
+    min-block-size: 32px;
+    padding: 4px 8px;
+    border-color: transparent;
+    color: var(--text-link);
+    background: transparent;
+    font-size: var(--text-14);
+    font-weight: 600;
+    line-height: 20px;
+    white-space: normal;
+    --direction: 1;
+    --arrow: url("../../../../packages/design-system/assets/icons/chevron-down.svg");
+
+    &:dir(rtl) {
+      --direction: -1;
+    }
+    &:is([aria-disabled="true"], :disabled) {
+      --n-text-disabled: var(--text-muted);
+      --n-border-disabled: transparent;
+      --n-fill-disabled: transparent;
+      font-weight: 400;
+    }
+    &:not([aria-disabled="true"], [aria-busy="true"], :disabled):hover {
+      background: var(--hb-brand-100);
+      color: var(--hb-brand-900);
+    }
+    &:not(:only-of-type, :last-of-type)::before,
+    &:not(:only-of-type):last-of-type::after {
+      content: "";
+      flex: 0 0 16px;
+      block-size: 16px;
+      mask: var(--arrow) center / contain no-repeat;
+      background: currentColor;
+      transform: rotate(calc(90deg * var(--direction)));
+    }
+    &:not(:only-of-type):last-of-type::after {
+      transform: rotate(calc(-90deg * var(--direction)));
+    }
+  }
+  @media (max-width: 767px) {
+    .service-shell #content :is(.list-pager, .b05-pager, .b06-pager, .b07-pager, .b08-pager, .b11-pager, .pricing-pager, .vm-pager, .rs-pager) {
+      padding-inline: 8px;
+    }
+    .service-shell #content :is(.list-pager-nav, .b05-pager, .b06-pager, .b07-pager, .b08-pager, .b11-pager, .pricing-pager, .vm-pager, .rs-pager) > button {
+      min-block-size: 44px;
+    }
+  }
+}

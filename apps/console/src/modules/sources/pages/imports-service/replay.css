@@ -1,0 +1,31 @@
+.replay-cost { min-inline-size: 0; font-variant-numeric: tabular-nums; }
+.replay-cost .replay-filters, .replay-cost dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(175px,100%),1fr));
+  gap: 12px;
+  margin-block: 16px;
+}
+.replay-cost .replay-filters :is(select,input) {
+  display:block;
+  inline-size:100%;
+  min-inline-size:0;
+  box-sizing:border-box;
+  font:inherit;
+  background:var(--surface-base);
+  color:var(--text-body);
+  border:1px solid var(--border-control);
+  padding:7px;
+  margin-block-start:4px;
+}
+.replay-cost dl { grid-template-columns:repeat(auto-fit,minmax(min(208px,100%),1fr)); }
+.replay-cost dd { margin:4px 0 0; font-size:16px; font-weight:600; overflow-wrap:anywhere; }
+.replay-cost small { display:block; font-size:13px; margin-block-start:4px; font-weight:400; }
+.replay-scroll { overflow:auto; max-block-size:32rem; }
+.replay-scroll table { inline-size:100%; border-collapse:collapse; }
+.replay-scroll :is(th,td) { text-align:start; padding:10px; border-block-end:1px solid var(--border-row); }
+.replay-scroll :is(th,td):nth-child(n+2):nth-child(-n+4) { text-align:end; white-space:nowrap; }
+.replay-scroll thead th { position:sticky; inset-block-start:0; background:var(--surface-base); }
+.replay-scroll tbody th { min-inline-size:12rem; }
+.replay-scroll td:last-child { min-inline-size:9rem; }
+.ik-live .replay-cost .replay-scroll table.data-table { min-inline-size: 58rem; table-layout: auto; }
+.ik-live .replay-cost .replay-scroll table.data-table tr > :nth-child(n+2):nth-child(-n+4) { text-align: end; white-space: nowrap; }

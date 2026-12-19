@@ -65,17 +65,18 @@ type previewBilling struct {
 }
 
 type previewLine struct {
-	Line      string `json:"line"`
-	Kind      string `json:"kind"`
-	Rule      string `json:"rule"`
-	SKU       string `json:"sku"`
-	Service   string `json:"service"`
-	Quantity  string `json:"quantity"`
-	Unit      string `json:"unit"`
-	Amount    string `json:"amount"`
-	Source    string `json:"source_amount,omitempty"`
-	Converted string `json:"converted_amount,omitempty"`
-	Fee       string `json:"fee,omitempty"`
+	ProductName string `json:"product_name,omitempty"`
+	Line        string `json:"line"`
+	Kind        string `json:"kind"`
+	Rule        string `json:"rule"`
+	SKU         string `json:"sku"`
+	Service     string `json:"service"`
+	Quantity    string `json:"quantity"`
+	Unit        string `json:"unit"`
+	Amount      string `json:"amount"`
+	Source      string `json:"source_amount,omitempty"`
+	Converted   string `json:"converted_amount,omitempty"`
+	Fee         string `json:"fee,omitempty"`
 }
 
 type chargePreview struct {
@@ -223,6 +224,11 @@ func (s *Server) chargePreviewOf(workspace, id, digest string, subject approvals
 	items, err := previewItems(billed, inputs, rows)
 	if err != nil {
 		return chargePreview{}, err
+	}
+	remaining := 4096
+	names := s.chargeProducer.productNames(workspace, in, &remaining, nil)
+	for i, item := range items {
+		items[i].ProductName = names[item.Line]
 	}
 	out.Lines = items
 	if candidate.Envelope.Schema == chargeBillingSchema {

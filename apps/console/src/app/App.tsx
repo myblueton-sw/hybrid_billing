@@ -1,4 +1,4 @@
-import { DataSource, dataSourceKind } from "./DataSource";
+import { DataSource, dataSourceKind, useHeaderDisclosure } from "./DataSource";
 import { scopeSignature } from "../shared/scope-signature";
 import { previewLabel, previewScenarios } from "../shared/state-view/preview";
 import RemainingEntryShell from "./RemainingEntryShell";
@@ -7,7 +7,8 @@ import { liveScreens } from "./live-screens";
 import { producerContext } from "./review-context";
 import { screenTabText } from "./ScreenTabLabel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Locale, Mode } from "../shared/types";
+import type { Mode } from "../shared/types";
+import { localeOf, shellLocale } from "../service/helpers";
 import { serviceQuery } from "./service-navigation";
 import ServiceNavigation from "./ServiceNavigation";
 import { parentFor, sectionLabelFor, relatedScreens, screenLabel } from "./service-ia";
@@ -75,6 +76,8 @@ const personas = ["all", "OP", "AM", "PR", "BL", "AP", "CP", "AU", "CU", "IA"];
 export default function App() {
   const serviceSession = useService();
   const operating = useOperatingMode();
+  const workDisclosure = useHeaderDisclosure();
+  const helpDisclosure = useHeaderDisclosure();
   const [mobile, setMobile] = useState(() => window.innerWidth < 768);
   const [wide, setWide] = useState(() => window.innerWidth >= 1024);
   const [navOpen, setNavOpen] = useState(false);
@@ -98,12 +101,7 @@ export default function App() {
   }, []);
   const hash = useLocation(),
     params = new URLSearchParams(hash.split("?")[1]);
-  const l: Locale =
-    params.get("lang") === "en"
-      ? "en"
-      : params.get("lang") === "ar"
-        ? "ar"
-        : "ko";
+  const l = shellLocale(hash, localeOf(location.search));
   const developer = params.get("review") === "1";
   const mode: Mode =
     params.has("mode") && params.get("mode") !== "synthetic"
@@ -418,7 +416,7 @@ export default function App() {
   const closeJobs = () => setJobsOpen(false);
   const tools = (
     <>
-      <details className="planning-work shell-disclosure">
+      <details ref={workDisclosure} className="planning-work shell-disclosure">
         <summary className="header-control">
           {local(l, ["내 작업", "My work", "أعمالي"])}
           <span className="shell-chevron" aria-hidden="true" />
@@ -441,7 +439,7 @@ export default function App() {
           )}
         </div>
       </details>
-      <details className="planning-help shell-disclosure">
+      <details ref={helpDisclosure} className="planning-help shell-disclosure">
         <summary className="header-control">
           {local(l, ["도움말", "Help", "المساعدة"])}
           <span className="shell-chevron" aria-hidden="true" />
@@ -516,6 +514,10 @@ export default function App() {
               : [];
           })
       : [];
+  const fileHandoff = screen?.id === "I02" && relatedLinks.find((link) => link.id === "I03");
+  const bottomRelated = mobile && !chargePage && !customerPage && relatedLinks.length > 0;
+  const relatedMenu = <RelatedWork key="related" l={l} links={relatedLinks} />;
+  const fileLink = fileHandoff && <a key="file" className="file-handoff-link" href={fileHandoff.href}>{fileHandoff.label}</a>;
   const reviewTools = (
     <details className="planning-review-tools">
       <summary>
@@ -891,7 +893,9 @@ export default function App() {
                 tags={developer ? [{ label: local(l, ["검토 시안", "Review candidate", "معاينة للمراجعة"]), cue: "plain" }] : []}
                 title={pageTitle}
                 description={pageDescriptionOf(l, screen.id, operating.profile)}
-                actions={relatedLinks.length ? [<RelatedWork key="related" l={l} links={relatedLinks} />] : undefined}
+                actions={fileLink
+                  ? mobile ? [fileLink] : [fileLink, relatedMenu]
+                  : !mobile && relatedLinks.length ? [relatedMenu] : undefined}
                 review={developer && (
                   <ReviewPanel
                     screen={screen.id}
@@ -1073,6 +1077,7 @@ export default function App() {
                     objectId={route.objectId} cloud={route.cloud} serviceSession={serviceSession} onState={onState} setDirty={setDirty} canLeave={canLeave} />
                 </PageChrome.Provider>
               </div>
+              {bottomRelated && <div className="mobile-related">{relatedMenu}</div>}
               <p className="planning-legacy-map" hidden={!developer}>
                 {local(l, [
                   "기존 화면 연결",

@@ -394,7 +394,9 @@ func (c *Compiled) RateIn(period Period, lines []Line) (Result, error) {
 	seen := map[string]bool{}
 	for _, line := range lines {
 		made, formed := c.read(line)
-		if formed && line.Outcome != "" && (!outcomes[line.Outcome] || len(c.sellable) == 0) {
+		if c.sellable["Used"] {
+			formed = formed && line.Class == CSPUsage && (line.Outcome == "Used" || line.Outcome == "Unused")
+		} else if formed && line.Outcome != "" && (!outcomes[line.Outcome] || len(c.sellable) == 0) {
 			formed = false
 		}
 		if !formed || seen[line.ID] {

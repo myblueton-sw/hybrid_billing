@@ -48,6 +48,7 @@ export function Detail(p: Props) {
     <div className="o03-detail">
       <h2 id="o03-contract-title" ref={title} tabIndex={-1}><bdi>{c.name || c.id}</bdi></h2>
       <p className="live-sub live-mono">{ltr(c.id)}</p>
+      {!p.stale && <p><a href={`#/rates?view=setup&record=policy&contract=${encodeURIComponent(c.id)}&lang=${l}`}>{l === "ko" ? "계약 요율 설정" : l === "ar" ? "إعداد تعرفة العقد" : "Set contract rates"}</a></p>}
       <dl className="o03-pair" aria-label={kp.summaryLabel(l)}>
         <div>
           <dt>{k.stateToday(l)}</dt>

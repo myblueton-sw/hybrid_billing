@@ -43,6 +43,8 @@ type explainCandidateRef struct {
 }
 
 type explainLayer struct {
+	ProviderName string   `json:"provider_name,omitempty"`
+	Services     []string `json:"services,omitempty"`
 	explainCandidateRef
 	Currency string           `json:"currency"`
 	Held     bool             `json:"has_held_rule"`
@@ -215,6 +217,15 @@ func (s *Server) billRunExplain(viewer explainViewer, period, target, after stri
 		lines, err := explainPage(joined, explainFingerprint(workspace, target, period, listed), after)
 		if err != nil {
 			return explainBody{}, err
+		}
+		remaining := 4096
+		for idx, ref := range listed {
+			names := s.chargeProducer.productNames(workspace, ref.view.Envelope.Input, &remaining, &out.Layers[idx])
+			for i, item := range lines.Items {
+				if item.Candidate == ref.id {
+					lines.Items[i].ProductName = names[item.ID]
+				}
+			}
 		}
 		out.Lines, out.Excluded, out.Unattached, out.Evidence = &lines, &joined.excluded, &joined.unattached, &evidence
 	} else {

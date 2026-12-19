@@ -2,11 +2,11 @@ import { Malformed, rowOf, type ApprovalState, type Money, type Reader, type Row
 
 export type Step = { name: string; basis: string; parameter: string; outcome: string };
 export type Trace = { rule: string; total: string; steps: Step[] };
-export type Layer = { candidate: string; account: string; provider: string; currency: string; held: boolean; traces: Trace[] };
+export type Layer = { providerName?: string; services?: string[]; candidate: string; account: string; provider: string; currency: string; held: boolean; traces: Trace[] };
 export type LineCharge = { rule: string; kind: string; amount: string; currency: string };
 export type Origin = { kind: string; document: string; key: string; chunk: number; position: number; digest: string; line: string };
 export type Line = {
-  candidate: string; provider: string; id: string; cls: string; sku: string; service: string; group: string; cost: string; quantity: string; currency: string;
+  candidate: string; provider: string; id: string; cls: string; sku: string; productName?: string; service: string; group: string; cost: string; quantity: string; currency: string;
   account: string; excluded: string; notSold: string; charges: LineCharge[]; sources: Origin[];
 };
 export type Totals = { count: number; listed: number; excluded: number; notSold: number; cost: Money[]; lineCharge: Money[]; unattached: Money[]; complete: boolean };
@@ -97,7 +97,9 @@ function ref(o: Obj, where: string) {
 function layerOf(v: unknown, where: string): Layer {
   const o = obj(v, where);
   return {
-    ...ref(o, where), currency: shaped(o, "currency", currencyForm, where), held: flag(o, "has_held_rule", where),
+    ...ref(o, where), providerName: text(o, "provider_name", where, true),
+    services: list(o.services === undefined ? [] : o.services, where).map((service) => text({ service }, "service", where)),
+    currency: shaped(o, "currency", currencyForm, where), held: flag(o, "has_held_rule", where),
     traces: list(o.traces, `${where}.traces`).map((t, i) => {
       const tr = obj(t, `${where}.traces[${i}]`);
       return {
@@ -123,7 +125,7 @@ function lineOf(v: unknown, where: string): Line {
   const o = obj(v, where);
   const line: Line = {
     candidate: shaped(o, "candidate", idForm, where), provider: text(o, "provider", where), id: text(o, "id", where), cls: text(o, "class", where), sku: text(o, "sku", where),
-    service: text(o, "service", where), group: text(o, "group", where), cost: shaped(o, "cost", decimalForm, where, true), quantity: shaped(o, "quantity", decimalForm, where, true),
+    productName: text(o, "product_name", where, true), service: text(o, "service", where), group: text(o, "group", where), cost: shaped(o, "cost", decimalForm, where, true), quantity: shaped(o, "quantity", decimalForm, where, true),
     currency: shaped(o, "currency", currencyForm, where, true), account: text(o, "account", where), excluded: text(o, "excluded_reason", where, true), notSold: text(o, "not_sold_outcome", where, true),
     charges: list(o.charges, `${where}.charges`).map((c, i) => {
       const ch = obj(c, `${where}.charges[${i}]`);

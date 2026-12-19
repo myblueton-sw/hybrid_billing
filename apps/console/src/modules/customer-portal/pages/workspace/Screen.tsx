@@ -211,7 +211,7 @@ function Overview(p: Props) {
                     "مبلغ التسوية المفصح عنه",
                   ])}
                 </p>
-                <strong>{t(l, unknown)}</strong>
+                <span className="ops-unknown">{t(l, unknown)}</span>
                 <p>
                   {t(l, [
                     "통화·확정 여부·기준시각 미연결",
@@ -668,11 +668,18 @@ export default function Portal(p: Props) {
       ),
     [p.screenId, p.view, p.onState],
   );
-  return p.screenId === "C01" ? (
+  return <>
+    <p className="portal-connection" role="status">{t(p.locale, [
+      "고객 포털과 청구 데이터가 연결되지 않아 청구 금액, 문서 및 문의 내역을 확인할 수 없습니다.",
+      "Billing data is not connected. Charges, documents and inquiries are unavailable.",
+      "بيانات الفوترة غير متصلة. الرسوم والمستندات والاستفسارات غير متاحة.",
+    ])}</p>
+    {p.screenId === "C01" ? (
     <Overview {...p} />
   ) : p.screenId === "C02" ? (
     <Documents {...p} />
   ) : (
     <Cases {...p} />
-  );
+    )}
+  </>;
 }

@@ -84,7 +84,6 @@ const visible = (locator, timeout = 10000) => locator.waitFor({ timeout }).then(
 
 async function signIn(p) {
   await p.goto(url + "?service=api&lang=en");
-  await p.locator("#signin-workspace").fill(workspace);
   await p.locator("#signin-email").fill(login);
   await p.locator("#signin-password").fill(password);
   await p.locator("form button[type=submit]").click();
@@ -485,7 +484,7 @@ async function scenariosIn(errors) {
     check("reload: Active still shows", cell.includes("Active"), cell);
     await p.locator(".account-menu-button").click();
     await p.locator(".service-signout").click();
-    await p.locator("#signin-workspace").waitFor();
+    await p.locator("#signin-email").waitFor();
     await signIn(p);
     await p.goto(credentialsView({ svc_c_service: svc }));
     await p.locator("#svc-cred-title").waitFor();
@@ -660,7 +659,7 @@ async function scenariosIn(errors) {
     const credential = await lostIssue(p);
     await p.locator(".account-menu-button").click();
     await p.locator(".service-signout").click();
-    await p.locator("#signin-workspace").waitFor();
+    await p.locator("#signin-email").waitFor();
     check("signoutheld: signing out with an unknown outcome raises no dialog", st.dialogs.length === 0, st.dialogs.join(","));
     await signIn(p);
     await p.goto(credentialsView({ svc_c_service: svc, svc_c_issue: svc }));
@@ -670,7 +669,7 @@ async function scenariosIn(errors) {
     await issued(p, "1", "Shown then sign out");
     await p.locator(".account-menu-button").click();
     await p.locator(".service-signout").click();
-    await p.locator("#signin-workspace").waitFor();
+    await p.locator("#signin-email").waitFor();
     check("signoutheld: signing out with a secret on screen raises no dialog", st.dialogs.length === 0, st.dialogs.join(","));
     await signIn(p);
   });

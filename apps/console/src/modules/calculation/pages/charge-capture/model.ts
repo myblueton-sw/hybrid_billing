@@ -1,3 +1,5 @@
+import { sumDecimals } from "../claim-history/model";
+import type { CandidateDetail, Preview } from "./api";
 import { AdminError } from "../../../../service/admin";
 
 export type CaptureRefusal = { reasons: string[]; code: string };
@@ -86,4 +88,40 @@ export function reviewOption(row: { review: string; run: string; account: string
 
 export function bindingFacts(b: { binding: string; version: number; run: string; account: string; from: string; to: string } | null): { ref: string; period: string } | null {
   return b && { ref: `${b.binding} · v${b.version} · ${b.run || "—"} · ${b.account || "—"}`, period: `${b.from || "—"} → ${b.to || "—"}` };
+}
+
+type PricingDetail = import("../../../pricing/pages/billing-setup/api").Detail;
+
+export function matchingLinks(policy: PricingDetail, binding: PricingDetail) {
+  const scope = policy.scope, mapped = binding.mapping;
+  if (!scope || !mapped || policy.kind !== "policy" || binding.kind !== "binding" ||
+      policy.state !== "approved" || binding.state !== "approved" || policy.target?.current !== "matched" ||
+      !policy.digest || !binding.digest ||
+      (["customer", "entity", "contract", "billingProfile"] as const).some(key => !scope[key] || scope[key] !== mapped[key] || scope[key] !== binding.scope?.[key])) return [];
+  return binding.links.filter(link => link.bindingVersion === binding.version && link.bindingDigest === binding.digest &&
+    link.run && link.account && mapped.accounts.includes(link.account) && link.from >= policy.from && link.to <= policy.to &&
+    link.from >= mapped.from && link.to <= mapped.to && link.from < link.to);
+}
+
+export function serviceTotals(p: Pick<Preview, "lines" | "currency" | "net">): [string, string][] {
+  const groups = new Map<string, string[]>();
+  if (!p.currency || !p.net) return [];
+  for (const line of p.lines) {
+    const name = line.productName || line.service;
+    if (!name || !line.amount) return [];
+    const amounts = groups.get(name) ?? [];
+    amounts.push(line.amount);
+    groups.set(name, amounts);
+  }
+  if (groups.size === p.lines.length || sumDecimals(p.lines.map(x => x.amount)) !== sumDecimals([p.net])) return [];
+  return Array.from(groups, ([name, amounts]) => [name, sumDecimals(amounts)]);
+}
+
+export function costShortfall(d: Pick<CandidateDetail, "lines" | "inputs" | "total" | "currency" | "basis">) {
+  if (!d.currency || !d.total || d.basis !== "billed" || !d.lines || d.lines !== d.inputs.length ||
+      d.inputs.some(x => !x.cost || x.currency !== d.currency || !x.id) ||
+      new Set(d.inputs.map(x => x.id)).size !== d.lines) return null;
+  const cost = sumDecimals(d.inputs.map(x => x.cost));
+  const difference = sumDecimals([d.total, cost.startsWith("-") ? cost.slice(1) : "-" + cost]);
+  return difference.startsWith("-") ? { cost, difference } : null;
 }

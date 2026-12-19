@@ -52,7 +52,7 @@ func (l *loader) closing() error {
 		return err
 	}
 	contracts := []string{}
-	for _, c := range demoCustomers {
+	for _, c := range l.targets() {
 		contracts = append(contracts, c.Contract)
 	}
 	got, err = l.admin.command(closingCommand+"targets_add", cycle, map[string]string{"contracts": strings.Join(contracts, ","), "reason": targetsReason}, true)

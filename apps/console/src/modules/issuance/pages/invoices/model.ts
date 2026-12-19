@@ -56,7 +56,7 @@ export function periodsOf(rows: readonly Summary[]): string[] {
 
 export function chosenPeriod(scope: Scope, rows: readonly Summary[]): string {
   const periods = periodsOf(rows);
-  return scope.period && periods.includes(scope.period) ? scope.period : (periods[0] ?? "");
+  return scope.period && (scope.customer || periods.includes(scope.period)) ? scope.period : (periods[0] ?? "");
 }
 
 export type Customer = { id: string; name: string };

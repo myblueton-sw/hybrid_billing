@@ -1,9 +1,11 @@
 ---
 name: architect
-description: Assess Hybrid Billing module boundaries, seams and deepening opportunities before or during a design, read-only, and return ranked candidates for root and the owner to decide.
+description: Review Hybrid Billing architecture, ownership boundaries, API contracts and dependencies for a proposed design or structural change.
 ---
 
 # Architecture review
+
+Trace the owner of each transition from supplier evidence to calculation, approval and issuance. Identify where workspace scope, immutable revisions or retry semantics cross a boundary.
 
 Adapted from Matt Pocock's `improve-codebase-architecture` skill (MIT; see `NOTICE.md`). The verbatim original is under `upstream/` for review only. AGENTS.md and `.agents/rules/` take precedence over this skill and the upstream text.
 

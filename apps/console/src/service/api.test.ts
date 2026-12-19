@@ -22,24 +22,25 @@ test("login fetches a pre-session token once and sends it", async () => {
     [401, { code: "unauthenticated" }],
   ]);
   const c = serviceClient(f);
-  const s = await c.login("w", "a@b.c", "pw");
+  const s = await c.login("a@b.c", "pw");
   assert.deepEqual(s, { user: "u", workspace: "w", role: "administrator", login: "a@b.c", csrf: "s", profile: "group" });
   assert.equal(calls[2].url, "/api/v1/session");
   assert.equal(calls[0].url, "/api/v1/auth/csrf");
   assert.equal((calls[0].init.headers as Record<string, string>)["X-HB-Client"], "console");
   assert.equal((calls[1].init.headers as Record<string, string>)["X-CSRF-Token"], "pre");
-  assert.equal(calls[1].init.body, JSON.stringify({ workspace: "w", login: "a@b.c", password: "pw" }));
-  await assert.rejects(c.login("w", "x", "y"), (e: ServiceError) => e.failure === "unauthenticated");
+  assert.equal(calls[1].init.body, JSON.stringify({ login: "a@b.c", password: "pw" }));
+  await assert.rejects(c.login("x", "y"), (e: ServiceError) => e.failure === "unauthenticated");
   assert.equal(calls.length, 4);
 });
 test("login keeps the signed-in session when the profile read fails or answers for someone else", async () => {
   const signed = { user: "u", workspace: "w", role: "member", login: "a@b.c", csrf_token: "s" };
   const failed = fake([[200, { csrf_token: "pre" }], [200, signed], [503, { code: "dependency_unavailable" }]]);
-  assert.deepEqual(await serviceClient(failed.f).login("w", "a@b.c", "pw"), { user: "u", workspace: "w", role: "member", login: "a@b.c", csrf: "s" });
+  assert.deepEqual(await serviceClient(failed.f).login("a@b.c", "pw"), { user: "u", workspace: "w", role: "member", login: "a@b.c", csrf: "s" });
   const other = fake([[200, { csrf_token: "pre" }], [200, signed], [200, { ...signed, workspace: "x", workspace_profile: "msp" }]]);
-  assert.equal("profile" in (await serviceClient(other.f).login("w", "a@b.c", "pw")), false);
+  assert.equal("profile" in (await serviceClient(other.f).login("a@b.c", "pw")), false);
   const unset = fake([[200, { csrf_token: "pre" }], [200, signed], [200, { ...signed, workspace_profile: null }]]);
-  assert.equal((await serviceClient(unset.f).login("w", "a@b.c", "pw")).profile, null);
+  const result = await serviceClient(unset.f).login("a@b.c", "pw");
+  assert.ok("profile" in result && result.profile === null);
 });
 test("the session profile is one of the three operating profiles or null, and only a signed-in session can be unknown", async () => {
   const base = { user: "u", workspace: "w", role: "member", csrf_token: "c" };
@@ -171,4 +172,21 @@ test("fragment tokens are exactly 43 base64url characters", () => {
   const ok = "A".repeat(43);
   assert.equal(fragmentToken("#" + ok), ok);
   for (const bad of ["", "#", "#" + "A".repeat(42), "#" + "A".repeat(44), "#" + "!".repeat(43)]) assert.equal(fragmentToken(bad), "");
+});
+
+test("organization choice does not start a session or resend credentials", async () => {
+  const choice = { selection_token: "once", workspaces: ["a", "b"] };
+  const session = { user: "u", workspace: "b", role: "member", login: "a@b.c", csrf_token: "s" };
+  const { f, calls } = fake([[200, { csrf_token: "pre" }], [200, choice], [200, session], [200, session]]);
+  const client = serviceClient(f);
+  assert.deepEqual(await client.login("a@b.c", "pw"), choice);
+  assert.equal(calls.length, 2);
+  assert.equal((await client.chooseOrganization("once", "b")).workspace, "b");
+  assert.deepEqual(JSON.parse(String(calls[2].init.body)), { selection_token: "once", workspace: "b" });
+  assert.equal(calls[3].url, "/api/v1/session");
+});
+
+test("invalid choices cannot become a session", async () => {
+  const { f } = fake([[200, { csrf_token: "pre" }], [200, { selection_token: "once", workspaces: ["a", "a"] }]]);
+  await assert.rejects(serviceClient(f).login("a@b.c", "pw"), ServiceError);
 });

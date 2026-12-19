@@ -18,13 +18,13 @@ const render = (data: Explanation, l: (typeof locales)[number] = "en") =>
   renderToStaticMarkup(<ExplanationBody l={l} data={data} items={data.lines?.items ?? []} next={data.lines?.next ?? ""} exact={false} lang={l} more={false} moreFailed={false} onMore={() => undefined} />);
 const parsed = (b = body()) => explanationOf(b, "2027-01", "demo-contract-retail");
 
-test("the charge explanation shows top, layer order, lines, excluded groups, fees, accounts and evidence in order", () => {
+test("the charge explanation shows top, lines, layer order, excluded groups, fees, accounts and evidence in order", () => {
   const html = render(parsed());
   const text = visible(html);
-  const order = ["Cost, charge and margin", "Pricing layer order", "Lines", "Excluded lines", "Fees not tied to a line", "Accounts not charged", "Evidence"].map((h) => html.search(new RegExp(`<(h3|span class="b08r-summary-title")[^>]*>${h}</(h3|span)>`)));
+  const order = ["Cost, charge and margin", "Lines", "Pricing layer order", "Excluded lines", "Fees not tied to a line", "Accounts not charged", "Evidence"].map((h) => html.search(new RegExp(`<(h3|span class="b08r-summary-title")[^>]*>${h}</(h3|span)>`)));
   assert.ok(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1])), String(order));
   assert.match(html, /<ol class="b08x-steps">/);
-  for (const h of ["Service", "SKU", "Quantity", "Unit cost", "Cost", "Rule and rate", "Charge", "Source"]) assert.match(html, new RegExp(`data-label="${h}"`));
+  for (const h of ["Service", "Quantity", "Unit cost", "Cost", "Rule and rate", "Charge", "Source"]) assert.match(html, new RegExp(`data-label="${h}"`));
   assert.doesNotMatch(html, /data-label="Account"/);
   assert.match(text, /Account 0SYNTH-RETAIL-000001 · sample-provider-03/);
   assert.match(html, /<nav class="b08x-jump"/);
@@ -123,4 +123,73 @@ test("only the first 50 lines show at first", () => {
   const data = parsed(b);
   const text = visible(render(data));
   assert.match(text, /50 of 117 lines shown/);
+});
+
+test("the recorded product and SKU precede rule details without replacing the service ID", () => {
+  const b = body();
+  Object.assign(b.lines.items[0], { product_name: "Azure SQL Database", service: "sql-service", sku: "sql-gp-gen5" });
+  for (const l of locales) {
+    const html = render(parsed(b), l);
+    assert.match(visible(html), /Azure SQL Database sql-service SKU sql-gp-gen5/);
+    assert.ok(html.indexOf("Azure SQL Database") < html.indexOf("b08x-steps"));
+  }
+});
+
+test("account summary matches the recorded candidate and defers SKU and cost", () => {
+  const b = body();
+  Object.assign(b.layers[0], { provider_name: "Google Cloud", services: ["Compute Engine", "Cloud Storage", "Cloud SQL", "BigQuery"] });
+  const html = render(parsed(b));
+  const [summary, details] = html.split('<details class="b08x-calculation">');
+  assert.match(visible(summary), /Google Cloud .*Compute Engine .*Cloud Storage .*Cloud SQL .*1 more .*8,904\.20 USD/);
+  assert.doesNotMatch(summary, /SKU|b08x-lines-table|b08x-kpi/);
+  assert.match(details, /b08x-lines-table/);
+  b.layers[0].candidate = "different";
+  assert.doesNotMatch(render(parsed(b)), /Google Cloud|Compute Engine/);
+});
+
+test("product charges show recorded amounts before calculation details without allocating cost", () => {
+  const b = body();
+  Object.assign(b.lines.items[0], { product_name: "Managed SQL", service: "Database", sku: "sql-abc" });
+  const data = parsed(b);
+  const html = render(data).split('<details class="b08x-calculation"')[0];
+  assert.match(visible(html), /Product and service charges.*Managed SQL Database/);
+  assert.doesNotMatch(html, /sql-abc|b08x-kpi/);
+  assert.match(html, /product-charge-row/);
+  assert.match(visible(html), /Managed SQL Database .*356\.30 USD/);
+  const fees = render({ ...data, lines: { ...data.lines!, items: [], next: "" } }).split('<details class="b08x-calculation"')[0];
+  assert.match(visible(fees), /Fees not tied to a line 50\.00 USD/);
+  assert.doesNotMatch(fees, /product-charge-row/);
+  assert.doesNotMatch(render({ ...data, withheld: true }), /product-charge-row/);
+  assert.doesNotMatch(render({ ...data, lines: null }), /product-charge-row/);
+});
+
+test("service totals require complete reconciled source lines and keep fees separate", async () => {
+  const { serviceCharges } = await import("./service-charges");
+  const data = parsed();
+  const lines = data.lines!;
+  const first = lines.items[0];
+  lines.items = ["20.010000000000000001", "-0.01", "2"].map((amount, index) => ({
+    ...first, id: String(index), productName: index === 2 ? "Storage" : "Compute",
+    charges: [{ ...first.charges[0], amount }],
+  }));
+  lines.next = "";
+  Object.assign(lines.totals, { count: 3, listed: 3, excluded: 0, lineCharge: [{ currency: "USD", amount: "22.000000000000000001" }] });
+  data.top.charge = [{ currency: "USD", amount: "72.000000000000000001" }];
+  data.top.candidates[0].total = data.top.charge[0].amount;
+  const groups = serviceCharges(data, lines.items, "");
+  assert.deepEqual(groups?.[0].services.map((s) => [s.name, s.amount]), [["Compute", "20.000000000000000001"], ["Storage", "2"]]);
+  assert.match(visible(render(data)), /Charges by service.*Compute 20\.00 USD.*Storage 2\.00 USD.*Fees not tied to a line 50\.00 USD/);
+  assert.equal(serviceCharges(data, lines.items, "next"), null);
+  assert.equal(serviceCharges(data, lines.items.slice(0, 2), ""), null);
+  assert.equal(serviceCharges({ ...data, withheld: true }, lines.items, ""), null);
+  assert.equal(serviceCharges(data, [first, first, first], ""), null);
+  assert.equal(serviceCharges(data, [{ ...lines.items[0], excluded: "excluded" }, ...lines.items.slice(1)], ""), null);
+  lines.items[0].charges[0].currency = "EUR";
+  assert.equal(serviceCharges(data, lines.items, ""), null);
+  lines.items[0].charges[0].currency = "USD";
+  data.top.charge.push({ currency: "USD", amount: "5" });
+  assert.equal(serviceCharges(data, lines.items, ""), null);
+  data.top.charge.pop();
+  data.top.charge[0].amount = "72";
+  assert.equal(serviceCharges(data, lines.items, ""), null);
 });

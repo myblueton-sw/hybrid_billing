@@ -1,9 +1,11 @@
 ---
 name: systematic-debugging
-description: Find and prove the root cause of a Hybrid Billing bug, test failure, flaky check or unexpected behavior before any fix is proposed or applied.
+description: Diagnose an observed Hybrid Billing defect, failing test or unexpected runtime result before fixing its cause.
 ---
 
 # Systematic debugging
+
+Reproduce the failing period, currency and operating profile with safe data. Locate the first divergence across source, mapping, calculation, API and display. Distinguish an unimplemented path from a regression.
 
 Adapted from obra/superpowers `systematic-debugging` (MIT; see `NOTICE.md`). The verbatim original is under `upstream/` for review only; it is not an active instruction set. AGENTS.md and `.agents/rules/` take precedence over this skill and over the upstream text. This skill is a technique, not a workflow: it does not replace the ticket sequence, task assignment or the local review and qa skills, and it does not activate any other superpowers skill.
 

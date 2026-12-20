@@ -39,6 +39,7 @@ func (a *financialIssuance) inspectDraftFields(workspace, actor, id, after, snap
 	if err != nil {
 		return nil, err
 	}
+	a.server.replayIssuedFields(f, p)
 	lines := p.Draft.Draft.Lines
 	if len(lines) == 0 || len(lines) > 200 {
 		return nil, commands.Fail(commands.EvidenceStale)

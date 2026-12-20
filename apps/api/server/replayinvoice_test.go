@@ -1,7 +1,9 @@
 package server
 
 import (
+	"github.com/myblueton-sw/hybrid_billing/modules/issuance"
 	"github.com/myblueton-sw/hybrid_billing/modules/normalize"
+	"strings"
 	"testing"
 	"time"
 
@@ -78,5 +80,31 @@ func TestReplayBundle(t *testing.T) {
 	rows[1].Key = rows[0].Key
 	if replayBundle(c, f).Digest != "" {
 		t.Fatal("duplicate economic source")
+	}
+}
+
+func TestReplayIssuedAmounts(t *testing.T) {
+	r := replayRecipients[0]
+	d := financialDraftRecord{Workspace: SampleWorkspace, Digest: strings.Repeat("a", 64), Spec: financialDraftSpec{ID: "test-document"}, Draft: issuance.Draft{ID: "test-document", Customer: r.customer, Contract: r.contract, Currency: "USD", Scale: 2, Total: "11", Lines: []issuance.Line{{Amount: "10"}, {Amount: "1", Tax: true}}}}
+	valid := func() bool { return replayIssuedAmounts(d, "test-document", r, "10.00", "1.00", "USD") }
+	if !valid() {
+		t.Fatal("valid document denied")
+	}
+	for _, mutate := range []func(*financialDraftRecord){
+		func(p *financialDraftRecord) { p.Draft.ID = "other" },
+		func(p *financialDraftRecord) { p.Draft.Currency = "EUR" },
+		func(p *financialDraftRecord) { p.Draft.Customer = "other" },
+		func(p *financialDraftRecord) { p.Draft.Contract = "other" },
+		func(p *financialDraftRecord) { p.Workspace = "other" },
+		func(p *financialDraftRecord) { p.Digest = "short" },
+		func(p *financialDraftRecord) { p.Draft.Total = "11.01" },
+		func(p *financialDraftRecord) { p.Draft.Lines = []issuance.Line{{Amount: "11"}} },
+	} {
+		before := d
+		mutate(&d)
+		if valid() {
+			t.Fatal("accepted unbound invoice")
+		}
+		d = before
 	}
 }

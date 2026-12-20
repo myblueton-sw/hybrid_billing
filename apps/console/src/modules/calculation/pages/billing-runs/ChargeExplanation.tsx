@@ -13,6 +13,7 @@ import { c } from "./runs-copy";
 import { AccountCharges, ProductCharges } from "./AccountCharges";
 import { ExplainLayers, ExplainLines, ExplainTop, ExplainTotals, linesStep } from "./ExplainParts";
 import { ExplainBounds, ExplainEvidence, ExplainExcluded, ExplainFees, ExplainNotCharged } from "./ExplainMore";
+import { ChargeReview } from "./ChargeReview";
 import { ServiceCharges } from "./ServiceCharges";
 import { serviceCharges } from "./service-charges";
 import "./explain.css";
@@ -59,6 +60,7 @@ export function ExplanationBody({ l, data, items, shown = linesStep, next, exact
       <ExplainBounds l={l} data={data} />
       {data.withheld || !data.lines ? <p className="b08x-withheld" role="note">{x(l, "withheld")}</p> :
         <>
+          <ChargeReview exact={exact} key={JSON.stringify([data.period,data.top.contract,data.top.candidates.map(c => c.digest)])} l={l} data={data} />
           {providers && <ServiceCharges l={l} data={data} providers={providers} exact={exact} />}
           <details className="statement-accounts">
             <summary>{x(l, "accountAmounts")}</summary>

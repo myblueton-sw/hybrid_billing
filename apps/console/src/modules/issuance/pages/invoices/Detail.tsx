@@ -35,6 +35,10 @@ function Facts({ l, row, inspection }: { l: Locale; row: Summary; inspection: In
   ];
   if (review) facts.push([t(l, "factReviewer"), <Ltr v={review.actor} />], [t(l, "factReviewed"), <Ltr v={stamp(review.reviewed_at)} />]);
   if (due) facts.push([t(l, "factIssue"), <Ltr v={due.issue_date} />], [t(l, "factDue"), <Ltr v={due.due_date} />], [t(l, "factTerm"), t(l, "netDays", { n: due.net_days })]);
+  if (inspection.portal_number && inspection.portal_issued) {
+    facts.push([l === "ko" ? "고객 포털 청구서 번호" : l === "ar" ? "رقم الفاتورة في بوابة العميل" : "Customer portal invoice number", <Ltr v={inspection.portal_number} />],
+      [l === "ko" ? "발행 기록일 (UTC)" : l === "ar" ? "تاريخ تسجيل الإصدار (UTC)" : "Issue recorded (UTC)", <Ltr v={inspection.portal_issued} />]);
+  }
   const renderFact = ([k, v]: [string, ReactNode]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>;
   const auditEnd = review ? 8 : 6;
   return <>

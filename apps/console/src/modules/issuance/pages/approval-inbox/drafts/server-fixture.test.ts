@@ -27,6 +27,12 @@ test("actual server HTTP journey is accepted by draft decoders and mutation clie
  }
  const approve=contextOf(envelope("approveContext"),request,finalDigest);assert.equal(approve.approve_action,"ready");assert.equal(approve.revision,prepared.revision);
  const approved=inspectionOf(envelope("approved"),draft,actor);assert.equal(approved.review?.state,"approved");assert.equal(approved.recoveries.length,0);
+ const publication={portal_number:"DEMO-MEDIA-"+approved.period+"-"+approved.digest.slice(0,12),portal_issued:"2026-12-20"};
+ const issued={...envelope("approved"),fields:{...envelope("approved").fields,...publication}};
+ assert.equal(inspectionOf(issued,draft,actor).portal_number,publication.portal_number);
+ for(const patch of [{portal_issued:"2026-02-30"},{portal_number:"other"},{module_observation:"matching_unapproved"}]){
+  assert.throws(()=>inspectionOf({...issued,fields:{...issued.fields,...patch}},draft,actor),DraftError);
+ }
  for(const action of ["submit","prepare_approval","approve"] as const) {
   const key=action==="prepare_approval"?"prepare":action,wire=fixture[key],user=action==="submit"?fixture.meta.submitter:actor;
   const args:Record<string,string>=action==="submit"?{configuration:context.configuration!,configuration_digest:context.configuration_digest!,final_request:request,final_digest:finalDigest,language:submitted.language}:action==="prepare_approval"?{draft,draft_digest:submitted.digest,binding:ready.rows[0].binding,binding_digest:ready.rows[0].binding_digest}:{digest:prepared.review!.digest};

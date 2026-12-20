@@ -210,6 +210,10 @@ func (s *Server) replayPortal(user string) (map[string]any, bool) {
 	if recipient.user == "" {
 		return nil, false
 	}
+	return s.replayStatement(recipient, "")
+}
+
+func (s *Server) replayStatement(recipient replayRecipient, document string) (map[string]any, bool) {
 	contract := recipient.contract
 	empty := []portalInvoice{}
 	page := map[string]any{"recipient": recipient.name, "invoices": empty, "expires_in": 60, "demo": true}
@@ -320,7 +324,7 @@ func (s *Server) replayPortal(user string) (map[string]any, bool) {
 		page["statement"] = v
 		return page, true
 	}
-	if evidence.Kind != closing.EvidenceInternal || s.financialIssuance == nil {
+	if evidence.Kind != closing.EvidenceInternal || s.financialIssuance == nil || document != "" && evidence.Reference != document {
 		return nil, false
 	}
 	p, err := s.financialIssuance.retainedDraft(SampleWorkspace, evidence.Reference)
@@ -336,10 +340,14 @@ func (s *Server) replayPortal(user string) (map[string]any, bool) {
 	}
 	for i := len(item.History) - 1; i >= 0; i-- {
 		if item.History[i].Kind == closing.EventCompleted {
-			v.Issued = item.History[i].At.UTC().Format(time.DateOnly)
+			page["recorded_utc"] = item.History[i].At.UTC().Format(time.DateOnly)
 			break
 		}
 	}
+	if !replayIssuedAmounts(p.Draft, evidence.Reference, recipient, b.Net, b.Tax, v.Currency) {
+		return nil, false
+	}
+	v.Issued = p.Review.Coverage.Date
 	v.Number = "DEMO-" + recipient.number + "-" + period + "-" + p.Draft.Digest[:12]
 	v.Tax = b.Tax
 	v.Total = p.Draft.Draft.Total
@@ -348,4 +356,51 @@ func (s *Server) replayPortal(user string) (map[string]any, bool) {
 	}
 	page["invoices"] = []portalInvoice{v}
 	return page, true
+}
+
+func replayIssuedAmounts(record financialDraftRecord, document string, recipient replayRecipient, net, tax, currency string) bool {
+	d := record.Draft
+	if record.Workspace != SampleWorkspace || !validPlanHash(record.Digest) || document == "" || record.Spec.ID != document || d.ID != document || d.Customer != recipient.customer || d.Contract != recipient.contract || d.Currency != currency || len(d.Lines) == 0 {
+		return false
+	}
+	n, t := billRunZero(), billRunZero()
+	for _, line := range d.Lines {
+		v, err := parseBillRunAmount(line.Amount)
+		if err != nil || v.unscaled.Sign() <= 0 || v.scale > d.Scale {
+			return false
+		}
+		if line.Tax {
+			t = t.plus(v, 1)
+		} else {
+			n = n.plus(v, 1)
+		}
+	}
+	for _, pair := range []struct {
+		value string
+		want  billRunAmount
+	}{{net, n}, {tax, t}, {d.Total, n.plus(t, 1)}} {
+		a, err := parseBillRunAmount(pair.value)
+		if err != nil || !reportEqual(a, pair.want) {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *Server) replayIssuedFields(f map[string]string, p financialDraftObservation) {
+	if s == nil || !s.replayAccess() || s.cfg.PortalPublication != "@sample" || s.held() || !p.HasReview || p.Review.State != billRunIssuedReview || p.Module != billRunIssuedModule || p.Draft.Workspace != SampleWorkspace || p.Draft.Spec.ID == "" {
+		return
+	}
+	for _, r := range replayRecipients {
+		if r.customer != p.Draft.Draft.Customer || r.contract != p.Draft.Draft.Contract {
+			continue
+		}
+		page, ok := s.replayStatement(r, p.Draft.Spec.ID)
+		invoices, _ := page["invoices"].([]portalInvoice)
+		if ok && len(invoices) == 1 {
+			f["portal_number"] = invoices[0].Number
+			f["portal_issued"], _ = page["recorded_utc"].(string)
+		}
+		return
+	}
 }

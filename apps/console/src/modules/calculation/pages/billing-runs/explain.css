@@ -675,3 +675,65 @@
   inline-size: min(10rem, 34vw);
   text-align: right;
 }
+
+.charge-review {
+  padding-block: var(--space-16);
+  border-block-start: 1px solid var(--border-divider);
+}
+.charge-review header, .charge-checks summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-16);
+}
+.charge-review h2 {
+  margin-inline-end: auto;
+}
+.charge-review p {
+  color: var(--text-secondary);
+  margin-block: var(--space-12);
+}
+.charge-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,390px),1fr));
+  gap: var(--space-16);
+  align-items: start;
+}
+.charge-checks details {
+  background: var(--surface-muted);
+  padding-inline: var(--space-16);
+  min-width: 0;
+}
+.charge-checks summary {
+  min-block-size: 44px;
+  padding-block: var(--space-12);
+  font-weight: 600;
+  cursor: pointer;
+}
+.charge-checks summary > span {
+  margin-inline-start: auto;
+  display: grid;
+  color: var(--text-body);
+  text-align: end;
+}
+.charge-checks small {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+.charge-checks label, .charge-checks output, .charge-checks details > a {
+  display: block;
+  margin-block: var(--space-16);
+}
+.charge-checks :is(input, select) {
+  display: block;
+  margin-block-start: var(--space-4);
+  inline-size: min(100%, 300px);
+  min-block-size: 40px;
+}
+.charge-checks bdi {
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

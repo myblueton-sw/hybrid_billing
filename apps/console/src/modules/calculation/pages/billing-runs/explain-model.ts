@@ -138,3 +138,13 @@ export function appendLines(prior: readonly Line[], page: readonly Line[]): Line
   const seen = new Set(prior.map((l) => `${l.candidate}|${l.id}`));
   return [...prior, ...page.filter((l) => !seen.has(`${l.candidate}|${l.id}`))];
 }
+
+export function chargeDifference(value: string, basis: string, add = false) {
+  if (!/^-?(0|[1-9]\d{0,37})(\.\d{1,38})?$/.test(value)) return null;
+  const a = scaled(value), b = scaled(basis);
+  if (!a || !b) return null;
+  const digits = Math.max(a.scale, b.scale, 1);
+  const n = a.n * 10n ** BigInt(digits - a.scale);
+  const base = b.n * 10n ** BigInt(digits - b.scale);
+  return divide(add ? base + n : n - base, 10n ** BigInt(digits), digits).text;
+}

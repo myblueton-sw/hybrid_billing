@@ -37,7 +37,7 @@ function coverage(raw:string):Coverage {
  return freeze({...c,revision:integer(c.revision,2147483647,1),net_days:integer(c.net_days,2147483647)}) as Coverage;
 }
 const required=["mode","current_eligibility","snapshot","next_line","line_count","draft","digest","origin","final_request","final_digest","customer_id","period","currency","scale","total","language","submitter","final_requester","submission_state","module_observation","receipt"];
-const optional=["customer_name","submitted_at","configuration","configuration_digest","review","reference_00","reference_01","reference_02","coverage","recovery_submit","recovery_prepare","recovery_approve"];
+const optional=["portal_number","portal_issued","customer_name","submitted_at","configuration","configuration_digest","review","reference_00","reference_01","reference_02","coverage","recovery_submit","recovery_prepare","recovery_approve"];
 function parseInspection(e:Envelope,target:string,actor:string,after="",snapshot="") {
  const f=fieldMap(e.fields),keys=pageKeys(f,required,optional,"line_");
  const m=money(f,6),count=integer(f.line_count,200,1),start=after===""?0:integer(after,199)+1;
@@ -45,6 +45,9 @@ function parseInspection(e:Envelope,target:string,actor:string,after="",snapshot
  const origin=choice(f.origin,["configured","legacy"] as const),submission_state=choice(f.submission_state,submissions),module_observation=choice(f.module_observation,observations),language=choice(f.language,["en","ko","ar"] as const);
  if(origin==="configured"? !id(f.configuration)||!digest(f.configuration_digest):f.configuration!==undefined||f.configuration_digest!==undefined)return invalid();
  const review=f.review===undefined?undefined:reviewOf(f.review);
+ if(f.portal_number!==undefined || f.portal_issued!==undefined){
+  if(review?.state!=="approved" || module_observation!=="matching_approved" || !date(f.portal_issued) || typeof f.portal_number!=="string" || !/^DEMO-(MEDIA|NORTH|RETAIL|FINTECH)-\d{4}-\d{2}-[a-f0-9]{12}$/.test(f.portal_number) || !f.portal_number.endsWith("-"+m.period+"-"+f.digest.slice(0,12)))return invalid();
+ }
  if(review&&submission_state!=="submitted")return invalid();
  const refs=review?[reference(f.reference_00),reference(f.reference_01),reference(f.reference_02)]:[];
  const due=review?coverage(f.coverage):undefined;
@@ -62,6 +65,6 @@ function parseInspection(e:Envelope,target:string,actor:string,after="",snapshot
   const p=recovery(f.recovery_prepare,"prepare_approval",actor,review.actor,review.id,review.state),a=recovery(f.recovery_approve,"approve",actor,review.actor,review.id,review.state);
   if(p.arguments.draft!==target||p.arguments.draft_digest!==f.digest||a.arguments.digest!==review.digest)return invalid();recoveries.push(p,a);
  }else if(f.recovery_prepare!==undefined||f.recovery_approve!==undefined)return invalid();
- return freeze({revision:e.revision,at:e.at,draft:target,digest:f.digest,origin,final_request:f.final_request,final_digest:f.final_digest,...m,language,submitter:f.submitter,final_requester:f.final_requester,submission_state,module_observation,receipt:f.receipt,submitted_at:f.submitted_at,configuration:f.configuration,configuration_digest:f.configuration_digest,review,references:refs,coverage:due,recoveries,snapshot:f.snapshot,next:f.next_line,count,lines});
+ return freeze({...(f.portal_number?{portal_number:f.portal_number,portal_issued:f.portal_issued}:{}),revision:e.revision,at:e.at,draft:target,digest:f.digest,origin,final_request:f.final_request,final_digest:f.final_digest,...m,language,submitter:f.submitter,final_requester:f.final_requester,submission_state,module_observation,receipt:f.receipt,submitted_at:f.submitted_at,configuration:f.configuration,configuration_digest:f.configuration_digest,review,references:refs,coverage:due,recoveries,snapshot:f.snapshot,next:f.next_line,count,lines});
 }
 export function inspectionOf(e:Envelope,target:string,actor:string,after="",snapshot=""):Inspection {return parseInspection(e,target,actor,after,snapshot);}

@@ -263,3 +263,29 @@ func TestChargePrices15(t *testing.T) {
 		}
 	}
 }
+
+func TestCostFrequency15(t *testing.T) {
+	for _, tc := range []struct {
+		category, class, frequency, sku, pricing string
+		valid                                    bool
+	}{
+		{"Purchase", "", "Recurring", "a", "Standard", true},
+		{"Purchase", "Correction", "Usage-Based", "a", "Standard", false},
+		{"Purchase", "", "One-Time", "a", "", false},
+		{"Usage", "", "Usage-Based", "a", "Dynamic", true},
+		{"Tax", "", "One-Time", "", "Standard", false},
+		{"Adjustment", "", "One-Time", "", "Other", false},
+		{"Usage", "Correction", "Usage-Based", "", "", true},
+	} {
+		f := map[string]string{"ChargeCategory": tc.category, "ChargeClass": tc.class, "ChargeFrequency": tc.frequency, "SkuPriceId": tc.sku, "PricingCategory": tc.pricing}
+		if tc.sku != "" {
+			f["PricingQuantity"], f["PricingUnit"] = "1", "Hours"
+		}
+		if (costRules15([]column15{{ID: "SkuPriceId"}, {ID: "PricingCategory"}}, f) == nil) != tc.valid {
+			t.Fatal(tc)
+		}
+	}
+	if err := costRules15(nil, map[string]string{"ChargeCategory": "Purchase", "PricingQuantity": "1", "PricingUnit": "Hours"}); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -10,7 +10,7 @@ type Invoice = {
   Number: string; Issuer: string; Period: string; Issued: string; Currency: string; Tax: string; Total: string;
   Lines: { Service: string; Amount: string }[];
 };
-type Published = { discount_line?: number; statement?: Invoice; recipient: string; invoices: Invoice[]; demo: boolean; expires_in: number };
+type Published = { recorded_utc?: string; discount_line?: number; statement?: Invoice; recipient: string; invoices: Invoice[]; demo: boolean; expires_in: number };
 type Read = "loading" | "denied" | "error" | "expired" | Published;
 
 function formatMoney(text: string, currency: string, demo: boolean) {
@@ -124,7 +124,8 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
               {pending ? <p className="recipient-pending">{t("발행 전 명세입니다. 세금과 최종 납부액은 발행 후 확인할 수 있습니다.", "Statement only. Tax and the final amount will appear when the invoice is issued.", "هذا كشف أولي. تظهر الضريبة والمبلغ النهائي عند إصدار الفاتورة.")}</p> : <dl>
                 <div><dt>{t("발행사","Issuer","جهة الإصدار")}</dt><dd><bdi>{doc.Issuer}</bdi></dd></div>
                 <div><dt>{t("청구서 번호","Invoice number","رقم الفاتورة")}</dt><dd><bdi>{doc.Number}</bdi></dd></div>
-                <div><dt>{t("최종 발행일","Issue date","تاريخ الإصدار")}</dt><dd><bdi dir="ltr">{doc.Issued}</bdi></dd></div>
+                <div><dt>{data.demo && data.discount_line !== undefined && !data.recorded_utc ? t("발행 기록일 (UTC)","Issue recorded (UTC)","تاريخ تسجيل الإصدار (UTC)") : t("최종 발행일","Issue date","تاريخ الإصدار")}</dt><dd><bdi dir="ltr">{doc.Issued}</bdi></dd></div>
+                {data.recorded_utc && <div><dt>{t("발행 기록일 (UTC)","Issue recorded (UTC)","تاريخ تسجيل الإصدار (UTC)")}</dt><dd><bdi dir="ltr">{data.recorded_utc}</bdi></dd></div>}
               </dl>}
               {discount && <div className="recipient-discount">
                 <strong>{t("계약 할인","Contract discount","خصم العقد")}</strong>

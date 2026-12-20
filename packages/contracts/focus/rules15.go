@@ -145,6 +145,15 @@ func costRules15(fields []column15, f map[string]string) error {
 			return errors.New("invalid charge SKU")
 		}
 	}
+	if category == "Purchase" && f["ChargeFrequency"] == "Usage-Based" {
+		return errors.New("usage frequency on purchase")
+	}
+	if has("PricingCategory") {
+		present := f["PricingCategory"] != ""
+		if regular && !present || present && (category == "Tax" || has("SkuPriceId") && f["SkuPriceId"] == "") {
+			return errors.New("invalid pricing category applicability")
+		}
+	}
 	for _, id := range []string{"ListUnitPrice", "ContractedUnitPrice", "PricingCurrencyListUnitPrice", "PricingCurrencyContractedUnitPrice"} {
 		if !has(id) {
 			continue

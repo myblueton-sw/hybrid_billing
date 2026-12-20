@@ -30,6 +30,10 @@ func TestInvoice15(t *testing.T) {
 			for _, id := range []string{"ListUnitPrice", "ContractedUnitPrice", "PricingCurrencyListUnitPrice", "PricingCurrencyContractedUnitPrice"} {
 				values[id] = "1"
 			}
+			values["PricingCategory"] = "Standard"
+			if category == "Purchase" {
+				values["ChargeFrequency"] = "One-Time"
+			}
 			values["SkuId"], values["SkuPriceId"] = "sku", "price"
 			values["PricingQuantity"], values["PricingUnit"] = "1", "Hours"
 			if category == "Usage" {

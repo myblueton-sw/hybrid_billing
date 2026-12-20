@@ -633,3 +633,48 @@
     padding-inline: 6px;
   }
 }
+
+.service-statement .statement-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-16);
+  border-block-start: 1px solid var(--border-divider);
+  font-size: var(--text-16);
+}
+.statement-total .b08r-lines {
+  text-align: end;
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+.service-shell #content .service-statement .statement-provider summary {
+  min-block-size: 44px;
+  padding-block: var(--space-8);
+  font-weight: var(--weight-regular);
+}
+.service-shell #content .service-statement .statement-provider summary > .b08r-amount {
+  font-weight: var(--weight-strong);
+}
+.service-statement .statement-provider li strong {
+  color: var(--text-body);
+}
+.service-statement .statement-provider li div > span {
+  font-size: var(--text-12);
+}
+@media (min-width: 1100px) {
+  .service-statement .statement-provider details > summary {
+    grid-template-columns: 16px minmax(0, 1fr) minmax(10rem, auto);
+  }
+  .service-shell #content .service-statement :is(.statement-provider h3, .statement-provider summary, .statement-provider li, .statement-total, .statement-fees) {
+    padding-inline-end: max(16px, 100% - 60rem);
+  }
+}
+[dir="rtl"] .service-statement .statement-provider summary > bdi:first-child {
+  text-align: right;
+}
+[dir="rtl"] .service-statement .statement-provider summary > .b08r-amount {
+  inline-size: min(10rem, 34vw);
+  text-align: right;
+}

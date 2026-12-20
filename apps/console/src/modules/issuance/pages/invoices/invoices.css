@@ -456,3 +456,52 @@
   color: var(--text-link);
   padding-block: 8px;
 }
+
+.i01-lines-table th[scope="row"] small {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--text-12);
+  font-weight: var(--weight-regular);
+}
+.service-shell #content .i01-lines-table th[scope="row"] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-weight: var(--weight-strong);
+}
+.i01-sums .i01-sum-list {
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: var(--space-8) var(--space-16);
+  font-variant-numeric: tabular-nums;
+}
+.i01-sum-list dd bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.i01-sum-total > * {
+  padding-block-start: var(--space-8);
+  border-block-start: 1px solid var(--border-divider);
+  font-size: var(--text-16);
+}
+@media (max-width: 767px) {
+  .service-shell #content .i01-lines-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    gap: var(--space-8);
+    padding-block: var(--space-12);
+    border-block-end: 1px solid var(--border-divider);
+  }
+  .service-shell #content .i01-lines-table tbody tr > :is(th, td) {
+    display: block;
+    padding: 0;
+    border: 0;
+    min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .i01-lines-table tbody th {
+    grid-column: 1 / -1;
+  }
+  .i01-lines-table td.cell-num bdi {
+    white-space: normal;
+  }
+}

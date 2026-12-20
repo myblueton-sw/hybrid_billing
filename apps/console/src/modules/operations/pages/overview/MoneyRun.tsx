@@ -101,7 +101,7 @@ export function MoneyBody({ l, money, period }: { l: Locale; money: Money; perio
           const shared = reasons.every((r) => r && r === reasons[0]) ? reasons[0] : "";
           return (
             <section key={currency} className="u01-currency" aria-label={h.currencyGroup(l, { currency })}>
-              <h3><bdi dir="ltr">{currency}</bdi></h3>
+              <h3 className={currencies.length === 1 ? "visually-hidden" : undefined}><bdi dir="ltr">{currency}</bdi></h3>
               <dl className="u01-tiles">
                 <Tile
                   label={h.charge(l)}

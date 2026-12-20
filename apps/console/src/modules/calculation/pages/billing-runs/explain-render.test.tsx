@@ -179,6 +179,10 @@ test("service totals require complete reconciled source lines and keep fees sepa
   const groups = serviceCharges(data, lines.items, "");
   assert.deepEqual(groups?.[0].services.map((s) => [s.name, s.amount]), [["Compute", "20.000000000000000001"], ["Storage", "2"]]);
   assert.match(visible(render(data)), /Charges by service.*Compute 20\.00 USD.*Storage 2\.00 USD.*Fees not tied to a line 50\.00 USD/);
+  data.layers[0].providerName = "Oracle";
+  lines.items[2].productName = "OKE_CONTROL_PLANE";
+  lines.items[2].sku = "OKE-01";
+  assert.match(visible(render(data)), /OKE Control Plane 2\.00 USD.*OKE_CONTROL_PLANE SKU OKE-01.*Calculated charge 72\.00 USD/);
   assert.equal(serviceCharges(data, lines.items, "next"), null);
   assert.equal(serviceCharges(data, lines.items.slice(0, 2), ""), null);
   assert.equal(serviceCharges({ ...data, withheld: true }, lines.items, ""), null);

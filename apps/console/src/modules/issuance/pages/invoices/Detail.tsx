@@ -48,14 +48,20 @@ function Lines({ l, inspection, more, onMore }: { l: Locale; inspection: Inspect
       <h3 id="i01-lines-title">{t(l, "linesHead")}</h3>
       <div className="table-wrap i01-lines-wrap" tabIndex={0} role="region" aria-labelledby="i01-lines-title">
         <table className="data-table row-list i01-lines-table">
-          <thead><tr><th scope="col">{t(l, "colLine")}</th><th scope="col">{t(l, "colDescription")}</th><th scope="col" className="cell-num">{t(l, "colAmount")}</th><th scope="col">{t(l, "colTax")}</th></tr></thead>
+          <thead><tr>
+            <th scope="col">{t(l, "colDescription")}</th>
+            <th scope="col">{t(l, "itemType")}</th>
+            <th scope="col" className="cell-num">{t(l, "colAmount")}</th>
+          </tr></thead>
           <tbody>
             {inspection.lines.map((line) => (
               <tr key={line.index}>
-                <td data-label={t(l, "colLine")}><Ltr v={line.index + 1} /></td>
-                <th scope="row" data-label={t(l, "colDescription")} dir="auto">{line.text}</th>
+                <th scope="row" data-label={t(l, "colDescription")}>
+                  <bdi dir="auto">{line.text}</bdi>
+                  <small>{t(l, "colLine")} <Ltr v={line.index + 1} /></small>
+                </th>
+                <td data-label={t(l, "itemType")}>{t(l, line.tax ? "taxLine" : "chargeLine")}</td>
                 <td className="cell-num" data-label={t(l, "colAmount")}><Amount amount={line.amount} currency={inspection.currency} /></td>
-                <td data-label={t(l, "colTax")}>{line.tax ? t(l, "yes") : t(l, "no")}</td>
               </tr>
             ))}
           </tbody>

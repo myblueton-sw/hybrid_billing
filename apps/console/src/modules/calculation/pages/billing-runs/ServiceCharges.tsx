@@ -5,6 +5,18 @@ import { groupDigits } from "./explain-model";
 import { Amount, MoneyLines } from "./RunParts";
 import type { Provider } from "./service-charges";
 
+const oracleLabels = new Map([
+  ["COMPUTE", "Compute"],
+  ["OPENSEARCH", "OpenSearch"],
+  ["OKE_CONTROL_PLANE", "OKE Control Plane"],
+  ["IDENTITY_AND_ACCESS_MANAGEMENT", "Identity and Access Management"],
+  ["ORACLE_STREAMING_SERVICE", "Oracle Streaming Service"],
+]);
+
+function serviceLabel(provider: string, name: string) {
+  return provider === "Oracle" ? oracleLabels.get(name) ?? name : name;
+}
+
 export function ServiceCharges({ l, data, providers, exact }: {
   l: Locale; data: Explanation; providers: Provider[]; exact: boolean;
 }) {
@@ -23,14 +35,15 @@ export function ServiceCharges({ l, data, providers, exact }: {
           {provider.services.map((service) => (
             <details key={service.key}>
               <summary>
-                <bdi>{service.name || x(l, "notGiven")}</bdi>
+                <bdi>{serviceLabel(provider.name, service.name) || x(l, "notGiven")}</bdi>
                 <Amount amount={service.amount} currency={service.currency} exact={exact} />
               </summary>
               <ul>
                 {service.entries.map(({ line, amount }) => (
                   <li key={JSON.stringify([line.candidate, line.id])}>
                     <div>
-                      <strong><bdi>{line.sku || line.productName || line.service || x(l, "notGiven")}</bdi></strong>
+                      <strong><bdi>{line.productName || line.service || line.sku || x(l, "notGiven")}</bdi></strong>
+                      {line.sku && (line.productName || line.service) && <span>{x(l, "colSku")} <bdi dir="ltr">{line.sku}</bdi></span>}
                       <span>{x(l, "colAccount")} <bdi dir="ltr">{line.account || x(l, "notGiven")}</bdi></span>
                     </div>
                     <span>{x(l, "colQuantity")} <bdi dir="ltr">{line.quantity ? groupDigits(line.quantity) : x(l, "notGiven")}</bdi></span>
@@ -43,6 +56,10 @@ export function ServiceCharges({ l, data, providers, exact }: {
         </section>
       ))}
       {fees.length > 0 && <div className="statement-fees">{x(l, "totalsFees")}<MoneyLines l={l} money={fees} exact={exact} /></div>}
+      <div className="statement-total">
+        <strong>{x(l, "calculatedCharge")}</strong>
+        <MoneyLines l={l} money={data.top.charge} exact={exact} />
+      </div>
     </section>
   );
 }

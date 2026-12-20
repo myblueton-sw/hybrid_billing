@@ -19,6 +19,8 @@ const recent = { kind: "loaded" as const, entries: pageOf(historyBody).entries }
 test("the home page shows the month's money per currency with basis, change and exact value, and never a zero for unknown", () => {
   const html = renderToStaticMarkup(<HomeBody l="en" summary={summaryOf(summaryBody())} query={query} recent={recent} narrow={false} />);
   const text = visible(html);
+  assert.ok(html.indexOf('data-u01-section="money"') < html.indexOf('data-u01-section="actions"'));
+  assert.match(html, /<details class="u01-uncounted"><summary>/);
   assert.match(text, /Settlement for 2027-01/);
   assert.match(text, /As of 2027-01-20 09:00 UTC/);
   assert.match(text, /Cost \(billed cost\)/);
@@ -100,7 +102,7 @@ test("one shared change reason is stated once per currency", () => {
 
 test("on a narrow screen actions come first, then money, then bill run", () => {
   assert.deepEqual(sectionOrder(true, true), ["actions", "money", "bill-run", "due-dates", "changes"]);
-  assert.deepEqual(sectionOrder(false, false), ["actions", "bill-run", "money", "changes"]);
+  assert.deepEqual(sectionOrder(false, false), ["money", "actions", "bill-run", "changes"]);
   const html = renderToStaticMarkup(<HomeBody l="en" summary={summaryOf(summaryBody())} query={query} recent={recent} narrow />);
   const at = (s: string) => html.indexOf(`data-u01-section="${s}"`);
   assert.ok(at("actions") < at("money") && at("money") < at("bill-run"));

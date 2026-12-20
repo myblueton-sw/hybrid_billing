@@ -261,9 +261,7 @@
   background: var(--surface-muted);
 }
 .u01-uncounted {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+  border-block-start: 1px solid var(--border-divider);
   padding-block-start: var(--space-8);
   color: var(--text-muted);
 }
@@ -329,5 +327,88 @@
     color: var(--text-muted);
     font-size: var(--font-size-meta);
     line-height: var(--line-height-meta);
+  }
+}
+
+.u01-uncounted > summary {
+  cursor: pointer;
+  padding-block: var(--space-4);
+  font-weight: var(--weight-strong);
+}
+.u01-uncounted > summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.service-shell #content .u01-home .u01-section {
+  padding-inline: 0;
+  padding-block: var(--space-12);
+  border: 0;
+  border-block-start: 1px solid var(--border-divider);
+  box-shadow: none;
+  gap: var(--space-8);
+}
+.service-shell #content .u01-home .u01-section > h2 {
+  font-size: var(--text-16);
+  margin: 0;
+}
+.service-shell #content .u01-home .u01-currency {
+  gap: var(--space-4);
+}
+.service-shell #content .u01-home .u01-tile {
+  background: var(--surface-base);
+  padding-block: var(--space-4);
+}
+.service-shell #content .u01-home .u01-value .b08r-amount {
+  font-size: clamp(1.25rem, 1.75vw, 1.75rem);
+  line-height: 1.25;
+  letter-spacing: normal;
+  font-weight: var(--weight-strong);
+}
+.service-shell #content .u01-home .u01-action-title a:not(:hover),
+.service-shell #content .u01-anchors a:not(:hover) {
+  text-decoration: none;
+}
+.service-shell #content .u01-anchors a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 32px;
+}
+.service-shell #content .u01-home .u01-action {
+  padding-block: var(--space-8);
+}
+.service-shell #content .u01-section p {
+  max-inline-size: 72ch;
+}
+@media (min-width: 1280px) {
+  .service-shell #content .u01-home .u01-work {
+    column-gap: var(--space-32);
+  }
+}
+@media (max-width: 767px) {
+  .service-shell #content .u01-home .u01-headline {
+    gap: var(--space-4);
+  }
+  .service-shell #content .u01-home .u01-anchors ul {
+    gap: 0 var(--space-12);
+  }
+  .service-shell #content .u01-home .u01-top {
+    padding-block: var(--space-8);
+  }
+  .service-shell #content .u01-home .u01-scope {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-4) var(--space-8);
+  }
+  .service-shell #content .u01-home .u01-refresh {
+    grid-area: 1 / 2;
+  }
+  .service-shell #content .u01-home .u01-scope p {
+    grid-column: 1 / -1;
+    font-size: var(--text-12);
+    padding: 0;
+  }
+  .service-shell #content .u01-home .u01-scope select {
+    flex: 1;
+    inline-size: auto;
   }
 }

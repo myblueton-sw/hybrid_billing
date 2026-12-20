@@ -856,3 +856,55 @@
     }
   }
 }
+
+@media screen {
+  .service-shell .service-navigation .service-business {
+    gap: var(--space-4);
+  }
+  .service-shell .service-navigation :is(summary, .service-direct > a) {
+    min-block-size: 40px;
+    font-weight: 600;
+    gap: var(--space-12);
+  }
+  .service-shell .service-navigation details[open] {
+    margin-block-end: var(--space-4);
+  }
+  .service-shell .service-navigation details[open] > summary {
+    color: var(--text-body);
+  }
+  .service-shell .service-navigation details > a {
+    min-block-size: 32px;
+    padding-inline-start: 42px;
+    padding-inline-end: var(--space-12);
+    line-height: var(--text-14-lh);
+    overflow-wrap: anywhere;
+  }
+  .service-shell .service-navigation :is(summary, a):hover {
+    background: var(--surface-base);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .service-shell .service-navigation a[aria-current="page"] {
+    background: var(--hb-brand-100);
+    color: var(--hb-brand-900);
+    font-weight: var(--weight-strong);
+  }
+  .service-shell .service-navigation [data-section="administration"] {
+    margin-block-start: var(--space-8);
+    padding-block-start: var(--space-8);
+    border-block-start: 1px solid var(--border-divider);
+  }
+  .service-shell #content .page-header .page-header-description {
+    line-height: var(--text-14-lh);
+    word-break: normal;
+    overflow-wrap: anywhere;
+  }
+  .service-shell:lang(ko) #content .page-header-description {
+    word-break: keep-all;
+  }
+  @media (max-width: 767px) {
+    .service-shell .service-navigation :is(summary, a, details > a, .service-direct > a) {
+      min-block-size: 44px;
+    }
+  }
+}

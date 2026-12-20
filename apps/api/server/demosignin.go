@@ -22,7 +22,11 @@ func (s *Server) seedDemoPasswords() error {
 		return nil
 	}
 	s.demo = nil
-	for _, login := range demoLogins() {
+	logins := demoLogins()
+	if s.cfg.PortalPublication == "@sample" {
+		logins = append(logins, MemberLogin)
+	}
+	for _, login := range logins {
 		password := encode(random(demoPasswordBytes))
 		record, err := s.passwords.Hash(LoginKey(login), password)
 		if err != nil {

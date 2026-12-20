@@ -1,3 +1,4 @@
+import { CustomerInvoices, portalRoute } from "../modules/customer-portal/pages/workspace/CustomerInvoices";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Locale } from "../shared/types";
 import HeaderSelect from "../app/HeaderSelect";
@@ -198,7 +199,9 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
   const [demo, setDemo] = useState<DemoSignIn | null>(null);
   useEffect(() => {
     let live = true;
-    void loadDemoSignIn().then((d) => { if (live) setDemo(d); });
+    void loadDemoSignIn().then((d) => { if (!live) return;
+      const accounts = d?.accounts.filter(a => portalRoute(location.hash) === (a.login === "member@example.invalid"));
+      setDemo(d && accounts?.length ? { ...d, accounts } : null); });
     return () => { live = false; };
   }, []);
   useEffect(() => {
@@ -559,7 +562,7 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
   const signOutIn = async (l: Locale) => {
     if (session) await client.logout(session).catch(() => undefined);
     leaveDeliberately();
-    location.assign(serviceUrl("signin", l, "signed-out"));
+    location.assign(serviceUrl("signin", l, "signed-out") + (portalRoute(location.hash) ? "#/portal/overview" : ""));
   };
   if (activating) {
     return <Frame locale={locale} onLocale={changeLocale}><Activate locale={locale} client={client} token={token} /></Frame>;
@@ -567,6 +570,9 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
   if (session) {
     const shown = shellLocale(hash, locale);
     const signOut = () => { setLocale(shown); void signOutIn(shown); };
+    if (portalRoute(hash)) {
+      return <CustomerInvoices key={hash} locale={shown} session={session} signOut={signOut} />;
+    }
     return (
       <ServiceContext.Provider value={{ session, signOut, endSession: () => retireAuthentication(session), stepUp, client: authenticatedClient }}>
         <ServiceAccountRecoveryProvider client={authenticatedClient!} session={session} isCurrentSession={matchesSession}>

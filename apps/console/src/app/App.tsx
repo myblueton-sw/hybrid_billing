@@ -1065,7 +1065,7 @@ export default function App() {
                   </Button>
                 )}
               <div
-                id="content"
+                id="content" data-workspace-page={screen.id}
                 key={
                   liveReadWorkbench || remaining
                     ? screen.id + ":" + l

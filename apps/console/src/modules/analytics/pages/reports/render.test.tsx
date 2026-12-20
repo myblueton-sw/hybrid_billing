@@ -38,8 +38,8 @@ test("final and provisional stay apart, absent figures are words, and amounts go
   assert.doesNotMatch(text, /Basis Currency/);
   assert.match(text, /USD, not converted/);
   assert.match(text, /Cost FX: Not applicable\. Cost is not converted\./);
-  assert.match(text, /Months 2026-09 · No bill run · No bill run for 2026-09\. Not calculated; this is not a zero\. 2026-10 · Final · 2 customers · 1 waived 2026-11 · Unavailable · Figures for 2026-11 cannot be rebuilt/);
-  assert.match(text, /2026-12 · Provisional · 1 customers · 1 waived/);
+  assert.match(text, /Months 2026-09 No bill run No bill run for 2026-09\. Not calculated; this is not a zero\. 2026-10 Final · 2 customers · 1 waived 2026-11 Unavailable Figures for 2026-11 cannot be rebuilt/);
+  assert.match(html, /2026-12<\/bdi><span>Provisional · 1 customers · 1 waived<\/span>/);
   assert.match(html, /<tr class="r01-group"><th scope="colgroup" colSpan="6">Final<\/th><\/tr>/i);
   assert.match(html, /href="#\/reports\?lang=en&amp;row=final%3A2026-10"/);
   assert.match(html, /2026-10<\/bdi><span class="r01-sr">, details, Final<\/span>/);

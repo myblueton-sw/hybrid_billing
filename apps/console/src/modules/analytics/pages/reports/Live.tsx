@@ -84,7 +84,7 @@ export default function ReportsLive({ locale: l, params, onState, onDirty }: { l
   }, [selected]);
   return (
     <section className="r01-screen" data-layout="containers" data-detail={selectedRow ? "open" : undefined} aria-label={c.t(l, "pageLabel")}>
-      <h2 className="r01-heading">{c.t(l, "heading")}</h2>
+      <h2 className="visually-hidden">{c.t(l, "heading")}</h2>
       <form className="r01-scope" aria-label={c.t(l, "scopeLabel")} onSubmit={(e) => e.preventDefault()}>
         <label>{c.t(l, "from")}
           <input type="month" value={scope?.query.from ?? ""} max={scope?.query.to} onChange={(e) => e.target.value && go(reportHref(params, { from: e.target.value }))} />
@@ -114,9 +114,9 @@ export default function ReportsLive({ locale: l, params, onState, onDirty }: { l
         </label>
       </form>
       {scope?.shortened && <p className="r01-meta" role="status">{c.t(l, "rangeTooLong", { to: scope.query.to })}</p>}
-      <p className="r01-notice">{c.t(l, "notice")}</p>
       <details className="r01-about">
         <summary>{c.t(l, "about")}</summary>
+        <p className="r01-notice">{c.t(l, "notice")}</p>
         <p>{c.t(l, "aboutCost")}</p>
         <p>{c.t(l, "aboutCharge")}</p>
         {report && <p className="r01-meta"><Ltr v={report.amountBasis} /> · <Ltr v={report.costRule} /> · {c.t(l, "asOf", { time: report.asOf })}</p>}

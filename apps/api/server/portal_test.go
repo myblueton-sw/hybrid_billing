@@ -1,0 +1,101 @@
+package server
+
+import (
+	"encoding/json"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestPortalPublication(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "published.json")
+	load := func(want bool, gs ...portalGrant) {
+		t.Helper()
+		raw, err := json.Marshal(gs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(path, raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+		_, ok := readPortalGrant(path, SampleWorkspace, SampleMember, 1, start)
+		if ok != want {
+			t.Fatalf("publication allowed %v", ok)
+		}
+	}
+	grant := demoPortalGrant(start)
+	load(true, grant)
+	load(false, grant, grant)
+	for _, change := range []func(*portalGrant){
+		func(g *portalGrant) { g.Workspace = "other" },
+		func(g *portalGrant) { g.User = "other" },
+		func(g *portalGrant) { g.MembershipVersion = "2" },
+		func(g *portalGrant) { g.Permission = "revoked" },
+		func(g *portalGrant) { g.Until = start },
+		func(g *portalGrant) { g.From = start.Add(time.Second) },
+		func(g *portalGrant) { g.Documents[0].Workspace = "other" },
+		func(g *portalGrant) { g.Documents[0].Customer = "other" },
+		func(g *portalGrant) { g.Documents[0].Release = "pending" },
+		func(g *portalGrant) { g.Documents[0].State = "approved" },
+		func(g *portalGrant) { g.Documents[0].Invoice.Number = g.Documents[1].Invoice.Number },
+		func(g *portalGrant) { g.Documents[0].Invoice.Total = "1100.000000000000000001" },
+		func(g *portalGrant) { g.Documents[0].Invoice.Lines[0].Amount = "1e2" },
+	} {
+		altered := demoPortalGrant(start)
+		change(&altered)
+		load(false, altered)
+	}
+	raw, _ := json.Marshal([]portalGrant{grant})
+	for _, invalid := range []string{string(raw) + "[]", strings.Replace(string(raw), "{", `{"User":"tampered",`, 1), strings.Replace(string(raw), "{", `{"cost":12,`, 1)} {
+		if err := os.WriteFile(path, []byte(invalid), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := readPortalGrant(path, SampleWorkspace, SampleMember, 1, start); ok {
+			t.Fatal("malformed publication")
+		}
+	}
+}
+
+func TestPortalSession(t *testing.T) {
+	f := setupDemo(t, SeedSample, true)
+	f.s.cfg.PortalPublication = "@sample"
+	f = f.demoReady()
+	var member, admin actor
+	for _, account := range f.s.demo {
+		switch account.Login {
+		case MemberLogin:
+			member = f.signedIn(account.Login, account.Password)
+		case AdminLogin:
+			admin = f.signedIn(account.Login, account.Password)
+		}
+	}
+	get := func(a actor, query string) reply {
+		return f.do("GET", "/api/v1/portal/invoices"+query, "", func(r *http.Request) {
+			if a.cookie != nil {
+				r.AddCookie(a.cookie)
+			}
+			r.Header.Set(csrfHeader, a.csrf)
+			r.Header.Set(clientHeader, ConsoleClient)
+		})
+	}
+	got := get(member, "")
+	if got.status != 200 || got.header.Get("Cache-Control") != "no-store" || len(got.body["invoices"].([]any)) != 2 || got.body["demo"] != true {
+		t.Fatalf("portal status %d", got.status)
+	}
+	raw, _ := json.Marshal(got.body)
+	for _, forbidden := range []string{"Workspace", "Customer", "MembershipVersion", "Permission", "sample-member", "margin", "cost"} {
+		if strings.Contains(string(raw), forbidden) {
+			t.Fatal("private field", forbidden)
+		}
+	}
+	if get(admin, "").status != 404 || get(member, "?customer=other").status != 404 || get(actor{}, "").status != 401 || get(actor{cookie: member.cookie}, "").status != 403 {
+		t.Fatal("scope or session checks")
+	}
+	f.s.cfg.PortalPublication = ""
+	if get(member, "").status != 404 {
+		t.Fatal("stale grant")
+	}
+}

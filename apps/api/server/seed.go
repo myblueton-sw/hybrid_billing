@@ -243,6 +243,9 @@ func (s *Server) seedLinks(now time.Time) ([]string, error) {
 			return err
 		}
 	}
+	if s.demoSignIn() && s.cfg.PortalPublication == "@sample" {
+		return lines, nil
+	}
 	logins := []string{MemberLogin}
 	if !s.demoSignIn() {
 		logins = append(demoLogins(), MemberLogin)

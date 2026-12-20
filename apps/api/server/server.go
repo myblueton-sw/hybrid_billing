@@ -76,6 +76,8 @@ var (
 var DefaultOrigins = []string{"http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"}
 
 type Config struct {
+	PortalPublication string
+
 	ReplayPath      string
 	replay          *demoload.Replay
 	Origins         []string
@@ -342,6 +344,9 @@ func cutScheme(origin string) (string, bool) {
 }
 
 func New(cfg Config) (*Server, error) {
+	if cfg.PortalPublication != "" && ((cfg.Seed == SeedSample && (!cfg.DemoGrants || cfg.PortalPublication != "@sample")) || (cfg.Seed != SeedSample && cfg.PortalPublication == "@sample")) {
+		return nil, ErrConfig
+	}
 	if cfg.ReplayPath != "" {
 		if cfg.Seed != SeedSample || !cfg.DemoGrants {
 			return nil, ErrConfig

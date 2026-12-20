@@ -1,0 +1,135 @@
+import { useEffect, useState } from "react";
+import type { Session } from "../../../../service/api";
+import type { Locale } from "../../../../shared/types";
+import logo from "../../../../../../../packages/design-system/assets/logo/hb-lockup-reverse.svg";
+import "./customer-invoices.css";
+
+export const portalRoute = (hash: string) => /^#\/portal\/(overview|documents)(?:\?|$)/.test(hash);
+
+type Invoice = {
+  Number: string; Issuer: string; Period: string; Issued: string; Currency: string; Tax: string; Total: string;
+  Lines: { Service: string; Amount: string }[];
+};
+type Published = { recipient: string; invoices: Invoice[]; demo: boolean; expires_in: number };
+type Read = "loading" | "denied" | "error" | "expired" | Published;
+
+function money(text: string, currency: string) {
+  const [whole, decimals] = text.split(".");
+  return <bdi dir="ltr">{whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}{decimals && "." + decimals} {currency}</bdi>;
+}
+
+export function CustomerInvoices({ locale, session, signOut }: { locale: Locale; session: Session; signOut: () => void }) {
+  const t = (ko: string, en: string, ar: string) => locale === "ko" ? ko : locale === "ar" ? ar : en;
+  const [turn, update] = useState(0);
+  const [read, set] = useState<{ session: Session; turn: number; result: Read }>();
+  const [selection, select] = useState("");
+  const result = read?.session === session && read.turn === turn ? read.result : "loading";
+  const data = typeof result === "object" ? result : null;
+  const doc = data?.invoices.find(v => v.Number === selection) ?? data?.invoices[0];
+  const history = location.hash.split("?")[0] === "#/portal/documents";
+  const refresh = () => update(n => n + 1);
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: number | undefined;
+    const start = performance.now();
+    const show = (value: Read) => {
+      if (!controller.signal.aborted) set({ session, turn, result: value });
+    };
+    const leave = () => { show("expired"); controller.abort(); };
+    const visibility = () => { if (document.hidden) leave(); else refresh(); };
+    const restore = (event: PageTransitionEvent) => { if (event.persisted) refresh(); };
+    window.addEventListener("pagehide", leave);
+    window.addEventListener("pageshow", restore);
+    document.addEventListener("visibilitychange", visibility);
+    void (async () => {
+      try {
+        const res = await fetch("/api/v1/portal/invoices", {
+          signal: controller.signal, cache: "no-store", credentials: "same-origin", redirect: "error",
+          headers: { "X-HB-Client": "console", "X-CSRF-Token": session.csrf },
+        });
+        if (!res.ok) return show(res.status === 401 ? "expired" : [403,404].includes(res.status) ? "denied" : "error");
+        const body: Published = await res.json();
+        if (controller.signal.aborted) return;
+        const ttl = Math.min(body.expires_in * 1000, 60000) - (performance.now() - start);
+        if (!(ttl > 0)) return show("expired");
+        show(body);
+        timer = window.setTimeout(refresh, ttl);
+      } catch { show("error"); }
+    })();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+      window.removeEventListener("pagehide", leave);
+      window.removeEventListener("pageshow", restore);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [session, turn]);
+  const title = t("내 청구서", "My invoices", "فواتيري");
+  const all = t("발행 내역", "Invoice history", "سجل الفواتير");
+  return (
+    <div className="recipient" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+      <header>
+        <img src={logo} alt="Hybrid Billing" />
+        <select aria-label={t("언어","Language","اللغة")} value={locale} onChange={e => { location.hash = location.hash.split("?")[0] + "?lang=" + e.target.value; }}>
+          <option value="ko">한국어</option><option value="en">English</option><option value="ar">العربية</option>
+        </select>
+        <button onClick={signOut}>{t("로그아웃","Sign out","تسجيل الخروج")}</button>
+      </header>
+      <main>
+        <nav>
+          <a aria-current={!history ? "page" : undefined} href={"#/portal/overview?lang="+locale}>{title}</a>
+          <a aria-current={history ? "page" : undefined} href={"#/portal/documents?lang="+locale}>{all}</a>
+        </nav>
+        <div className="recipient-title">
+          <h1>{history ? all : title}</h1>
+          {data?.demo && <strong>{t("데모 · 예시 청구서","Demo · Sample invoices","عرض تجريبي · فواتير نموذجية")}</strong>}
+          {data && <bdi>{data.recipient}</bdi>}
+        </div>
+        {!data ? <div role="status">
+          <p>{result === "loading" ? t("청구서를 불러오는 중입니다.","Loading invoices…","جارٍ تحميل الفواتير…")
+            : result === "denied" ? t("이 계정으로 볼 수 있는 청구 내역이 없습니다.","Billing history is unavailable for this account.","سجل الفواتير غير متاح لهذا الحساب.")
+            : result === "expired" ? t("접근 권한을 다시 확인해 주세요.","Please check your access again.","يرجى التحقق من صلاحية الوصول مجددًا.")
+            : t("청구서를 불러오지 못했습니다.","Could not load invoices.","تعذّر تحميل الفواتير.")}</p>
+          {result !== "loading" && <button onClick={refresh}>{t("다시 확인","Try again","إعادة المحاولة")}</button>}
+        </div> : !doc ? <p>{t("공개된 최종 청구서가 없습니다.","No issued invoices have been shared.","لا توجد فواتير صادرة تمت مشاركتها.")}</p> :
+          <div className="recipient-body" data-history={history}>
+            {history && <section aria-label={all} className="recipient-list">
+              {data.invoices.map(v => <button type="button" key={v.Number} aria-pressed={v === doc} onClick={() => {
+                select(v.Number);
+                document.getElementById("customer-invoice")?.focus();
+              }}>
+                <bdi dir="ltr">{v.Period}</bdi><strong>{money(v.Total,v.Currency)}</strong>
+                <bdi>{v.Number}</bdi><bdi dir="ltr">{v.Issued}</bdi>
+              </button>)}
+            </section>}
+            <article id="customer-invoice" tabIndex={-1}>
+              <div className="recipient-summary">
+                <div>
+                  <span>{t("청구 월","Billing month","شهر الفاتورة")}</span>
+                  <h2><bdi dir="ltr">{doc.Period}</bdi></h2>
+                </div>
+                <div>
+                  <span>{t("최종 청구액","Invoice total","إجمالي الفاتورة")}</span>
+                  <strong>{money(doc.Total, doc.Currency)}</strong>
+                </div>
+              </div>
+              <dl>
+                <div><dt>{t("발행사","Issuer","جهة الإصدار")}</dt><dd><bdi>{doc.Issuer}</bdi></dd></div>
+                <div><dt>{t("청구서 번호","Invoice number","رقم الفاتورة")}</dt><dd><bdi>{doc.Number}</bdi></dd></div>
+                <div><dt>{t("최종 발행일","Issue date","تاريخ الإصدار")}</dt><dd><bdi dir="ltr">{doc.Issued}</bdi></dd></div>
+              </dl>
+              <table>
+                <thead><tr><th scope="col">{t("상품 및 서비스","Products and services","المنتجات والخدمات")}</th><th scope="col">{t("금액","Amount","المبلغ")}</th></tr></thead>
+                <tbody>{doc.Lines.map((line,i) => <tr key={i}><th scope="row"><bdi>{line.Service}</bdi></th><td>{money(line.Amount,doc.Currency)}</td></tr>)}</tbody>
+                <tfoot>
+                  <tr><th scope="row">{t("세금","Tax","الضريبة")}</th><td>{money(doc.Tax,doc.Currency)}</td></tr>
+                  <tr><th scope="row">{t("총 청구액","Total","الإجمالي")}</th><td>{money(doc.Total,doc.Currency)}</td></tr>
+                </tfoot>
+              </table>
+              {!history && <a href={"#/portal/documents?lang="+locale}>{t("전체 발행 내역 보기","View all invoices","عرض كل الفواتير")}</a>}
+            </article>
+          </div>}
+      </main>
+    </div>
+  );
+}

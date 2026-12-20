@@ -238,8 +238,8 @@ export function MonthList({ l, months }: { l: Locale; months: readonly Month[] }
           if (m.waivedCustomers !== null && m.waivedCustomers > 0) parts.push(c.t(l, "waivedCount", { n: m.waivedCustomers }));
           return (
             <li key={m.period} data-state={m.state}>
-              <Ltr v={m.period} /> · {parts.join(" · ")}
-              {reason && (m.state !== "no_bill_run" || months[index - 1]?.state !== "no_bill_run") && <span className="r01-note"> · {c.t(l, reason, { month: m.period })}</span>}
+              <Ltr v={m.period} /><span>{parts.join(" · ")}</span>
+              {reason && (m.state !== "no_bill_run" || months[index - 1]?.state !== "no_bill_run") && <span className="r01-note">{c.t(l, reason, { month: m.period })}</span>}
             </li>
           );
         })}

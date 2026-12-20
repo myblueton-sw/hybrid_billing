@@ -93,6 +93,7 @@ function ApprovalScreen({
     [state, setState] = useState<State>({ key: "" }),
     [retry, setRetry] = useState(0),
     [attempts, setAttempts] = useState(0),
+    [filtersOpen, setFiltersOpen] = useState(false),
     [search, setSearch] = useState(q.get("q") ?? ""),
     [selection, setSelection] = useState<{ key: string; id: string } | null>(
       null,
@@ -281,11 +282,15 @@ function ApprovalScreen({
       {phase !== "unconnected" && view !== "delegation" && !denied && (
         <form
           className="b09-toolbar filter-toolbar"
+          data-expanded={filtersOpen || !!q.get("kind") || liveOnly(params) || view === "recognition"}
           onSubmit={(e) => {
             e.preventDefault();
             scope("q", search);
           }}
         >
+          <button className="b09-filter-toggle" type="button" hidden={!!q.get("kind") || liveOnly(params) || view === "recognition"} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
+            {t(l, "Filters", "필터", "عوامل التصفية")}
+          </button>
           {view === "recognition" ? (
             <div className="b09-fixed-kind">
               <span>{t(l, "Approval type", "승인 유형", "نوع الاعتماد")}</span>
@@ -375,7 +380,7 @@ function ApprovalScreen({
           <>
             {" "}
             <bdi className="b09-count" dir="ltr">
-              {data.observed_at}
+              <time dateTime={data.observed_at}>{Number.isFinite(Date.parse(data.observed_at)) ? new Date(data.observed_at).toLocaleString(l, { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }) + " UTC" : data.observed_at}</time>
             </bdi>
           </>
         )}

@@ -3,6 +3,7 @@ package server
 import (
 	"github.com/myblueton-sw/hybrid_billing/apps/api/demoload"
 	"github.com/myblueton-sw/hybrid_billing/modules/closing"
+	"github.com/myblueton-sw/hybrid_billing/modules/normalize"
 	"github.com/myblueton-sw/hybrid_billing/modules/rating"
 	"sort"
 	"time"
@@ -41,6 +42,10 @@ func (s *Server) replayFile(c chargeCandidate) (demoload.DatasetFile, bool) {
 }
 
 func replayNet(c chargeCandidate, f demoload.DatasetFile) ([]rating.Charge, string, bool) {
+	return replayCharges(c, f, false)
+}
+
+func replayCharges(c chargeCandidate, f demoload.DatasetFile, bundle bool) ([]rating.Charge, string, bool) {
 	in, res := c.Envelope.Input, c.Envelope.Result
 	if len(res.Charges) != len(in.Lines)+1 || len(in.Policy.Rules) != 2 || len(res.Excluded) != 0 || len(res.NotSold) != 0 || res.Quantum != "0.01" {
 		return nil, "", false
@@ -77,7 +82,11 @@ func replayNet(c chargeCandidate, f demoload.DatasetFile) ([]rating.Charge, stri
 			discount = amount
 			continue
 		}
-		if ch.Kind != rating.Rated || ids[ch.Line] == "" || amount.unscaled.Sign() <= 0 {
+		valid := ch.Kind == rating.Rated && amount.unscaled.Sign() > 0
+		if bundle && ch.Rule == in.Policy.Rules[0].ID {
+			valid = ch.Kind == rating.Rated && amount.unscaled.Sign() >= 0 || ch.Kind == rating.PassedAtCost && amount.unscaled.Sign() <= 0
+		}
+		if !valid || ids[ch.Line] == "" || ch.Rule != rule.ID && ch.Rule != in.Policy.Rules[0].ID {
 			return nil, "", false
 		}
 		if ch.Rule == rule.ID {
@@ -105,11 +114,76 @@ func replayNet(c chargeCandidate, f demoload.DatasetFile) ([]rating.Charge, stri
 }
 
 func (s *Server) replayERP(c chargeCandidate) chargeCandidate {
+	if s.replayAccess() {
+		in := c.Envelope.Input
+		if in.Customer == "sample-le-north" || in.Customer == "demo-fintech" {
+			f, ok := s.replayFile(c)
+			if !ok {
+				return chargeCandidate{}
+			}
+			return replayBundle(c, f)
+		}
+	}
 	if f, ok := s.replayFile(c); ok {
 		if rows, _, ok := replayNet(c, f); ok {
 			c.Envelope.Result.Charges = rows
 		}
 	}
+	return c
+}
+
+func replayBundle(c chargeCandidate, f demoload.DatasetFile) chargeCandidate {
+	in := &c.Envelope.Input
+	period := f.Label()
+	account, contract, candidate := "north-aws", "sample-contract-01", "focus-"+period+"-candidate"
+	if in.Customer == "demo-fintech" {
+		account, contract, candidate = "fintech-azure", "demo-contract-fintech", "demo-"+period+"-fintech-azure-candidate"
+	} else if in.Customer != "sample-le-north" {
+		return chargeCandidate{}
+	}
+	if f.Account.Key != account || f.Account.Customer != in.Customer || in.ID != candidate || in.Normalized.Contract.ContractID != contract || in.Normalized.Binding.Contract != contract || len(in.Lines) != len(in.Normalized.Rows) || len(in.Lines) != len(f.ReplayLines) || len(in.Lines) > financialDocumentLimit {
+		return chargeCandidate{}
+	}
+	if _, _, ok := replayCharges(c, f, true); !ok {
+		return chargeCandidate{}
+	}
+	total, err := parseBillRunAmount(c.Envelope.Result.Total)
+	if err != nil || total.unscaled.Sign() <= 0 {
+		return chargeCandidate{}
+	}
+	lines := map[string]bool{}
+	for _, l := range in.Lines {
+		if !validRequestID(l.ID) || lines[l.ID] {
+			return chargeCandidate{}
+		}
+		lines[l.ID] = true
+	}
+	keys := []string{}
+	seen := map[normalize.RowKey]bool{}
+	for _, r := range in.Normalized.Rows {
+		k := r.Key
+		if !lines[r.Line] || seen[k] || !validRequestID(k.Key) || !(k.Kind == normalize.EventKeys && k.Document == "" || k.Kind == normalize.LocatorKeys && validRequestID(k.Document)) {
+			return chargeCandidate{}
+		}
+		delete(lines, r.Line)
+		seen[k] = true
+		id, err := normalizedDigest(k)
+		if err != nil {
+			return chargeCandidate{}
+		}
+		keys = append(keys, id)
+	}
+	sort.Strings(keys)
+	key, err := normalizedDigest(struct {
+		Workspace, Customer, Account, Contract, Period string
+		Sources                                        []string
+	}{in.Workspace, in.Customer, f.Account.ID, contract, period, keys})
+	if err != nil {
+		return chargeCandidate{}
+	}
+	in.Lines = []rating.Line{{ID: key, Currency: "USD"}}
+	in.Normalized.Rows = []normalizedRowOrigin{{Line: key, Key: normalize.RowKey{Kind: normalize.EventKeys, Key: key}}}
+	c.Envelope.Result.Charges = []rating.Charge{{Line: key, Rule: "monthly-bundle", Kind: rating.Rated, Amount: total.String()}}
 	return c
 }
 

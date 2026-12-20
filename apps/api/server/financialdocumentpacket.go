@@ -100,10 +100,11 @@ func (a *financialERP) buildDocumentPacketLocked(workspace, id, actor, raw strin
 	if err != nil {
 		return bad(commands.Fail(commands.DependencyUnavailable))
 	}
+	charges := a.server.replayERP(candidate).Envelope.Result.Charges
 	keys := map[[2]string]bool{{"customer", candidate.Envelope.Input.Customer}: true}
 	for _, line := range p.Lines {
 		derived := financialDocumentLine{Line: line.Line, Product: line.Product, Quantity: line.Quantity, Unit: line.Unit, TaxCode: line.TaxCode, Tax: line.Tax, Evidence: line.Evidence}
-		for _, charge := range candidate.Envelope.Result.Charges {
+		for _, charge := range charges {
 			if charge.Line == line.Line {
 				derived.Rule, derived.Kind = charge.Rule, charge.Kind
 			}

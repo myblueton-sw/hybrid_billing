@@ -34,6 +34,10 @@ func rowRules15(dataset string, f map[string]string) error {
 	}
 	switch dataset {
 	case "SkuPrice":
+		price, ok := new(big.Rat).SetString(f["UnitPrice"])
+		if !ok || price.Sign() < 0 {
+			return errors.New("invalid SKU unit price")
+		}
 		switch f["ChargeCategory"] {
 		case "Purchase":
 			if f["PurchasePaymentModel"] == "" {
@@ -148,6 +152,21 @@ func costRules15(fields []column15, f map[string]string) error {
 		}
 		if usage && unused && has("ResourceId") && f["ResourceId"] != discount {
 			return errors.New("unused commitment resource mismatch")
+		}
+	}
+	if category == "Credit" || category == "Tax" {
+		billed, ok := new(big.Rat).SetString(f["BilledCost"])
+		if !ok {
+			return errors.New("invalid billed cost")
+		}
+		for _, id := range []string{"EffectiveCost", "ListCost", "ContractedCost"} {
+			if category == "Tax" && id != "EffectiveCost" {
+				continue
+			}
+			amount, ok := new(big.Rat).SetString(f[id])
+			if !ok || billed.Cmp(amount) != 0 {
+				return errors.New("charge cost basis mismatch")
+			}
 		}
 	}
 	return nil

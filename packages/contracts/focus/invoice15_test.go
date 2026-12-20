@@ -20,6 +20,12 @@ func TestInvoice15(t *testing.T) {
 	row := func(dataset, id, category, cost string) []*string {
 		var cells []*string
 		values := map[string]string{"ChargeFrequency": "Usage-Based", "InvoiceIssuerName": s.Issuer, "BillingAccountId": s.Account, "InvoiceId": s.Invoice, "BillingCurrency": s.Currency, "InvoiceDetailId": id, "InvoiceIssueStatus": "Issued", "BillingPeriodStatus": "Closed", "BilledCost": cost, "ChargeCategory": category}
+		if dataset == "CostAndUsage" && (category == "Credit" || category == "Tax") {
+			values["EffectiveCost"] = cost
+			if category == "Credit" {
+				values["ListCost"], values["ContractedCost"] = cost, cost
+			}
+		}
 		if dataset == "CostAndUsage" && (category == "Usage" || category == "Purchase") {
 			values["SkuId"], values["SkuPriceId"] = "sku", "price"
 			values["PricingQuantity"], values["PricingUnit"] = "1", "Hours"
@@ -77,6 +83,17 @@ func TestInvoice15(t *testing.T) {
 		r[i] = &v
 		return func() { r[i] = prev }
 	}
+	for _, id := range []string{"ListCost", "ContractedCost", "EffectiveCost"} {
+		undo := set("CostAndUsage", u[1], id, "-10.0000")
+		check("")
+		undo()
+		undo = set("CostAndUsage", u[1], id, "-10.000000000000000001")
+		check("charge cost basis mismatch")
+		undo()
+	}
+	undoTax := set("CostAndUsage", u[2], "EffectiveCost", "-5")
+	check("charge cost basis mismatch")
+	undoTax()
 	undoUpdate := set("InvoiceDetail", details[0], "InvoiceDetailLastUpdated", end)
 	undoCreate := set("InvoiceDetail", details[0], "InvoiceDetailCreated", end)
 	check("detail created after period close")
@@ -131,11 +148,11 @@ func TestInvoice15(t *testing.T) {
 	check("unsupported billing currency")
 	s.Currency = "USD"
 	set("CostAndUsage", u[0], "BilledCost", "100.75")
-	set("CostAndUsage", u[1], "BilledCost", "-9.25")
-	set("CostAndUsage", u[2], "BilledCost", "4.25")
+	u[1] = row("CostAndUsage", "credit", "Credit", "-9.25")
+	u[2] = row("CostAndUsage", "tax", "Tax", "4.25")
 	check("non-tax variance")
-	set("CostAndUsage", u[1], "BilledCost", "-10")
-	set("CostAndUsage", u[2], "BilledCost", "5.75")
+	u[1] = row("CostAndUsage", "credit", "Credit", "-10")
+	u[2] = row("CostAndUsage", "tax", "Tax", "5.75")
 	check("invoice variance")
 	u = rows("CostAndUsage")
 	u = append(u, row("CostAndUsage", "usage", "Usage", "-9007199254740993.000000000000000001"), row("CostAndUsage", "usage", "Usage", "9007199254740993.000000000000000001"))

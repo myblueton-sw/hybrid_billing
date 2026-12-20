@@ -135,7 +135,7 @@ func TestStructure15Values(t *testing.T) {
 			switch col.ID {
 			case "ContractCommitmentPaymentUpfrontPercentage", "QuantityTierMinimum":
 				v = "0"
-			case "QuantityTierMaximum", "ContractCommitmentDiscountPercentage":
+			case "UnitPrice", "QuantityTierMaximum", "ContractCommitmentDiscountPercentage":
 				v = "1"
 			case "UnitPriceType":
 				v = "Contracted"
@@ -225,6 +225,8 @@ func TestConditionalRows15(t *testing.T) {
 		key, value string
 		valid      bool
 	}{
+		{"SkuPrice", sku, "UnitPrice", "-0.000000000000000001", false},
+		{"SkuPrice", sku, "UnitPrice", "0", true},
 		{"SkuPrice", sku, "QuantityTierMinimum", "", true},
 		{"SkuPrice", sku, "QuantityTierMinimum", "1", true},
 		{"SkuPrice", sku, "QuantityTierMaximum", "1", false},

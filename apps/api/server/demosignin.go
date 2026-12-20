@@ -23,6 +23,9 @@ func (s *Server) seedDemoPasswords() error {
 	}
 	s.demo = nil
 	logins := demoLogins()
+	if s.replayAccess() {
+		logins = append(logins, replayRequestLogin, replayVerifyLogin)
+	}
 	if s.cfg.PortalPublication == "@sample" {
 		logins = append(logins, MemberLogin)
 	}

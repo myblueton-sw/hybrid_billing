@@ -4,7 +4,7 @@ title: Enterprise cloud billing and FOCUS 1.5 readiness
 description: MSP billing workflow, gaps against the ratified standard and screen-specific acceptance scenarios for Hybrid Billing.
 status: draft
 ticket: HYB-538
-updated: 2026-12-19
+updated: 2026-12-21
 sources:
   - resource: ../HYB-492/design.md
   - resource: ../../planning/v1.16/domain-contracts.md
@@ -672,3 +672,35 @@ HYB-538 verification on 2026-12-21 KST covers the monthly workspace on top of 74
 Chrome on the isolated 5194 console and 8844 sample API used the 5,488,359-row FOCUS 1.0 replay. Media January 2027 showed eight Oracle services, a USD 85.22 contract discount and USD 1,048.63 net before adjustment. A USD 50 monthly fee, USD −10 one-time adjustment and USD −5 discount were independently released. The operator recorded charge approval, prepared the adjusted document, confirmed and applied the simulated ERP result, approved USD 1,083.63, created an invoice draft and recorded the closing approval on B08. The separate initial contract setup used the contract administration screen. No external ERP was contacted. The Media portal showed the same USD 1,083.63 before tax with three separate changes. North did not show Media's statement.
 
 Pending issuance is blocked by unavailable protected evidence. The three admitted channels become eligible at 2026-12-21 22:20 UTC to minute precision. Complete protected account, recipient and template setup before draft review, approval and issue. Final browser comparison of issued identity, lines, tax and total is pending. The live demo has no automatic future fee schedule. The rendered recheck in Korean, English and Arabic at 390 and 1440 pixels cleared clipping, duplicate captions and missing breakdown. HYB-538 retains a visual blocker after the correction pass. The positive sign wraps above the fixed fee at both widths and above the ledger adjustment at desktop width. The candidate and back button spacing remain tight. Owner screen acceptance is pending.
+
+## Whole-menu review after the monthly redesign at 3488a91b
+
+**FAIL for an uninterrupted monthly close.** The MSP can prepare an adjusted draft in B08. Home mixes two financial bases, the customer queue misses the next action and the handoff parent lands on an interim page. A single working month must carry customer, contract, candidate revision and currency through approval. An issued document must keep its own identity thereafter.
+
+The v1.16 DOCX digest matched source-inventory.json. Chapter 30 B0382–B0383 and chapter 31 separate responsibility, scope, approval and bulk processing. This review follows ADM01–08 across [service navigation](../../../apps/console/src/app/service-ia.ts), [dispatch](../../../apps/console/src/app/ScreenBody.tsx) and [interim entries](../../../apps/console/src/app/interim-panels.ts). Chrome opened registered operator routes in English as a synthetic MSP administrator on 5194 and C01–03 in Korean as the synthetic Media recipient. The sample uses FOCUS 1.0 for January 2027. Opening a route establishes its landing state only. No financial writes were made in this review.
+
+### Reconcile the numbers before rearranging navigation
+
+| Surface | Observed USD | Consequence and acceptance |
+| --- | --- | --- |
+| U01 Home | Charge 111,224.98, cost 102,845.77, margin 8,414.21 | Subtraction gives 8,379.21. [Settlement read](../../../apps/api/server/settlementread.go#L300) pairs original charge and adjusted margin. Display comparable charge, cost and margin for current and prior periods. Suppress incomplete totals. |
+| B08 Monthly billing | Charge 111,259.98, same cost and margin | The difference of 35.00 is the released Media adjustment. Show original, signed changes and adjusted net distinctly. Draft, issued and paid are separate states. |
+| O04 Customers | Media 1,048.63, Approved, Nothing to do | The [list reader](../../../apps/console/src/modules/organizations/pages/customer-hub/hub-api.ts) reads charge while the [server](../../../apps/api/server/customers.go#L224) also supplies adjusted money. Show 1,083.63 and the outstanding invoice review or its responsible role. |
+| R01 Reports | Rated 111,224.98, margin 8,379.21 | [Rated figures](../../../apps/api/server/reportsfigures.go#L195) reconcile on their own basis. Preserve that view and bridge to adjusted and issued figures with a drill-down to the difference. |
+| I01 draft and C01 preview | Media 1,083.63 | Consistent with B08. C02 correctly has no issued item. Final number, immutable lines, tax, total and recipient isolation for this issued document remain UNVERIFIED. |
+
+### Destination and priority by workflow
+
+| Priority and owner task | Current landing or break | Recommended arrangement and completion check |
+| --- | --- | --- |
+| P0 Daily queue, ADM01/06 | U01 can open a month or a filtered run. U03 tasks and U04 findings are interim. U02 and S06 return links observed at the unfiltered run root. | Home should list actual blocked customers, due dates, responsible roles and one next action. Route each to the exact B08 row. Return to the filtered queue after action. Preserve per-customer failures in bulk close. |
+| P0 Review and issue, ADM03/07 | B08 embeds B09 actions. [Draft review](../../../apps/console/src/modules/issuance/pages/approval-inbox/drafts/Actions.tsx#L41) sends the operator to O03 with buyer and date but without contract or return target. Delegation and recognition tabs remain interim. | Check readiness before ERP preparation. Show missing evidence, eligible time and responsible role inline. Allow authorized setup in context or assign it and resume the same draft. Keep B09 as an independent queue with the same evidence and separation of duties. |
+| P0 Handoff and disputes, ADM07/08 | I01 and B10 support invoice inspection and trace. I02 is interim despite an accessible I03 file handoff. I04 and standalone B11 are interim. C03 reports disconnected service. | Open handoff from an issued invoice. Distinguish file generation, receipt and delivery. Connect C02 to a document-specific C03 case and B11 resolution. Keep pre-issue changes in B08 and preserve the issued original through correction. |
+| P1 Contract setup, ADM01/03/04 | O04, O03, O01 and O02 separate customers, contracts and structure. B04 and B05 remain separate pricing and FX entries. A monthly fixed entry in B08 does not schedule recurrence. | Start at the customer. Show the applicable product, dates, resale status, issuer, recurring fees, discount precedence, FX and rounding together. Preview one billing period before approval. Reserve organization changes for structural edits. |
+| P1 Source integrity, ADM02/05 | S01 and S02 handle connections and onboarding. S03 and S05 separate intake and evidence from S04 exploration and S06 reconciliation. B01/B02, B03, B06 and B07 expose infrastructure, meters, allocations, commitments and marketplace work. | Use one exception list keyed by provider, account, period and input revision. Open the relevant specialist detail on demand. Reconcile supplier invoice differences separately from customer discounts. Keep direct purchases and unassigned cost visible without silently billing them. |
+| P1 Audit, ADM08 | R02 history is reached through reports. C01 shows service lines and changes separately. | Open scoped evidence directly from the changed amount. Permit recipient-visible explanations only. Keep supplier cost, margin and internal evidence private. |
+| P2 Access and operations, ADM01/08 | L01 sign-in, M05 personal settings, M01–04 identities and access, P02 integrations and P01/P03–07 installation, recovery, retention, release, demo and licensing have different audiences. A01 and P06 are interim. | Keep personal security in the account menu. Separate integration health from privileged installation tasks. Suppress unavailable primary destinations. L02 activation and L03 recovery were reviewed from existing evidence only. |
+
+Recommended MSP navigation retains Home, Monthly billing, Approvals, Customers and contracts, Costs and reconciliation, Reports and Administration. Put invoice search and issued history within Billing. Keep the customer portal separate. Enterprise departments and group entities require their own allocation and statement language. This recommendation has no runtime effect. Internal profiles, real ERP delivery, fresh activation, recovery and production access were outside this browser pass.
+
+Documentation checks on 2026-12-21 passed for changed-file links, front matter, fence balance and git diff --check. The repository command python3 -m unittest discover -s tests/docs_format -v reported FAIL for existing status values including HYB-341 handoff and issuance contracts. Those documents are unchanged.

@@ -34,7 +34,7 @@ const specs = (l: IntakeContext["l"]): Spec[] => [
 
 type Message = { text: string; reasons?: Refused; alert: boolean };
 
-export function UploadPanel({ ctx, mode, onClose }: { ctx: IntakeContext; mode: Mode; onClose: () => void }) {
+export function UploadPanel({ ctx, mode, onClose, onSending }: { ctx: IntakeContext; mode: Mode; onClose: () => void; onSending?: (busy: boolean) => void }) {
   const { l, api, reads, subject, onDone, onSignOut, revision } = ctx;
   const limits = useRead(reads.refusals, "limits");
   const fields = specs(l).filter((s) => mode.kind === "upload" || !s.upload);
@@ -101,6 +101,7 @@ export function UploadPanel({ ctx, mode, onClose }: { ctx: IntakeContext; mode: 
   const send = async () => {
     if (busy || !file) return;
     setBusy(true);
+    onSending?.(true);
     setMessage(null);
     try {
       let expected: string;
@@ -131,7 +132,10 @@ export function UploadPanel({ ctx, mode, onClose }: { ctx: IntakeContext; mode: 
       if (!code && e.failure === "invalid" && e.fields.length === 0) { setMessage({ text: ic.outcome(l, "mapping"), alert: true }); return; }
       setMessage({ text: (code && ic.outcome(l, code)) || pc.refusal(l, refusalOf(e.failure)), alert: true });
     } finally {
-      if (live.current) setBusy(false);
+      if (live.current) {
+        setBusy(false);
+        onSending?.(false);
+      }
     }
   };
 

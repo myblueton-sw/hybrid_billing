@@ -42,6 +42,12 @@ export function detailHref(draft: string, query: URLSearchParams): string {
   return withQuery(`/invoices/${encodeURIComponent(draft)}`, next);
 }
 
+export function draftsHref(query: URLSearchParams): string {
+  const next = carried(query);
+  next.set("view", "drafts");
+  return withQuery("/approvals", next);
+}
+
 export function chargeHref(period: string, contract: string, query: URLSearchParams): string {
   return withQuery(`/billing-runs/${encodeURIComponent(period)}/${encodeURIComponent(contract)}`, carried(query));
 }

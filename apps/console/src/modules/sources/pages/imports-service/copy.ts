@@ -141,6 +141,12 @@ const checks: W = {
 };
 
 export const ic = {
+  filter: (l: Locale) => t(l, "Filters", "필터", "عوامل التصفية"),
+  compare: (l: Locale) => t(l, "FOCUS 1.5 columns", "FOCUS 1.5 열 비교", "مقارنة أعمدة FOCUS 1.5"),
+  useScope: (l: Locale) => t(l, "Filter by this account and period", "이 계정과 기간으로 조회", "تصفية حسب هذا الحساب والفترة"),
+  checked: (l: Locale) => t(l, "Passed", "검사 통과", "اجتاز كل الفحوص"),
+  source: (l: Locale) => t(l, "Provider and account", "공급자 및 계정", "المزوّد والحساب"),
+  excluded: (l: Locale) => t(l, "Local imports are listed separately.", "로컬에서 가져온 파일은 별도로 집계합니다.", "تُعرض الملفات المستوردة محليًا بشكل منفصل."),
   title: (l: Locale) => t(l, "Source file intake", "원천 파일 수집", "استلام ملفات المصدر"),
   lead: (l: Locale) =>
     t(l, "Upload provider files, check what was received for one provider, scope and period, verify extractions and publish a complete input manifest.",
@@ -157,13 +163,13 @@ export const ic = {
       "تُحفظ بايتات الملفات في الذاكرة فقط. بعد إعادة التشغيل تُعلَّم الأصول غير محفوظة حتى يُعاد إرفاق البايتات نفسها."),
   subject: (l: Locale) => t(l, "Provider, scope and period", "공급자·범위·기간", "المزوّد والنطاق والفترة"),
   provider: (l: Locale) => t(l, "Provider", "공급자", "المزوّد"),
-  scope: (l: Locale) => t(l, "Scope (source account)", "범위(원천 계정)", "النطاق (حساب المصدر)"),
+  scope: (l: Locale) => t(l, "Source account", "원천 계정", "النطاق (حساب المصدر)"),
   period: (l: Locale) => t(l, "Period", "기간", "الفترة"),
-  periodHint: (l: Locale) => t(l, "Calendar month as YYYY-MM.", "YYYY-MM 형식의 달력 월입니다.", "شهر تقويمي بصيغة YYYY-MM."),
-  show: (l: Locale) => t(l, "Show this subject", "이 대상 보기", "اعرض هذا الموضوع"),
-  allSubjects: (l: Locale) => t(l, "All subjects", "모든 대상", "كل المواضيع"),
+  periodHint: (l: Locale) => t(l, "YYYY-MM", "YYYY-MM", "YYYY-MM"),
+  show: (l: Locale) => t(l, "Apply filters", "조회", "تطبيق التصفية"),
+  allSubjects: (l: Locale) => t(l, "Clear filters", "필터 초기화", "مسح التصفية"),
   chooseSubject: (l: Locale) =>
-    t(l, "Choose a provider, scope and period, or open a file below to use its subject.", "공급자·범위·기간을 고르거나 아래 파일을 열어 그 대상을 사용하세요.", "اختر مزوّدًا ونطاقًا وفترة، أو افتح ملفًا أدناه لاستخدام موضوعه."),
+    t(l, "Apply a provider, account and period filter before uploading.", "파일을 올리려면 공급자, 계정, 기간을 입력하고 조회하세요.", "طبّق التصفية حسب المزوّد والحساب والفترة قبل رفع الملف."),
   files: (l: Locale) => t(l, "Received files", "받은 파일", "الملفات المستلمة"),
   noFiles: (l: Locale) => t(l, "No files have been received for this choice.", "이 조건으로 받은 파일이 없습니다.", "لم تُستلم ملفات لهذا الاختيار."),
   colFile: (l: Locale) => t(l, "File", "파일", "الملف"),

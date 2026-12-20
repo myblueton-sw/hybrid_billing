@@ -10,6 +10,13 @@ import { ix, kindShort, refusalShort } from "./inbox-copy";
 import { moneyText } from "../../../calculation/pages/billing-runs/runs-model";
 import type { Picking } from "./Inbox";
 
+function MissingSource({ l }: { l: Locale }) {
+  return <span title={notProvided(l)} className="b09-missing">
+    <span aria-hidden="true">{l === "ko" ? "미제공" : l === "ar" ? "غير متاح" : "Not provided"}</span>
+    <span className="visually-hidden">{notProvided(l)}</span>
+  </span>;
+}
+
 function Customer({ l, r, selected, select, compact }: { l: Locale; r: ApprovalRecord; selected: boolean; select: (id: string | null) => void; compact: boolean }) {
   const c = customerOf(r);
   const text = c.kind === "name" ? c.name : c.kind === "id" ? ix(l, "idMarked", { id: c.id }) : r.target.label;
@@ -19,7 +26,7 @@ function Customer({ l, r, selected, select, compact }: { l: Locale; r: ApprovalR
         onClick={() => select(selected ? null : r.id)}>
         <span className="b09-name" dir={c.kind === "name" ? "auto" : "ltr"}>{text}</span>
       </Button>
-      {c.kind === "none" && <span className="b09-sub">{notProvided(l)}</span>}
+      {c.kind === "none" && <span className="b09-sub"><MissingSource l={l} /></span>}
       {compact && <span className="b09-sub">{kindShort(l, r.kind)}</span>}
       {r.origin === "sample" && <StatusBadge tone="neutral" className="b09-sample"><span title={ix(l, "sampleNote")}>{ix(l, "sample")}</span></StatusBadge>}
     </span>
@@ -104,7 +111,7 @@ export function RequestTable({ l, records, selected, select, actor, capability, 
 }) {
   const all: Column<ApprovalRecord>[] = [
     { key: "customer", header: ix(l, "colCustomer"), label: ix(l, "colCustomer"), rowHeader: true, col: "b09-c-customer", cell: (r) => <Customer l={l} r={r} selected={selected?.id === r.id} select={select} compact={compact} /> },
-    { key: "period", header: ix(l, "colPeriod"), label: ix(l, "colPeriod"), kind: "date", col: "b09-c-period", cell: (r) => (r.target.period ? <bdi dir="ltr">{r.target.period}</bdi> : <span className="b09-meta">{notProvided(l)}</span>) },
+    { key: "period", header: ix(l, "colPeriod"), label: ix(l, "colPeriod"), kind: "date", col: "b09-c-period", cell: (r) => (r.target.period ? <bdi dir="ltr">{r.target.period}</bdi> : <span className="b09-meta"><MissingSource l={l} /></span>) },
     { key: "kind", header: ix(l, "colKind"), label: ix(l, "colKind"), cell: (r) => kindShort(l, r.kind) },
     { key: "amount", header: ix(l, "colAmount"), label: ix(l, "colAmount"), kind: "num", col: "b09-c-amount", cell: (r) => (
       r.amounts.length === 0 ? <span className="b09-meta">{notProvided(l)}</span> : (

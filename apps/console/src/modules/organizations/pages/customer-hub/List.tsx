@@ -110,7 +110,7 @@ export function ListTable({ l, page, rows, next, query, width, selected, more, o
   return (
     <section className="o04-block o04-table-area" aria-labelledby="o04-table-title" style={{ "--o04-table-min": `${listMinRem(keys)}rem` } as CSSProperties}>
       <h2 id="o04-table-title">{t(l, "tableLabel")}</h2>
-      <p className="o04-muted o04-text">{t(l, "sortedNote")} {t(l, "inquiriesNote")}</p>
+      <p className="o04-muted o04-text">{t(l, "sortedNote")} {rows.some(r => r.chargeAbsent === "not_calculated") && t(l, "unknownCharge")} {t(l, "inquiriesNote")}</p>
       {rows.length === 0 ? <p>{scope.q ? t(l, "noMatch", { q: scope.q }) : t(l, "noRows")}</p> : width === "narrow" ? (
         <Stacked l={l} rows={ordered} page={page} query={query} withheld={withheld} />
       ) : (

@@ -736,3 +736,123 @@
     }
   }
 }
+
+@media screen {
+  .service-shell #content .page-header {
+    row-gap: var(--space-4);
+    margin-block-end: var(--space-12);
+  }
+  .service-shell #content .page-header-description {
+    margin-block-start: 0;
+    max-inline-size: 72ch;
+    text-wrap: pretty;
+  }
+  .service-shell #content .list-pager-nav {
+    gap: 0;
+    align-items: center;
+  }
+  .service-shell #content .list-pager-nav > button {
+    padding-inline: var(--space-12);
+    font-variant-numeric: tabular-nums;
+  }
+  .service-shell #content .list-pager-nav > button:first-of-type:not(:last-of-type)::before {
+    mask: var(--arrow) left center / 12px 12px no-repeat, var(--arrow) right center / 12px 12px no-repeat;
+    transform: rotate(calc(90deg * var(--direction)));
+    mask-position: center top, center bottom;
+  }
+  .service-shell #content .list-pager-nav > button + button {
+    border-inline-start: 1px solid var(--border-divider);
+  }
+  @media (max-width: 767px) {
+    .service-shell #content .list-pager-nav > button {
+      flex: 1 1 0;
+      padding-inline: var(--space-4);
+    }
+  }
+}
+
+@media screen {
+  .service-shell #content .i01-empty-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-12);
+  }
+  .service-shell #content .i01-empty-actions a {
+    display: inline-flex;
+    align-items: center;
+    padding-inline: var(--space-16);
+    min-block-size: var(--control-h);
+    background: var(--hb-ink-primary);
+    color: white;
+    font-weight: var(--weight-strong);
+    text-decoration: none;
+  }
+  .service-shell #content .i01-empty-actions a:hover {
+    text-decoration: underline;
+  }
+  .service-shell #content .b09-requests:not(.b09-compact) .dt-table col.b09-c-period {
+    inline-size: 10rem;
+  }
+  .service-shell #content .b09-requests .b09-missing,
+  .service-shell #content .b09-requests .dt-table td.cell-date bdi {
+    white-space: nowrap;
+  }
+  .service-shell #content .b09-requests .b09-customer {
+    gap: var(--space-4);
+  }
+  .service-shell #content .b09-inbox > .b09-page-status {
+    margin-block: var(--space-4) var(--space-8);
+    gap: var(--space-8) var(--space-16);
+  }
+  @container dt (max-width: 879px) {
+    #content .b08r-list .dt-table,
+    #content .b08r-list .dt-table tbody {
+      display: block;
+      min-inline-size: 0;
+      inline-size: 100%;
+    }
+    #content .b08r-list .dt-table colgroup {
+      display: none;
+    }
+    #content .b08r-list .dt-table thead {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    #content .b08r-list .dt-table tbody tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-12);
+      padding-block: var(--space-16);
+      border-block-end: 1px solid var(--border-divider);
+    }
+    #content .b08r-list .dt-table tbody :is(td, th) {
+      display: block;
+      position: static;
+      min-inline-size: 0;
+      block-size: auto;
+      padding: 0;
+      background: none;
+      border: 0;
+      text-align: start;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    #content .b08r-list .dt-table tbody [data-label]::before {
+      display: block;
+      content: attr(data-label);
+      color: var(--text-muted);
+      font-size: var(--text-12);
+      font-weight: var(--weight-regular);
+    }
+    .service-shell #content .b08r-list .dt-table tbody tr > :is(td, th) {
+      text-align: start;
+    }
+    #content .b08r-list .dt-table tbody tr > td:not(:nth-child(2)) {
+      grid-column: 1 / -1;
+    }
+  }
+}

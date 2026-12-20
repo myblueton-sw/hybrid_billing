@@ -44,7 +44,7 @@ function useNarrow(): boolean {
 }
 
 export function sectionOrder(narrow: boolean, dues: boolean): Anchor[] {
-  const order: Anchor[] = narrow ? ["actions", "money", "bill-run", "due-dates", "changes"] : ["money", "bill-run", "actions", "due-dates", "changes"];
+  const order: Anchor[] = narrow ? ["actions", "money", "bill-run", "due-dates", "changes"] : ["actions", "bill-run", "due-dates", "money", "changes"];
   return dues ? order : order.filter((a) => a !== "due-dates");
 }
 
@@ -94,8 +94,8 @@ export function HomeBody({ l, summary, query, recent, narrow, onJump, scope }: {
       </div>
       {narrow ? <>{section("actions")}{scope}{order.slice(1).map(section)}</> : (
         <>
-          {section("money")}
           <div className="u01-work" data-dues={summary.dues ? "true" : "false"}>{order.filter((a) => work.includes(a)).map(section)}</div>
+          {section("money")}
           {section("changes")}
         </>
       )}

@@ -10,6 +10,8 @@ const isolated = (v: string) => (/\d[-:]\d/.test(v) && /^[0-9A-Za-z:.+ %–-]+$/
 export const fill = (s: string, values: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => isolated(String(values[k] ?? "")));
 
 const text = {
+  openDrafts: ["View issuance drafts", "발행 초안 보기", "عرض مسودات الإصدار"],
+  awaitingDraft: ["No submitted drafts", "제출된 초안이 없습니다", "لا توجد مسودات مقدّمة"],
   pageLabel: ["Invoices", "청구서", "الفواتير"],
   rights: [
     "You can read documents here. Recording an approved document as issued for its bill run needs the closing-operator right. Submitting and approving documents need separate issuance rights and are not done here.",

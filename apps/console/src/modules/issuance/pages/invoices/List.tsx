@@ -6,7 +6,7 @@ import { StateView } from "../../../../shared/state-view/StateView";
 import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import { DataTable, type Column } from "../../../../shared/table/DataTable";
 import { loadDocuments, loadRunRows, problemOf, type DraftReader, type Documents, type Problem, type Reader, type RunRead, type Summary } from "./api";
-import { approvedTotals, chosenPeriod, customerName, customersOf, detailHref, listHref, periodsOf, runLinkOf, scopeOf, shownRows, withName } from "./model";
+import { approvedTotals, chosenPeriod, customerName, customersOf, detailHref, draftsHref, listHref, periodsOf, runLinkOf, scopeOf, shownRows, withName } from "./model";
 import { useInvoiceCopy } from "./copy";
 import { Amount, ChargeLink, ReviewBadge, RunCell } from "./Parts";
 import { loadCorrections, type CorrectionRead } from "./corrections-api";
@@ -112,7 +112,17 @@ export function ListTable({ l, docs, run, query, width, onRefresh, corrections }
     { key: "run", header: t(l, "colRun"), label: t(l, "colRun"), col: "i01-c-run", cell: (r) => <RunCell l={l} link={runLinkOf(run, r.contract)} short /> },
     { key: "charge", header: t(l, "colCharge"), label: t(l, "colCharge"), col: "i01-c-charge", cellClass: () => "i01-cell-wrap", cell: (r) => <ChargeLink l={l} row={r} query={query} /> },
   ];
-  if (docs.count === 0) return <section className="i01-block" aria-labelledby="i01-empty-title"><h2 id="i01-empty-title">{t(l, "pageLabel")}</h2>{scope.customer && <p><bdi>{period}</bdi> · <bdi>{scope.customer}</bdi></p>}<p className="i01-text">{t(l, "noDocuments")}</p>{onRefresh && <div><Button onClick={onRefresh}>{t(l, "refresh")}</Button></div>}</section>;
+  if (docs.count === 0) return (
+    <section className="i01-block" aria-labelledby="i01-empty-title">
+      <h2 id="i01-empty-title">{t(l, "awaitingDraft")}</h2>
+      {scope.customer && <p><bdi>{period}</bdi> · <bdi>{scope.customer}</bdi></p>}
+      <p className="i01-text">{t(l, "noDocuments")}</p>
+      <div className="i01-empty-actions">
+        <a href={draftsHref(query)}>{t(l, "openDrafts")}</a>
+        {onRefresh && <Button onClick={onRefresh}>{t(l, "refresh")}</Button>}
+      </div>
+    </section>
+  );
   return (
     <section className="i01-block i01-table-area" aria-labelledby="i01-table-title">
       <h2 id="i01-table-title">{t(l, "tableLabel", { period })}</h2>

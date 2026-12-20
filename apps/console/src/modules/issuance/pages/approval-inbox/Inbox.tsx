@@ -69,15 +69,12 @@ export default function Inbox({
   const pickedHere = d.records.filter((r) => picking.picked.has(r.id)).length;
   const running = bulk.state.phase === "running";
   const requestTitle = t(l, "Approval requests", "승인 요청", "طلبات الاعتماد");
-  const counts = (
-    <>
-      <span>
-        {d.total === null ? t(l, "Total count unconfirmed", "전체 건수 미확인", "العدد الإجمالي غير مؤكد") : (
-          <>{t(l, "Exact request count", "전체 건수", "العدد الدقيق للطلبات")}{" "}<bdi className="b09-count" dir="ltr">{d.total}</bdi></>
-        )}
-      </span>
-      <span>{lc.onPage(l, d.records.length)}</span>
-    </>
+  const counts = d.total === null ? (
+    <><span>{t(l, "Total count unconfirmed", "전체 건수 미확인", "العدد الإجمالي غير مؤكد")}</span><span>{lc.onPage(l, d.records.length)}</span></>
+  ) : (
+    <span className="b09-count">
+      {t(l, `Showing ${d.records.length} of ${d.total}`, `${d.total}건 중 ${d.records.length}건 표시`, `عرض ${d.records.length} من أصل ${d.total}`)}
+    </span>
   );
   const pageStatus = (
     <p className="b09-meta b09-page-status" role="status">

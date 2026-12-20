@@ -1,14 +1,15 @@
+import { ListSummary } from "../../../../shared/list/ListParts";
 import { FocusReplay } from "./FocusReplay";
 import { FocusHeader } from "./FocusHeader";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { CommandPanel } from "../../../../shared/preservation/CommandPanel";
 import { pc } from "../../../../shared/preservation/copy";
-import { Mono, PagedNav, PagedSummary, ReadState, Stamp, usePaged, useRead } from "../../../../shared/preservation/parts";
+import { Mono, PagedNav, ReadState, Stamp, usePaged, useRead } from "../../../../shared/preservation/parts";
 import type { Outcome } from "../../../../service/admin";
 import { AdminError } from "../../../../service/admin";
 import { downloadOriginal, type ArtifactDetail, type ArtifactRow, type Proposal } from "./api";
 import { ic } from "./copy";
-import { checksOf, fileActions, outcomeCode } from "./model";
+import { checksOf, fileActions, outcomeCode, validSubject } from "./model";
 import { Reasons, UploadPanel } from "./Upload";
 import type { IntakeContext } from "./Screen";
 import { Button } from "../../../../shared/controls/Button";
@@ -37,29 +38,47 @@ export function Checks({ l, a }: { l: IntakeContext["l"]; a: Pick<ArtifactRow, "
   );
 }
 
-export function Files({ ctx }: { ctx: IntakeContext }) {
+export function Files({ ctx, filter, startUpload }: { startUpload: boolean; ctx: IntakeContext; filter: (upload: boolean) => ReactNode }) {
   const { l, reads, generation, subject } = ctx;
   const [selected, setSelected] = useState("");
-  const [uploading, setUploading] = useState(false);
+  const [panel, setPanel] = useState<"filter" | "upload" | "columns" | null>(startUpload && subject ? "upload" : null);
+  const [sending, setSending] = useState(false);
+  const toggle = (next: typeof panel) => setPanel(panel === next ? null : next);
   const list = usePaged((after, limit) => reads.artifacts(subject, after, limit), `files${generation}:${subject ? [subject.provider, subject.scope, subject.period].join("|") : "*"}`);
   return (
     <>
+      <div className="ik-tools">
+        <h3 id="ik-files" tabIndex={-1}>{ic.files(l)} {list.read.state === "ready" && <span>{list.read.data.page.total.toLocaleString(l)}</span>}</h3>
+        <div className="ik-tool-actions">
+          <Button blocked={sending} icon="search" aria-expanded={panel === "filter"} onClick={() => toggle("filter")}>{ic.filter(l)}</Button>
+          {list.read.state === "ready" && <Button blocked={sending} aria-expanded={panel === "columns"} onClick={() => toggle("columns")}>{ic.compare(l)}</Button>}
+          <Button blocked={sending} variant="primary" aria-expanded={panel === "upload"} onClick={() => toggle("upload")}>{ic.upload(l)}</Button>
+        </div>
+      </div>
+      {subject && <div className="ik-active"><SubjectCell a={subject} /><Button blocked={sending} variant="ghost" icon="close" onClick={() => ctx.setSubject(null)}>{ic.allSubjects(l)}</Button></div>}
+      {(panel === "filter" || panel === "upload" && !subject) && <>
+        {panel === "upload" && <p className="pv-note">{ic.chooseSubject(l)}</p>}
+        {filter(panel === "upload")}
+      </>}
+      {panel === "upload" && subject && <UploadPanel ctx={ctx} onSending={setSending} mode={{ kind: "upload" }} onClose={() => setPanel(null)} />}
+      {list.read.state === "ready" && <div hidden={panel !== "columns"}><FocusHeader key={generation} l={l} /></div>}
       <div className={selected ? "pv-split pv-split-open" : "pv-split"}>
         <section className="pv-section pv-list" aria-labelledby="ik-files">
-          <h3 id="ik-files" tabIndex={-1}>{ic.files(l)}</h3>
           <ReadState l={l} title={ic.files(l)} read={list.read} onRetry={list.reload}>
             {(data) => data.page.total === 0 ? <p className="pv-empty">{ic.noFiles(l)}</p> : (
               <>
-                <PagedSummary l={l} list={data} summary={list.summary} />
+                <ListSummary l={l} count={String(data.page.total)} exact countInHeading reference={<Stamp l={l} at={data.readAt} />} summaryRef={list.summary} />
                 <div className="live-table pv-table-wrap">
-                  <table className="pv-table ik-table data-table">
+                  <table className="pv-table ik-table ik-received data-table">
                     <caption className="visually-hidden">{ic.files(l)}</caption>
-                    <colgroup><col className="col-name" /><col className="col-id" /><col className="col-state" /><col className="col-detail" /><col className="col-count" /><col className="col-date" /></colgroup>
                     <thead><tr>
-                      <th scope="col">{ic.colFile(l)}</th><th scope="col">{ic.colDocument(l)}</th><th scope="col">{ic.colState(l)}</th>
+                      <th scope="col">{ic.colDocument(l)}</th><th scope="col">{ic.source(l)}</th><th scope="col">{ic.period(l)}</th><th scope="col">{ic.colState(l)}</th>
                       <th scope="col">{ic.colChecks(l)}</th><th scope="col" className="pv-num">{ic.colRows(l)}</th><th scope="col">{ic.colReceived(l)}</th>
                     </tr></thead>
-                    <tbody>{data.rows.map((a) => <FileLine key={a.id} ctx={ctx} a={a} current={a.id === selected} onSelect={setSelected} />)}</tbody>
+                    <tbody>{data.rows.map((a) => <FileLine key={a.id} ctx={ctx} a={a} current={a.id === selected} onSelect={(id) => {
+                      setSelected(id);
+                      requestAnimationFrame(() => document.getElementById("ik-detail")?.focus());
+                    }} />)}</tbody>
                   </table>
                 </div>
                 <PagedNav l={l} title={ic.files(l)} list={data} go={list.go} />
@@ -70,16 +89,7 @@ export function Files({ ctx }: { ctx: IntakeContext }) {
         {selected && <FileDetail ctx={ctx} id={selected} onClose={() => { setSelected(""); requestAnimationFrame(() => document.getElementById("ik-files")?.focus()); }} />}
       </div>
       {list.read.state === "ready" && ctx.session.role === "administrator" && <FocusReplay key={JSON.stringify([ctx.session.workspace,ctx.session.user,generation])} l={l} session={ctx.session} />}
-      <section className="pv-section" aria-labelledby="ik-upload-title">
-        <div className="pv-head">
-          <h3 id="ik-upload-title">{ic.upload(l)}</h3>
-          {subject && <Button aria-expanded={uploading} onClick={() => setUploading(!uploading)}>{ic.upload(l)}</Button>}
-        </div>
-        {!subject && <p className="pv-note">{ic.chooseSubject(l)}</p>}
-        {subject && uploading && <UploadPanel ctx={ctx} mode={{ kind: "upload" }} onClose={() => setUploading(false)} />}
-      </section>
       <Proposals ctx={ctx} />
-      {list.read.state === "ready" && <FocusHeader key={JSON.stringify([ctx.session.workspace, ctx.session.user, ctx.session.role, subject, generation])} l={l} />}
     </>
   );
 }
@@ -89,15 +99,15 @@ function FileLine({ ctx, a, current, onSelect }: { ctx: IntakeContext; a: Artifa
   return (
     <tr aria-current={current || undefined} className={current ? "live-selected" : undefined}>
       <td className="pv-first">
-        <Button className="pv-open" aria-label={ic.open(l, a.id)} onClick={() => onSelect(a.id)}><Mono v={a.id} /></Button>
+        <Button className="pv-open" aria-label={ic.open(l, a.document + " · " + a.id)} onClick={() => onSelect(a.id)}><bdi dir="ltr">{a.document}</bdi></Button>
         {current && <StatusBadge className="list-tag-badge">{pc.selected(l)}</StatusBadge>}
-        <span className="pv-sub">{a.role === "derived" ? ic.extraction(l) : ic.original(l)}{a.unavailable ? " · " : ""}{a.unavailable && <strong>{ic.notHeld(l)}</strong>}</span>
-        <span className="pv-sub"><SubjectCell a={a} /></span>
+        <span className="ik-meta">{ic.revision(l)} {a.revision} · {a.role === "derived" ? ic.extraction(l) : ic.original(l)}{a.unavailable ? " · " : ""}{a.unavailable && <strong>{ic.notHeld(l)}</strong>}</span>
       </td>
-      <td data-label={ic.colDocument(l)}><Mono v={a.document} /><span className="pv-sub">{ic.revision(l)} <bdi dir="ltr">{a.revision}</bdi></span></td>
-      <td data-label={ic.colState(l)}><span className="live-strong">{ic.state(l, a.state)}</span>{a.reasons.length > 0 && <span className="pv-sub">{a.reasons.map((r) => ic.reason(l, r)).join("; ")}</span>}</td>
-      <td data-label={ic.colChecks(l)}><Checks l={l} a={a} /></td>
-      <td data-label={ic.colRows(l)} className="pv-num"><bdi dir="ltr">{a.rows}</bdi></td>
+      <td data-label={ic.source(l)}><bdi dir="ltr">{a.provider}</bdi><bdi className="ik-meta" dir="ltr">{a.scope}</bdi></td>
+      <td data-label={ic.period(l)}><bdi dir="ltr">{a.period}</bdi></td>
+      <td data-label={ic.colState(l)}><StatusBadge tone={a.state === "rejected" || a.state === "inconsistent" ? "danger" : a.state === "sealed" ? "info" : "neutral"}>{ic.state(l, a.state)}</StatusBadge>{a.reasons.length > 0 && <span className="pv-sub">{a.reasons.map((r) => ic.reason(l, r)).join("; ")}</span>}</td>
+      <td data-label={ic.colChecks(l)}>{checksOf(a).every(c => c === "passed") ? <StatusBadge tone="success">{ic.checked(l)}</StatusBadge> : <Checks l={l} a={a} />}</td>
+      <td data-label={ic.colRows(l)} className="pv-num"><bdi dir="ltr">{a.rows.toLocaleString(l)}</bdi></td>
       <td data-label={ic.colReceived(l)}><Stamp l={l} at={a.registered} /></td>
     </tr>
   );
@@ -155,6 +165,7 @@ function FileFacts({ ctx, a }: { ctx: IntakeContext; a: ArtifactDetail }) {
       </dl>
       {a.unavailable && <div className="live-error" role="status"><p>{ic.notHeld(l)}. {ic.reattachNote(l)}</p></div>}
       <div className="live-buttons ik-actions">
+        {!ctx.subject && !open && validSubject(a) && <Button onClick={() => ctx.setSubject({ provider: a.provider, scope: a.scope, period: a.period })}>{ic.useScope(l)}</Button>}
         {can.download && <DownloadButton ctx={ctx} id={a.id} />}
         {can.reattach && <Button aria-expanded={open === "reattach"} onClick={() => toggle("reattach")}>{ic.reattach(l)}</Button>}
         {can.abandon && <Button aria-expanded={open === "abandon"} onClick={() => toggle("abandon")}>{ic.abandon(l)}</Button>}

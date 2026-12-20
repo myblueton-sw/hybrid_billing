@@ -12,6 +12,8 @@ export const fill = (s: string, values: Record<string, string | number>) => s.re
 const known = (table: Record<string, Tr>, fallback: Tr) => (l: Locale, key: string) => pick(l, table[key] ?? fallback);
 
 const text = {
+  uncalculated: ["Not calculated", "계산 전", "غير محتسب"],
+  unknownCharge: ["Uncalculated amounts are unknown, not zero.", "계산 전인 금액은 아직 알 수 없으며 0으로 집계하지 않습니다.", "المبالغ التي لم تُحتسب بعد غير معروفة وليست صفرًا."],
   pageLabel: ["Customers", "고객", "العملاء"],
   addCustomer: ["Add customer", "고객 추가", "إضافة عميل"],
   scopeLabel: ["Customer list scope", "고객 목록 범위", "نطاق قائمة العملاء"],

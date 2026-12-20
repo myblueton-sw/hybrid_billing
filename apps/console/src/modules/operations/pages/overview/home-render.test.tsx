@@ -100,7 +100,7 @@ test("one shared change reason is stated once per currency", () => {
 
 test("on a narrow screen actions come first, then money, then bill run", () => {
   assert.deepEqual(sectionOrder(true, true), ["actions", "money", "bill-run", "due-dates", "changes"]);
-  assert.deepEqual(sectionOrder(false, false), ["money", "bill-run", "actions", "changes"]);
+  assert.deepEqual(sectionOrder(false, false), ["actions", "bill-run", "money", "changes"]);
   const html = renderToStaticMarkup(<HomeBody l="en" summary={summaryOf(summaryBody())} query={query} recent={recent} narrow />);
   const at = (s: string) => html.indexOf(`data-u01-section="${s}"`);
   assert.ok(at("actions") < at("money") && at("money") < at("bill-run"));

@@ -63,7 +63,7 @@ func (a *financialERP) documentContextLocked(ctx commands.Context) (map[string]s
 	if err != nil {
 		return nil, err
 	}
-	charges, _, err := documentCandidateShape(candidate, subject, connection)
+	charges, _, err := documentCandidateShape(a.server.replayERP(candidate), subject, connection)
 	if err != nil {
 		return nil, financialChargeEvidenceError(err)
 	}

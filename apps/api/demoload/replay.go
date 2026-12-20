@@ -16,6 +16,27 @@ import (
 var oracleProvider = DemoProvider{ID: "sample-provider-05", Name: "Oracle", Publisher: "Oracle", Issuer: "Oracle", Short: "oci"}
 var oracleAccount = DemoAccount{Key: "media-oci", Customer: "demo-media", Provider: oracleProvider.ID, ID: "synthetic-oci-media", Name: "Demo Media Oracle (synthetic)", Sub: "synthetic-oci-media-sub", SubName: "media-oci (synthetic)", Primary: true}
 
+type ReplayLine struct {
+	SKU, Service, Billed, Discount string
+}
+
+func replayDiscount(customer string, v ReplayRow) string {
+	if v.Charge != "Usage" || v.Negatives != 0 {
+		return ""
+	}
+	switch {
+	case customer == northCustomer && v.Service == "Amazon Relational Database Service":
+		return "0.03"
+	case customer == "demo-fintech" && v.Service == "Azure ExpressRoute":
+		return "0.05"
+	case customer == "demo-retail" && v.Service == "Google Cloud services":
+		return "0.04"
+	case customer == "demo-media" && v.Service == "COMPUTE":
+		return "0.1"
+	}
+	return ""
+}
+
 type Replay struct {
 	Rows []ReplayRow `json:"rows"`
 }
@@ -125,6 +146,10 @@ func (r *Replay) Project(today time.Time) (Dataset, []ReplayRow, error) {
 				continue
 			}
 			g := &grouped[n]
+			g.Negatives += v.Negatives
+			if g.Charge != v.Charge {
+				g.Negatives++
+			}
 			var err error
 			g.Billed, err = exactSum([]string{g.Billed, v.Billed})
 			if err != nil {
@@ -154,6 +179,7 @@ func (f *DatasetFile) encodeReplay(p DemoProvider, groups []ReplayRow) error {
 	var costs []string
 	for i, v := range groups {
 		sku := fmt.Sprintf("replay-%s-%03d", p.Short, i+1)
+		f.ReplayLines = append(f.ReplayLines, ReplayLine{SKU: sku, Service: v.Service, Billed: v.Billed, Discount: replayDiscount(a.Customer, v)})
 		qty, unit, price := "1", "Months", v.Billed
 		consumed, consumedUnit := "", ""
 		if v.Charge == "Credit" {

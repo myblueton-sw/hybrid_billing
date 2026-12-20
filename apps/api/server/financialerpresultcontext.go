@@ -46,7 +46,7 @@ func (a *financialERP) resultPreparationBasis(workspace, key, digest string) (fi
 	if err != nil || candidate.Digest != basis.CandidateDigest {
 		return bad()
 	}
-	sub, total, err := documentSubmission(basis, candidate, binding.Subject, key)
+	sub, total, err := documentSubmission(basis, a.server.replayERP(candidate), binding.Subject, key)
 	if err != nil || !reflect.DeepEqual(sub, owner.submission) || total != owner.total {
 		return bad()
 	}

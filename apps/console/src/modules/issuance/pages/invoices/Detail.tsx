@@ -9,6 +9,11 @@ import { reviewOf, runStateOf, customerName, lineSums, listHref, monthHref, runL
 import { useInvoiceCopy } from "./copy";
 import { Amount, ChargeLink, Ltr, ReviewBadge, RunCell } from "./Parts";
 import { ListProblem } from "./List";
+import { loadExplanation, type Explanation } from "../../../calculation/pages/billing-runs/explain-api";
+import { ServiceCharges } from "../../../calculation/pages/billing-runs/ServiceCharges";
+import { serviceCharges } from "../../../calculation/pages/billing-runs/service-charges";
+import { sumDecimals } from "../../../calculation/pages/claim-history/model";
+import "../../../calculation/pages/billing-runs/explain.css";
 import { RecordIssued } from "./Record";
 import { CorrectionsSection } from "./Corrections";
 
@@ -41,7 +46,7 @@ function Facts({ l, row, inspection }: { l: Locale; row: Summary; inspection: In
   </>;
 }
 
-function Lines({ l, inspection, more, onMore }: { l: Locale; inspection: Inspection; more: "idle" | "busy" | "failed"; onMore: () => void }) {
+function Lines({ l, inspection, more, onMore, summarized }: { summarized?: boolean; l: Locale; inspection: Inspection; more: "idle" | "busy" | "failed"; onMore: () => void }) {
   const { t } = useInvoiceCopy();
   return (
     <section className="i01-block" aria-labelledby="i01-lines-title">
@@ -68,7 +73,7 @@ function Lines({ l, inspection, more, onMore }: { l: Locale; inspection: Inspect
         </table>
       </div>
       <p className="i01-text i01-muted">{t(l, "traceNote")}</p>
-      <LineSums l={l} inspection={inspection} />
+      {!summarized && <LineSums l={l} inspection={inspection} />}
       <p className="i01-count" role="status">{inspection.next ? t(l, "linesOf", { n: inspection.lines.length, total: inspection.count }) : t(l, "linesAll", { total: inspection.count })}</p>
       {more === "failed" && <p className="i01-error" role="alert">{t(l, "moreFailed")}</p>}
       {inspection.next && <Button busy={more === "busy"} onClick={onMore}>{t(l, "moreLines")}</Button>}
@@ -108,10 +113,18 @@ function Evidence({ l, row, inspection }: { l: Locale; row: Summary; inspection:
   );
 }
 
-export function DocumentBody({ l, row, inspection, link, query, more, onMore, action, corrections }: {
-  l: Locale; row: Summary; inspection: Inspection; link: RunLink; query: URLSearchParams; more: "idle" | "busy" | "failed"; onMore: () => void; action: ReactNode; corrections?: ReactNode;
+export function DocumentBody({ l, row, inspection, link, query, more, onMore, action, corrections, explanation }: {
+  l: Locale; row: Summary; inspection: Inspection; link: RunLink; query: URLSearchParams; more: "idle" | "busy" | "failed"; onMore: () => void; action: ReactNode; corrections?: ReactNode; explanation?: Explanation;
 }) {
   const { t } = useInvoiceCopy();
+  const totals = lineSums(inspection.lines, inspection.total);
+  const top = explanation?.top;
+  const providers = explanation?.lines && top && row.candidate && row.digest === inspection.digest &&
+    !inspection.next && totals.matches && top.customer === row.customer_id && top.contract === row.contract &&
+    explanation.period === row.period && top.candidates.length === 1 && top.candidates[0].id === row.candidate &&
+    top.charge.length === 1 && top.charge[0].currency === inspection.currency && sumDecimals([top.charge[0].amount]) === totals.net
+    ? serviceCharges(explanation, explanation.lines.items, explanation.lines.next) : null;
+  const lines = <Lines summarized={!!providers?.length} l={l} inspection={inspection} more={more} onMore={onMore} />;
   return (
     <>
       <section className="i01-block" aria-labelledby="i01-title">
@@ -119,7 +132,14 @@ export function DocumentBody({ l, row, inspection, link, query, more, onMore, ac
         <Facts l={l} row={row} inspection={inspection} />
         <p className="i01-muted i01-text">{t(l, "synthetic")}</p>
       </section>
-      <Lines l={l} inspection={inspection} more={more} onMore={onMore} />
+      {providers?.length && explanation ? <>
+        <ServiceCharges l={l} data={explanation} providers={providers} exact={false} />
+        <LineSums l={l} inspection={inspection} />
+        <details className="i01-block">
+          <summary>{l === "ko" ? "ERP 문서 원본 항목" : l === "ar" ? "بنود مستند ERP الأصلية" : "Original ERP document lines"}</summary>
+          {lines}
+        </details>
+      </> : lines}
       <div className="i01-two">
         <section className="i01-block" aria-labelledby="i01-charge-title">
           <h3 id="i01-charge-title">{t(l, "chargeHead")}</h3>
@@ -155,6 +175,7 @@ export function DetailPage({ l, client, reader, api, id, query, names, user, onP
 }) {
   const { t } = useInvoiceCopy();
   const [phase, setPhase] = useState<DetailPhase>({ kind: "loading" });
+  const [explanation, setExplanation] = useState<Explanation>();
   const [run, setRun] = useState<RunRead | null>(null);
   const [more, setMore] = useState<"idle" | "busy" | "failed">("idle");
   const [turn, setTurn] = useState(0);
@@ -164,6 +185,7 @@ export function DetailPage({ l, client, reader, api, id, query, names, user, onP
     const mine = ++seq.current;
     setPhase({ kind: "loading" });
     setRun(null);
+    setExplanation(undefined);
     setMore("idle");
     Promise.all([loadDocuments(client), client.inspect(id), api.retention().then((r) => r.revision, () => "")]).then(
       async ([docs, inspection, revision]) => {
@@ -172,7 +194,12 @@ export function DetailPage({ l, client, reader, api, id, query, names, user, onP
         if (!row) { setPhase({ kind: "problem", problem: { kind: "missing" } }); return; }
         setPhase({ kind: "loaded", row, inspection, revision, docs: docs.rows });
         const r = await loadRunRows(reader, row.period);
-        if (mine === seq.current) setRun(r);
+        if (mine !== seq.current) return;
+        setRun(r);
+        if (r.kind === "loaded" && row.contract && row.candidate && r.rows.some(v => v.contract === row.contract && v.customer === row.customer_id)) {
+          const data = await loadExplanation(reader, row.period, row.contract).catch(() => undefined);
+          if (mine === seq.current) setExplanation(data);
+        }
       },
       (error) => { if (mine === seq.current) setPhase({ kind: "problem", problem: problemOf(error) }); },
     );
@@ -205,7 +232,7 @@ export function DetailPage({ l, client, reader, api, id, query, names, user, onP
           const link = runLinkOf(run, phase.row.contract);
           const row = withName(phase.row, names);
           return (
-            <DocumentBody l={l} row={row} inspection={phase.inspection} link={link} query={query} more={more} onMore={loadMore}
+            <DocumentBody l={l} explanation={explanation} row={row} inspection={phase.inspection} link={link} query={query} more={more} onMore={loadMore}
               action={<RecordIssued key={phase.inspection.digest + (run?.kind ?? "")} l={l} api={api} row={row} inspection={phase.inspection} link={link} revision={phase.revision} query={query}
                 onDone={(message) => { setNotice(message); reload(); }} onReload={() => { setNotice(""); reload(); }} />}
               corrections={<CorrectionsSection key={phase.inspection.digest + (run?.kind ?? "")} l={l} api={api} reader={reader} row={row} inspection={phase.inspection} link={link} docs={phase.docs} user={user} query={query} lines={{ more, onMore: loadMore }}

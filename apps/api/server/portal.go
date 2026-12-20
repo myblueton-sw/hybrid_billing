@@ -70,7 +70,7 @@ func validPortalInvoice(v portalInvoice, now time.Time) bool {
 func readPortalGrant(path, workspace, user string, version uint64, now time.Time) (portalGrant, bool) {
 	var denied portalGrant
 	if path == "@sample" {
-		return selectPortalGrant([]portalGrant{demoPortalGrant(now)}, workspace, user, version, now)
+		return denied, false
 	}
 	if path == "" {
 		return denied, false
@@ -145,6 +145,19 @@ func (s *Server) portalInvoices(w http.ResponseWriter, r *http.Request) {
 		deny()
 		return
 	}
+	if s.cfg.PortalPublication == "@sample" {
+		if !s.demoSignIn() || s.cfg.replay == nil || a.User() != SampleMember || a.Workspace() != SampleWorkspace || a.MembershipVersion() != 1 || s.held() {
+			deny()
+			return
+		}
+		page, valid := s.replayPortal()
+		if !valid {
+			deny()
+			return
+		}
+		writeJSON(w, http.StatusOK, request, page)
+		return
+	}
 	grant, ok := readPortalGrant(s.cfg.PortalPublication, a.Workspace(), a.User(), a.MembershipVersion(), s.clock())
 	if !ok || !s.clock().Before(grant.Until) {
 		deny()
@@ -155,15 +168,4 @@ func (s *Server) portalInvoices(w http.ResponseWriter, r *http.Request) {
 		invoices = append(invoices, doc.Invoice)
 	}
 	writeJSON(w, http.StatusOK, request, map[string]any{"demo": s.demoSignIn(), "recipient": grant.Recipient, "invoices": invoices, "expires_in": int(grant.Until.Sub(s.clock()).Seconds())})
-}
-
-func demoPortalGrant(now time.Time) portalGrant {
-	grant := portalGrant{Workspace: SampleWorkspace, User: SampleMember, MembershipVersion: "1", Customer: "demo-northwind", Recipient: "Northwind Studio", Permission: "document.read", From: now.Add(-time.Hour), Until: now.Add(time.Hour)}
-	for _, v := range []portalInvoice{
-		{Number: "DEMO-2025-10", Issuer: "Example Cloud Services", Period: "2025-10", Issued: "2025-11-03", Currency: "USD", Lines: []portalLine{{"Amazon EC2", "684.50"}, {"Amazon RDS", "246.75"}, {"Amazon S3", "68.75"}}, Tax: "100.00", Total: "1100.00"},
-		{Number: "DEMO-2025-09", Issuer: "Example Cloud Services", Period: "2025-09", Issued: "2025-10-03", Currency: "USD", Lines: []portalLine{{"Amazon EC2", "605.50"}, {"Amazon RDS", "234.50"}, {"Amazon S3", "60.00"}}, Tax: "90.00", Total: "990.00"},
-	} {
-		grant.Documents = append(grant.Documents, portalRelease{Workspace: grant.Workspace, Customer: grant.Customer, State: "issued", Release: "released", Invoice: v})
-	}
-	return grant
 }

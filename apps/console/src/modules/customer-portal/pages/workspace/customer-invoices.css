@@ -185,3 +185,11 @@
   background: var(--surface-base);
   color: var(--text-body);
 }
+.recipient-pending {
+  margin-block: var(--space-16);
+  color: var(--text-secondary);
+}
+.recipient tbody .recipient-saving :is(th, td) {
+  color: var(--text-body);
+  font-weight: 600;
+}

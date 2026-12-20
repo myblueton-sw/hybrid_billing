@@ -46,6 +46,16 @@ func TestPinnedReplayProjection(t *testing.T) {
 	}
 	for _, file := range data.Files {
 		customer := file.Account.Customer
+		var discounts []string
+		for _, line := range file.ReplayLines {
+			if line.Discount != "" {
+				discounts = append(discounts, line.Discount)
+			}
+		}
+		percent := map[string]string{northCustomer: "0.03", "demo-retail": "0.04", "demo-fintech": "0.05", "demo-media": "0.1"}[customer]
+		if !slices.Equal(discounts, []string{percent}) {
+			t.Fatal(customer, discounts)
+		}
 		sum, err := exactSum(amounts[customer])
 		if err != nil || sum != expected[customer] || file.Total != sum || file.Label() != "2027-01" {
 			t.Fatal(customer, sum, err)

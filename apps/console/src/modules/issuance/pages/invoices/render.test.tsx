@@ -49,7 +49,7 @@ test("the narrow list stacks each document and an empty workspace says documents
 
 test("the scope bar offers the month and a customer filter only when it can narrow the list", () => {
   const html = visible(within("msp", <ScopeBar l="en" query={new URLSearchParams()} docs={docs()} busy={false} onRefresh={noop} />));
-  assert.match(html, /Month Latest month with documents \(2026-11\) 2026-11 2026-10 Customer All customers \(3\)/);
+  assert.match(html, /Month Latest billing month \(2026-11\) 2026-11 2026-10 Customer All customers \(3\)/);
   const one = visible(within("msp", <ScopeBar l="en" query={new URLSearchParams("period=2026-10")} docs={docs()} busy={false} onRefresh={noop} />));
   assert.match(one, /Customer: North Holdings \(sample\)/);
   assert.doesNotMatch(one, /All customers/);
@@ -135,5 +135,35 @@ test("recorded handoffs use the approved row's customer and month, never stale U
     assert.ok(render(done).includes(`href="#/handoffs?lang=${l}&amp;period=2026-11&amp;customer=sample-le-north"`));
     assert.doesNotMatch(render(runLinkOf(read(), row.contract)), /#\/handoffs/);
     assert.doesNotMatch(render(done, summaryRow({ review_state: "prepared" })), /#\/handoffs/);
+  }
+});
+
+test("charge review stays within customer scope and excludes contracts with a draft", async () => {
+  const { BeforeDraft } = await import("./BeforeDraft");
+  const charge = [{ amount: "42.51", currency: "USD" }];
+  const run = loadedRun([
+    { ...runRow("sample-contract-01", "open"), customer: "north", charge },
+    { ...runRow("media-contract", "open"), customer: "media", charge },
+    { ...runRow("retail-contract", "open"), customer: "retail", charge },
+  ]);
+  const render = (filter: string) => renderToStaticMarkup(<BeforeDraft l="en" docs={docs()} run={run}
+    names={new Map([["media", "Media Group"]])} query={new URLSearchParams(filter)} />);
+  assert.doesNotMatch(render(""), /sample-contract-01/);
+  const scoped = render("customer=media");
+  assert.match(scoped, /Media Group/);
+  assert.match(scoped, /42\.51 USD/);
+  assert.match(scoped, /billing-runs\/2026-11\/media-contract/);
+  assert.doesNotMatch(scoped, /retail-contract/);
+});
+
+test("a bill run without a first draft never falls back to an earlier document month", () => {
+  const runPeriods = ["2027-01", "2026-12"];
+  for (const filter of ["", "period=2027-01", "period=2026-12"]) {
+    const query = new URLSearchParams(filter);
+    const bar = visible(within("msp", <ScopeBar l="en" query={query} docs={docs()} runPeriods={runPeriods} busy={false} onRefresh={noop} />));
+    assert.match(bar, /2027-01 2026-12 2026-11 2026-10/);
+    const body = visible(within("msp", <ListTable l="en" docs={docs()} run={null} query={query} width="wide" runPeriods={runPeriods} />));
+    assert.ok(body.includes(query.get("period") || "2027-01"));
+    assert.doesNotMatch(body, /draft-north/);
   }
 });

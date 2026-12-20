@@ -1,0 +1,226 @@
+package server
+
+import (
+	"github.com/myblueton-sw/hybrid_billing/apps/api/demoload"
+	"github.com/myblueton-sw/hybrid_billing/modules/closing"
+	"github.com/myblueton-sw/hybrid_billing/modules/rating"
+	"sort"
+	"time"
+)
+
+func (s *Server) replayFile(c chargeCandidate) (demoload.DatasetFile, bool) {
+	var empty demoload.DatasetFile
+	if s == nil || !s.demoSignIn() || s.cfg.replay == nil || s.demoLoad.view().State != demoLoadDone {
+		return empty, false
+	}
+	in := c.Envelope.Input
+	d, _, err := s.cfg.replay.Project(s.demoLoad.started)
+	if err != nil || in.Workspace != SampleWorkspace || in.SourceMode != "synthetic" || in.FX != nil || c.Envelope.FXResult != nil || c.Envelope.Result.Currency != "USD" || in.Normalized.Contract.CustomerID != in.Customer {
+		return empty, false
+	}
+	for _, f := range d.Files {
+		if f.Account.Customer != in.Customer || f.Label() != in.Normalized.Binding.Period || f.Account.Provider != in.Normalized.Binding.Provider || len(in.Lines) != len(f.ReplayLines) {
+			continue
+		}
+		expected := map[string]demoload.ReplayLine{}
+		for _, row := range f.ReplayLines {
+			expected[row.SKU] = row
+		}
+		for _, l := range in.Lines {
+			row, ok := expected[l.SKU]
+			cost, e := parseBillRunAmount(l.Cost)
+			billed, b := parseBillRunAmount(row.Billed)
+			if !ok || e != nil || b != nil || l.Currency != "USD" || cost.String() != billed.String() {
+				return empty, false
+			}
+			delete(expected, l.SKU)
+		}
+		return f, len(expected) == 0
+	}
+	return empty, false
+}
+
+func replayNet(c chargeCandidate, f demoload.DatasetFile) ([]rating.Charge, string, bool) {
+	in, res := c.Envelope.Input, c.Envelope.Result
+	if len(res.Charges) != len(in.Lines)+1 || len(in.Policy.Rules) != 2 || len(res.Excluded) != 0 || len(res.NotSold) != 0 || res.Quantum != "0.01" {
+		return nil, "", false
+	}
+	var key, percent string
+	for _, row := range f.ReplayLines {
+		if row.Discount != "" {
+			if key != "" {
+				return nil, "", false
+			}
+			key, percent = row.SKU, row.Discount
+		}
+	}
+	rule := in.Policy.Rules[1]
+	if key == "" || rule.Level != rating.SKU || rule.Key != key || rule.ID != "contract-discount" || len(rule.Discounts) != 1 || rule.Discounts[0] != (rating.Discount{Percent: percent}) {
+		return nil, "", false
+	}
+	ids := map[string]string{}
+	for _, line := range in.Lines {
+		ids[line.ID] = line.SKU
+	}
+	var rows []rating.Charge
+	var discount billRunAmount
+	index := -1
+	for _, ch := range res.Charges {
+		amount, err := parseBillRunAmount(ch.Amount)
+		if err != nil || amount.scale > 2 {
+			return nil, "", false
+		}
+		if ch.Kind == rating.DiscountCharge {
+			if ch.Rule != rule.ID || ch.Line != "" || discount.unscaled != nil || amount.unscaled.Sign() >= 0 {
+				return nil, "", false
+			}
+			discount = amount
+			continue
+		}
+		if ch.Kind != rating.Rated || ids[ch.Line] == "" || amount.unscaled.Sign() <= 0 {
+			return nil, "", false
+		}
+		if ch.Rule == rule.ID {
+			if index != -1 || ids[ch.Line] != key {
+				return nil, "", false
+			}
+			index = len(rows)
+		}
+		rows = append(rows, ch)
+		delete(ids, ch.Line)
+	}
+	if index < 0 || len(ids) != 0 || discount.unscaled == nil {
+		return nil, "", false
+	}
+	amount, _ := parseBillRunAmount(rows[index].Amount)
+	net := amount.plus(discount, 1)
+	if net.unscaled.Sign() <= 0 {
+		return nil, "", false
+	}
+	rows[index].Amount = net.String()
+	if !previewTotal(rows, res.Total) {
+		return nil, "", false
+	}
+	return rows, discount.String(), true
+}
+
+func (s *Server) replayERP(c chargeCandidate) chargeCandidate {
+	if f, ok := s.replayFile(c); ok {
+		if rows, _, ok := replayNet(c, f); ok {
+			c.Envelope.Result.Charges = rows
+		}
+	}
+	return c
+}
+
+func (s *Server) replayPortal() (map[string]any, bool) {
+	const contract = "demo-contract-media"
+	empty := []portalInvoice{}
+	page := map[string]any{"recipient": "Demo Media Group", "invoices": empty, "expires_in": 60, "demo": true}
+	if s.demoLoad.view().State != demoLoadDone {
+		return page, true
+	}
+	d, _, err := s.cfg.replay.Project(s.demoLoad.started)
+	if err != nil || !s.closingUsable() {
+		return nil, false
+	}
+	period := d.Chargeable().Format("2006-01")
+	_, refs, stale, err := s.billRunTargetCandidates(SampleWorkspace, contract, period)
+	if err != nil || len(stale) > 0 || len(refs) != 1 {
+		return nil, false
+	}
+	ref := refs[0]
+	c := ref.view
+	f, ok := s.replayFile(c)
+	if !ok || f.Account.Customer != "demo-media" || f.Account.Key != "media-oci" || c.Envelope.Input.Normalized.Contract.ContractID != contract || ref.id != "demo-"+period+"-media-oci-candidate" {
+		return nil, false
+	}
+	if _, ok := s.coveringApproval(SampleWorkspace, ref); !ok {
+		return page, true
+	}
+	rows, discount, ok := replayNet(c, f)
+	if !ok {
+		return nil, false
+	}
+	names := map[string]string{}
+	for _, l := range f.ReplayLines {
+		names[l.SKU] = l.Service
+	}
+	services := map[string]string{}
+	for _, l := range c.Envelope.Input.Lines {
+		services[l.ID] = names[l.SKU]
+	}
+	v := portalInvoice{Issuer: "Demo MSP", Period: period, Currency: "USD", Total: c.Envelope.Result.Total}
+	for _, row := range rows {
+		name := services[row.Line]
+		if name == "" {
+			return nil, false
+		}
+		if name == "COMPUTE" {
+			name = "Compute"
+		}
+		if name == "OPENSEARCH" {
+			name = "OpenSearch"
+		}
+		if name == "OKE_CONTROL_PLANE" {
+			name = "OKE Control Plane"
+		}
+		if name == "IDENTITY_AND_ACCESS_MANAGEMENT" {
+			name = "Identity and Access Management"
+		}
+		if name == "ORACLE_STREAMING_SERVICE" {
+			name = "Oracle Streaming Service"
+		}
+		amount := row.Amount
+		if row.Rule == "contract-discount" {
+			net, _ := parseBillRunAmount(amount)
+			off, _ := parseBillRunAmount(discount)
+			amount = net.plus(off, -1).String()
+		}
+		v.Lines = append(v.Lines, portalLine{"Oracle · " + name, amount})
+	}
+	sort.Slice(v.Lines, func(i, j int) bool {
+		x, _ := parseBillRunAmount(v.Lines[i].Amount)
+		y, _ := parseBillRunAmount(v.Lines[j].Amount)
+		return x.plus(y, -1).unscaled.Sign() > 0
+	})
+	v.Lines = append(v.Lines, portalLine{"Oracle · Compute −10%", discount})
+	cycle := closingCyclePrefix + period
+	item, err := s.closing.registry.Item(SampleWorkspace, cycle, contract, closing.StageIssue, time.Time{})
+	if err != nil {
+		return nil, false
+	}
+	evidence, done := lastCompletion(item)
+	if !done {
+		page["statement"] = v
+		return page, true
+	}
+	if evidence.Kind != closing.EvidenceInternal || s.financialIssuance == nil {
+		return nil, false
+	}
+	p, err := s.financialIssuance.retainedDraft(SampleWorkspace, evidence.Reference)
+	if err != nil || !p.HasReview || p.Review.State != billRunIssuedReview || s.financialIssuance.observeDraft(p).Module != billRunIssuedModule {
+		return nil, false
+	}
+	source, err := draftOriginSource(p.Draft)
+	b := source.Basis
+	covered, coverErr := s.issueCandidates(SampleWorkspace, cycle, contract, period)
+	net, e := parseBillRunAmount(b.Net)
+	if err != nil || coverErr != nil || e != nil || net.String() != v.Total || len(covered) != 1 || !coveredCandidate(covered, ref.id, ref.digest) || b.Workspace != SampleWorkspace || b.Candidate != ref.id || b.CandidateDigest != ref.digest || b.Contract.ContractID != contract || b.Customer != f.Account.Customer || b.Period != period || p.Draft.Draft.Currency != v.Currency {
+		return nil, false
+	}
+	for i := len(item.History) - 1; i >= 0; i-- {
+		if item.History[i].Kind == closing.EventCompleted {
+			v.Issued = item.History[i].At.UTC().Format(time.DateOnly)
+			break
+		}
+	}
+	v.Number = "DEMO-MEDIA-" + period + "-" + p.Draft.Digest[:12]
+	v.Tax = b.Tax
+	v.Total = p.Draft.Draft.Total
+	if !validPortalInvoice(v, s.clock()) {
+		return nil, false
+	}
+	page["invoices"] = []portalInvoice{v}
+	return page, true
+}

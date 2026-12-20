@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "../../../../shared/types";
+import { BeforeDraft } from "./BeforeDraft";
+import { loadRuns } from "../../../calculation/pages/billing-runs/runs-api";
 import { Button } from "../../../../shared/controls/Button";
 import { Denied, SignedOut } from "../../../../shared/state-view/SignedOut";
 import { StateView } from "../../../../shared/state-view/StateView";
 import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import { DataTable, type Column } from "../../../../shared/table/DataTable";
 import { loadDocuments, loadRunRows, problemOf, type DraftReader, type Documents, type Problem, type Reader, type RunRead, type Summary } from "./api";
-import { approvedTotals, chosenPeriod, customerName, customersOf, detailHref, draftsHref, listHref, periodsOf, runLinkOf, scopeOf, shownRows, withName } from "./model";
+import { approvedTotals, customerName, customersOf, detailHref, draftsHref, listHref, periodsOf, runLinkOf, scopeOf, shownRows, withName } from "./model";
 import { useInvoiceCopy } from "./copy";
 import { Amount, ChargeLink, ReviewBadge, RunCell } from "./Parts";
 import { loadCorrections, type CorrectionRead } from "./corrections-api";
@@ -26,12 +28,16 @@ export type ListWidth = "wide" | "narrow";
 
 const go = (href: string) => { location.hash = href; };
 
-export function ScopeBar({ l, query, docs, busy, onRefresh }: { l: Locale; query: URLSearchParams; docs: Documents | null; busy: boolean; onRefresh: () => void }) {
+function invoicePeriods(rows: Summary[], runs: string[], requested: string) {
+  return [...new Set([...periodsOf(rows), ...runs, requested].filter(Boolean))].sort().reverse();
+}
+
+export function ScopeBar({ l, query, docs, busy, onRefresh, runPeriods = [] }: { runPeriods?: string[]; l: Locale; query: URLSearchParams; docs: Documents | null; busy: boolean; onRefresh: () => void }) {
   const { t } = useInvoiceCopy();
   const scope = scopeOf(query);
   const rows = docs?.rows ?? [];
-  const periods = periodsOf(rows);
-  const period = chosenPeriod(scope, rows);
+  const periods = invoicePeriods(rows, runPeriods, scope.period);
+  const period = scope.period || periods[0] || "";
   const customers = customersOf(rows, period);
   if (scope.customer && docs && !customers.some(c => c.id === scope.customer)) return (
     <div className="i01-scope">
@@ -92,11 +98,11 @@ function Stacked({ l, rows, run, query, corrections }: { l: Locale; rows: Summar
   );
 }
 
-export function ListTable({ l, docs, run, query, width, onRefresh, corrections }: { l: Locale; docs: Documents; run: RunRead | null; query: URLSearchParams; width: ListWidth; onRefresh?: () => void; corrections?: CorrectionRead | null }) {
+export function ListTable({ l, docs, run, query, width, onRefresh, corrections, runPeriods = [] }: { runPeriods?: string[]; l: Locale; docs: Documents; run: RunRead | null; query: URLSearchParams; width: ListWidth; onRefresh?: () => void; corrections?: CorrectionRead | null }) {
   const { t } = useInvoiceCopy();
   const { c: cc } = useCorrectionCopy();
   const scope = scopeOf(query);
-  const period = chosenPeriod(scope, docs.rows);
+  const period = scope.period || invoicePeriods(docs.rows, runPeriods, "")[0] || "";
   const customer = scope.customer;
   const rows = shownRows(docs.rows, period, customer);
   const sums = approvedTotals(rows);
@@ -179,7 +185,26 @@ export function ListView({ l, client, reader, query, width, names, onPhase }: { 
     );
     return () => { seq.current++; };
   }, [client, turn]);
-  const period = phase.kind === "loaded" ? chosenPeriod(scopeOf(query), phase.docs.rows) : "";
+  const [runPeriods, setRunPeriods] = useState<string[]>([]);
+  const scope = scopeOf(query);
+  useEffect(() => {
+    setRunPeriods([]);
+    if (phase.kind !== "loaded") return;
+    let live = true;
+    void (async () => {
+      const months: string[] = [];
+      let after = "";
+      for (let i = 0; live && i < 5; i++) {
+        const page = await loadRuns(reader, after);
+        months.push(...page.runs.map(r => r.period));
+        if (!page.next || page.next === after) break;
+        after = page.next;
+      }
+      if (live) setRunPeriods(months);
+    })().catch(() => {});
+    return () => { live = false; };
+  }, [reader, phase]);
+  const period = phase.kind === "loaded" ? scope.period || invoicePeriods(phase.docs.rows, runPeriods, "")[0] || "" : "";
   useEffect(() => {
     setRun(null);
     setCorrections(null);
@@ -195,14 +220,15 @@ export function ListView({ l, client, reader, query, width, names, onPhase }: { 
   useEffect(() => onPhase(phase, period, run), [onPhase, phase, period, run]);
   const named = useMemo(() => (phase.kind === "loaded" ? { ...phase.docs, rows: phase.docs.rows.map((r) => withName(r, names)) } : null), [phase, names]);
   const refresh = () => setTurn((n) => n + 1);
-  const head = named?.count === 0 ? null : <ScopeBar l={l} query={query} docs={named} busy={phase.kind === "loading"} onRefresh={refresh} />;
+  const head = named?.count === 0 && !period ? null : <ScopeBar runPeriods={runPeriods} l={l} query={query} docs={named} busy={phase.kind === "loading"} onRefresh={refresh} />;
   return (
     <>
       <p className="i01-rights i01-text">{t(l, "rights")}</p>
+      {named && run?.kind === "loaded" && run.run.period === period && <BeforeDraft l={l} docs={named} run={run} query={query} names={names} />}
       {head}
       {phase.kind === "loading" ? <StateView l={l} evidence={{ kind: "loading" }} note={t(l, "loading")} />
         : phase.kind === "problem" ? <ListProblem l={l} problem={phase.problem} onRetry={() => setTurn((n) => n + 1)} />
-        : <ListTable l={l} docs={named ?? phase.docs} run={run} query={query} width={width} onRefresh={refresh} corrections={corrections} />}
+        : <ListTable runPeriods={runPeriods} l={l} docs={named ?? phase.docs} run={run?.kind === "loaded" && run.run.period !== period ? null : run} query={query} width={width} onRefresh={refresh} corrections={corrections} />}
     </>
   );
 }

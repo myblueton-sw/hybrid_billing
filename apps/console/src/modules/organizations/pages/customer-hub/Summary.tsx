@@ -5,7 +5,7 @@ import { basisLabel, blockerText } from "../../../calculation/pages/billing-runs
 import { percentText } from "../../../calculation/pages/billing-runs/runs-model";
 import type { RunStatus } from "../../../calculation/pages/billing-runs/runs-api";
 import type { ChargeFigure, ContractPanel, Detail, Header, MarginFigure, Pricing, Summary } from "./hub-api";
-import { contractHref, monthHref, pricingHref, screenHref } from "./hub-model";
+import { chargeHref, contractHref, monthHref, pricingHref, screenHref } from "./hub-model";
 import { contractStateLabel, cycleLabel, partialText, pathLabel, roundingLabel, typeLabel, unavailableReason, t, useHubCopy } from "./hub-copy";
 import { Amount, Change, Ltr, NextLink, Status } from "./Parts";
 
@@ -173,6 +173,12 @@ function RunBlock({ l, summary, period, query, pane }: { l: Locale; summary: Sum
           </table>
         </div>
       )}
+      {summary.run && summary.contracts.map(c => (
+        <p key={c.contract}><a href={chargeHref(period, c.contract, query)}>
+          {l === "ko" ? "서비스별 청구액과 할인" : l === "ar" ? "رسوم الخدمات والخصومات" : "Service charges and discounts"}
+          {summary.contracts.length > 1 && <> · <bdi>{c.name || c.contract}</bdi></>}
+        </a></p>
+      ))}
       {summary.run && <p><a href={monthHref(period, query)}>{t(l, "runOpen", { period })}</a></p>}
     </div>
   );

@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"github.com/myblueton-sw/hybrid_billing/apps/api/demoload"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -81,8 +82,12 @@ func TestPortalSession(t *testing.T) {
 			r.Header.Set(clientHeader, ConsoleClient)
 		})
 	}
+	if get(member, "").status != 404 {
+		t.Fatal("requires pinned replay")
+	}
+	f.s.cfg.replay = &demoload.Replay{}
 	got := get(member, "")
-	if got.status != 200 || got.header.Get("Cache-Control") != "no-store" || len(got.body["invoices"].([]any)) != 2 || got.body["demo"] != true {
+	if got.status != 200 || got.header.Get("Cache-Control") != "no-store" || len(got.body["invoices"].([]any)) != 0 || got.body["statement"] != nil || got.body["demo"] != true {
 		t.Fatalf("portal status %d", got.status)
 	}
 	raw, _ := json.Marshal(got.body)
@@ -98,4 +103,15 @@ func TestPortalSession(t *testing.T) {
 	if get(member, "").status != 404 {
 		t.Fatal("stale grant")
 	}
+}
+
+func demoPortalGrant(now time.Time) portalGrant {
+	grant := portalGrant{Workspace: SampleWorkspace, User: SampleMember, MembershipVersion: "1", Customer: "demo-northwind", Recipient: "Northwind Studio", Permission: "document.read", From: now.Add(-time.Hour), Until: now.Add(time.Hour)}
+	for _, v := range []portalInvoice{
+		{Number: "DEMO-2025-10", Issuer: "Example Cloud Services", Period: "2025-10", Issued: "2025-11-03", Currency: "USD", Lines: []portalLine{{"Amazon EC2", "684.50"}, {"Amazon RDS", "246.75"}, {"Amazon S3", "68.75"}}, Tax: "100.00", Total: "1100.00"},
+		{Number: "DEMO-2025-09", Issuer: "Example Cloud Services", Period: "2025-09", Issued: "2025-10-03", Currency: "USD", Lines: []portalLine{{"Amazon EC2", "605.50"}, {"Amazon RDS", "234.50"}, {"Amazon S3", "60.00"}}, Tax: "90.00", Total: "990.00"},
+	} {
+		grant.Documents = append(grant.Documents, portalRelease{Workspace: grant.Workspace, Customer: grant.Customer, State: "issued", Release: "released", Invoice: v})
+	}
+	return grant
 }

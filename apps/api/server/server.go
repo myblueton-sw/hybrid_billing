@@ -344,7 +344,7 @@ func cutScheme(origin string) (string, bool) {
 }
 
 func New(cfg Config) (*Server, error) {
-	if cfg.PortalPublication != "" && ((cfg.Seed == SeedSample && (!cfg.DemoGrants || cfg.PortalPublication != "@sample")) || (cfg.Seed != SeedSample && cfg.PortalPublication == "@sample")) {
+	if cfg.PortalPublication != "" && ((cfg.Seed == SeedSample && (!cfg.DemoGrants || cfg.ReplayPath == "" || cfg.PortalPublication != "@sample")) || (cfg.Seed != SeedSample && cfg.PortalPublication == "@sample")) {
 		return nil, ErrConfig
 	}
 	if cfg.ReplayPath != "" {

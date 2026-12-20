@@ -25,6 +25,9 @@ export async function findContract(reader: Reader, period: string, request: stri
 
 export function FourEyesLine({ l, record, actor, capability }: { l: Locale; record: ApprovalRecord; actor: string; capability: boolean }) {
   const f = fourEyesOf(record, actor, capability);
+  if (record.kind === "final_erp_amount" && !f.can && f.reason === "not_supported") {
+    return <p className="b09-four-eyes">{ix(l, "fourEyes", { author: record.author?.label ?? ix(l, "nobody"), requester: record.requester?.label ?? ix(l, "nobody") })} {ix(l, "finalCheck")}</p>;
+  }
   return (
     <p className="b09-four-eyes" data-b09-four-eyes={f.can ? "can" : f.reason}>
       {ix(l, "fourEyes", { author: record.author?.label ?? ix(l, "nobody"), requester: record.requester?.label ?? ix(l, "nobody") })}{" "}

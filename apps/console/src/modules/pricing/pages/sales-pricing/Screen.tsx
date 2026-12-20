@@ -396,10 +396,12 @@ export default function Screen({
         }
       }}
     >
-      <p className="pricing-actions">
-        <a href={`#/contracts?lang=${l}`}>{t(l,"Set rates from a contract","계약에서 요율 설정","ضبط التعرفة من العقود")}</a>
+      <div className="pricing-actions pricing-route">
+        <strong>{t(l,"Contract pricing","계약 요율","تسعير العقد")}</strong>
+        <a href={`#/contracts?lang=${l}`}>{t(l,"Set rates and discounts","요율 및 할인 설정","تحديد الأسعار والخصومات")}</a>
         <a href={`#/rates?view=setup&record=policy&lang=${l}`}>{t(l,"Review and approve pricing policies","가격 정책 검토 및 승인","مراجعة سياسات التسعير واعتمادها")}</a>
-      </p>
+        <a href={`#/billing-runs?lang=${l}`}>{t(l,"Check calculated charges","계산 결과 확인","مراجعة الرسوم المحسوبة")}</a>
+      </div>
       <form
         className="pricing-toolbar filter-toolbar"
         onSubmit={(e) => {

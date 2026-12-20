@@ -49,21 +49,21 @@ const entryRoutes = (html: string, section: string) => {
 const route = (id: string) => planningScreens.find((s) => s.id === id)!.path;
 
 test("the section order and each section's membership are the same in every mode; only the in-section order moves", () => {
-  const fixed = ["home", "billing", "customers", "pricing", "costs", "data", "reports", "administration"];
+  const fixed = ["home", "billing", "approvals", "customers", "costs", "reports", "administration"];
   for (const profile of operatingProfiles) {
     for (const l of locales) assert.deepEqual(sectionOrder(nav(l, known(profile))), fixed, `${profile} ${l}`);
     for (const s of serviceSections) assert.deepEqual([...inMode(s.screens, profile)].sort(), [...s.screens.msp].sort(), `${profile} ${s.key}`);
   }
   assert.deepEqual(sectionOrder(nav("en", { profile: "msp", known: false })), fixed);
   const expected: Record<OperatingProfile, Record<string, string[]>> = {
-    msp: { customers: ["O04", "O03", "O01"], costs: ["S04", "B01", "B03", "B06", "B07"] },
-    single_enterprise: { customers: ["O04", "O01", "O03"], costs: ["B03", "S04", "B01", "B06", "B07"] },
-    group: { customers: ["O01", "O04", "O03"], costs: ["S04", "B01", "B03", "B06", "B07"] },
+    msp: { customers: ["O04", "O03", "O01", "B04", "B05"], costs: ["S04", "B01", "B03", "B06", "B07", "S01", "S03"] },
+    single_enterprise: { customers: ["O04", "O01", "O03", "B04", "B05"], costs: ["B03", "S04", "B01", "B06", "B07", "S01", "S03"] },
+    group: { customers: ["O01", "O04", "O03", "B04", "B05"], costs: ["S04", "B01", "B03", "B06", "B07", "S01", "S03"] },
   };
   for (const profile of operatingProfiles) {
     const html = nav("en", known(profile), "O04");
     for (const [section, ids] of Object.entries(expected[profile])) assert.deepEqual(entryRoutes(html, section), ids.map(route), `${profile} ${section}`);
-    assert.deepEqual(entryRoutes(html, "billing"), ["B08", "B09", "I01", "B11", "I02"].map(route), profile);
+    assert.deepEqual(entryRoutes(html, "billing"), ["B08", "I01", "B11", "I02"].map(route), profile);
   }
   for (const id of ["O02", "B02", "U02", "B10"]) assert.equal(sectionFor(id)?.key, { O02: "customers", B02: "costs", U02: "billing", B10: "billing" }[id]);
 });

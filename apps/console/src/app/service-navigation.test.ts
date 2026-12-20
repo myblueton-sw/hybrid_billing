@@ -37,17 +37,16 @@ test("business navigation preserves service mode and shared scope without leakin
 test("the billing-centered sections come in one fixed order with the design's entries", () => {
   assert.deepEqual(
     serviceSections.map((s) => s.key),
-    ["home", "billing", "customers", "pricing", "costs", "data", "reports", "administration"],
+    ["home", "billing", "approvals", "customers", "costs", "reports", "administration"],
   );
   assert.deepEqual(
     Object.fromEntries(serviceSections.map((s) => [s.key, s.screens.msp])),
     {
       home: ["U01"],
-      billing: ["B08", "B09", "I01", "B11", "I02"],
-      customers: ["O04", "O03", "O01"],
-      pricing: ["B04", "B05"],
-      costs: ["S04", "B01", "B03", "B06", "B07"],
-      data: ["S01", "S03"],
+      billing: ["B08", "I01", "B11", "I02"],
+      customers: ["O04", "O03", "O01", "B04", "B05"],
+      approvals: ["B09"],
+      costs: ["S04", "B01", "B03", "B06", "B07", "S01", "S03"],
       reports: ["R01"],
       administration: ["M01", "P02", "P01"],
     },
@@ -80,7 +79,7 @@ test("contextual children follow the job that starts them", () => {
   for (const [child, parent] of Object.entries(parents)) assert.equal(parentFor(child), parent, child);
   for (const top of ["B06", "B07", "I02"]) assert.equal(parentFor(top), top, top);
   assert.equal(sectionFor("I03")?.key, "billing");
-  assert.equal(sectionFor("S05")?.key, "data");
+  assert.equal(sectionFor("S05")?.key, "costs");
   assert.equal(sectionFor("B02")?.key, "costs");
   assert.equal(relatedScreens("I01").includes("I03"), false);
   assert.deepEqual(relatedScreens("I02"), ["I03", "I04"]);
@@ -135,14 +134,14 @@ test("the menu label equals the page title for every screen in every language", 
 
 test("menu entries carry the design's billing-centered names", () => {
   const html = renderNav("en", "U01");
-  for (const name of ["Home", "Bill runs", "Approvals", "Invoices", "Credits and inquiries", "Handoff and delivery", "Customers", "Contracts", "Organization structure", "Pricing rules", "Cost explorer", "Reports"])
+  for (const name of ["Home", "Monthly billing", "Approvals", "Invoices", "Credits and inquiries", "Handoff and delivery", "Customers", "Contracts", "Organization structure", "Pricing rules", "Cost explorer", "Reports"])
     assert.match(html, new RegExp(`<span>${name}</span>`), name);
   assert.equal(pageTitleOf("en", "U04"), "All actions needed");
   assert.equal(pageTitleOf("en", "B10"), "Billing coverage trace");
-  assert.equal(pageTitleOf("ar", "B08"), "تشغيلات الفوترة");
+  assert.equal(pageTitleOf("ar", "B08"), "الفوترة الشهرية");
   assert.equal(pageTitleOf("ko", "S04"), "비용 탐색기");
   assert.equal(pageTitleOf("en", "S06"), "Reconciliation");
-  assert.equal(pageTitleOf("ko", "B08"), "청구 실행");
+  assert.equal(pageTitleOf("ko", "B08"), "월별 청구");
 });
 
 test("the page header, the document title and the menu search read the same label source as the menu", () => {

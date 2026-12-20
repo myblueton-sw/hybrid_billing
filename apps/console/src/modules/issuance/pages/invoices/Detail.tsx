@@ -1,3 +1,4 @@
+import { matchesInspection } from "../../../calculation/pages/billing-runs/workspace";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import type { AdminClient } from "../../../../service/admin";
@@ -174,7 +175,8 @@ export function DocumentBody({ l, row, inspection, link, query, more, onMore, ac
   );
 }
 
-export function DetailPage({ l, client, reader, api, id, query, names, user, onPhase }: {
+export function DetailPage({ l, client, reader, api, id, query, names, user, onPhase, expected }: {
+  expected?: Summary;
   l: Locale; client: DraftReader; reader: Reader; api: AdminClient; id: string; query: URLSearchParams; names: ReadonlyMap<string, string>; user: string; onPhase: (p: DetailPhase, run: RunRead | null) => void;
 }) {
   const { t } = useInvoiceCopy();
@@ -195,7 +197,9 @@ export function DetailPage({ l, client, reader, api, id, query, names, user, onP
       async ([docs, inspection, revision]) => {
         if (mine !== seq.current) return;
         const row = docs.rows.find((r) => r.draft === id);
-        if (!row) { setPhase({ kind: "problem", problem: { kind: "missing" } }); return; }
+        if (!row || (expected && (row.contract !== expected.contract || row.candidate !== expected.candidate ||
+          !matchesInspection(expected, inspection) || !matchesInspection(row, inspection) ||
+          docs.rows.filter(d => d.period === row.period && d.contract === row.contract && d.customer_id === row.customer_id).length !== 1))) { setPhase({ kind: "problem", problem: { kind: "missing" } }); return; }
         setPhase({ kind: "loaded", row, inspection, revision, docs: docs.rows });
         const r = await loadRunRows(reader, row.period);
         if (mine !== seq.current) return;
@@ -208,7 +212,7 @@ export function DetailPage({ l, client, reader, api, id, query, names, user, onP
       (error) => { if (mine === seq.current) setPhase({ kind: "problem", problem: problemOf(error) }); },
     );
     return () => { seq.current++; };
-  }, [client, reader, api, id, turn]);
+  }, [client, reader, api, id, turn, expected]);
   useEffect(() => onPhase(phase, run), [onPhase, phase, run]);
   const loadMore = () => {
     if (phase.kind !== "loaded" || !phase.inspection.next || more === "busy") return;
@@ -223,7 +227,7 @@ export function DetailPage({ l, client, reader, api, id, query, names, user, onP
   const back = <p className="i01-back"><a href={listHref(query)}>{t(l, "back")}</a></p>;
   return (
     <>
-      {back}
+      {!expected && back}
       <p className="i01-notice" role="status" data-i01-notice={notice ? "done" : undefined}>{notice}</p>
       {phase.kind === "loading" ? <StateView l={l} evidence={{ kind: "loading" }} note={t(l, "loadingOne")} />
         : phase.kind === "problem" ? (phase.problem.kind === "missing" ? (
@@ -239,7 +243,7 @@ export function DetailPage({ l, client, reader, api, id, query, names, user, onP
             <DocumentBody l={l} explanation={explanation} row={row} inspection={phase.inspection} link={link} query={query} more={more} onMore={loadMore}
               action={<RecordIssued key={phase.inspection.digest + (run?.kind ?? "")} l={l} api={api} row={row} inspection={phase.inspection} link={link} revision={phase.revision} query={query}
                 onDone={(message) => { setNotice(message); reload(); }} onReload={() => { setNotice(""); reload(); }} />}
-              corrections={<CorrectionsSection key={phase.inspection.digest + (run?.kind ?? "")} l={l} api={api} reader={reader} row={row} inspection={phase.inspection} link={link} docs={phase.docs} user={user} query={query} lines={{ more, onMore: loadMore }}
+              corrections={expected ? undefined : <CorrectionsSection key={phase.inspection.digest + (run?.kind ?? "")} l={l} api={api} reader={reader} row={row} inspection={phase.inspection} link={link} docs={phase.docs} user={user} query={query} lines={{ more, onMore: loadMore }}
                 onDone={(message) => { setNotice(message); reload(); }} onReload={() => { setNotice(""); reload(); }} />} />
           );
         })()}

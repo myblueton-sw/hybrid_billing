@@ -38,7 +38,7 @@
   .service-navigation [data-section="home"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-home.svg"); }
   .service-navigation [data-section="billing"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-billing.svg"); }
   .service-navigation [data-section="customers"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-customers.svg"); }
-  .service-navigation [data-section="pricing"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-pricing.svg"); }
+  .service-navigation [data-section="approvals"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-pricing.svg"); }
   .service-navigation [data-section="costs"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-costs.svg"); }
   .service-navigation [data-section="data"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-data.svg"); }
   .service-navigation [data-section="reports"] { --section-icon: url("../../../../packages/design-system/assets/icons/nav-reports.svg"); }

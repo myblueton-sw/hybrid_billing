@@ -14,39 +14,30 @@ export const serviceSections: readonly ServiceSection[] = [
   { key: "home", label: { msp: ["홈", "Home", "الرئيسية"] }, screens: { msp: ["U01"] }, direct: true },
   {
     key: "billing",
-    label: { msp: ["청구", "Billing", "الفوترة"] },
-    screens: { msp: ["B08", "B09", "I01", "B11", "I02"] },
+    label: { msp: ["청구 관리", "Billing", "الفوترة"] },
+    screens: { msp: ["B08", "I01", "B11", "I02"] },
   },
+  { key: "approvals", label: {msp: ["승인함", "Approvals", "الموافقات"]}, screens: {msp: ["B09"]}, direct: true },
   {
     key: "customers",
     label: {
-      msp: ["고객", "Customers", "العملاء"],
+      msp: ["고객 및 계약", "Customers and contracts", "العملاء والعقود"],
       single_enterprise: ["부서", "Departments", "الأقسام"],
       group: ["계열사", "Group companies", "شركات المجموعة"],
     },
     screens: {
-      msp: ["O04", "O03", "O01"],
-      single_enterprise: ["O04", "O01", "O03"],
-      group: ["O01", "O04", "O03"],
+      msp: ["O04", "O03", "O01", "B04", "B05"],
+      single_enterprise: ["O04", "O01", "O03", "B04", "B05"],
+      group: ["O01", "O04", "O03", "B04", "B05"],
     },
-  },
-  {
-    key: "pricing",
-    label: { msp: ["요금", "Pricing", "التسعير"] },
-    screens: { msp: ["B04", "B05"] },
   },
   {
     key: "costs",
-    label: { msp: ["비용", "Costs", "التكاليف"] },
+    label: { msp: ["비용 관리", "Costs and data", "التكاليف والبيانات"] },
     screens: {
-      msp: ["S04", "B01", "B03", "B06", "B07"],
-      single_enterprise: ["B03", "S04", "B01", "B06", "B07"],
+      msp: ["S04", "B01", "B03", "B06", "B07", "S01", "S03"],
+      single_enterprise: ["B03", "S04", "B01", "B06", "B07", "S01", "S03"],
     },
-  },
-  {
-    key: "data",
-    label: { msp: ["데이터 수집", "Data collection", "جمع البيانات"] },
-    screens: { msp: ["S01", "S03"] },
   },
   { key: "reports", label: { msp: ["리포트", "Reports", "التقارير"] }, screens: { msp: ["R01"] }, direct: true },
   {
@@ -83,7 +74,7 @@ export const screenLabels: Record<string, Tr> = {
   U01: ["홈", "Home", "الرئيسية"],
   U04: ["처리 필요 항목 전체", "All actions needed", "جميع الإجراءات المطلوبة"],
   U02: ["마감 관리", "Closing", "إدارة الإقفال"],
-  B08: ["청구 실행", "Bill runs", "تشغيلات الفوترة"],
+  B08: ["월별 청구", "Monthly billing", "الفوترة الشهرية"],
   S06: ["대사", "Reconciliation", "المطابقة"],
   B09: ["승인함", "Approvals", "الموافقات"],
   I01: ["청구서", "Invoices", "الفواتير"],

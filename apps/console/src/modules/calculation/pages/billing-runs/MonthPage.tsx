@@ -12,12 +12,13 @@ import { problemOf, type Problem } from "./runs-read";
 import { blockerText, c, rowStatusLabel, sectionLabel, stageLabel } from "./runs-copy";
 import { Fill, Ltr, MarginInline, MarginShort, when, MarginTable, MoneyLines, RowBadge, RunBadge, Sentence, Stepper } from "./RunParts";
 import { CloseActions } from "./CloseActions";
-import { CustomerDetail } from "./CustomerDetail";
+import { BillingWorkspace } from "./BillingWorkspace";
 import SourceEvidence from "./SourceEvidence";
 
 type Phase = { kind: "loading" } | { kind: "loaded"; detail: RunDetail; at: string } | { kind: "problem"; problem: Problem };
 
 export type MonthProps = {
+  onDirty: (dirty: boolean) => void;
   tools?: ReactNode;
   l: Locale; api: AdminClient; reader: Reader; period: string; params: URLSearchParams; query: URLSearchParams; section: DetailSection | null; viewer: string; exact: boolean;
   names: ReadonlyMap<string, string>; onReview: (review: string) => void;
@@ -86,7 +87,7 @@ function firstBlocker(l: Locale, row: Row): ReactNode {
   }
 }
 
-export function MonthPage({ tools, l, api, reader, period, params, query, section, viewer, exact, names, onReview }: MonthProps) {
+export function MonthPage({ onDirty, tools, l, api, reader, period, params, query, section, viewer, exact, names, onReview }: MonthProps) {
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [turn, setTurn] = useState(0);
   const [more, setMore] = useState<"idle" | "busy" | "failed">("idle");
@@ -96,6 +97,9 @@ export function MonthPage({ tools, l, api, reader, period, params, query, sectio
   const seq = useRef(0);
   const focusRow = useRef("");
   const lang = query.get("lang") ?? "";
+  const [search,setSearch] = useState("");
+  const [status,setStatus] = useState("");
+  const t = (ko:string,en:string,ar:string) => l==="ko" ? ko : l==="ar" ? ar : en;
   const selected = params.get("row") ?? "";
   useEffect(() => {
     const mine = ++seq.current;
@@ -132,7 +136,7 @@ export function MonthPage({ tools, l, api, reader, period, params, query, sectio
       () => { if (mine === seq.current) setMore("failed"); },
     );
   };
-  const back = monthHref("", query);
+  const back = monthHref("", query, {months:"all"});
   const closingHref = `#/closing${lang ? "?lang=" + lang : ""}`;
   const notes = (
     <div className="b08r-notes">
@@ -142,15 +146,19 @@ export function MonthPage({ tools, l, api, reader, period, params, query, sectio
   );
   const head = (
     <div className="b08r-month-head">
-      <p><a href={back}>{c.back(l)}</a></p>
-      <div className="b08r-title-row">
-        <h2 id="b08r-month-title"><Fill text={c.monthTitle(l)} values={{ period: <Ltr v={period} /> }} /></h2>
-        {loaded && <RunBadge l={l} status={loaded.run.status} />}
+      <div className="mw-bar">
+        <div className="b08r-title-row">
+          <h2 id="b08r-month-title"><bdi dir="ltr">{period}</bdi></h2>
+          {loaded && <RunBadge l={l} status={loaded.run.status} />}
+          <a href={back}>{c.back(l)}</a>
+        </div>
+        {tools}
       </div>
+      <details><summary>{t("마감 단계와 권한","Closing stages and permissions","مراحل الإقفال والصلاحيات")}</summary>
       {loaded && phase.kind === "loaded" && <p className="b08r-muted">{c.readAt(l)} <bdi dir="ltr">{phase.at.replace("T", " ").slice(0, 19)} UTC</bdi></p>}
       {loaded && <Stepper l={l} status={loaded.run.status} />}
-      {tools}
       <p className="b08r-rights">{c.rights(l)}</p>
+      </details>
     </div>
   );
   const details = (
@@ -191,7 +199,8 @@ export function MonthPage({ tools, l, api, reader, period, params, query, sectio
   }
   const detail = phase.detail;
   const run = detail.run;
-  const ctx = { l, api, run, lang, exact, onChanged: changed, query };
+  const visible = detail.rows.filter(r => (!status || status === r.status) &&
+    [rowTitle(r,names),r.name,r.contract,r.customer].some(v => v?.toLowerCase().includes(search.trim().toLowerCase())));
   const select = (contract: string) => monthHref(period, params, { row: contract });
   const columns: Column<Row>[] = [
     { key: "customer", header: c.colCustomer(l), label: c.colCustomer(l), rowHeader: true, col: "b08r-c-customer", cell: (r) => (
@@ -212,42 +221,44 @@ export function MonthPage({ tools, l, api, reader, period, params, query, sectio
     { key: "blockers", header: c.colBlockers(l), label: c.colBlockers(l), col: "b08r-c-blockers", cellClass: () => "b08r-col-blockers", cell: (r) => firstBlocker(l, r) },
   ];
   const monthOnly = monthHref(period, params, { row: null });
-  const clear = () => {
-    focusRow.current = selected;
-    location.hash = monthOnly;
-  };
   const blocking = detail.rows.filter((r) => !rowReady(r)).map((r) => ({ contract: r.contract, title: rowTitle(r, names), href: select(r.contract), held: standingOf(r).kind === "held" }));
   return (
     <div className="b08r-month" data-detail={row ? "open" : "closed"}>
       {head}
       {message && <p className="b08r-notice" role="status">{message}</p>}
-      <Summary l={l} detail={detail} exact={exact} lang={lang} />
-      <div className="b08r-split" data-detail={row ? "open" : "closed"}>
+      {row ? <>
+        <div className="mw-bar">
+          <a href={monthOnly} onClick={()=>{ focusRow.current=selected; }}>{t("고객 목록","Customer list","قائمة العملاء")}</a>
+          <select aria-label={c.colCustomer(l)} value={selected} onChange={e=>{ location.hash=select(e.target.value); }}>
+            {detail.rows.map(r=><option key={r.contract} value={r.contract}>{rowTitle(r,names)} · {r.contract}</option>)}
+          </select>
+        </div>
+        <BillingWorkspace blocker={firstBlocker(l,row)} key={row.contract} {...{l,api,reader,names,viewer,query,exact,onDirty,row,run}} title={rowTitle(row,names)} onChanged={changed}/>
+      </> : <>
+        <Summary l={l} detail={detail} exact={exact} lang={lang} />
         <section className="b08r-table-area" aria-labelledby="b08r-table-title">
-          <h2 id="b08r-table-title">{c.tableLabel(l)}</h2>
+          <div className="mw-bar">
+            <h2 id="b08r-table-title">{c.tableLabel(l)} <bdi dir="ltr">{visible.length} / {detail.rows.length}</bdi></h2>
+            <input type="search" aria-label={c.colCustomer(l)} placeholder={t("조회된 고객·계약 검색","Search loaded customers or contracts","بحث في العملاء والعقود المحمّلة")} value={search} onChange={e=>setSearch(e.target.value)}/>
+            <select value={status} aria-label={c.colStatus(l)} onChange={e=>setStatus(e.target.value)}>
+              <option value="">{t("모든 상태","All statuses","كل الحالات")}</option>
+              {statusCounts(run).map(g=><option key={g.status} value={g.status}>{rowStatusLabel(l,g.status)}</option>)}
+            </select>
+          </div>
           {detail.rows.length === 0 ? (
             <p><Sentence text={c.noRows(l)} link={<a href={closingHref}>{c.closingLink(l)}</a>} /></p>
           ) : (
             <>
-              <DataTable id="b08r-customers" l={l} label={c.tableLabel(l)} columns={columns} rows={detail.rows} rowKey={(r) => r.contract} isSelected={(r) => r.contract === selected} className="b08r-wide-table" />
+              <DataTable id="b08r-customers" l={l} label={c.tableLabel(l)} columns={columns} rows={visible} rowKey={(r) => r.contract} isSelected={(r) => r.contract === selected} className="b08r-wide-table" />
               <p className="b08r-count" role="status">{detail.next ? c.shownMore(l, detail.rows.length) : c.shownEnd(l, detail.rows.length)}</p>
               {more === "failed" && <p className="b08r-error-line" role="alert">{c.moreFailed(l)}</p>}
               {detail.next && <Button busy={more === "busy"} onClick={loadMore}>{c.moreRows(l)}</Button>}
             </>
           )}
         </section>
-        {row && (
-          <aside className="b08r-pane" aria-labelledby={`b08r-detail-${row.contract}`}>
-            <div className="b08r-pane-bar">
-              <a className="b08r-pane-back" href={monthOnly} onClick={() => { focusRow.current = selected; }}><Fill text={c.backToMonth(l)} values={{ period: <Ltr v={period} /> }} /></a>
-              <Button size="compact" variant="secondary" className="b08r-pane-close" aria-label={c.closeDetailLabel(l)} onClick={clear}>{c.closeDetail(l)}</Button>
-            </div>
-            <CustomerDetail ctx={ctx} row={row} title={rowTitle(row, names)} />
-          </aside>
-        )}
-      </div>
+        </>}
       {notes}
-      <CloseActions l={l} api={api} run={run} viewer={viewer} lang={lang} onChanged={changed} blocking={blocking} partial={!!detail.next} />
+      {!row && <CloseActions l={l} api={api} run={run} viewer={viewer} lang={lang} onChanged={changed} blocking={blocking} partial={!!detail.next} />}
       {details}
     </div>
   );

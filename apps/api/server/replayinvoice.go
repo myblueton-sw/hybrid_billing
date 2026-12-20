@@ -5,6 +5,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/closing"
 	"github.com/myblueton-sw/hybrid_billing/modules/normalize"
 	"github.com/myblueton-sw/hybrid_billing/modules/rating"
+	"reflect"
 	"sort"
 	"strings"
 	"time"
@@ -312,6 +313,16 @@ func (s *Server) replayStatement(recipient replayRecipient, document string) (ma
 		}
 		return x.plus(y, -1).unscaled.Sign() > 0
 	})
+	proof, err := s.adjustmentForDocument(c)
+	if err != nil {
+		return nil, false
+	}
+	if proof != nil {
+		e := s.adjustments.active(SampleWorkspace, contract, period)
+		if !applyStatementAdjustment(&v, proof, e) {
+			return nil, false
+		}
+	}
 	page["discount_line"] = len(v.Lines)
 	v.Lines = append(v.Lines, portalLine{discountName, discount})
 	cycle := closingCyclePrefix + period
@@ -335,7 +346,7 @@ func (s *Server) replayStatement(recipient replayRecipient, document string) (ma
 	b := source.Basis
 	covered, coverErr := s.issueCandidates(SampleWorkspace, cycle, contract, period)
 	net, e := parseBillRunAmount(b.Net)
-	if err != nil || coverErr != nil || e != nil || net.String() != v.Total || len(covered) != 1 || !coveredCandidate(covered, ref.id, ref.digest) || b.Workspace != SampleWorkspace || b.Candidate != ref.id || b.CandidateDigest != ref.digest || b.Contract.ContractID != contract || b.Customer != f.Account.Customer || b.Period != period || p.Draft.Draft.Currency != v.Currency {
+	if err != nil || coverErr != nil || e != nil || !reflect.DeepEqual(proof, b.Adjustment) || net.String() != v.Total || len(covered) != 1 || !coveredCandidate(covered, ref.id, ref.digest) || b.Workspace != SampleWorkspace || b.Candidate != ref.id || b.CandidateDigest != ref.digest || b.Contract.ContractID != contract || b.Customer != f.Account.Customer || b.Period != period || p.Draft.Draft.Currency != v.Currency {
 		return nil, false
 	}
 	for i := len(item.History) - 1; i >= 0; i-- {
@@ -403,4 +414,38 @@ func (s *Server) replayIssuedFields(f map[string]string, p financialDraftObserva
 		}
 		return
 	}
+}
+
+func applyStatementAdjustment(v *portalInvoice, p *adjustmentProof, e *adjustmentHistory) bool {
+	if !e.active() || !reflect.DeepEqual(p, e.proof()) || p.Currency != v.Currency {
+		return false
+	}
+	base, err := parseBillRunAmount(v.Total)
+	if err != nil {
+		return false
+	}
+	delta := billRunZero()
+	var lines []portalLine
+	for _, x := range e.view.Differences {
+		n, err := parseBillRunAmount(x.Amount)
+		if err != nil || n.scale > 2 {
+			return false
+		}
+		label := "One-time adjustment"
+		if strings.HasPrefix(x.Entry, "fee-") && n.unscaled.Sign() > 0 {
+			label = "Monthly fixed fee"
+		}
+		if strings.HasPrefix(x.Entry, "discount-") && n.unscaled.Sign() < 0 {
+			label = "Additional discount"
+		}
+		lines = append(lines, portalLine{label, n.String()})
+		delta = delta.plus(n, 1)
+	}
+	total := base.plus(delta, 1)
+	if !sameAmount(delta.String(), p.Difference) || !sameAmount(total.String(), p.Total) || total.unscaled.Sign() <= 0 {
+		return false
+	}
+	v.Total = total.String()
+	v.Lines = append(v.Lines, lines...)
+	return true
 }

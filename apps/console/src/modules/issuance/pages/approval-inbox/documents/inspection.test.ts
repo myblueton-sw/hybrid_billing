@@ -90,3 +90,17 @@ test("observation preserves unresolved status and cannot erase a recorded receip
  assert.equal(preparationInspectionOf(envelope(f), prep).row.recorded_receipt, hash);
  assert.throws(() => preparationInspectionOf(envelope({ ...f, recorded_receipt: "", observed_digest: "", ledger_observation: "missing" }), { ...prep, recorded_receipt: hash }), DocumentError);
 });
+
+test("adjusted evidence reconciles every signed difference without replacing the original digest",()=>{
+ const original=basis();
+ const l=original.Lines[0];
+ const adjusted={...original, adjustment:{ID:"adj",Subject:hash,Total:"15",Difference:"-1"},Lines:[[l.Line,l.Rule,l.Product,l.Quantity,l.Unit,l.TaxCode,l.Tax,l.Evidence,"16","15"]]};
+ const read=(value:unknown)=>inspectionOf(envelope({...document(),basis:JSON.stringify(value)}),scope,row);
+ assert.equal(read(adjusted).basis.Lines[0].Line,l.Line);
+ const offset={...adjusted,adjustment:{...adjusted.adjustment,Difference:"0"},Lines:[adjusted.Lines[0].slice(0,8).concat("15","15")]};
+ assert.equal(read(offset).basis.ExpectedNet,"15");
+ assert.throws(()=>read({...offset,adjustment:{...offset.adjustment,Difference:"-0"}}),DocumentError);
+ assert.throws(()=>read({...adjusted,adjustment:{...adjusted.adjustment,Difference:"1"}}),DocumentError);
+ assert.throws(()=>read({...adjusted,Lines:[adjusted.Lines[0].slice(1)]}),DocumentError);
+ assert.throws(()=>read({...adjusted,Workspace:"foreign"}),DocumentError);
+});

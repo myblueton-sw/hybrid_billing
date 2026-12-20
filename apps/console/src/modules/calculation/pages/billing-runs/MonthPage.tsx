@@ -35,7 +35,7 @@ export function Summary({ l, detail, exact, lang }: { l: Locale; detail: RunDeta
       <div className="b08r-summary-grid">
         <div className="b08r-tile">
           <h3>{c.chargeHead(l)}</h3>
-          <p className="b08r-kpi"><MoneyLines l={l} money={run.charge} exact={exact} /></p>
+          <p className="b08r-kpi"><MoneyLines l={l} money={run.adjustmentBlocked?[]:run.adjusted??run.charge} exact={exact} /></p>
         </div>
         <div className="b08r-tile">
           <h3 className="sr-only">{c.costMarginHead(l)}</h3>
@@ -210,11 +210,11 @@ export function MonthPage({ onDirty, tools, l, api, reader, period, params, quer
       </a>
     ) },
     { key: "status", header: c.colStatus(l), label: c.colStatus(l), col: "b08r-c-status", cell: (r) => <RowBadge l={l} status={r.status} /> },
-    { key: "amount", show: "wide", header: c.colCharge(l), label: c.colCharge(l), kind: "amount", col: "b08r-c-money", cell: (r) => <MoneyLines l={l} money={r.charge} exact={exact} /> },
+    { key: "amount", show: "wide", header: c.colCharge(l), label: c.colCharge(l), kind: "amount", col: "b08r-c-money", cell: (r) => <MoneyLines l={l} money={r.adjustmentBlocked?[]:r.adjusted??r.charge} exact={exact} /> },
     { key: "margin", show: "wide", header: c.colMargin(l), label: c.colMargin(l), kind: "amount", col: "b08r-c-margin", cell: (r) => r.charge.length ? <MarginShort l={l} margins={r.margin} exact={exact} /> : <span className="b08r-muted">—</span> },
     { key: "charge", show: "narrow", header: c.colChargeMargin(l), label: c.colChargeMargin(l), kind: "amount", col: "b08r-c-money", cell: (r) => (
       <span className="b08r-lines">
-        <MoneyLines l={l} money={r.charge} exact={exact} />
+        <MoneyLines l={l} money={r.adjustmentBlocked?[]:r.adjusted??r.charge} exact={exact} />
         {r.charge.length > 0 && <span className="b08r-muted b08r-cell-margin"><MarginInline l={l} margins={r.margin} exact={exact} /></span>}
       </span>
     ) },

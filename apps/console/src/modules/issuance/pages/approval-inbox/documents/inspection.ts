@@ -11,7 +11,8 @@ function instant(v: string): bigint {
 }
 function time(v: Record<string, unknown>, key = "At") { if (!timestamp(v[key])) fail(); }
 export function basisOf(raw: string, scope: RequestIdentity, document: string): Basis {
-  const b = record(json(raw), ["ID", "Mode", "Profile", "Evidence", "Workspace", "Request", "RequestDigest", "Candidate", "CandidateDigest", "Path", "Document", "Connection", "Mappings", "Survey", "ExpectedNet", "ExpectedTax", "Lines"]);
+  const parsed=json(raw);
+  const b = record(parsed, [...(parsed && typeof parsed==="object" && Object.hasOwn(parsed,"adjustment") ? ["adjustment"]:[]),"ID", "Mode", "Profile", "Evidence", "Workspace", "Request", "RequestDigest", "Candidate", "CandidateDigest", "Path", "Document", "Connection", "Mappings", "Survey", "ExpectedNet", "ExpectedTax", "Lines"]);
   ids(b, ["ID", "Evidence", "Workspace", "Request", "Candidate"]);
   if (b.ID !== document || b.Workspace !== scope.workspace || b.Request !== scope.request || b.RequestDigest !== scope.digest || !digest(b.CandidateDigest) || b.Mode !== "synthetic" || b.Profile !== "synthetic_individual_net_v1" || b.Path !== "direct") return fail();
   const doc = record(b.Document, ["WorkspaceID", "IssuerLegalEntityID", "BuyerLegalEntityID", "PayerID", "Currency", "Path"]);
@@ -24,12 +25,38 @@ export function basisOf(raw: string, scope: RequestIdentity, document: string): 
   if (!["api", "file", "database"].includes(String(c.Transport)) || c.Currency !== doc.Currency || c.Entity !== doc.IssuerLegalEntityID || !Number.isInteger(c.Scale) || Number(c.Scale) < 0 || Number(c.Scale) > 4 || !Number.isSafeInteger(c.Interval) || Number(c.Interval) <= 0 || c.Template !== "" && !id(c.Template) || !Array.isArray(c.Capabilities) || c.Capabilities.length > 20 || !c.Capabilities.every(id) || new Set(c.Capabilities).size !== c.Capabilities.length) return fail();
   const scale = Number(c.Scale);
   if (!decimal(b.ExpectedNet, scale, true) || !decimal(b.ExpectedTax, scale) || !Array.isArray(b.Lines) || !b.Lines.length || b.Lines.length > 100) return fail();
+  if (Object.hasOwn(b,"adjustment")) {
+    const a=record(b.adjustment,["ID","Subject","Total","Difference"]);
+    const proof:unknown[]=[];
+    b.Lines=b.Lines.map(row=>{
+      if(!Array.isArray(row)||row.length!==10||row.some(x=>typeof x!=="string"))return fail();
+      const [Line,Rule,Product,Quantity,Unit,TaxCode,Tax,Evidence,Source,Adjusted]=row;
+      proof.push({Line,Source,Adjusted});
+      return {Line,Rule,Kind:"rated",Product,Quantity,Unit,TaxCode,Tax,Evidence};
+    });
+    b.adjustment={...a,Run:b.Candidate,Digest:b.CandidateDigest,Currency:doc.Currency,Lines:proof};
+  }
+  if(!Array.isArray(b.Lines))return fail();
   const seen = new Set<string>(), products = new Set<string>(), taxes = new Set<string>(); let unit = "";
   for (const rawLine of b.Lines) {
     const l = record(rawLine, ["Line", "Rule", "Kind", "Product", "Quantity", "Unit", "TaxCode", "Tax", "Evidence"]);
     ids(l, ["Line", "Rule", "Product", "Unit", "TaxCode", "Evidence"]);
     if (l.Kind !== "rated" || !decimal(l.Quantity, scale, true) || !decimal(l.Tax, scale) || seen.has(String(l.Line)) || unit && unit !== l.Unit) return fail();
     unit = String(l.Unit); seen.add(String(l.Line)); products.add(String(l.Product)); taxes.add(String(l.TaxCode));
+  }
+  if (Object.hasOwn(b,"adjustment")) {
+    const a=record(b.adjustment,["ID","Subject","Run","Digest","Currency","Total","Difference","Lines"]);
+    if (!id(a.ID)||!digest(a.Subject)||a.Run!==b.Candidate||a.Digest!==b.CandidateDigest||a.Currency!==doc.Currency||
+        !decimal(a.Total,scale,true)||!Array.isArray(a.Lines)||a.Lines.length!==seen.size||typeof a.Difference!=="string"||a.Difference==="-0"||!decimal(a.Difference.replace(/^-/,""),scale)) return fail();
+    const remaining=new Set(seen);
+    const units=(x:string)=>{const [w,f=""]=x.split(".");return BigInt(w+f.padEnd(scale,"0"));};
+    let source=0n, adjusted=0n;
+    for(const item of a.Lines){
+      const line=record(item,["Line","Source","Adjusted"]);
+      if(!remaining.delete(String(line.Line))||!id(line.Line)||!decimal(line.Source,scale,true)||!decimal(line.Adjusted,scale,true)) return fail();
+      source+=units(line.Source); adjusted+=units(line.Adjusted);
+    }
+    if(adjusted!==units(a.Total)||adjusted!==units(b.ExpectedNet)||adjusted-source!==units(a.Difference))return fail();
   }
   if (sum(b.Lines.map(l => String(l.Tax))) !== b.ExpectedTax) return fail();
   const sv = record(b.Survey, ["Survey", "Author", "At"]); ids(sv, ["Author"]); time(sv);

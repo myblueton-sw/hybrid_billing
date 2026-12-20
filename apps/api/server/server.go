@@ -171,6 +171,7 @@ type Server struct {
 	closing          *closingHost
 	costPools        *costPoolHost
 	sharedPools      *sharedPoolHost
+	adjustments      *adjustmentHost
 	corrections      *correctionHost
 	exportFiles      *exportsHost
 	contracts        *contractStore

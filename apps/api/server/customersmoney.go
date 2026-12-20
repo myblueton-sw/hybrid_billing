@@ -79,6 +79,7 @@ type customerNextRead struct {
 }
 
 type customerFigures struct {
+	adjusted        []billRunMoney
 	charge          *[]customerMoney
 	margin          *[]customerMargin
 	waived          *[]billRunMoney
@@ -89,6 +90,7 @@ type customerFigures struct {
 }
 
 type customerTotals struct {
+	adjusted   []billRunMoney
 	money      []billRunMoney
 	margins    []billRunMargin
 	waived     []billRunMoney
@@ -158,6 +160,19 @@ func customerFiguresOf(rows []customerRunRow) (customerTotals, error) {
 	sort.Strings(out.partial)
 	var err error
 	out.money, out.margins, out.waived, err = billRunTotals(statuses, figures)
+	if err != nil {
+		return out, err
+	}
+	for i, r := range rows {
+		if r.row.AdjustmentBlocked {
+			out.margins = nil
+			return out, nil
+		}
+		if r.row.adjustedFigures != nil {
+			figures[i] = r.row.adjustedFigures
+		}
+	}
+	out.adjusted, out.margins, _, err = billRunTotals(statuses, figures)
 	return out, err
 }
 
@@ -198,6 +213,7 @@ func customerMoneyOf(current, previous customerPeriodRows, customer string) (cus
 	for _, m := range now.margins {
 		margin = append(margin, customerMargin{billRunMargin: m})
 	}
+	out.adjusted = now.adjusted
 	out.charge, out.margin, out.waived = &charge, &margin, &waived
 	if len(now.partial) > 0 {
 		out.partial = now.partial

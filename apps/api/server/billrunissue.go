@@ -1,6 +1,7 @@
 package server
 
 import (
+	"reflect"
 	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/closing"
@@ -17,7 +18,7 @@ const (
 	billRunIssuedModule     = "matching_approved"
 )
 
-var billRunIssueReasons = append(append([]string(nil), closingReasons...), reasonDocumentNotIssued, reasonDocumentMismatch)
+var billRunIssueReasons = append(append([]string(nil), closingReasons...), reasonDocumentNotIssued, reasonDocumentMismatch, "adjustment_missing", "adjustment_superseded", "adjustment_pending")
 
 type billRunIssueHandler struct {
 	s *Server
@@ -107,6 +108,16 @@ func (s *Server) issuedDocument(workspace, actor, cycleID, period, contract, id,
 	if b.Workspace != workspace || b.Contract.WorkspaceID != workspace || b.Contract.ContractID != contract || b.Customer != b.Contract.CustomerID || b.Period != period {
 		return refuse(commands.PrerequisiteFailed, reasonDocumentMismatch)
 	}
+	if s.pendingAdjustment(workspace, contract, period) {
+		return correctionRefuse("adjustment_pending")
+	}
+	proof, err := s.adjustmentBinding(workspace, contract, period)
+	if err != nil {
+		return err
+	}
+	if !reflect.DeepEqual(proof, b.Adjustment) || proof != nil && (proof.Run != b.Candidate || proof.Digest != b.CandidateDigest || !sameAmount(proof.Total, b.Net)) {
+		return correctionRefuse("adjustment_missing")
+	}
 	covered, err := s.issueCandidates(workspace, cycleID, contract, period)
 	if err != nil {
 		return err
@@ -174,7 +185,12 @@ func (s *Server) documentCovered(workspace, document string, covered []billRunCa
 		return false
 	}
 	source, err := draftOriginSource(p)
-	return err == nil && coveredCandidate(covered, source.Basis.Candidate, source.Basis.CandidateDigest)
+	if err != nil || !coveredCandidate(covered, source.Basis.Candidate, source.Basis.CandidateDigest) {
+		return false
+	}
+	b := source.Basis
+	proof, err := s.adjustmentBinding(workspace, b.Contract.ContractID, b.Period)
+	return err == nil && reflect.DeepEqual(proof, b.Adjustment) && (proof == nil || proof.Run == b.Candidate && proof.Digest == b.CandidateDigest && sameAmount(proof.Total, b.Net))
 }
 
 func (s *Server) issueEvidenceCurrent(workspace, cycleID string, customers []billRunCustomer) error {
@@ -185,6 +201,9 @@ func (s *Server) issueEvidenceCurrent(workspace, cycleID string, customers []bil
 		}
 		evidence, done := lastCompletion(v)
 		if done && !s.documentCovered(workspace, evidence.Reference, customer.Candidates) {
+			if customer.Adjustment != nil {
+				return correctionRefuse("adjustment_missing")
+			}
 			return refuse(commands.PrerequisiteFailed, reasonIssueEvidenceStale)
 		}
 	}

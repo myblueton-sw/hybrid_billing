@@ -364,7 +364,7 @@ func TestFinalApprovalCustomerAndMonth(t *testing.T) {
 		if row.ID != "context-final" {
 			continue
 		}
-		if row.Target.Customer == nil || *row.Target.Customer != basis.Packet.Customer || row.Target.Period == nil || *row.Target.Period != basis.Packet.Period {
+		if row.ChargeRequest != basis.Document.Request || row.Target.Customer == nil || *row.Target.Customer != basis.Packet.Customer || row.Target.Period == nil || *row.Target.Period != basis.Packet.Period {
 			t.Fatal("missing ERP customer or period")
 		}
 		candidate := f.s.financialFinals[row.ID].Candidate

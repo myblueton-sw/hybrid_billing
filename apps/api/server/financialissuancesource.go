@@ -10,6 +10,7 @@ import (
 )
 
 type financialIssuanceSource struct {
+	Adjustment                                            *adjustmentProof `json:"adjustment,omitempty"`
 	Schema, Workspace, Profile, FinalRequest, FinalDigest string
 	Subject                                               approvals.Subject
 	Decision                                              approvals.DecisionView
@@ -72,7 +73,10 @@ func (s *Server) financialIssuanceSourceLocked(workspace, request, digest, consu
 	if label, err := s.preserve.sealedResult(workspace, result.Document.Request, envelope); err != nil || label != candidate.Envelope.Schema {
 		return fail(commands.EvidenceStale)
 	}
-	basis := financialIssuanceSource{
+	if !s.adjustmentDocumentCurrent(result.Document, candidate) {
+		return fail(commands.EvidenceStale)
+	}
+	basis := financialIssuanceSource{Adjustment: result.Document.Adjustment,
 		Schema: "hb_issuance_source_v1", Workspace: workspace, Profile: binding.Candidate.AmountProfile, FinalRequest: request, FinalDigest: digest,
 		Subject: subject, Decision: final.Decisions[0], Contract: contract, BillingProfile: profile, BillingRevision: link.BillingRevision, Document: origin.Document,
 		Candidate: input.ID, CandidateDigest: candidate.Digest, Customer: input.Customer, Period: result.Packet.Period,

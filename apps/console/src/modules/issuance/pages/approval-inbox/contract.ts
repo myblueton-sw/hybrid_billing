@@ -38,6 +38,7 @@ export type ApprovalRecord = {
   author: Principal | null;
   requester?: Principal;
   policy_revision?: number;
+  charge_request?: string;
   customer_name?: string | null;
   previous_approved?: {
     currency: string;

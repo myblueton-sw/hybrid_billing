@@ -130,6 +130,9 @@ func (a *financialERP) resultHistoricalPreparation(workspace string, p financial
 	if err != nil || c.Digest != b.CandidateDigest {
 		return fail()
 	}
+	if !a.server.adjustmentDocumentCurrent(b, c) {
+		return fail()
+	}
 	sub, total, err := documentSubmission(b, a.server.replayERP(c), binding.Subject, p.Preparation)
 	if err != nil || !reflect.DeepEqual(sub, owner.submission) || total != owner.total {
 		return fail()

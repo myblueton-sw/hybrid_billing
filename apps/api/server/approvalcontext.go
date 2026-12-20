@@ -16,6 +16,7 @@ type approvalPrevious struct {
 }
 
 type approvalChargeFact struct {
+	request    string
 	customer   string
 	contract   string
 	provider   string
@@ -129,6 +130,10 @@ func (s *Server) finalApprovalContext(ws string, c financialFinalCandidate, fact
 	fact, found := facts[doc.Request]
 	if !ok || !found || !fact.approved || charge.Workspace != ws || charge.Digest != doc.RequestDigest || charge.Candidate != doc.Candidate || charge.CandidateDigest != doc.CandidateDigest || fact.customer == "" || fact.customer != result.Packet.Customer || fact.period == "" || fact.period != result.Packet.Period {
 		return approvalChargeFact{}, false
+	}
+	candidate, err := s.chargeProducer.candidates.read(ws, doc.Candidate)
+	if err == nil && candidate.Digest == doc.CandidateDigest && fact.contract != "" && candidate.Envelope.Input.Normalized.Binding.Contract == fact.contract && s.adjustmentDocumentCurrent(doc, candidate) {
+		fact.request = doc.Request
 	}
 	return fact, true
 }

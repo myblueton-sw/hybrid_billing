@@ -96,6 +96,10 @@ func (a *financialERP) buildDocumentPacketLocked(workspace, id, actor, raw strin
 		return bad(commands.Fail(commands.EvidenceStale))
 	}
 	b := financialDocumentBasis{ID: id, Mode: p.Mode, Profile: p.Profile, Evidence: p.Evidence, Workspace: workspace, Request: p.Request, RequestDigest: p.RequestDigest, Candidate: binding.Candidate, CandidateDigest: binding.CandidateDigest, Path: erpledger.PathDirect, Document: candidate.Envelope.Input.Normalized.Document, ExpectedNet: p.ExpectedNet, ExpectedTax: p.ExpectedTax}
+	b.Adjustment, err = a.server.adjustmentForDocument(candidate)
+	if err != nil {
+		return bad(commands.Fail(commands.EvidenceStale))
+	}
 	b.Connection, err = a.ledger.ConnectionOf(workspace, p.Connection)
 	if err != nil {
 		return bad(commands.Fail(commands.DependencyUnavailable))

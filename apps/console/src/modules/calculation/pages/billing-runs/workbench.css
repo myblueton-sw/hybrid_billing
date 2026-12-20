@@ -76,3 +76,8 @@
   .b08r-screen .mw-selected .mw-steps {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 8px}
   .b08r-screen .mw-steps button {text-align:start}
 }
+.mw-selected .b11-adjust :is(.adj-actions,.adj-tools) {display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.mw-selected .b11-adjust .pv-panel :is(input,select,textarea) {max-inline-size:100%}
+.mw-selected .b11-adjust .adj-split {display:grid;grid-template-columns:minmax(0,1fr)}
+.mw-selected .b11-adjust .pv-panel {min-inline-size:0;overflow-wrap:anywhere}
+.mw-selected .b11-adjust .adj-rows {font-variant-numeric:tabular-nums}

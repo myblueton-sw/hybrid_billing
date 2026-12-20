@@ -27,6 +27,7 @@ func approvalReviewDocument() map[string]any {
 	previous := map[string]any{"type": []string{"object", "null"}, "required": []string{"currency", "amount", "change"}, "properties": map[string]any{
 		"currency": map[string]any{"type": "string"}, "amount": money, "change": map[string]any{"type": []string{"string", "null"}, "x-format": "exact decimal text"}}}
 	additions := map[string]any{
+		"charge_request":    map[string]any{"type": "string", "description": "Original approval request for a live final ERP amount with a matching charge and current adjustment."},
 		"customer_name":     map[string]any{"type": []string{"string", "null"}},
 		"previous_approved": previous,
 		"origin":            map[string]any{"type": "string", "enum": approvalOrigins},

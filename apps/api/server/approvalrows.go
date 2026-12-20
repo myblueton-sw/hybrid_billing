@@ -51,24 +51,25 @@ type approvalAuthority struct {
 	Until      *string `json:"valid_until"`
 }
 type approvalRow struct {
-	ID        string             `json:"id"`
-	Kind      string             `json:"kind"`
-	Status    string             `json:"status"`
-	Target    approvalTarget     `json:"target"`
-	Author    *approvalPrincipal `json:"author"`
-	Requester *approvalPrincipal `json:"requester"`
-	Policy    int                `json:"policy_revision"`
-	Approver  *approvalPrincipal `json:"approver"`
-	Updated   string             `json:"updated_at"`
-	Deadline  *string            `json:"deadline"`
-	Decided   *string            `json:"decided_at"`
-	Amounts   []approvalAmount   `json:"amounts"`
-	ERP       approvalERP        `json:"erp"`
-	Evidence  approvalEvidence   `json:"evidence"`
-	Authority approvalAuthority  `json:"authority"`
-	Customer  *string            `json:"customer_name"`
-	Previous  *approvalPrevious  `json:"previous_approved"`
-	Origin    string             `json:"origin"`
+	ChargeRequest string             `json:"charge_request,omitempty"`
+	ID            string             `json:"id"`
+	Kind          string             `json:"kind"`
+	Status        string             `json:"status"`
+	Target        approvalTarget     `json:"target"`
+	Author        *approvalPrincipal `json:"author"`
+	Requester     *approvalPrincipal `json:"requester"`
+	Policy        int                `json:"policy_revision"`
+	Approver      *approvalPrincipal `json:"approver"`
+	Updated       string             `json:"updated_at"`
+	Deadline      *string            `json:"deadline"`
+	Decided       *string            `json:"decided_at"`
+	Amounts       []approvalAmount   `json:"amounts"`
+	ERP           approvalERP        `json:"erp"`
+	Evidence      approvalEvidence   `json:"evidence"`
+	Authority     approvalAuthority  `json:"authority"`
+	Customer      *string            `json:"customer_name"`
+	Previous      *approvalPrevious  `json:"previous_approved"`
+	Origin        string             `json:"origin"`
 }
 
 var errApprovalProjection = errors.New("approval evidence cannot be represented")
@@ -152,6 +153,7 @@ func (s *Server) approvalRows(ws string) ([]approvalRow, error) {
 		}
 		row.Origin = approvalOriginLive
 		if fact, ok := s.finalApprovalContext(ws, b.Candidate, facts); ok {
+			row.ChargeRequest = fact.request
 			row.Target.Customer, row.Target.Period = approvalString(fact.customer), approvalString(fact.period)
 			row.Customer = s.approvalCustomerName(ws, fact.customer)
 		}

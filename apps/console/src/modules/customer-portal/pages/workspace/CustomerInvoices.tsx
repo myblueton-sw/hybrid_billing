@@ -138,7 +138,7 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
                 <thead><tr><th scope="col">{t("상품 및 서비스","Products and services","المنتجات والخدمات")}</th><th scope="col">{t("금액","Amount","المبلغ")}</th></tr></thead>
                 <tbody>
                   {services.map((line,i) => (
-                    <tr key={i}><th scope="row"><bdi dir="ltr">{line.Service}</bdi></th><td>{money(line.Amount,doc.Currency)}</td></tr>
+                    <tr key={i}><th scope="row"><bdi>{line.Service==="Monthly fixed fee"?t("월 고정 요금",line.Service,"رسوم شهرية ثابتة"):line.Service==="One-time adjustment"?t("일회성 조정",line.Service,"تسوية لمرة واحدة"):line.Service==="Additional discount"?t("추가 할인",line.Service,"خصم إضافي"):line.Service}</bdi></th><td>{money(line.Amount,doc.Currency)}</td></tr>
                   ))}
                   {discount && <tr className="recipient-saving">
                     <th scope="row">{t("계약 할인 · ","Contract discount · ","خصم العقد · ")}<bdi dir="ltr">{discount.Service}</bdi></th>

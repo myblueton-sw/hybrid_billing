@@ -27,6 +27,9 @@ func TestInvoice15(t *testing.T) {
 			}
 		}
 		if dataset == "CostAndUsage" && (category == "Usage" || category == "Purchase") {
+			for _, id := range []string{"ListUnitPrice", "ContractedUnitPrice", "PricingCurrencyListUnitPrice", "PricingCurrencyContractedUnitPrice"} {
+				values[id] = "1"
+			}
 			values["SkuId"], values["SkuPriceId"] = "sku", "price"
 			values["PricingQuantity"], values["PricingUnit"] = "1", "Hours"
 			if category == "Usage" {

@@ -82,7 +82,7 @@ function Stacked({ l, rows, run, query, corrections }: { l: Locale; rows: Summar
       {rows.map((r) => (
         <li key={r.draft} className="i01-stack-item">
           <a className="i01-name" href={detailHref(r.draft, query)} dir="auto">{customerName(r)}</a>
-          <span className="i01-id">{t(l, "documentId", { id: r.draft })}</span>
+          <details className="i01-reference"><summary>{l==="ko"?"문서 번호":l==="ar"?"رقم المستند":"Document ID"}</summary><bdi className="i01-id" dir="ltr">{r.draft}</bdi></details>
           <div className="i01-stack-line">
             <ReviewBadge l={l} row={r} />
             <Amount amount={r.total} currency={r.currency} />
@@ -110,7 +110,7 @@ export function ListTable({ l, docs, run, query, width, onRefresh, corrections, 
     { key: "customer", header: t(l, "colCustomer"), label: t(l, "colCustomer"), rowHeader: true, col: "i01-c-name", cellClass: () => "i01-cell-name", cell: (r) => (
       <span className="i01-lines">
         <a className="i01-name" href={detailHref(r.draft, query)} title={customerName(r)} dir="auto">{customerName(r)}</a>
-        <span className="i01-id">{t(l, "documentId", { id: r.draft })}</span>
+        <details className="i01-reference"><summary>{l==="ko"?"문서 번호":l==="ar"?"رقم المستند":"Document ID"}</summary><bdi className="i01-id" dir="ltr">{r.draft}</bdi></details>
       </span>
     ) },
     { key: "review", header: t(l, "colReview"), label: t(l, "colReview"), col: "i01-c-review", cell: (r) => <span className="i01-lines"><ReviewBadge l={l} row={r} /><Marker l={l} read={corrections} draft={r.draft} /></span> },
@@ -131,7 +131,10 @@ export function ListTable({ l, docs, run, query, width, onRefresh, corrections, 
   );
   return (
     <section className="i01-block i01-table-area" aria-labelledby="i01-table-title">
-      <h2 id="i01-table-title">{t(l, "tableLabel", { period })}</h2>
+      <div className="i01-list-heading">
+        <h2 id="i01-table-title">{t(l, "tableLabel", { period })}</h2>
+        <a href={draftsHref(query)}>{t(l, "openDrafts")}</a>
+      </div>
       {run?.kind === "failed" || run?.kind === "denied" ? <p className="i01-muted i01-text">{t(l, "runReadFailed")}</p> : null}
       {corrections && corrections.kind !== "loaded" ? <p className="i01-muted i01-text" data-i01-markers="unknown">{cc(l, "markersUnknown")}</p> : null}
       {corrections?.kind === "loaded" && period ? <p><a href={correctionsHref(query, period)}>{cc(l, "monthLink", { period })}</a></p> : null}
@@ -224,8 +227,8 @@ export function ListView({ l, client, reader, query, width, names, onPhase }: { 
   return (
     <>
       <p className="i01-rights i01-text">{t(l, "rights")}</p>
-      {named && run?.kind === "loaded" && run.run.period === period && <BeforeDraft l={l} docs={named} run={run} query={query} names={names} />}
       {head}
+      {named && run?.kind === "loaded" && run.run.period === period && <BeforeDraft l={l} docs={named} run={run} query={query} names={names} />}
       {phase.kind === "loading" ? <StateView l={l} evidence={{ kind: "loading" }} note={t(l, "loading")} />
         : phase.kind === "problem" ? <ListProblem l={l} problem={phase.problem} onRetry={() => setTurn((n) => n + 1)} />
         : <ListTable runPeriods={runPeriods} l={l} docs={named ?? phase.docs} run={run?.kind === "loaded" && run.run.period !== period ? null : run} query={query} width={width} onRefresh={refresh} corrections={corrections} />}

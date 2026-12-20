@@ -193,3 +193,64 @@
   color: var(--text-body);
   font-weight: 600;
 }
+.recipient-rail {
+  padding: var(--space-20);
+  background: var(--surface-muted);
+  margin-block-end: var(--space-16);
+  min-inline-size: 0;
+}
+.recipient-rail .recipient-summary {
+  padding: 0;
+  background: none;
+}
+.recipient .recipient-summary strong {
+  font-size: clamp(24px, 2.25vw, 32px);
+  line-height: 1.25;
+}
+.recipient .recipient-summary h2 {
+  font-size: 20px;
+}
+.recipient .recipient-discount {
+  display: grid;
+  gap: var(--space-4);
+  margin-block: var(--space-16);
+  padding-block-start: var(--space-16);
+  border-block-start: 1px solid var(--border-divider);
+}
+.recipient tr > :last-child {
+  text-align: end;
+  inline-size: min(44%, 176px);
+}
+.recipient tbody :is(th, td) {
+  padding-block: var(--space-8);
+}
+.recipient tfoot {
+  border-block-start: 2px solid var(--border-divider);
+}
+@media (min-width: 1200px) {
+  .recipient-body[data-history="false"] article {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 352px;
+    gap: 48px;
+    align-items: start;
+  }
+  .recipient-body[data-history="false"] .recipient-rail {
+    grid-area: 1 / 2;
+    position: sticky;
+    inset-block-start: 24px;
+  }
+  .recipient-body[data-history="false"] .recipient-summary {
+    display: grid;
+    text-align: start;
+  }
+  .recipient-body[data-history="false"] .recipient-summary > :last-child {
+    text-align: start;
+  }
+}
+.recipient table th bdi, .recipient-rail bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.recipient table thead th:last-child {
+  width: min(44%, 176px);
+}

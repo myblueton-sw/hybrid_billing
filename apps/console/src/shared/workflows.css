@@ -312,6 +312,11 @@
       max-inline-size: 10ch;
       display: block;
     }
+    .service-shell .account-menu-text > bdi:first-child {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     .service-shell #content .b09-filter-toggle:not([hidden]) {
       display: inline-flex;
       min-block-size: 44px;

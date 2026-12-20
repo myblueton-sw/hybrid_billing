@@ -6,6 +6,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/normalize"
 	"github.com/myblueton-sw/hybrid_billing/modules/rating"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -187,10 +188,31 @@ func replayBundle(c chargeCandidate, f demoload.DatasetFile) chargeCandidate {
 	return c
 }
 
-func (s *Server) replayPortal() (map[string]any, bool) {
-	const contract = "demo-contract-media"
+type replayRecipient struct {
+	user, login, customer, contract, account, name, provider, number, percent string
+}
+
+var replayRecipients = []replayRecipient{
+	{SampleMember, MemberLogin, "demo-media", "demo-contract-media", "media-oci", "Demo Media Group", "Oracle", "MEDIA", "10"},
+	{"sample-member-north", "north@example.invalid", "sample-le-north", "sample-contract-01", "north-aws", "North Holdings", "AWS", "NORTH", "3"},
+	{"sample-member-fintech", "fintech@example.invalid", "demo-fintech", "demo-contract-fintech", "fintech-azure", "Demo Fintech Ltd.", "Azure", "FINTECH", "5"},
+	{"sample-member-retail", "retail@example.invalid", "demo-retail", "demo-contract-retail", "retail-gcp", "Demo Retail Co.", "Google Cloud", "RETAIL", "4"},
+}
+
+func (s *Server) replayPortal(user string) (map[string]any, bool) {
+	var recipient replayRecipient
+	for _, r := range replayRecipients {
+		if r.user == user {
+			recipient = r
+			break
+		}
+	}
+	if recipient.user == "" {
+		return nil, false
+	}
+	contract := recipient.contract
 	empty := []portalInvoice{}
-	page := map[string]any{"recipient": "Demo Media Group", "invoices": empty, "expires_in": 60, "demo": true}
+	page := map[string]any{"recipient": recipient.name, "invoices": empty, "expires_in": 60, "demo": true}
 	if s.demoLoad.view().State != demoLoadDone {
 		return page, true
 	}
@@ -206,13 +228,18 @@ func (s *Server) replayPortal() (map[string]any, bool) {
 	ref := refs[0]
 	c := ref.view
 	f, ok := s.replayFile(c)
-	if !ok || f.Account.Customer != "demo-media" || f.Account.Key != "media-oci" || c.Envelope.Input.Normalized.Contract.ContractID != contract || ref.id != "demo-"+period+"-media-oci-candidate" {
+	candidate := "demo-" + period + "-" + recipient.account + "-candidate"
+	if recipient.account == "north-aws" {
+		candidate = "focus-" + period + "-candidate"
+	}
+	in := c.Envelope.Input
+	if !ok || f.Account.Customer != recipient.customer || f.Account.Key != recipient.account || in.Normalized.Contract.ContractID != contract || in.Normalized.Binding.Contract != contract || ref.id != candidate || in.ID != candidate {
 		return nil, false
 	}
 	if _, ok := s.coveringApproval(SampleWorkspace, ref); !ok {
 		return page, true
 	}
-	rows, discount, ok := replayNet(c, f)
+	rows, discount, ok := replayCharges(c, f, recipient.account == "north-aws" || recipient.account == "fintech-azure")
 	if !ok {
 		return nil, false
 	}
@@ -225,6 +252,9 @@ func (s *Server) replayPortal() (map[string]any, bool) {
 		services[l.ID] = names[l.SKU]
 	}
 	v := portalInvoice{Issuer: "Demo MSP", Period: period, Currency: "USD", Total: c.Envelope.Result.Total}
+	totals := map[string]billRunAmount{}
+	discountName := ""
+	off, _ := parseBillRunAmount(discount)
 	for _, row := range rows {
 		name := services[row.Line]
 		if name == "" {
@@ -245,20 +275,41 @@ func (s *Server) replayPortal() (map[string]any, bool) {
 		if name == "ORACLE_STREAMING_SERVICE" {
 			name = "Oracle Streaming Service"
 		}
-		amount := row.Amount
-		if row.Rule == "contract-discount" {
-			net, _ := parseBillRunAmount(amount)
-			off, _ := parseBillRunAmount(discount)
-			amount = net.plus(off, -1).String()
+		if name == "Amazon Relational Database Service" {
+			name = "Amazon RDS"
 		}
-		v.Lines = append(v.Lines, portalLine{"Oracle · " + name, amount})
+		if recipient.provider == "Oracle" || recipient.provider == "AWS" || recipient.provider == "Azure" && !strings.HasPrefix(name, "Azure ") {
+			name = recipient.provider + " · " + name
+		}
+		amount, _ := parseBillRunAmount(row.Amount)
+		if row.Rule == "contract-discount" {
+			amount = amount.plus(off, -1)
+			discountName = name + " −" + recipient.percent + "%"
+		}
+		if prev, ok := totals[name]; ok {
+			amount = prev.plus(amount, 1)
+		}
+		totals[name] = amount
+	}
+	sum := off
+	for service, amount := range totals {
+		sum = sum.plus(amount, 1)
+		v.Lines = append(v.Lines, portalLine{service, amount.String()})
+	}
+	total, err := parseBillRunAmount(v.Total)
+	if err != nil || !reportEqual(sum, total) || discountName == "" {
+		return nil, false
 	}
 	sort.Slice(v.Lines, func(i, j int) bool {
 		x, _ := parseBillRunAmount(v.Lines[i].Amount)
 		y, _ := parseBillRunAmount(v.Lines[j].Amount)
+		if reportEqual(x, y) {
+			return v.Lines[i].Service < v.Lines[j].Service
+		}
 		return x.plus(y, -1).unscaled.Sign() > 0
 	})
-	v.Lines = append(v.Lines, portalLine{"Oracle · Compute −10%", discount})
+	page["discount_line"] = len(v.Lines)
+	v.Lines = append(v.Lines, portalLine{discountName, discount})
 	cycle := closingCyclePrefix + period
 	item, err := s.closing.registry.Item(SampleWorkspace, cycle, contract, closing.StageIssue, time.Time{})
 	if err != nil {
@@ -289,7 +340,7 @@ func (s *Server) replayPortal() (map[string]any, bool) {
 			break
 		}
 	}
-	v.Number = "DEMO-MEDIA-" + period + "-" + p.Draft.Digest[:12]
+	v.Number = "DEMO-" + recipient.number + "-" + period + "-" + p.Draft.Digest[:12]
 	v.Tax = b.Tax
 	v.Total = p.Draft.Draft.Total
 	if !validPortalInvoice(v, s.clock()) {

@@ -621,3 +621,22 @@ The B09 type check passed. Chrome showed customer names and totals at 390 and 14
 Chrome confirmed three accepted verification channels per contract. The shared protection policy is already effective. Stale tab state and throttled reads were resolved by reloading current state and spacing the remaining operations. The last acceptance was before 17:30 UTC on December 20, 2026. Start new requests for all four after 17:30 UTC on December 21. The age check uses request time. Check expiring authority first. Use the dedicated requester, then the separate verifier, then the second administrator to approve the payment account, recipient and template changes. Recheck effective references, review each draft independently, complete closing approvals and record issuance. These steps and publication remain pending.
 
 The invoice list showed four January drafts. All four inspections reported review unavailable for the protected references. On the separate localhost origin the authorized Media member saw the eight Oracle services, USD 85.22 discount and USD 1,048.63 pretax statement with empty issued history. Other customer portal memberships and issued views remain unverified.
+
+### Additional recipient statements and unit pricing
+
+Root owns the replay portal, sample member seeding, console sign-in, customer statement and I01 list plus FOCUS cost row checks and their tests. Independent billing and tenant design review approved fixed per-member mappings, signed service aggregation, explicit discount identification and retained issue evidence under v1.16 B0030, B0039 and B0133. Keep the active issuance replay untouched. Use a second instance with the same pinned source projection and approved charges for recipient testing. CMP design review approved conditional nonnegative unit prices and SKU-linked nullability across all four Cost and Usage price columns at the pinned specification under B0706 and B1071. Verify only affected behaviors.
+
+The local customer entry is http://localhost:5190/?service=api&lang=ko#/portal/overview?lang=ko on the isolated 8840 API. The original 5189 issuance workflow and 24-hour clocks continue independently. Four fresh charge approvals used the same 5,488,359-row FOCUS 1.0 projection and discounts. No final documents were copied. Only a demo member bound to the matching customer can retrieve that statement. The demo selector itself is public sample data. Production publication files are unchanged.
+
+| Customer | Service rows after grouping | Discount USD | Verified pretax USD |
+| --- | ---: | ---: | ---: |
+| North | 61 | 131.53 | 30,834.26 |
+| Fintech | 36 | 8.76 | 79,338.86 |
+| Retail | 1 | 0.13 | 3.23 |
+| Media | 8 | 85.22 | 1,048.63 |
+
+Chrome expanded the long statements and summed the rendered service rows and contract discount once for each customer. The initial short view obscured part of the total. The final ledger renders every service including negative amounts before the explicit discount and total. The explicit discount index is only emitted by the pinned replay. Operator I01 now places scope controls before both sections, folds identifiers into disclosures and links to draft review. The design lead used the Stripe and Carbon references above. The operator uses a shared toolbar and the portal retains a summary beside long lists on desktop. A single provider per recipient makes another provider grouping unnecessary.
+
+The scoped TypeScript check, three I01 list renders, portal publication and session tests and pinned member tests passed. The mobile header now clips long Latin account names at the end using an ellipsis. The operator list and North statement fit 1440 and 390 CSS pixels in KO, EN and AR after wrapping long service labels. Independent tenant and billing review passed. The CMP reviewer passed the four unit price checks. Scoped FOCUS batch, invoice, conditional, structure and price tests passed. Full 1.5 conformance, further individual screens, owner acceptance and live post-issue history remain open.
+
+The design lead cleared the three blocking findings on the revised ledger, RTL portal evidence and mobile account truncation. Arabic discount description alignment remains a nonblocking visual issue. The revised North render has 61 service rows plus one discount.

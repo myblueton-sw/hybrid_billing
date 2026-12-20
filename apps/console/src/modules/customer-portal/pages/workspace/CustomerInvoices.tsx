@@ -10,7 +10,7 @@ type Invoice = {
   Number: string; Issuer: string; Period: string; Issued: string; Currency: string; Tax: string; Total: string;
   Lines: { Service: string; Amount: string }[];
 };
-type Published = { statement?: Invoice; recipient: string; invoices: Invoice[]; demo: boolean; expires_in: number };
+type Published = { discount_line?: number; statement?: Invoice; recipient: string; invoices: Invoice[]; demo: boolean; expires_in: number };
 type Read = "loading" | "denied" | "error" | "expired" | Published;
 
 function formatMoney(text: string, currency: string, demo: boolean) {
@@ -30,6 +30,8 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
   const history = location.hash.split("?")[0] === "#/portal/documents";
   const pending = !history && !!data?.statement;
   const doc = pending ? data?.statement : invoice;
+  const discount = data?.demo && data.discount_line !== undefined ? doc?.Lines[data.discount_line] : undefined;
+  const services = doc?.Lines.filter(line => line !== discount) ?? [];
   const money = (text: string, currency: string) => formatMoney(text, currency, !!data?.demo);
   const pretax = t("할인 후 금액 · 세전","After discounts · before tax","بعد الخصم وقبل الضريبة");
   const refresh = () => update(n => n + 1);
@@ -108,6 +110,7 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
               </button>)}
             </section>}
             <article id="customer-invoice" tabIndex={-1}>
+              <div className="recipient-rail">
               <div className="recipient-summary">
                 <div>
                   <span>{t("청구 월","Billing month","شهر الفاتورة")}</span>
@@ -123,15 +126,30 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
                 <div><dt>{t("청구서 번호","Invoice number","رقم الفاتورة")}</dt><dd><bdi>{doc.Number}</bdi></dd></div>
                 <div><dt>{t("최종 발행일","Issue date","تاريخ الإصدار")}</dt><dd><bdi dir="ltr">{doc.Issued}</bdi></dd></div>
               </dl>}
+              {discount && <div className="recipient-discount">
+                <strong>{t("계약 할인","Contract discount","خصم العقد")}</strong>
+                <bdi dir="ltr">{discount.Service}</bdi>
+                <strong>{money(discount.Amount, doc.Currency)}</strong>
+              </div>}
+              {!history && <a href={"#/portal/documents?lang="+locale}>{t("전체 발행 내역 보기","View all invoices","عرض كل الفواتير")}</a>}
+              </div>
               <table>
                 <thead><tr><th scope="col">{t("상품 및 서비스","Products and services","المنتجات والخدمات")}</th><th scope="col">{t("금액","Amount","المبلغ")}</th></tr></thead>
-                <tbody>{doc.Lines.map((line,i) => <tr key={i} className={data.demo && line.Amount.startsWith("-") ? "recipient-saving" : undefined}><th scope="row">{data.demo && line.Amount.startsWith("-") && t("계약 할인 · ","Contract discount · ","خصم العقد · ")}<bdi dir="ltr">{line.Service}</bdi></th><td>{money(line.Amount,doc.Currency)}</td></tr>)}</tbody>
+                <tbody>
+                  {services.map((line,i) => (
+                    <tr key={i}><th scope="row"><bdi dir="ltr">{line.Service}</bdi></th><td>{money(line.Amount,doc.Currency)}</td></tr>
+                  ))}
+                  {discount && <tr className="recipient-saving">
+                    <th scope="row">{t("계약 할인 · ","Contract discount · ","خصم العقد · ")}<bdi dir="ltr">{discount.Service}</bdi></th>
+                    <td>{money(discount.Amount,doc.Currency)}</td>
+                  </tr>}
+                </tbody>
                 <tfoot>
                   {!pending && <tr><th scope="row">{t("세금","Tax","الضريبة")}</th><td>{money(doc.Tax,doc.Currency)}</td></tr>}
                   <tr><th scope="row">{pending ? pretax : t("총 청구액","Total","الإجمالي")}</th><td>{money(doc.Total,doc.Currency)}</td></tr>
                 </tfoot>
               </table>
-              {!history && <a href={"#/portal/documents?lang="+locale}>{t("전체 발행 내역 보기","View all invoices","عرض كل الفواتير")}</a>}
+
             </article>
           </div>}
       </main>

@@ -145,6 +145,22 @@ func costRules15(fields []column15, f map[string]string) error {
 			return errors.New("invalid charge SKU")
 		}
 	}
+	for _, id := range []string{"ListUnitPrice", "ContractedUnitPrice", "PricingCurrencyListUnitPrice", "PricingCurrencyContractedUnitPrice"} {
+		if !has(id) {
+			continue
+		}
+		value := f[id]
+		if value == "" {
+			if regular || f["SkuPriceId"] != "" {
+				return errors.New("missing charge unit price")
+			}
+			continue
+		}
+		price, ok := new(big.Rat).SetString(value)
+		if category == "Tax" || has("SkuPriceId") && f["SkuPriceId"] == "" || !ok || price.Sign() < 0 {
+			return errors.New("invalid charge unit price")
+		}
+	}
 	if has("CommitmentDiscountId") && has("CommitmentDiscountStatus") {
 		discount, status := f["CommitmentDiscountId"], f["CommitmentDiscountStatus"]
 		if discount == "" && status != "" || discount != "" && usage && status == "" {

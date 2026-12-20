@@ -115,3 +115,47 @@ func demoPortalGrant(now time.Time) portalGrant {
 	}
 	return grant
 }
+
+func TestReplayPortalMembers(t *testing.T) {
+	path := os.Getenv("HB_FOCUS_REPLAY_TEST")
+	if path == "" {
+		t.Skip("requires pinned replay")
+	}
+	f := setupDemoWithReplay(t, SeedSample, true, path)
+	f.s.cfg.PortalPublication = "@sample"
+	f = f.demoReady()
+	defer f.s.Close()
+	expected := map[string]string{MemberLogin: "Demo Media Group", "fintech@example.invalid": "Demo Fintech Ltd.", "north@example.invalid": "North Holdings", "retail@example.invalid": "Demo Retail Co."}
+	for _, account := range f.s.demo {
+		name, ok := expected[account.Login]
+		if !ok && account.Login != AdminLogin {
+			continue
+		}
+		a := f.signedIn(account.Login, account.Password)
+		get := func(q string) reply {
+			return f.do("GET", "/api/v1/portal/invoices"+q, "", func(r *http.Request) {
+				r.AddCookie(a.cookie)
+				r.Header.Set(csrfHeader, a.csrf)
+				r.Header.Set(clientHeader, ConsoleClient)
+			})
+		}
+		if get("?customer=demo-media").status != 404 {
+			t.Fatal("accepted a client-selected customer")
+		}
+		got := get("")
+		if !ok {
+			if got.status != 404 {
+				t.Fatal("operator in portal")
+			}
+			continue
+		}
+		items, valid := got.body["invoices"].([]any)
+		if got.status != 200 || got.body["recipient"] != name || !valid || len(items) != 0 {
+			t.Fatal("unexpected recipient", name, got.status)
+		}
+		delete(expected, account.Login)
+	}
+	if len(expected) != 0 {
+		t.Fatal("missing members")
+	}
+}

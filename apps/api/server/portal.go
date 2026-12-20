@@ -146,11 +146,11 @@ func (s *Server) portalInvoices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.cfg.PortalPublication == "@sample" {
-		if !s.demoSignIn() || s.cfg.replay == nil || a.User() != SampleMember || a.Workspace() != SampleWorkspace || a.MembershipVersion() != 1 || s.held() {
+		if !s.demoSignIn() || s.cfg.replay == nil || a.Workspace() != SampleWorkspace || a.MembershipVersion() != 1 || s.held() {
 			deny()
 			return
 		}
-		page, valid := s.replayPortal()
+		page, valid := s.replayPortal(a.User())
 		if !valid {
 			deny()
 			return

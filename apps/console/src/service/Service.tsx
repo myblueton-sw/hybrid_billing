@@ -200,7 +200,7 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
   useEffect(() => {
     let live = true;
     void loadDemoSignIn().then((d) => { if (!live) return;
-      const accounts = d?.accounts.filter(a => portalRoute(location.hash) === (a.login === "member@example.invalid"));
+      const accounts = d?.accounts.filter(a => portalRoute(location.hash) === Object.hasOwn(portalAccounts, a.login));
       setDemo(d && accounts?.length ? { ...d, accounts } : null); });
     return () => { live = false; };
   }, []);
@@ -317,7 +317,7 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
             <div className="service-demo-accounts">
               {demo?.accounts.map((a) => (
                 <Button key={a.login} blocked={busy} onClick={() => signInDemo(a.login, a.password)}>
-                  <span className="sr-only">{c.signInAsDemo(l)} </span><bdi dir="ltr">{a.login}</bdi><span className="entry-direction" aria-hidden="true" />
+                  <span className="sr-only">{c.signInAsDemo(l)} </span><bdi dir="ltr">{portalAccounts[a.login] ?? a.login}</bdi><span className="entry-direction" aria-hidden="true" />
                 </Button>
               ))}
               {preview && <Button blocked={busy} onClick={fillPreview}>{c.fillLocalSample(l)}</Button>}
@@ -604,3 +604,11 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
     </Frame>
   );
 }
+
+
+const portalAccounts: Record<string, string> = {
+  "member@example.invalid": "Demo Media Group · Oracle",
+  "fintech@example.invalid": "Demo Fintech Ltd. · Azure",
+  "retail@example.invalid": "Demo Retail Co. · Google Cloud",
+  "north@example.invalid": "North Holdings · AWS",
+};

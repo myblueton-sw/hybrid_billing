@@ -230,16 +230,29 @@ func (s *Server) seedAdmin(user, login, invitation string, now time.Time) error 
 }
 
 func (s *Server) seedMember(now time.Time) error {
+	members := replayRecipients[:1]
+	if s.replayAccess() && s.cfg.PortalPublication == "@sample" {
+		members = replayRecipients
+	}
+	for _, member := range members {
+		if err := s.seedPortalMember(member.user, member.login, now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Server) seedPortalMember(user, login string, now time.Time) error {
 	b := s.identity.Boundary()
 	admin := verifierOf(random(tokenBytes))
 	defer s.endProbe(admin)
 	return run(
 		func() error {
-			return s.identity.Installation().CreateUser(identity.Operator{Reference: "seed", Reason: "sample data"}, SampleMember, LoginTriple(MemberLogin), MemberLogin)
+			return s.identity.Installation().CreateUser(identity.Operator{Reference: "seed", Reason: "sample data"}, user, LoginTriple(login), login)
 		},
-		func() error { s.dir.add(SampleMember, MemberLogin, MemberLogin); return nil },
+		func() error { s.dir.add(user, login, login); return nil },
 		func() error { return b.OpenSession(AdminTriple(), admin, time.Minute, time.Minute) },
-		func() error { return s.inviteUser(admin, MemberLogin, SampleMember, identity.Member, now, time.Time{}) },
+		func() error { return s.inviteUser(admin, login, user, identity.Member, now, time.Time{}) },
 	)
 }
 

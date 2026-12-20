@@ -28,6 +28,11 @@ func (s *Server) seedDemoPasswords() error {
 	}
 	if s.cfg.PortalPublication == "@sample" {
 		logins = append(logins, MemberLogin)
+		if s.replayAccess() {
+			for _, m := range replayRecipients[1:] {
+				logins = append(logins, m.login)
+			}
+		}
 	}
 	for _, login := range logins {
 		password := encode(random(demoPasswordBytes))

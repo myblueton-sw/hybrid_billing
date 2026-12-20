@@ -135,7 +135,7 @@ func TestStructure15Values(t *testing.T) {
 			switch col.ID {
 			case "ContractCommitmentPaymentUpfrontPercentage", "QuantityTierMinimum":
 				v = "0"
-			case "UnitPrice", "QuantityTierMaximum", "ContractCommitmentDiscountPercentage":
+			case "ListUnitPrice", "ContractedUnitPrice", "PricingCurrencyListUnitPrice", "PricingCurrencyContractedUnitPrice", "UnitPrice", "QuantityTierMaximum", "ContractCommitmentDiscountPercentage":
 				v = "1"
 			case "UnitPriceType":
 				v = "Contracted"
@@ -175,7 +175,7 @@ func TestStructure15Values(t *testing.T) {
 			switch h.Dataset {
 			case "CostAndUsage":
 				switch col.ID {
-				case "ConsumedQuantity", "ConsumedUnit", "PricingQuantity", "PricingUnit", "SkuPriceId", "CommitmentDiscountId", "CommitmentDiscountStatus":
+				case "ListUnitPrice", "ContractedUnitPrice", "PricingCurrencyListUnitPrice", "PricingCurrencyContractedUnitPrice", "ConsumedQuantity", "ConsumedUnit", "PricingQuantity", "PricingUnit", "SkuPriceId", "CommitmentDiscountId", "CommitmentDiscountStatus":
 					nullable = false
 				}
 			case "ContractCommitment":
@@ -243,6 +243,23 @@ func TestConditionalRows15(t *testing.T) {
 		x.fields[x.key] = x.value
 		if err := rowRules15(x.dataset, x.fields); (err == nil) != x.valid {
 			t.Fatal(x.key, x.value, err)
+		}
+	}
+}
+
+func TestChargePrices15(t *testing.T) {
+	for _, id := range []string{"ListUnitPrice", "ContractedUnitPrice", "PricingCurrencyListUnitPrice", "PricingCurrencyContractedUnitPrice"} {
+		fields := []column15{{ID: id}, {ID: "SkuPriceId"}}
+		for _, tc := range []struct {
+			category, sku, value string
+			valid                bool
+		}{
+			{"Usage", "sku", "0", true}, {"Usage", "sku", "", false}, {"Usage", "sku", "-0.000000000000000001", false}, {"Credit", "", "", true}, {"Credit", "", "1", false}, {"Tax", "", "1", false}, {"Credit", "sku", "1", true},
+		} {
+			f := map[string]string{"ChargeClass": "Correction", "ChargeCategory": tc.category, "SkuPriceId": tc.sku, id: tc.value, "BilledCost": "0", "ListCost": "0", "ContractedCost": "0", "EffectiveCost": "0"}
+			if (costRules15(fields, f) == nil) != tc.valid {
+				t.Fatal(id, tc)
+			}
 		}
 	}
 }

@@ -27,12 +27,13 @@ const api = {} as AdminClient;
 test("the list shows the latest month's documents with review state, total, bill-run state and the charge link", () => {
   const html = within("msp", <ListTable l="en" docs={docs()} run={read()} query={new URLSearchParams("lang=en")} width="wide" />);
   const text = visible(html);
-  assert.match(text, /Invoices, 2026-11/);
+  assert.match(text, /Invoices, 2026-11 View issuance drafts/);
+  assert.match(html, /<details class="i01-reference"><summary>Document ID<\/summary>/);
   assert.match(text, /Customer Review state Total Bill run Source charge/);
-  assert.match(text, /North Holdings \(sample\) Document draft-north-01 Approved 16\.00 USD Not recorded Not recorded as issued yet Charge explanation sample-contract-01/);
-  assert.match(text, /South Trading \(sample\) Document draft-south-01 In review 1,234\.56 EUR Recorded as issued/);
+  assert.match(text, /North Holdings \(sample\) Document ID draft-north-01 Approved 16\.00 USD Not recorded Not recorded as issued yet Charge explanation sample-contract-01/);
+  assert.match(text, /South Trading \(sample\) Document ID draft-south-01 In review 1,234\.56 EUR Recorded as issued/);
   assert.match(html, /title="1234\.565 EUR"/);
-  assert.match(text, /sample-le-east Document draft-east-01 Waiting for review 50\.00 USD Unknown: no source contract Source charge not recorded on this document/);
+  assert.match(text, /sample-le-east Document ID draft-east-01 Waiting for review 50\.00 USD Unknown: no source contract Source charge not recorded on this document/);
   assert.match(html, /href="#\/billing-runs\/2026-11\/sample-contract-01\?lang=en"/);
   assert.match(html, /href="#\/invoices\/draft-north-01\?lang=en"/);
   assert.match(text, /3 shown; end of list/);
@@ -42,7 +43,7 @@ test("the list shows the latest month's documents with review state, total, bill
 
 test("the narrow list stacks each document and an empty workspace says documents are not zero", () => {
   const stacked = visible(within("msp", <ListTable l="en" docs={docs()} run={read()} query={new URLSearchParams("period=2026-10")} width="narrow" />));
-  assert.match(stacked, /Invoices, 2026-10 North Holdings \(sample\) Document draft-north-00 Approved 7\.50 USD/);
+  assert.match(stacked, /Invoices, 2026-10 View issuance drafts North Holdings \(sample\) Document ID draft-north-00 Approved 7\.50 USD/);
   const empty = visible(within("msp", <ListTable l="en" docs={{ rows: [], count: 0, snapshot: "s".repeat(64) }} run={null} query={new URLSearchParams()} width="wide" />));
   assert.match(empty, /No documents yet\..*This is not a zero amount\./);
 });

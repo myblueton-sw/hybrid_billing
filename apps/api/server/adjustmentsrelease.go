@@ -155,7 +155,7 @@ func restateAdjustment(p *adjustmentProof, c chargeCandidate, charges map[string
 	sum := billRunZero()
 	for _, line := range p.Lines {
 		ch, ok := charges[line.Line]
-		if !ok || seen[line.Line] || ch.Amount != line.Source {
+		if line.Line == monthlyDocumentLine && !sameAmount(line.Adjusted, line.Source) || !ok || seen[line.Line] || ch.Amount != line.Source {
 			return errCandidateInvalid
 		}
 		seen[line.Line] = true

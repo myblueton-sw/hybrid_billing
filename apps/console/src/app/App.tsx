@@ -117,6 +117,19 @@ export default function App() {
     [view, setView] = useState({ key: "", state: "{}", items: [] as string[] });
   const [jobsOpen, setJobsOpen] = useState(false);
   const [demoServer, setDemoServer] = useState(false);
+  const activeSession = serviceSession?.session;
+  const [caseSession,setCaseSession] = useState<typeof activeSession>();
+  useEffect(()=>{
+    if (!activeSession || activeSession.role!=="administrator") return;
+    const controller=new AbortController();
+    fetch("/api/v1/portal/cases/access", {signal:controller.signal, cache:"no-store", credentials:"same-origin", redirect:"error",
+      headers:{"X-HB-Client":"console","X-CSRF-Token":activeSession.csrf}})
+      .then(async response=>response.ok && (await response.json()).operator===true)
+      .then(allowed=>{if (!controller.signal.aborted) setCaseSession(allowed ? activeSession : undefined);})
+      .catch(()=>{if(!controller.signal.aborted) setCaseSession(undefined);});
+    return ()=>controller.abort();
+  },[activeSession]);
+  const caseAccess = !!activeSession && (demoServer || activeSession===caseSession);
   const menuTrigger = useRef<HTMLButtonElement>(null),
     jobTrigger = useRef<HTMLButtonElement>(null),
     jobsReturn = useRef<HTMLElement | null>(null),
@@ -158,7 +171,7 @@ export default function App() {
     liveImports, liveReconcile, liveReconciliation, liveSourceData, liveEvidence, liveConnections, liveOnboarding, liveNormalized, liveRoles, liveCollectedSource, liveCredits, liveClaims, liveInbox, liveBilling, livePricing,
     liveOverview, liveIntake, receiptInspection, connectionInspection, remaining, liveReadWorkbench, liveService,
   } = live;
-  const caseQueue = demoServer && serviceSession && screen?.id === "B11" && audience === "admin";
+  const caseQueue = caseAccess && serviceSession && screen?.id === "B11" && audience === "admin";
   const pageTitle = screen ? pageTitleOf(l, screen.id, operating.profile) : "";
   const screenKey = `${liveService}:${screen?.id ?? route.path}:${audience}:${scopeSignature(screen?.id ?? "", screen?.scopeKeys ?? [], params)}:${scope}:${route.objectId ?? ""}:${mode}:${scenario}:${persona}:${liveOverview || liveCollectedSource || liveReadWorkbench || liveSourceData || liveEvidence || liveOnboarding || connectionInspection ? params.toString() : ""}`;
   const tabs = screen?.id === "U02" ? [] : (screen?.tabs ?? []);
@@ -312,7 +325,7 @@ export default function App() {
       <ServiceNavigation
         locale={l}
         entries={filtered}
-        caseQueue={demoServer && !!serviceSession}
+        caseQueue={caseAccess}
         searching={!!search.trim()}
         active={screen?.id}
         query={serviceQuery(params, screen?.id ?? "")}
@@ -765,7 +778,7 @@ export default function App() {
         )}
         homeHref={planningUrl(portal ? "/portal/overview" : "/home", params)}
         onHome={() => navigate(portal ? "/portal/overview" : "/home")}
-        environment={<DataSource l={l} source={dataSourceKind(!!serviceSession, demoServer)} detail={dataSourceDetailOf(l, demoServer && screen?.id==="B11" ? undefined : screen?.id, environment)} />}
+        environment={<DataSource l={l} source={dataSourceKind(!!serviceSession, demoServer)} detail={dataSourceDetailOf(l, caseAccess && screen?.id==="B11" ? undefined : screen?.id, environment)} />}
         search={nav === "persistent" ? menuSearch : undefined}
         utilities={<div className="shell-utilities">{headerUtilities}</div>}
         account={account}

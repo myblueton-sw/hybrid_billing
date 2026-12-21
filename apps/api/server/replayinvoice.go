@@ -115,7 +115,54 @@ func replayCharges(c chargeCandidate, f demoload.DatasetFile, bundle bool) ([]ra
 	return rows, discount.String(), true
 }
 
+func replayWithoutMonthly(c chargeCandidate, fee rating.Charge) (chargeCandidate, bool) {
+	total, err := parseBillRunAmount(c.Envelope.Result.Total)
+	n, err2 := parseBillRunAmount(fee.Amount)
+	if err != nil || err2 != nil || n.unscaled.Sign() <= 0 {
+		return chargeCandidate{}, false
+	}
+	policy := &c.Envelope.Input.Policy
+	var rules []rating.Rule
+	for _, r := range policy.Rules {
+		if r.Type != rating.MonthlyFee {
+			rules = append(rules, r)
+		}
+	}
+	policy.Rules = rules
+	result := &c.Envelope.Result
+	var rows []rating.Charge
+	for _, row := range result.Charges {
+		if row != fee {
+			rows = append(rows, row)
+		}
+	}
+	result.Charges = rows
+	result.Total = total.plus(n, -1).String()
+	return c, true
+}
+
 func (s *Server) replayERP(c chargeCandidate) chargeCandidate {
+	if fee, ok := monthlyCharge(c); ok {
+		if _, found := s.replayFile(c); !found {
+			return s.replayUsageERP(c)
+		}
+		stripped, valid := replayWithoutMonthly(c, fee)
+		if !valid {
+			return chargeCandidate{}
+		}
+		projected := s.replayUsageERP(stripped)
+		if projected.Envelope.Input.ID == "" {
+			return chargeCandidate{}
+		}
+		c.Envelope.Input.Lines = projected.Envelope.Input.Lines
+		c.Envelope.Input.Normalized.Rows = projected.Envelope.Input.Normalized.Rows
+		c.Envelope.Result.Charges = append(projected.Envelope.Result.Charges, fee)
+		return c
+	}
+	return s.replayUsageERP(c)
+}
+
+func (s *Server) replayUsageERP(c chargeCandidate) chargeCandidate {
 	if s.replayAccess() {
 		in := c.Envelope.Input
 		if in.Customer == "sample-le-north" || in.Customer == "demo-fintech" {
@@ -244,7 +291,15 @@ func (s *Server) replayStatement(recipient replayRecipient, document string) (ma
 	if _, ok := s.coveringApproval(SampleWorkspace, ref); !ok {
 		return page, true
 	}
-	rows, discount, ok := replayCharges(c, f, recipient.account == "north-aws" || recipient.account == "fintech-azure")
+	usage := c
+	fee, monthly := monthlyCharge(c)
+	if monthly {
+		usage, ok = replayWithoutMonthly(c, fee)
+		if !ok {
+			return nil, false
+		}
+	}
+	rows, discount, ok := replayCharges(usage, f, recipient.account == "north-aws" || recipient.account == "fintech-azure")
 	if !ok {
 		return nil, false
 	}
@@ -300,6 +355,14 @@ func (s *Server) replayStatement(recipient replayRecipient, document string) (ma
 	for service, amount := range totals {
 		sum = sum.plus(amount, 1)
 		v.Lines = append(v.Lines, portalLine{service, amount.String()})
+	}
+	if monthly {
+		amount, err := parseBillRunAmount(fee.Amount)
+		if err != nil {
+			return nil, false
+		}
+		sum = sum.plus(amount, 1)
+		v.Lines = append(v.Lines, portalLine{"Monthly service fee", fee.Amount})
 	}
 	total, err := parseBillRunAmount(v.Total)
 	if err != nil || !reportEqual(sum, total) || discountName == "" {

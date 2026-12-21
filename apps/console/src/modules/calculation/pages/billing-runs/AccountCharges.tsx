@@ -1,3 +1,4 @@
+import { StatementFees } from "./ServiceCharges";
 import type { Locale } from "../../../../shared/types";
 import { Button } from "../../../../shared/controls/Button";
 import { groupDigits } from "./explain-model";
@@ -5,7 +6,7 @@ import { ChargeCell } from "./ExplainParts";
 import type { Explanation, Line } from "./explain-api";
 import { x } from "./explain-copy";
 import { c } from "./runs-copy";
-import { Amount, MoneyLines } from "./RunParts";
+import { Amount } from "./RunParts";
 
 function ServiceList({ l, names }: { l: Locale; names: string[] }) {
   if (!names.length) return <span className="b08r-muted">{x(l, "notGiven")}</span>;
@@ -70,7 +71,7 @@ export function ProductCharges({ l, data, items, exact, hasMore, more, moreFaile
       <h3 id="product-charges-heading">{x(l, "productCharges")}</h3>
       <p className="b08r-muted">{x(l, "lineScope")}</p>
       <p className="b08r-count" role="status">{x(l, "shownOf", { shown: items.length, listed: totals.listed })}</p>
-      {totals.unattached.length > 0 && <p>{x(l, "totalsFees")} <MoneyLines l={l} money={totals.unattached} exact={exact} /></p>}
+      <StatementFees l={l} data={data} exact={exact}/>
       {rows.length > 0 && <>
         <div className="product-charge-row product-charge-labels" aria-hidden="true">
           <span>{x(l, "colService")}</span><span>{x(l, "colAccount")}</span><span>{x(l, "colQuantity")}</span><span>{x(l, "colCharge")}</span>

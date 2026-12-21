@@ -11,7 +11,7 @@ type Invoice = {
   Number: string; Issuer: string; Period: string; Issued: string; Currency: string; Tax: string; Total: string;
   Lines: { Service: string; Amount: string }[];
 };
-type Published = { case_document?: string; recorded_utc?: string; discount_line?: number; statement?: Invoice; recipient: string; invoices: Invoice[]; demo: boolean; expires_in: number };
+type Published = { case_documents?: Record<string,string>; case_document?: string; recorded_utc?: string; discount_line?: number; statement?: Invoice; recipient: string; invoices: Invoice[]; demo: boolean; expires_in: number };
 type Read = "loading" | "denied" | "error" | "expired" | Published;
 
 function formatMoney(text: string, currency: string, demo: boolean) {
@@ -31,6 +31,7 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
   const history = location.hash.split("?")[0] === "#/portal/documents";
   const pending = !history && !!data?.statement;
   const doc = pending ? data?.statement : invoice;
+  const caseToken = data?.demo && data.case_document ? data.case_document : doc && data?.case_documents && Object.hasOwn(data.case_documents,doc.Number) ? data.case_documents[doc.Number] : undefined;
   const discount = data?.demo && data.discount_line !== undefined ? doc?.Lines[data.discount_line] : undefined;
   const changes = new Map([
     ["Monthly fixed fee", t("월 고정 요금","Monthly fixed fee","رسوم شهرية ثابتة")],
@@ -169,7 +170,7 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
                 </tfoot>
               </table>
 
-              {data.demo && data.case_document && <CasePanel key={data.case_document} session={session} locale={locale} token={data.case_document} issued={!pending}/>}
+              {caseToken && <CasePanel key={caseToken} session={session} locale={locale} token={caseToken} issued={!pending}/>}
             </article>
           </div>}
       </main>

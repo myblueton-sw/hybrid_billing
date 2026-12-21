@@ -104,7 +104,10 @@ func (a *financialERP) buildDocumentPacketLocked(workspace, id, actor, raw strin
 	if err != nil {
 		return bad(commands.Fail(commands.DependencyUnavailable))
 	}
-	charges := a.server.replayERP(candidate).Envelope.Result.Charges
+	charges, _, shapeErr := documentCandidateShape(a.server.replayERP(candidate), binding.Subject, b.Connection)
+	if shapeErr != nil {
+		return bad(commands.Fail(commands.PrerequisiteFailed))
+	}
 	keys := map[[2]string]bool{{"customer", candidate.Envelope.Input.Customer}: true}
 	for _, line := range p.Lines {
 		derived := financialDocumentLine{Line: line.Line, Product: line.Product, Quantity: line.Quantity, Unit: line.Unit, TaxCode: line.TaxCode, Tax: line.Tax, Evidence: line.Evidence}

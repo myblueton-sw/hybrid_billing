@@ -197,3 +197,22 @@ test("service totals require complete reconciled source lines and keep fees sepa
   data.top.charge[0].amount = "72";
   assert.equal(serviceCharges(data, lines.items, ""), null);
 });
+
+test("separate fixed fee and discount only when their exact total reconciles", async () => {
+  const { StatementFees } = await import("./ServiceCharges");
+  const data = parsed();
+  data.lines!.totals.complete = true;
+  data.bounds.truncated = false;
+  data.bounds.accountsTruncated = false;
+  data.bounds.linesTruncated = [];
+  data.lines!.totals.unattached = [{currency:"USD",amount:"-60.22"}];
+  const row = data.unattached[0];
+  data.unattached = [{...row,kind:"flat",amount:"25"}, {...row,kind:"discount",amount:"-85.22"}];
+  const fees = () => visible(renderToStaticMarkup(<StatementFees l="en" data={data} exact={false}/>));
+  assert.match(fees(), /Fixed fee 25\.00 USD.*Contract discount -85\.22 USD/);
+  data.unattached[1].currency="EUR";
+  assert.match(fees(), /Fees not tied to a line -60\.22 USD/);
+  data.unattached[1].currency="USD";
+  data.lines!.totals.complete=false;
+  assert.doesNotMatch(fees(), /Fixed fee/);
+});

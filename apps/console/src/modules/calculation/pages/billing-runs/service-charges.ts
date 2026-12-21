@@ -73,3 +73,13 @@ export function serviceCharges(data: Explanation, items: readonly Line[], next: 
   }
   return [...providers.values()];
 }
+
+export function feeBreakdown(data: Explanation) {
+  const totals = data.lines?.totals;
+  if (data.withheld || !totals?.complete || data.bounds.truncated || data.bounds.accountsTruncated ||
+      data.bounds.linesTruncated.length || !data.unattached.length ||
+      !data.unattached.every(row => (row.kind === "flat" || row.kind === "discount") &&
+        data.top.candidates.some(candidate => candidate.id === row.candidate)) ||
+      !matches(data.unattached, totals.unattached)) return null;
+  return data.unattached;
+}

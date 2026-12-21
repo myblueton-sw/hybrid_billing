@@ -913,6 +913,9 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
             <div className="live-heading">
               <h2>{title}</h2>
               {status === "ready" && users.length > 0 && <p className="live-meta m01-count">{count}</p>}
+              {view !== "membership" && !stranded && (
+                <Button type="button" variant="primary" className="live-create" onClick={() => { setNotice(""); setMode({ kind: "create" }); }}>{w.create(l)}</Button>
+              )}
               <p className="live-meta m01-listmeta">
                 <span className="m01-order">{view === "invitations" ? fc.orderLogin(l) : fc.order(l)}</span>
                 {data && <>{" · "}{fill(w.loadedAt(l, "{at}"), <bdi className="m01-part">{serverStamp(l, data.clock?.server_time) ?? new Intl.DateTimeFormat(tags[l], { timeStyle: "short" }).format(data.at)}</bdi>)}</>}
@@ -929,9 +932,7 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
             <div className="live-tools">
               <div ref={setDensityHost}/>
               <Button id="m01-reload" type="button" onClick={() => refresh()}>{w.reload(l)}</Button>
-              {view !== "membership" && !stranded && (
-                <Button type="button" variant="primary" className="live-create" onClick={() => { setNotice(""); setMode({ kind: "create" }); }}>{w.create(l)}</Button>
-              )}
+
             </div>
           </div>
           {actionResult && (

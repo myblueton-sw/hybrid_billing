@@ -27,7 +27,10 @@ type portalInvoice struct {
 	Lines                                                []portalLine
 }
 
+type portalCaseOperator struct{ User, MembershipVersion string }
 type portalRelease struct {
+	CasePermission                      string               `json:",omitempty"`
+	CaseOperators                       []portalCaseOperator `json:",omitempty"`
 	Workspace, Customer, State, Release string
 	Invoice                             portalInvoice
 }
@@ -68,38 +71,42 @@ func validPortalInvoice(v portalInvoice, now time.Time) bool {
 }
 
 func readPortalGrant(path, workspace, user string, version uint64, now time.Time) (portalGrant, bool) {
-	var denied portalGrant
+	grants := readPortalGrants(path)
+	return selectPortalGrant(grants, workspace, user, version, now)
+}
+
+func readPortalGrants(path string) []portalGrant {
 	if path == "@sample" {
-		return denied, false
+		return nil
 	}
 	if path == "" {
-		return denied, false
+		return nil
 	}
 	info, err := os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() {
-		return denied, false
+		return nil
 	}
 	file, err := os.Open(path)
 	if err != nil {
-		return denied, false
+		return nil
 	}
 	defer file.Close()
 	opened, err := file.Stat()
 	if err != nil || !os.SameFile(info, opened) {
-		return denied, false
+		return nil
 	}
 	const limit = 2 << 20
 	raw, err := io.ReadAll(io.LimitReader(file, limit+1))
 	if err != nil || len(raw) > limit || !pricingJSONUnicode(string(raw)) {
-		return denied, false
+		return nil
 	}
 	var grants []portalGrant
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	if !pricingJSONShape(decoder, reflect.TypeOf(grants), 0) || json.Unmarshal(raw, &grants) != nil || len(grants) > 1000 {
-		return denied, false
+		return nil
 	}
-	return selectPortalGrant(grants, workspace, user, version, now)
+	return grants
 }
 
 func selectPortalGrant(grants []portalGrant, workspace, user string, version uint64, now time.Time) (portalGrant, bool) {
@@ -163,9 +170,13 @@ func (s *Server) portalInvoices(w http.ResponseWriter, r *http.Request) {
 		deny()
 		return
 	}
+	documents := map[string]string{}
 	invoices := make([]portalInvoice, 0, len(grant.Documents))
 	for _, doc := range grant.Documents {
 		invoices = append(invoices, doc.Invoice)
+		if key := publishedCaseKey(grant, doc); key != "" && !s.held() {
+			documents[doc.Invoice.Number] = key
+		}
 	}
-	writeJSON(w, http.StatusOK, request, map[string]any{"demo": s.demoSignIn(), "recipient": grant.Recipient, "invoices": invoices, "expires_in": int(grant.Until.Sub(s.clock()).Seconds())})
+	writeJSON(w, http.StatusOK, request, map[string]any{"case_documents": documents, "demo": s.demoSignIn(), "recipient": grant.Recipient, "invoices": invoices, "expires_in": int(grant.Until.Sub(s.clock()).Seconds())})
 }

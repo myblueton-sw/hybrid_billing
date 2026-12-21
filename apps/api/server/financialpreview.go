@@ -227,8 +227,13 @@ func (s *Server) chargePreviewOf(workspace, id, digest string, subject approvals
 	}
 	remaining := 4096
 	names := s.chargeProducer.productNames(workspace, in, &remaining, nil)
+	fee, monthly := monthlyCharge(candidate)
 	for i, item := range items {
 		items[i].ProductName = names[item.Line]
+		if monthly && item.Rule == fee.Rule {
+			items[i].ProductName = "Monthly service fee"
+			items[i].Line, items[i].Quantity = monthlyDocumentLine, "1"
+		}
 	}
 	out.Lines = items
 	if candidate.Envelope.Schema == chargeBillingSchema {

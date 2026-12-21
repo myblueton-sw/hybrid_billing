@@ -3,7 +3,7 @@ import type { Explanation } from "./explain-api";
 import { x } from "./explain-copy";
 import { groupDigits } from "./explain-model";
 import { Amount, MoneyLines } from "./RunParts";
-import type { Provider } from "./service-charges";
+import { feeBreakdown, type Provider } from "./service-charges";
 
 const oracleLabels = new Map([
   ["COMPUTE", "Compute"],
@@ -17,18 +17,34 @@ function serviceLabel(provider: string, name: string) {
   return provider === "Oracle" ? oracleLabels.get(name) ?? name : name;
 }
 
+export function StatementFees({ l, data, providers = [], exact }: {
+  l: Locale; data: Explanation; providers?: Provider[]; exact: boolean;
+}) {
+  const totals = data.lines?.totals.unattached;
+  if (!totals?.length || data.withheld) return null;
+  const rows = feeBreakdown(data);
+  if (!rows) return <div className="statement-fees"><span>{x(l,"totalsFees")}</span><MoneyLines l={l} money={totals} exact={exact}/></div>;
+  return <>{rows.map((row,index) => {
+    const discount = row.kind === "discount";
+    const label = discount
+      ? (l === "ko" ? "계약 할인" : l === "ar" ? "خصم العقد" : "Contract discount")
+      : (l === "ko" ? "고정 요금" : l === "ar" ? "رسوم ثابتة" : "Fixed fee");
+    const names = discount ? providers.flatMap(p => p.services.filter(s =>
+      s.currency === row.currency && s.entries.some(({line}) =>
+        line.candidate === row.candidate && line.charges.some(c => c.rule === row.rule))
+    ).map(s => serviceLabel(p.name,s.name))) : [];
+    return <div className="statement-fees" key={index}>
+      <span>{label}{names.length===1 && <> · <bdi>{names[0]}</bdi></>}</span>
+      <Amount amount={row.amount} currency={row.currency} exact={exact}/>
+    </div>;
+  })}</>;
+}
+
 export function ServiceCharges({ l, data, providers, exact }: {
   l: Locale; data: Explanation; providers: Provider[]; exact: boolean;
 }) {
   if (data.withheld || !data.lines) return null;
   const fees = data.lines.totals.unattached;
-  const adjustment = data.unattached.length === 1 ? data.unattached[0] : null;
-  const discount = adjustment?.kind === "discount" && fees.length === 1 && fees[0].currency === adjustment.currency
-    && fees[0].amount === adjustment.amount ? adjustment : null;
-  const matches = discount && data.lines.totals.complete ? providers.flatMap(p => p.services.filter(s =>
-    s.entries.some(({ line }) => line.candidate === discount.candidate && line.charges.some(c => c.rule === discount.rule))
-  ).map(s => serviceLabel(p.name, s.name))) : [];
-  const label = l === "ko" ? "계약 할인" : l === "ar" ? "خصم العقد" : "Contract discount";
   if (!providers.length && !fees.length) return null;
   return (
     <section className="service-statement" aria-labelledby="service-statement-title">
@@ -62,7 +78,7 @@ export function ServiceCharges({ l, data, providers, exact }: {
           ))}
         </section>
       ))}
-      {fees.length > 0 && <div className="statement-fees"><span>{discount ? label : x(l, "totalsFees")}{matches.length === 1 && <> · <bdi>{matches[0]}</bdi></>}</span><MoneyLines l={l} money={fees} exact={exact} /></div>}
+      <StatementFees l={l} data={data} providers={providers} exact={exact}/>
       <div className="statement-total">
         <strong>{x(l, "calculatedCharge")}</strong>
         <MoneyLines l={l} money={data.top.charge} exact={exact} />

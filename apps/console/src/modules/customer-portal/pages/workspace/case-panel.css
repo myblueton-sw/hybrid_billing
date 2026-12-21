@@ -24,3 +24,23 @@
   #content .hb-cases .dt-table td::before {content:attr(data-label);color:var(--text-muted);grid-row:span 2}
   #content .hb-cases .dt-table td:last-child {grid-template-columns:1fr;padding-block-end:20px}
 }
+@media(max-width:760px) {
+  #content .hb-cases .dt :is(.dt-scroll,.dt-table,tbody,tr,td) {
+    block-size:auto;
+    max-block-size:none;
+    overflow:visible;
+    white-space:normal;
+  }
+  #content .hb-cases .dt .dt-table td {
+    min-block-size:40px;
+    align-items:start;
+    grid-auto-rows:auto;
+    padding-block:10px;
+    overflow-wrap:anywhere;
+  }
+  #content .hb-cases .dt-table td small {font-size:12px;line-height:16px;margin-block-start:2px}
+  #content .hb-cases .dt-table td:last-child {row-gap:8px;padding-block-end:16px}
+  #content .hb-cases .hb-case-actions form {display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+  #content .hb-cases .hb-case-actions :is(select,button) {block-size:40px}
+  #content .hb-cases .hb-case-actions button {inline-size:auto;justify-self:start}
+}

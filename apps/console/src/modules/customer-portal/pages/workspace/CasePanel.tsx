@@ -7,7 +7,7 @@ import type {Locale} from "../../../../shared/types";
 import "./case-panel.css";
 
 type Row = {Received:string;ID:string; Document:string; Period:string; Contract:string; Recipient:string; Number:string; Draft?:string; Currency:string; Total:string; Topic:string; Kind:string; Reply:string};
-type Page = {operator:boolean; canAnswer:boolean; rows:Row[]};
+type Page = {expires_ms?:number;operator:boolean; canAnswer:boolean; rows:Row[]};
 type Command = Pick<Row,"ID"|"Document"> & Partial<Pick<Row,"Kind"|"Topic"|"Reply">>;
 
 export function CasePanel({session,locale,token,issued}:{session:Session;locale:Locale;token?:string;issued?:boolean}){
@@ -24,12 +24,14 @@ export function CasePanel({session,locale,token,issued}:{session:Session;locale:
   const [status,setStatus]=useState<"loading"|"error"|"ready">("loading");
   const [topic,setTopic]=useState("amount");
   const [kind,setKind]=useState("inquiry");
+  const expiry=useRef<number | undefined>(undefined);
   const controller=useRef<AbortController | undefined>(undefined);
   const pending=useRef<Command | undefined>(undefined);
   const page=read?.session===session?read.page:undefined;
   const busy=status==="loading";
   async function call(command?:Command){
     controller.current?.abort();
+    const start=performance.now();
     const request=new AbortController();
     controller.current=request;
     setStatus("loading");
@@ -40,10 +42,14 @@ export function CasePanel({session,locale,token,issued}:{session:Session;locale:
       });
       if(!response.ok) throw Error();
       const result:Page=await response.json();
-      if(result.operator!==(token===undefined)||!Array.isArray(result.rows)||token&&result.rows.some(r=>r.Document!==token)) throw Error();
+      if(result.operator!==(token===undefined)||!Array.isArray(result.rows)) throw Error();
       if(request.signal.aborted)return;
+      const remaining=Math.min(60000,result.expires_ms??60000)-(performance.now()-start);
+      if(!(remaining>0))throw Error();
+      window.clearTimeout(expiry.current);
+      expiry.current=window.setTimeout(()=>{setRead(undefined);if(!document.hidden)void call();},remaining);
       if(command || result.rows.some(r=>r.ID===pending.current?.ID)) pending.current=undefined;
-      setRead({session,page:result});
+      setRead({session,page:token ? {...result, rows:result.rows.filter(r=>r.Document===token)} : result});
       setStatus("ready");
     }catch{
       if(!request.signal.aborted){setRead(undefined);setStatus("error");}
@@ -52,13 +58,24 @@ export function CasePanel({session,locale,token,issued}:{session:Session;locale:
   useEffect(()=>{
     pending.current=undefined;
     void call();
-    return ()=>controller.current?.abort();
+    const hide=()=>{controller.current?.abort();window.clearTimeout(expiry.current);setRead(undefined);};
+    const resume=()=>{hide();if(!document.hidden)void call();};
+    window.addEventListener("pagehide",hide);
+    window.addEventListener("pageshow",resume);
+    document.addEventListener("visibilitychange",resume);
+    return ()=>{
+      controller.current?.abort();
+      window.clearTimeout(expiry.current);
+      window.removeEventListener("pagehide",hide);
+      window.removeEventListener("pageshow",resume);
+      document.removeEventListener("visibilitychange",resume);
+    };
   },[session,token]);
   const rows=page?.rows.slice().reverse().sort((a,b)=>Number(!!a.Reply)-Number(!!b.Reply))??[];
   const requestLabel=(r:Row)=><>{r.Kind==="dispute"?correction:inquiry} · {topics[r.Topic]}<small><bdi>#{r.ID.slice(0,8)}</bdi></small></>;
   const stateLabel=(r:Row)=>r.Reply==="reviewed"?reviewed:r.Reply==="correction_review"?reviewing:t("접수됨","Received","تم الاستلام");
   const actions=(row:Row)=><div className="hb-case-actions">
-        <a href={row.Draft?"#/invoices/"+encodeURIComponent(row.Draft)+"?lang="+locale:"#/billing-runs/"+row.Period+"?lang="+locale+"&row="+encodeURIComponent(row.Contract)}>{row.Draft?t("발행 문서","Issued document","المستند الصادر"):t("월별 청구 검토","Review bill run","مراجعة الفوترة")}</a>
+        {row.Contract&&<a href={row.Draft?"#/invoices/"+encodeURIComponent(row.Draft)+"?lang="+locale:"#/billing-runs/"+row.Period+"?lang="+locale+"&row="+encodeURIComponent(row.Contract)}>{row.Draft?t("발행 문서","Issued document","المستند الصادر"):t("월별 청구 검토","Review bill run","مراجعة الفوترة")}</a>}
         {row.Draft&&<a href={"#/invoices?lang="+locale+"&period="+row.Period+"&view=corrections"}>{t("월별 정정 내역","Monthly corrections","تصحيحات الشهر")}</a>}
         {page?.canAnswer&&!row.Reply&&<form onSubmit={e=>{
           e.preventDefault();
@@ -67,7 +84,7 @@ export function CasePanel({session,locale,token,issued}:{session:Session;locale:
           <select name="reply" required defaultValue="" aria-label={t("고객 답변","Customer reply","الرد على العميل")}>
             <option value="" disabled>{t("답변 선택","Select response","اختر الرد")}</option>
             <option value="reviewed">{reviewed}</option>
-            {row.Draft&&<option value="correction_review">{reviewing}</option>}
+            {row.Number&&<option value="correction_review">{reviewing}</option>}
           </select>
           <Button type="submit" variant="primary" blocked={busy}>{t("답변 보내기","Send reply","إرسال الرد")}</Button>
         </form>}

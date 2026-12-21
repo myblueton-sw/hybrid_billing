@@ -98,3 +98,15 @@ test("a stale document inspection cannot enable an action after navigation", asy
  stale.resolve(detail()); await checking; store.reviewAction("confirm", "Confirm"); await store.submit();
  assert.equal(store.snapshot().document.phase, "idle"); assert.equal(sent.length, 0);
 });
+
+test("monthly ERP entry keeps quantity one and carries the mapped product", async () => {
+  const { emptyDraft, packetOf } = await import("./packet");
+  const base = context();
+  const line = "monthly-service-fee";
+  const ctx = {...base, lines:[{...base.lines[0],line}]};
+  const initial = emptyDraft(ctx);
+  assert.equal(initial.lines[line].quantity,"1");
+  const draft = {...initial,selectedERP:true,unit:"unit",net:"1",tax:"0",evidence:"policy",rationale:"Monthly fee",lines:{[line]:{quantity:"1",tax:"0",evidence:"policy"}}};
+  assert.equal(packetOf(ctx,draft).packet.Lines[0].Product,base.header.erp.product);
+  assert.throws(()=>packetOf(ctx,{...draft,lines:{[line]:{...draft.lines[line],quantity:"2"}}}));
+});

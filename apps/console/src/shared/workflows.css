@@ -421,3 +421,17 @@
 @media screen and (min-width: 1024px) {
   .service-shell #content .m01-list .m01-selbar .m01-select-loaded {display:none}
 }
+@media screen and (max-width: 760px) {
+  .service-shell #content .m01-list .live-toolbar {display:flex;flex-wrap:wrap;gap:8px;padding:0;margin-block-end:12px}
+  .service-shell #content .m01-list .live-heading {display:grid;grid-template-columns:minmax(0,1fr) auto;flex:1 0 100%;align-items:center;gap:4px 8px}
+  .service-shell #content .m01-list .live-heading .m01-count {grid-row:2;grid-column:1/-1}
+  .service-shell #content .m01-list .live-heading .m01-listmeta {grid-row:3;grid-column:1/-1}
+  .service-shell #content .m01-list .live-heading .live-create {grid-row:1;grid-column:2;margin-inline-start:auto;inline-size:auto}
+  .service-shell #content .m01-list .live-heading .m01-listmeta {flex-basis:100%;font-size:13px}
+  .service-shell #content .m01-list .live-toolbar .m01-selbar {flex:1 0 100%;order:2;inline-size:auto;margin:0}
+  .service-shell #content .m01-list .m01-selbar .m01-muted:not(:focus),
+  .service-shell #content .m01-list .m01-selbar:has(.m01-muted) .m01-match-open[aria-expanded=false],
+  .service-shell #content .m01-list .dt-density-label {display:none}
+  .service-shell #content .m01-list .live-toolbar .live-tools {display:flex;inline-size:100%;flex:1 0 100%;align-items:center;justify-content:space-between;gap:8px;margin:0}
+  .service-shell #content .m01-list .live-tools :is(.dt-density,button) {inline-size:auto;flex:0 0 auto}
+}

@@ -1,4 +1,5 @@
 import { ScopedEditor, type Proposed } from "./ScopedEditor";
+import { sumDecimals } from "../../../calculation/pages/claim-history/model";
 import { postingScope } from "./scoped-edit";
 import type { Explanation } from "../../../calculation/pages/billing-runs/explain-api";
 import "../../../../shared/amount/amount.css";
@@ -20,6 +21,25 @@ type Intent = { edit?:Proposed; op: Op; label: string; target: string; fixed: Re
 const items = ["B11:scope:read-query", "B11:data:adjustments", "B11:action:inspect", "B11:state:async"];
 const unique = () => crypto.randomUUID();
 const status = (r: Adjustment) => r.resolution || (r.request ? "pending" : r.state);
+function ChangeSummary({ edit, l }: { edit: Proposed; l: Locale }) {
+  const tr = translator(l);
+  const { before, currency, effect: { delta, after, net } } = edit;
+  const large = !delta.startsWith("-") && !sumDecimals([delta, "-" + before]).startsWith("-");
+  const amount = (value: string) => <Amount amount={value} currency={currency} exact />;
+  return <div className="adj-summary">
+    <strong><bdi>{edit.description}</bdi></strong>
+    {edit.calculation && <bdi>{edit.calculation}</bdi>}
+    <dl>
+      <div><dt>{tr("beforeLine")}</dt><dd>{amount(before)}</dd></div>
+      <div><dt>{tr("adjustment")}</dt><dd><bdi dir="ltr">{!delta.startsWith("-") && "+"}{amount(delta)}</bdi></dd></div>
+      <div><dt>{tr("total")}</dt><dd><strong>{amount(after)}</strong></dd></div>
+      {sumDecimals([net, "-" + after]) !== "0" && <div><dt>{tr("newSubtotal")}</dt><dd>{amount(net)}</dd></div>}
+    </dl>
+    {large && <p role="alert">{tr("largeIncrease")}</p>}
+    <details><summary>{tr("lineRef")}</summary><bdi>{edit.line}</bdi></details>
+  </div>;
+}
+
 export default function Adjustments(props: Props) {
   const { params, onDirty, onState, l } = props;
   const api = useAdminClient(),
@@ -183,30 +203,30 @@ export function AdjustmentView({
             label: tr(value),
           })),
         },
-        { name: "evidence", label: tr("evidence"), kind: "text", required: true },
-        { name: "finding", label: tr("finding"), kind: "id", required: false },
+        { name: "evidence", label: tr("evidence"), hint: tr("evidenceHelp"), kind: "text", required: true },
+        { name: "finding", label: tr("finding"), kind: "id", required: true, when: {field:"reason", value:"source_error"} },
       ]});
   };
   const editable = d && ["open", "submitted"].includes(d.state);
   if (intent)
     return (
       <>
-      {intent.edit&&<p><bdi>{intent.reference}</bdi> · <bdi dir="ltr">{intent.edit.effect}</bdi></p>}
       <CommandPanel
         api={api}
         l={l}
         command={`adjustment.${intent.op}`}
         expected={revisionOf(api)}
         proposal={false}
-        action={tr(intent.label)}
+        action={intent.edit?.label ?? tr(intent.label)}
+        overview={intent.edit && <ChangeSummary edit={intent.edit} l={l}/>}
+        rationaleLabel={intent.edit ? tr("explanation") : undefined}
         target={intent.target}
         fixed={intent.fixed}
         initial={intent.op==="add" ? {reason:intent.label==="once"?"other":"contract_term"} : undefined}
         fields={intent.fields}
-        facts={[
+        facts={intent.edit ? [] : [
           [tr("month"), page.period],
-          [tr(intent.edit?"line":intent.op === "open" ? "candidate" : "draftId"), <bdi>{intent.reference}</bdi>],
-          ...(intent.edit?[[tr("total"),<bdi dir="ltr">{intent.edit.effect}</bdi>] as [string,React.ReactNode]]:[]),
+          [tr(intent.op === "open" ? "candidate" : "draftId"), <bdi>{intent.reference}</bdi>],
           ...(d
             ? ([
                 [

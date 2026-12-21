@@ -13,7 +13,11 @@ export type Proposed = {
   line: string;
   amount: string;
   description: string;
-  effect: string;
+  label: string;
+  before: string;
+  currency: string;
+  calculation: string;
+  effect: NonNullable<ReturnType<typeof quoteEdit>>;
 };
 export function ScopedEditor({
   l,
@@ -229,30 +233,12 @@ export function ScopedEditor({
                 line: line.id,
                 amount:
                   kind === "target_total" ? proposal.after : proposal.delta,
-                description: [
-                  scope.provider,
-                  scope.account,
-                  name(line),
-                  line.id,
-                  labels[kind],
-                  method !== "fixed"
-                    ? methodLabel + " " + basis + " × " + input + "%"
-                    : "",
-                ]
-                  .filter(Boolean)
-                  .join(" · "),
-                effect:
-                  line.current +
-                  " → " +
-                  proposal.after +
-                  " " +
-                  d.currency +
-                  " (" +
-                  proposal.delta +
-                  ") · " +
-                  proposal.net +
-                  " " +
-                  d.currency,
+                description: line.bundle ? tr("bundle") : line.name === line.id ? tr("line") : line.name,
+                label: labels[kind],
+                before: line.current,
+                currency: d.currency,
+                calculation: method === "fixed" ? "" : methodLabel + " " + basis + " × " + input + "%",
+                effect: proposal,
               });
           }}
         >

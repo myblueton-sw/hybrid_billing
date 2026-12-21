@@ -241,3 +241,24 @@
 .mw-selected .b11-adjust .adj-actions {align-items:flex-start}
 .b11-adjust .adj-editor .b08r-amount {direction:ltr; unicode-bidi:isolate; display:inline-block}
 .b11-adjust .adj-editor output {display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
+.b11-adjust .adj-summary {display:grid;gap:8px;min-inline-size:0;overflow-wrap:anywhere;margin-block-end:20px}
+.b11-adjust .adj-summary dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:16px;margin:0;padding-block:14px;border-block:1px solid var(--border-container);text-align:end;font-variant-numeric:tabular-nums}
+.b11-adjust .adj-summary dt {font-size:14px;color:var(--text-muted)}
+.b11-adjust .adj-summary dd {margin:4px 0 0;font-size:18px}
+.b11-adjust .adj-summary summary {cursor:pointer;font-size:14px;color:var(--text-muted)}
+.b11-adjust .adj-summary [role=alert] {margin:0;font-weight:600}
+#mw-adjustments [data-command="adjustment.add"] .pv-form {gap:20px}
+#mw-adjustments [data-command="adjustment.add"] .service-field {margin:0;display:grid;gap:6px;min-inline-size:0}
+#mw-adjustments [data-command="adjustment.add"] .service-field :is(label,p) {margin:0}
+#mw-adjustments [data-command="adjustment.add"] .service-field :is(input,select,textarea) {min-block-size:40px;max-inline-size:480px;border-color:var(--border-input)}
+#mw-adjustments [data-command="adjustment.add"] .service-field select {max-inline-size:320px}
+#mw-adjustments [data-command="adjustment.add"] .service-field textarea {max-inline-size:640px;min-block-size:96px}
+#mw-adjustments [data-command="adjustment.add"] .live-buttons {display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:672px){
+ .b11-adjust .adj-summary dl {grid-template-columns:1fr;gap:8px}
+ .b11-adjust .adj-summary dl div {display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+ .b11-adjust .adj-summary dd {margin:0}
+ #mw-adjustments [data-command="adjustment.add"] .service-field :is(input,select,textarea) {max-inline-size:100%}
+}
+#mw-adjustments [data-command="adjustment.add"] .pv-form button[type="submit"] {background:var(--int);color:var(--surface-base);border-color:transparent}
+#mw-adjustments [data-command="adjustment.add"] .pv-form button[type="submit"]:hover {text-decoration:underline}

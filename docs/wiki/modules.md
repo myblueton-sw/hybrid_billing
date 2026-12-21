@@ -1,0 +1,79 @@
+---
+type: Reference
+title: Domain module index
+description: Responsibilities and source locations for the Go and Python domain modules.
+status: draft
+ticket: HYB-539
+updated: 2026-12-22
+---
+
+# Domain module index
+
+[Wiki home](README.md) · [Menu reference](menus.md)
+
+Use this index to locate the code behind a question. Each link opens a source directory. The groups organize related responsibilities for readers. They do not imply a call order or a separate deployed service per directory.
+
+## Identity and access
+
+| Source | What to inspect |
+| --- | --- |
+| [identity](../../modules/identity/), [passwords](../../modules/passwords/), [authpolicy](../../modules/authpolicy/) | Find people, password links, sign-in policy evaluation and publication. |
+| [auth](../../modules/auth/), [gate](../../modules/gate/) | Trace authorization decisions, approval inspection and enforcement. |
+| [accesschange](../../modules/accesschange/), [bulkrevoke](../../modules/bulkrevoke/), [accesshistory](../../modules/accesshistory/) | Follow access requests and revocations through bulk jobs and historical attribution. |
+| [customeraccess](../../modules/customeraccess/), [disclosure](../../modules/disclosure/), [customerusage](../../modules/customerusage/) | Check customer admission, visible projections and usage export packaging. |
+| [internal](../../modules/internal/), [financialpermission](../../modules/financialpermission/), [financialrequestauthority](../../modules/financialrequestauthority/) | Inspect the shared grant machinery and checks on financial permissions and requests. |
+| [inputauthority](../../modules/inputauthority/), [pricingauthority](../../modules/pricingauthority/), [termsauthority](../../modules/termsauthority/) | Locate grants for inputs, pricing and terms. |
+| [draftauthority](../../modules/draftauthority/), [documentauthority](../../modules/documentauthority/), [resultauthority](../../modules/resultauthority/), [protectedauthority](../../modules/protectedauthority/) | Find the registries governing drafts, documents, results and protected operations. |
+
+## Organizations and commercial setup
+
+| Source | What to inspect |
+| --- | --- |
+| [organizations](../../modules/organizations/), [relationships](../../modules/relationships/) | Look up parties, organization snapshots and planned relationship changes. |
+| [contracts](../../modules/contracts/), [components](../../modules/components/) | Follow contract lifecycle, proration, settlement and component definitions. |
+| [servicecatalog](../../modules/servicecatalog/), [targetlists](../../modules/targetlists/) | Decode catalog pages and locate target lists. |
+| [pricingpolicy](../../modules/pricingpolicy/), [formula](../../modules/formula/), [rating](../../modules/rating/) | Trace policy binding, formula compilation and the composition of rated amounts. |
+| [fx](../../modules/fx/), [fxsim](../../modules/fxsim/) | Inspect exchange-rate feeds, calendars and conversion alongside simulated inputs. |
+
+## Collection and cost
+
+| Source | What to inspect |
+| --- | --- |
+| [onboarding](../../modules/onboarding/), [connectors](../../modules/connectors/) | Find cloud setup, adapter capabilities, bindings and overlap checks. |
+| [focusconn](../../modules/focusconn/), [focusread](../../modules/focusread/) | Trace connection schedules and local or S3 export reads. |
+| [focus_import](../../modules/focus_import/), [focus_local](../../modules/focus_local/) | Inspect Python collection and import logic and its local database and HTTP service. |
+| [sourcefile](../../modules/sourcefile/), [sourceenvelope](../../modules/sourceenvelope/), [intake](../../modules/intake/) | Check file parsing, source envelopes, extraction and intake manifests. |
+| [normalize](../../modules/normalize/), [normalizeinputs](../../modules/normalizeinputs/), [inputreview](../../modules/inputreview/) | Find source mapping, normalized inputs and comparison controls. |
+| [vmhistory](../../modules/vmhistory/), [vcentersim](../../modules/vcentersim/), [sourcesim](../../modules/sourcesim/) | Review VM attribution and aggregation alongside simulator fixtures and faults. |
+| [hawkeye](../../modules/hawkeye/), [tokenmeter](../../modules/tokenmeter/), [energyuse](../../modules/energyuse/) | Locate integration reads and the energy-use ledger. |
+| [costpool](../../modules/costpool/), [poolinputs](../../modules/poolinputs/), [sharedpool](../../modules/sharedpool/), [shareuse](../../modules/shareuse/), [allocation](../../modules/allocation/) | Trace cost basis and weights, pool approval, use booking and residual allocation. |
+| [commitment](../../modules/commitment/), [marketplace](../../modules/marketplace/) | Inspect allocation of commitment benefits and marketplace agreements, fees and payouts. |
+
+## Billing and delivery
+
+| Source | What to inspect |
+| --- | --- |
+| [reconcile](../../modules/reconcile/), [corrections](../../modules/corrections/) | Investigate billing differences and links to corrected final records. |
+| [approvals](../../modules/approvals/), [closing](../../modules/closing/) | Inspect decision checks, calendar stages and close items. |
+| [claims](../../modules/claims/), [balances](../../modules/balances/), [adjustments](../../modules/adjustments/) | Trace holds and applications, balance lots and reversals, then adjustment drafts and releases. |
+| [issuance](../../modules/issuance/), [receivables](../../modules/receivables/) | Find document admission, invoice rendering, terms, allocations and outstanding status. |
+| [cases](../../modules/cases/), [incidents](../../modules/incidents/) | Follow case findings and incident plans. |
+| [recognition](../../modules/recognition/), [erpadapters](../../modules/erpadapters/), [erpledger](../../modules/erpledger/) | Locate recognition batches, ERP document preparation, polling and observed results. |
+| [exports](../../modules/exports/), [publication](../../modules/publication/), [delivery](../../modules/delivery/) | Find text and spreadsheet artifacts, publication versions and delivery attempts. |
+
+## Evidence and platform services
+
+| Source | What to inspect |
+| --- | --- |
+| [evidence](../../modules/evidence/), [evidencestore](../../modules/evidencestore/), [evidencelink](../../modules/evidencelink/) | Find artifact bundles and holds, storage backends and link verification. |
+| [decisionledger](../../modules/decisionledger/), [appendjournal](../../modules/appendjournal/) | Inspect recorded decision bundles and append-only journal operations. |
+| [commands](../../modules/commands/), [events](../../modules/events/), [jobs](../../modules/jobs/) | Locate command execution and refusal reasons, event inboxes and job retention. |
+| [overview](../../modules/overview/), [assistant](../../modules/assistant/) | Find overview queries and assistant call records. The admin assistant page is pending. |
+| [trust](../../modules/trust/), [trustchange](../../modules/trustchange/), [egress](../../modules/egress/), [protected](../../modules/protected/) | Review destination trust, change requests, addresses and protected channels. |
+| [plugins](../../modules/plugins/), [webhooks](../../modules/webhooks/) | Find signed plugin manifests, subscriptions and webhook deliveries. |
+| [installer](../../modules/installer/), [licensemode](../../modules/licensemode/), [thirdparty](../../modules/thirdparty/) | Inspect installation diagnostics, licensing checkpoints and third-party release records. |
+| [migration](../../modules/migration/), [recovery](../../modules/recovery/), [retention](../../modules/retention/) | Find migration batches, recovery operations and retention runs. |
+| [perfgate](../../modules/perfgate/), [releasetrace](../../modules/releasetrace/), [support](../../modules/support/) | Inspect performance runs, release results and support bundles. |
+| [sandbox](../../modules/sandbox/), [simulation](../../modules/simulation/) | Find sandbox operations and simulation runs. |
+
+Source snapshot [1be2e7a6](https://github.com/myblueton-sw/hybrid_billing/tree/1be2e7a6f51c8a25784eeb04063d5858545fd959) · [HYB-539](https://linear.app/myblueton/issue/HYB-539). Runtime behavior remains UNVERIFIED.

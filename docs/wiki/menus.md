@@ -1,0 +1,131 @@
+---
+type: Reference
+title: Console menu and action reference
+description: Screen names, routes, related work, profile differences and unavailable actions.
+status: draft
+ticket: HYB-539
+updated: 2026-12-22
+---
+
+# Console menu and action reference
+
+[Wiki home](README.md) · [Domain code](modules.md)
+
+Search by the Korean label, English label, screen ID or hash route. Each ID opens its module's route manifest. A specification link appears only where the snapshot includes the file.
+
+The tables use [service navigation](../../apps/console/src/app/service-ia.ts) and [screen purposes](../../apps/console/src/planning/purposes.ts) for the MSP profile. The purpose describes the intended task. A **pending** entry opens an interim panel for administrators. Its arrow points to related work available from that panel. Other entries can depend on the session, service mode and data. See [dispatch rules](../../apps/console/src/app/ScreenBody.tsx) and [interim destinations](../../apps/console/src/app/interim-panels.ts).
+
+[Navigation](../../apps/console/src/app/ServiceNavigation.tsx) filters entries by the allowed set. A related screen normally opens under its parent. If the parent is hidden, an allowed child may appear directly. Blank sections disappear. Home and Reports link directly.
+
+## Profile differences
+
+The [session profile](../../apps/console/src/service/api.ts) determines the labels. The Customers section becomes Departments in single-enterprise mode and Group companies in group mode. The following entries also change their names.
+
+| ID | MSP | Single enterprise | Group |
+| --- | --- | --- | --- |
+| B08 | 청구 실행 / Bill runs | 내부 비용 청구 실행 / Chargeback runs | 청구 실행 / Bill runs |
+| I01 | 청구서 / Invoices | 내부 비용 청구 명세서 / Chargeback statements | 청구서·내부 명세서 / Invoices and internal statements |
+| O04 | 고객 / Customers | 부서 / Departments | 계열사 / Group companies |
+
+## 홈 / Home
+
+| Screen | Menu label | Route | Parent or audience | Task and availability |
+| --- | --- | --- | --- | --- |
+| [U01](../../apps/console/src/modules/operations/screens.json) · [spec](../../docs/ui/screens/U01/spec.md) | 홈 / Home | `#/home` | Direct entry | See this month's money per currency and what needs action, and open the screen where the work is done. |
+| [U04](../../apps/console/src/modules/operations/screens.json) | 처리 필요 항목 전체 / All actions needed | `#/billing-findings` | U01 | **Page pending** → B09 `pending`. Review unusual billing results found by checks and record how each was resolved. |
+
+## 청구 / Billing
+
+| Screen | Menu label | Route | Parent or audience | Task and availability |
+| --- | --- | --- | --- | --- |
+| [B08](../../apps/console/src/modules/calculation/screens.json) · [spec](../../docs/ui/screens/B08/spec.md) | 청구 실행 / Bill runs | `#/billing-runs` | Direct entry | Review each month's charges, approvals and close readiness for every customer, then close the month with a second person's approval. |
+| [S06](../../apps/console/src/modules/sources/screens.json) · [spec](../../docs/ui/screens/S06/spec.md) | 대사 / Reconciliation | `#/reconciliation` | B08 | Compare source inputs, resolve differences and publish inputs for calculation. |
+| [U02](../../apps/console/src/modules/operations/screens.json) · [spec](../../docs/ui/screens/U02/spec.md) | 마감 관리 / Closing | `#/closing` | B08 | See each month's closing steps, due dates and progress per customer, read-only, with links to the month in Bill runs. |
+| [B09](../../apps/console/src/modules/issuance/screens.json) · [spec](../../docs/ui/screens/B09/spec.md) | 승인함 / Approvals | `#/approvals` | Direct entry | **Recognition pending** → B09 `pending`. **Delegation pending** → B09 `history`. Review requests that need approval and record your decision. |
+| [I01](../../apps/console/src/modules/issuance/screens.json) · [spec](../../docs/ui/screens/I01/spec.md) | 청구서 / Invoices | `#/invoices` | Direct entry | Look up invoices by month and customer. |
+| [B10](../../apps/console/src/modules/calculation/screens.json) · [spec](../../docs/ui/screens/B10/spec.md) | 청구 반영 추적 / Billing coverage trace | `#/claims` | I01 | Trace how each charge was applied, partly applied or reversed, with its references. |
+| [B11](../../apps/console/src/modules/history/screens.json) · [spec](../../docs/ui/screens/B11/spec.md) | 크레딧·문의 / Credits and inquiries | `#/credits-cases` | Direct entry | **Page pending** → O03 `payment-terms`. Check customer balances, reserved credits and credit cases. Recording adjustments needs the credit service, which is not connected. |
+| [I02](../../apps/console/src/modules/delivery/screens.json) | 인계·전달 / Handoff and delivery | `#/submissions` | Direct entry | **Page pending** → B09 `pending`. Send billing results to the ERP and confirm what the ERP accepted. |
+| [I03](../../apps/console/src/modules/delivery/screens.json) · [spec](../../docs/ui/screens/I03/spec.md) | 파일 인계 / File handoff | `#/handoffs` | I02 | Hand over billing files to downstream systems and check the outcome of each handoff. |
+| [I04](../../apps/console/src/modules/delivery/screens.json) · [spec](../../docs/ui/screens/I04/spec.md) | 전달 패키지 / Delivery packages | `#/exports` | I02 | **Page pending** → O03 `documents`. Decide what customers may see and prepare the packages delivered to them. |
+
+## 고객 / Customers
+
+Order for `single_enterprise` is O04 → O01 → O03.
+
+Order for `group` is O01 → O04 → O03.
+
+| Screen | Menu label | Route | Parent or audience | Task and availability |
+| --- | --- | --- | --- | --- |
+| [O04](../../apps/console/src/modules/organizations/screens.json) · [spec](../../docs/ui/screens/O04/spec.md) | 고객 / Customers | `#/customers` | Direct entry | See each customer's accounts, contract, pricing, monthly charges and approvals in one place. Each change opens on its own screen. |
+| [O03](../../apps/console/src/modules/organizations/screens.json) | 계약 / Contracts | `#/contracts` | Direct entry | Set up the contract parties, schedules, products and documents that decide how each customer is billed. |
+| [O01](../../apps/console/src/modules/organizations/screens.json) | 조직 구조 / Organization structure | `#/organizations` | Direct entry | Browse the organization tree, its accounts and groups, and how they changed over time. |
+| [O02](../../apps/console/src/modules/organizations/screens.json) | 조직 변경 / Organization changes | `#/organization-changes` | O01 | Plan a change to organizations or relationships, check its impact and send it for approval. |
+
+## 요금 / Pricing
+
+| Screen | Menu label | Route | Parent or audience | Task and availability |
+| --- | --- | --- | --- | --- |
+| [B04](../../apps/console/src/modules/pricing/screens.json) | 요금 규칙 / Pricing rules | `#/rates` | Direct entry | Set the sales prices applied to usage and costs. |
+| [B05](../../apps/console/src/modules/pricing/screens.json) · [spec](../../docs/ui/screens/B05/spec.md) | 환율·반올림 / Exchange rates and rounding | `#/exchange-rates` | Direct entry | Set the exchange rates and rounding rules used in calculation. |
+
+## 비용 / Costs
+
+Order for `single_enterprise` is B03 → S04 → B01 → B06 → B07.
+
+| Screen | Menu label | Route | Parent or audience | Task and availability |
+| --- | --- | --- | --- | --- |
+| [S04](../../apps/console/src/modules/sources/screens.json) | 비용 탐색기 / Cost explorer | `#/source-data` | Direct entry | Explore collected source costs by month, provider and account, and inspect the rows and runs behind them. |
+| [B01](../../apps/console/src/modules/pricing/screens.json) · [spec](../../docs/ui/screens/B01/spec.md) | 인프라 원가 구성 / Infrastructure cost composition | `#/cost-pools` | Direct entry | See how infrastructure costs are composed before they are allocated. |
+| [B02](../../apps/console/src/modules/sources/screens.json) | 계측·자산 이력 / Metering and asset history | `#/meters` | B01 | Review VM collection, assets, daily usage records, attribution and usage statements. |
+| [B03](../../apps/console/src/modules/pricing/screens.json) · [spec](../../docs/ui/screens/B03/spec.md) | 배분 / Allocation | `#/allocations` | Direct entry | Define how shared costs are split across organizations and contracts. |
+| [B06](../../apps/console/src/modules/pricing/screens.json) | 약정 / Commitments | `#/commitments` | Direct entry | Track commitment purchases and how their benefits are applied. |
+| [B07](../../apps/console/src/modules/pricing/screens.json) | 마켓플레이스 / Marketplace | `#/marketplace` | Direct entry | Review marketplace transactions and how they enter billing. |
+
+## 데이터 수집 / Data collection
+
+| Screen | Menu label | Route | Parent or audience | Task and availability |
+| --- | --- | --- | --- | --- |
+| [S01](../../apps/console/src/modules/onboarding/screens.json) | 연결 / Connections | `#/connections` | Direct entry | See the registered source connections you may view and what each supports. |
+| [S02](../../apps/console/src/modules/onboarding/screens.json) · [spec](../../docs/ui/screens/S02/spec.md) | 온보딩 / Onboarding | `#/onboarding` | S01 | Set up a new cloud billing source step by step and hand it over for activation. |
+| [S03](../../apps/console/src/modules/sources/screens.json) · [spec](../../docs/ui/screens/S03/spec.md) | 수집 내역 / Received inputs | `#/imports` | Direct entry | Check received source files, quarantined files and whether each period is complete. |
+| [S05](../../apps/console/src/modules/sources/screens.json) | 증빙 / Evidence | `#/evidence` | S03 | Find the original source files and preserved evidence behind collected data. |
+
+## 리포트 / Reports
+
+| Screen | Menu label | Route | Parent or audience | Task and availability |
+| --- | --- | --- | --- | --- |
+| [R01](../../apps/console/src/modules/analytics/screens.json) | 리포트 / Reports | `#/reports` | Direct entry | See cost, charge, margin and the FX difference by month, customer and provider, with final and provisional figures kept apart. |
+| [R02](../../apps/console/src/modules/history/screens.json) | 이력·감사 / History and audit | `#/history` | R01 | Find who changed which billing records, when, and with what result. |
+
+## 관리 설정 / Administration
+
+| Screen | Menu label | Route | Parent or audience | Task and availability |
+| --- | --- | --- | --- | --- |
+| [M01](../../apps/console/src/modules/identity/screens.json) | 사용자·접근 / Users and access | `#/users` | Direct entry | Create users, manage invitations and revoke access. |
+| [M02](../../apps/console/src/modules/identity/screens.json) · [spec](../../docs/ui/screens/M02/spec.md) | 로그인 방식 / Sign-in methods | `#/authentication` | M01 | Configure identity providers and the sign-in rules users must meet. |
+| [M03](../../apps/console/src/modules/identity/screens.json) | 역할·권한 부여 / Roles and grants | `#/access` | M01 | Assign roles and delegations and see the access each user actually has. |
+| [M04](../../apps/console/src/modules/identity/screens.json) | 서비스 계정 / Service accounts | `#/service-accounts` | M01 | Manage the service accounts that other systems use, and their credentials. |
+| [P02](../../apps/console/src/modules/administration/screens.json) | 연동 / Integrations | `#/integrations` | Direct entry | Manage API clients, modules and delivery channels for this workspace. |
+| [P01](../../apps/console/src/modules/administration/screens.json) | 설치·운영 / Installation and operations | `#/installation` | Direct entry | Check the installation plan and diagnostics, and request support for this installation. |
+| [P03](../../apps/console/src/modules/administration/screens.json) | 복구 / Recovery | `#/recovery` | P01 | Check backups, isolation and reconciliation before recovery or migration, and resume interrupted runs. |
+| [P04](../../apps/console/src/modules/administration/screens.json) | 데이터 보존 / Data retention | `#/retention` | P01 | Manage evidence holds, retention and deletion requests. |
+| [P05](../../apps/console/src/modules/administration/screens.json) | 릴리스 증빙 / Release evidence | `#/release-evidence` | P01 | See which environments are supported and the evidence recorded for each release. |
+| [P06](../../apps/console/src/modules/administration/screens.json) | 데모 데이터 / Demo data | `#/demo` | P01 | **Page pending** → S03. Run prepared demo scenarios on sample data and review their results. |
+| [P07](../../apps/console/src/modules/administration/screens.json) | 라이선스 / Licenses | `#/licenses` | P01 | Check licence entitlements, offline activation and third-party notices. |
+
+## Outside the service sidebar
+
+| Screen | Menu label | Route | Parent or audience | Task and availability |
+| --- | --- | --- | --- | --- |
+| [A01](../../apps/console/src/modules/assistant/screens.json) | AI 업무 Assistant / AI work assistant | `#/assistant` | admin | **Page pending** → S04. Ask the assistant to plan work, then review its proposed steps and results. |
+| [M05](../../apps/console/src/modules/identity/screens.json) | 내 보안·로그인·알림 / My security and notifications | `#/my-security` | admin+portal | Manage your own sign-in methods, recovery options, sessions and notifications. |
+| [U03](../../apps/console/src/modules/operations/screens.json) | 내 작업·알림함 / My work and notifications | `#/tasks` | admin+portal | **Page pending** → B09 `pending`. See the tasks assigned to you and the notifications sent to you. |
+| [C01](../../apps/console/src/modules/customer-portal/screens.json) | 내 정산 홈 / My settlement home | `#/portal/overview` | portal | See current charges, usage and notices for your organization. |
+| [C02](../../apps/console/src/modules/customer-portal/screens.json) | 내 문서·사용량 / My documents and usage | `#/portal/documents` | portal | Find your invoices and statements, check their details and usage, and download them. |
+| [C03](../../apps/console/src/modules/customer-portal/screens.json) | 내 문의·답변 / My cases and replies | `#/portal/cases` | portal | Ask a billing question, follow the replies and see how it was resolved. |
+| [L01](../../apps/console/src/modules/identity/screens.json) | 로그인 / Sign in | `#/login` | prelogin | Sign in to your workspace and confirm your identity with a second factor. |
+| [L02](../../apps/console/src/modules/identity/screens.json) | 최초 등록·초대 수락 / Activation and invitations | `#/activate` | prelogin | Accept an invitation or activate a new workspace and set up how you sign in. |
+| [L03](../../apps/console/src/modules/identity/screens.json) | 계정 복구·긴급 접근 / Recovery and emergency access | `#/recover` | prelogin | Regain access after losing a sign-in method, or use approved emergency access. |
+
+Source snapshot [1be2e7a6](https://github.com/myblueton-sw/hybrid_billing/tree/1be2e7a6f51c8a25784eeb04063d5858545fd959) · [HYB-539](https://linear.app/myblueton/issue/HYB-539). Runtime behavior remains UNVERIFIED.

@@ -72,6 +72,7 @@ import {
 } from "../modules/issuance/pages/approval-inbox/copy";
 import "../planning/planning.css";
 import "./workspaces.css";
+import "./task-layout.css";
 import { guardUnload } from "../shared/unload-intent";
 import { clearPlaces, setPlaceFrame } from "../shared/list-place";
 import { PageChrome } from "../shared/page-chrome";
@@ -694,6 +695,21 @@ export default function App() {
     );
   }
 
+  const views = tabs.filter(t => developer || (screen && !interimTab(screen.id, t.key)));
+  const viewLabel = (t: typeof views[number], i: number) =>
+    (screen?.archetype.includes("wizard") ? `${i + 1}. ` : "") + (screen ? screenTabText(screen.id, l, t) : "");
+  const selectView = (key: string) => {
+    if (!screen) return;
+    if ((liveReadWorkbench || connectionInspection) && tab === key) return;
+    if (!liveReadWorkbench && !canLeave()) return;
+    if (liveReadWorkbench) setNavigationGuard(null);
+    if (!livePricing) setDirty(false);
+    const next = new URLSearchParams(params);
+    if (connectionInspection) {
+      for (const field of [...next.keys()]) if (field.startsWith("connection-")) next.delete(field);
+    }
+    location.hash = planningUrl(screen.path, next, { view: key });
+  };
   return (
     <ToastProvider l={l}>
     <div
@@ -1035,33 +1051,22 @@ export default function App() {
                   "عروض الشاشة",
                 ])}
               >
-                {tabs.filter(t=>developer || !interimTab(screen.id,t.key)).map((t, i) => {
-                  const label = (screen.archetype.includes("wizard") ? `${i + 1}. ` : "") + screenTabText(screen.id, l, t);
+                {mobile && !developer && views.length > 2 && views.some(t => t.key === tab) ? (
+                  <label className="view-picker">
+                    <span>{local(l, ["화면 보기", "View", "العرض"])}</span>
+                    <select value={tab} onChange={e => selectView(e.target.value)}>
+                      {views.map((t,i) => <option key={t.key} value={t.key}>{viewLabel(t,i)}</option>)}
+                    </select>
+                  </label>
+                ) : views.map((t, i) => {
+                  const label = viewLabel(t, i);
                   return (
                   <button
                     key={t.key}
                     type="button"
                     data-label={label}
                     aria-current={tab === t.key ? "page" : undefined}
-                    onClick={() => {
-                      if (
-                        (liveReadWorkbench || connectionInspection) &&
-                        tab === t.key
-                      )
-                        return;
-                      if (liveReadWorkbench || canLeave()) {
-                        if (liveReadWorkbench) setNavigationGuard(null);
-                        if (!livePricing) setDirty(false);
-                        const next = new URLSearchParams(params);
-                        if (connectionInspection)
-                          for (const key of [...next.keys()])
-                            if (key.startsWith("connection-"))
-                              next.delete(key);
-                        location.hash = planningUrl(screen.path, next, {
-                          view: t.key,
-                        });
-                      }
-                    }}
+                    onClick={() => selectView(t.key)}
                   >
                     {label}
                     {interimTab(screen.id, t.key) && " "}

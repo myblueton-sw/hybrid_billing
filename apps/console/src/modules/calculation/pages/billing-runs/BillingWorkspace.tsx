@@ -107,7 +107,7 @@ export function BillingWorkspace({l,api,reader,names,viewer,query,exact,onDirty,
     requestAnimationFrame(()=>{
       const panel=document.getElementById("mw-adjustments");
       panel?.focus({preventScroll:true});
-      panel?.scrollIntoView({block:"start"});
+      panel?.scrollIntoView({block:"nearest"});
     });
   };
   const toggleEditor=()=>{
@@ -123,7 +123,7 @@ export function BillingWorkspace({l,api,reader,names,viewer,query,exact,onDirty,
       <div className="mw-context">
         <strong><bdi>{period}</bdi></strong>
         {explanation?.layers.map(layer=><span key={layer.candidate}><bdi>{layer.providerName||layer.provider}</bdi> · <bdi>{layer.account}</bdi></span>)}
-        <span>{t("승인된 조정만 세전 금액에 반영됩니다. ERP 제출 준비 후에는 변경할 수 없습니다.","Only approved changes affect the subtotal. ERP preparation locks changes.","تُطبق التعديلات المعتمدة فقط قبل الضريبة، وتتوقف التعديلات عند تجهيز الإرسال.")}</span>
+        <span className="mw-safety">{t("승인된 조정만 세전 금액에 반영됩니다. ERP 제출 준비 후에는 변경할 수 없습니다.","Only approved changes affect the subtotal. ERP preparation locks changes.","تُطبق التعديلات المعتمدة فقط قبل الضريبة، وتتوقف التعديلات عند تجهيز الإرسال.")}</span>
       </div>
       <Adjustments exact={exact} explanation={explanation} locked={row} released={()=>onChanged(t("조정을 반영했습니다.","Adjustment applied.","تم تطبيق التسوية."))} l={l} params={new URLSearchParams({period,lang})} onDirty={setBusy} onState={idle}/>
     </>}

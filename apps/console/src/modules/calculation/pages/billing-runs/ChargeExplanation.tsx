@@ -62,14 +62,15 @@ export function ExplanationBody({ l, data, items, shown = linesStep, next, exact
       {data.withheld || !data.lines ? <p className="b08x-withheld" role="note">{x(l, "withheld")}</p> :
         <>
           {providers && <ServiceCharges l={l} data={data} providers={providers} exact={exact} />}
+        </>}
+      {!providers && !data.withheld && data.lines && <ProductCharges l={l} data={data} items={items.slice(0, shown)} exact={exact} hasMore={!!next || shown < items.length} more={more} moreFailed={moreFailed} onMore={onMore} />}
+      {!data.withheld && data.lines && <ChargeReview adjustment={adjustment} exact={exact} key={JSON.stringify([data.period,data.top.contract,data.top.candidates.map(c => c.digest)])} l={l} data={data} />}
+      {!data.withheld && data.lines ? (
           <details className="statement-accounts">
             <summary>{x(l, "accountAmounts")}</summary>
             <AccountCharges l={l} data={data} exact={exact} />
           </details>
-        </>}
-      {!providers && !data.withheld && data.lines && <ProductCharges l={l} data={data} items={items.slice(0, shown)} exact={exact} hasMore={!!next || shown < items.length} more={more} moreFailed={moreFailed} onMore={onMore} />}
-      {!data.withheld && data.lines && <ChargeReview adjustment={adjustment} exact={exact} key={JSON.stringify([data.period,data.top.contract,data.top.candidates.map(c => c.digest)])} l={l} data={data} />}
-      {adjustment?.panel}
+      ) : adjustment?.panel}
       <details className="b08x-calculation" open={data.withheld || !data.lines || !data.top.candidates.length}>
         <summary>{x(l, "calculationDetails")}</summary>
         <div className="b08x-body">

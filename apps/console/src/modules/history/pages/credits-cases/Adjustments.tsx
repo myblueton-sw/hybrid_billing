@@ -1,3 +1,4 @@
+import { AdjustmentStart, type EntryInput } from "./AdjustmentStart";
 import { ScopedEditor, type Proposed } from "./ScopedEditor";
 import { sumDecimals } from "../../../calculation/pages/claim-history/model";
 import { postingScope } from "./scoped-edit";
@@ -17,7 +18,8 @@ import { chargeBlock, latestRead, readPage, type Page, type Totals, type Adjustm
 import "./adjustments.css";
 type Props = { exact:boolean; explanation:Explanation|null; locked: import("../../../calculation/pages/billing-runs/runs-api").Row; released:()=>void; l: Locale; params: URLSearchParams; onState: (s: string, i: string[]) => void; onDirty: (dirty: boolean) => void };
 type Op = Extract<CommandId, `adjustment.${string}`> extends `adjustment.${infer K}` ? K : never;
-type Intent = { edit?:Proposed; op: Op; label: string; target: string; fixed: Record<string, string>; fields: FieldSpec[]; reference: string };
+type Transfer = EntryInput & { id: string; candidate: string; digest: string; currency: string; period: string; customer: string; contract: string; total: string };
+type Intent = { transfer?: Transfer; edit?:Proposed; op: Op; label: string; target: string; fixed: Record<string, string>; fields: FieldSpec[]; reference: string };
 const items = ["B11:scope:read-query", "B11:data:adjustments", "B11:action:inspect", "B11:state:async"];
 const unique = () => crypto.randomUUID();
 const status = (r: Adjustment) => r.resolution || (r.request ? "pending" : r.state);
@@ -46,9 +48,11 @@ export default function Adjustments(props: Props) {
     tr = translator(l);
   const [scope, setScope] = useState({ month: params.get("period") || "", contract: props.locked.contract, after: "", selected: "", version: 0 });
   const [data, setData] = useState<{ page?: Page; error?: string; request?: string }>({});
+  const [transfer, setTransfer] = useState<Transfer>();
   const [saved, setSaved] = useState(false);
   const guard = useRef(latestRead());
-  const change = (next: Partial<typeof scope>, done = false) => {
+  const change = (next: Partial<typeof scope>, done = false, entry?: Transfer) => {
+    setTransfer(entry);
     guard.current.cancel();
     setSaved(done);
     setData({});
@@ -82,6 +86,12 @@ export default function Adjustments(props: Props) {
     current.candidates[0].id!==candidate.id || current.candidates[0].digest!==candidate.digest ||
     p.rows.some(r=>r.customer!==locked.customer || r.contract!==locked.contract) ||
     (p.detail && (p.detail.customer!==locked.customer || p.detail.candidate!==candidate.id || p.detail.candidate_digest!==candidate.digest)));
+  useEffect(() => {
+    if (transfer && (data.error || mismatch)) {
+      setTransfer(undefined);
+      onDirty(false);
+    }
+  }, [transfer, data.error, mismatch, onDirty]);
   const phase = data.error || (data.page ? (data.page.partial ? "unknown" : data.page.rows.length ? "ready" : "empty") : "loading");
   useEffect(() => onState(phase, items), [phase, onState]);
   useEffect(() => () => onDirty(false), [onDirty]);
@@ -90,7 +100,7 @@ export default function Adjustments(props: Props) {
     <section className="b11-adjust" data-layout="containers">
       {saved && <p role="status">{tr("saved")}</p>}
       {mismatch ? <p role="alert">{tr("unknown")}</p> : data.page ? (
-        <AdjustmentView {...props} page={data.page} contract={scope.contract} after={scope.after} change={change} />
+        <AdjustmentView {...props} transfer={transfer} page={data.page} contract={scope.contract} after={scope.after} change={change} />
       ) : (
         <>
           <p role={data.error ? "alert" : "status"}>
@@ -102,7 +112,7 @@ export default function Adjustments(props: Props) {
     </section>
   );
 }
-type Change = (next: Partial<{ month: string; contract: string; after: string; selected: string }>, done?: boolean) => void;
+type Change = (next: Partial<{ month: string; contract: string; after: string; selected: string }>, done?: boolean, entry?: Transfer) => void;
 export function AdjustmentView({
   l,
   params,
@@ -110,9 +120,10 @@ export function AdjustmentView({
   page,
   contract,
   after,
+  transfer,
   change,
   onDirty,
-}: Props & { page: Page; contract: string; after: string; change: Change }) {
+}: Props & { page: Page; transfer?: Transfer; contract: string; after: string; change: Change }) {
   const api = useAdminClient(),
     user = useService()?.session.user,
     mode = useOperatingMode().profile,
@@ -124,7 +135,22 @@ export function AdjustmentView({
     const row=scope?.rows.find(x=>x.id===id);
     return row?[scope?.provider,scope?.account,row.bundle?tr("bundle"):row.name,row.sku,scope?.rows.some(x=>x.id!==id&&x.name===row.name&&x.sku===row.sku)?id:""].filter(Boolean).join(" · "):tr("line")+" · "+id;
   };
-  const [unsaved, setUnsaved] = useState(false);
+  const writable = !page.partial && !page.closed && !page.missing;
+  const block = chargeBlock(page.contracts.find((r) => r.contract === contract));
+  const stale = d?.flags.includes("superseded");
+  const [consumed, setConsumed] = useState(false);
+  const initial = !consumed && writable && !block && !stale && d && !d.resolution && scope && transfer && d.state === "open" && !d.entries.length &&
+    transfer.id === d.id && transfer.digest === d.candidate_digest && transfer.candidate === d.candidate &&
+    transfer.currency === d.currency && transfer.period === d.period && transfer.customer === d.customer &&
+    transfer.contract === d.contract && sumDecimals([d.total]) === sumDecimals([transfer.total]) ? transfer : undefined;
+  const [unsaved, setUnsaved] = useState(!!initial?.input);
+  const checked = useRef(false);
+  useEffect(() => {
+    if (!transfer || checked.current) return;
+    checked.current = true;
+    onDirty(!!initial?.input);
+    if (!initial) setConsumed(true);
+  }, [initial, transfer, onDirty]);
   const [intent, setIntent] = useState<Intent>();
   const pick=locked.candidates[0]?.id;
   const customer = tr(mode === "single_enterprise" ? "department" : mode === "group" ? "company" : "customer");
@@ -147,9 +173,6 @@ export function AdjustmentView({
   ));
   const flags = (r: Adjustment) => (page.partial ? tr("unchecked") : r.flags.map(tr).join(" · "));
   const reset = { month: page.period, contract, after: "", selected: "" };
-  const writable = !page.partial && !page.closed && !page.missing;
-  const block = chargeBlock(page.contracts.find((r) => r.contract === contract));
-  const stale = d?.flags.includes("superseded");
   const replace = !!d && stale && d.state === "released" && !d.resolution;
   const choices = page.contracts
     .filter((r) => (!contract || contract === r.contract) && (!d || d.contract === r.contract) && !chargeBlock(r))
@@ -162,6 +185,7 @@ export function AdjustmentView({
   const begin = (next?: Intent) => {
     if (unsaved && next && next.op !== "add") return;
     setUnsaved(false);
+    setConsumed(true);
     setIntent(next);
     onDirty(!!next);
   };
@@ -207,6 +231,9 @@ export function AdjustmentView({
         { name: "finding", label: tr("finding"), kind: "id", required: true, when: {field:"reason", value:"source_error"} },
       ]});
   };
+  const canStart = writable && !!choice && !d && !after && !page.next &&
+    !page.rows.some(r => ["open","submitted","released"].includes(r.state) && !r.resolution);
+  const History = canStart ? "details" : "div";
   const editable = d && ["open", "submitted"].includes(d.state);
   if (intent)
     return (
@@ -218,7 +245,9 @@ export function AdjustmentView({
         expected={revisionOf(api)}
         proposal={false}
         action={intent.edit?.label ?? tr(intent.label)}
-        overview={intent.edit && <ChangeSummary edit={intent.edit} l={l}/>}
+        overview={intent.transfer?.input ? <p className="entry-review">
+          {tr(intent.transfer.kind)} · <Amount currency={intent.transfer.currency} amount={(intent.transfer.kind === "discount" ? "-" : "") + intent.transfer.input} exact={exact}/>
+        </p> : intent.edit && <ChangeSummary edit={intent.edit} l={l}/>}
         rationaleLabel={intent.edit ? tr("explanation") : undefined}
         target={intent.target}
         fixed={intent.fixed}
@@ -248,17 +277,17 @@ export function AdjustmentView({
         final={() => true}
         onClose={() => begin()}
         onDone={() => {
-          begin();
+          if (!intent.transfer?.input) begin();
           if(intent.op==="release" || intent.op==="retire_approve"){released();return;}
-          change({ month: page.period, selected: ["open","add","submit","remove"].includes(intent.op)?intent.target:"", after: "" }, true);
+          change({ month: page.period, selected: ["open","add","submit","remove"].includes(intent.op)?intent.target:"", after: "" }, true, intent.transfer);
         }}
       /></>
     );
   return (
     <>
-      <div className="adj-tools">
+      {!canStart && <div className="adj-tools">
         <Button blocked={unsaved} onClick={() => change(reset)}>{tr("refresh")}</Button>
-      </div>
+      </div>}
       {d?.state==="released" && !d.resolution && <dl className="adj-breakdown">
         {d.entries.filter(e=>e.active).map(e=><div key={e.id}>
           <dt>{tr(["fee","discount","once"].includes(e.id.split("-")[0]) ? e.id.split("-")[0] : e.kind)}</dt>
@@ -280,9 +309,23 @@ export function AdjustmentView({
               <a href={correctionsHref(params, page.period)}>{tr(mode === "single_enterprise" ? "statement" : "correct")}</a>
             </p>
           )}
+          {!d && !page.closed && !page.partial && block === "unknown" && <p role="alert">{tr("unknown")}</p>}
           {block==="waived" && <p>{tr("waived")}</p>}
-          {writable && !d && !block && <p>{tr("rights")}</p>}
-          {writable && choice && ((!d && !page.rows.some(r=>["open","submitted","released"].includes(r.state) && !r.resolution)) || (replace && !block)) && (
+          {canStart && choice && <AdjustmentStart l={l} total={choice.c.converted || choice.c.total}
+            currency={choice.c.convertedCurrency || choice.c.currency} onDirty={dirty => {setUnsaved(dirty); onDirty(dirty);}}
+            onContinue={entry => {
+              const id = unique();
+              setUnsaved(false);
+              setIntent({
+                op:"open", target:id, label:"new", fields:[],
+                fixed:{candidate:choice.c.id,candidate_digest:choice.c.digest},
+                reference:[choice.customer, choice.contract, choice.c.id, choice.c.converted || choice.c.total, choice.c.convertedCurrency || choice.c.currency].join(" · "),
+                transfer:{...entry, id, candidate:choice.c.id, digest:choice.c.digest, currency:choice.c.convertedCurrency || choice.c.currency,
+                  period:page.period, customer:choice.customer, contract:choice.contract, total:choice.c.converted || choice.c.total},
+              });
+              onDirty(true);
+            }}/>}
+          {writable && choice && replace && !block && (
             <div className="adj-tools">
               <Button
                 variant="primary"
@@ -316,13 +359,14 @@ export function AdjustmentView({
             </div>
           )}
           {d && writable && editable && !stale && !block && (scope ?
-            <ScopedEditor key={d.id+"-"+d.revision} l={l} d={d} scope={scope} onReview={add} onDirty={(dirty) => {
+            <ScopedEditor initial={initial} key={d.id+"-"+d.revision} l={l} d={d} scope={scope} onReview={add} onDirty={(dirty) => {
               setUnsaved(dirty);
               onDirty(dirty);
             }}/> :
             <p role="alert">{tr("scopeMissing")}</p>)}
           <div className={d ? "adj-split" : "adj-list"}>
-            <div className="adj-main">
+            <History className="adj-main" hidden={canStart && !page.rows.length}>
+              {canStart && <summary>{tr("history")} · {page.rows.length}</summary>}
               {!page.partial && !!page.totals?.length && (
                 <div className="adj-scroll">
                   <table className="adj-rows">
@@ -389,7 +433,7 @@ export function AdjustmentView({
               )}
               {after && <Button blocked={unsaved} onClick={() => change(reset)}>{tr("back")}</Button>}
               {page.next && <Button blocked={unsaved} onClick={() => change({ ...reset, after: page.next })}>{tr("next")}</Button>}
-            </div>
+            </History>
             {d && (
               <article>
                 <header className="adj-status">

@@ -23,12 +23,14 @@ export function ScopedEditor({
   l,
   d,
   scope,
+  initial,
   onReview,
   onDirty,
 }: {
   l: Locale;
   d: Detail;
   scope: Scope;
+  initial?: import("./AdjustmentStart").EntryInput;
   onReview: (v: Proposed) => void;
   onDirty: (v: boolean) => void;
 }) {
@@ -38,9 +40,9 @@ export function ScopedEditor({
   const [selected, setSelected] = useState(
     scope.rows.length === 1 ? scope.rows[0].id : "",
   );
-  const [kind, setKind] = useState<EditKind>("discount");
+  const [kind, setKind] = useState<EditKind>(initial?.kind ?? "discount");
   const [method, setMethod] = useState("fixed");
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(initial?.input ?? "");
   const line = scope.rows.find((x) => x.id === selected);
   const bundle = scope.rows[0].bundle;
   const basis = method === "scope" ? scope.subtotal : line?.current;
@@ -102,8 +104,8 @@ export function ScopedEditor({
           <select
             value={selected}
             onChange={(e) => {
+              if (selected) reset();
               setSelected(e.target.value);
-              reset();
             }}
           >
             {scope.rows.length > 1 && (

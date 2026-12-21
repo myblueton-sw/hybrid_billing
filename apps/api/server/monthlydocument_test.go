@@ -55,6 +55,36 @@ func TestMonthlyDocumentThroughERP(t *testing.T) {
 	if err != nil || draft.Total != "41" || len(draft.Lines) != 5 || draft.Lines[4].Text != "월 고정 서비스 요금" || draft.Lines[4].Amount != "25" {
 		t.Fatal(err, draft)
 	}
+	if !replayMonthlyMatches(src, "25") || replayMonthlyMatches(src, "") {
+		t.Fatal("issued fee must match the portal charge")
+	}
+	usage := src
+	usage.Rows = src.Rows[:2]
+	if !replayMonthlyMatches(usage, "") || replayMonthlyMatches(usage, "25") {
+		t.Fatal("missing or unexpected fee")
+	}
+	for _, mismatch := range []string{"offset", "duplicate", "quantity", "period", "contract", "workspace", "invalid"} {
+		bad := cloneDocumentValue(t, src)
+		switch mismatch {
+		case "offset":
+			bad.Rows[0].Net, bad.Rows[2].Net = bad.Rows[2].Net, bad.Rows[0].Net
+		case "duplicate":
+			bad.Rows = append(bad.Rows, bad.Rows[2])
+		case "quantity":
+			bad.Rows[2].Quantity = "2"
+		case "period":
+			bad.Period = "2026-11"
+		case "contract":
+			bad.Contract.ContractID = "another-contract"
+		case "workspace":
+			bad.Workspace = "another-workspace"
+		case "invalid":
+			bad.Rows[2].Net = "25/1"
+		}
+		if replayMonthlyMatches(bad, "25") {
+			t.Fatal(mismatch)
+		}
+	}
 	s.Amount = "40"
 	for _, mode := range []string{"quantity", "amount", "missing", "approval", "duplicate", "product"} {
 		bad := cloneDocumentValue(t, b)

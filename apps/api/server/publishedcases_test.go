@@ -61,8 +61,14 @@ func TestPublishedCasePermissions(t *testing.T) {
 	if got := call(member, "cases", &cmd); got.status != 200 {
 		t.Fatal("open", got.status)
 	}
-	if got := call(admin, "cases", nil); got.status != 200 || got.body["expires_ms"] != float64(60000) || len(got.body["rows"].([]any)) != 1 {
-		t.Fatal("operator", got.status)
+	var queue struct {
+		ExpiresMS int               `json:"expires_ms"`
+		Rows      []json.RawMessage `json:"rows"`
+	}
+	got = call(admin, "cases", nil)
+	f.must(json.Unmarshal([]byte(got.raw), &queue))
+	if got.status != 200 || queue.ExpiresMS != 60000 || len(queue.Rows) != 1 {
+		t.Fatal("operator", got.status, queue.ExpiresMS, len(queue.Rows))
 	}
 	reply := portalCaseCommand{ID: cmd.ID, Document: cmd.Document, Reply: "correction_review"}
 	if call(member, "cases", &reply).status != 404 {

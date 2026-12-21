@@ -419,7 +419,7 @@ func (s *Server) replayStatement(recipient replayRecipient, document string) (ma
 			break
 		}
 	}
-	if !replayIssuedAmounts(p.Draft, evidence.Reference, recipient, b.Net, b.Tax, v.Currency) {
+	if !replayMonthlyMatches(b, fee.Amount) || !replayIssuedAmounts(p.Draft, evidence.Reference, recipient, b.Net, b.Tax, v.Currency) {
 		return nil, false
 	}
 	v.Issued = p.Review.Coverage.Date
@@ -432,6 +432,24 @@ func (s *Server) replayStatement(recipient replayRecipient, document string) (ma
 	page["case_document"] = caseTarget(recipient, v).Document
 	page["invoices"] = []portalInvoice{v}
 	return page, true
+}
+
+func replayMonthlyMatches(source financialIssuanceSource, expected string) bool {
+	id := "line-" + monthlySource(source.Workspace, source.Contract.ContractID, source.Period)
+	found := false
+	for _, row := range source.Rows {
+		if row.Line != id {
+			continue
+		}
+		net, netErr := parseBillRunAmount(row.Net)
+		fee, feeErr := parseBillRunAmount(expected)
+		quantity, quantityErr := parseBillRunAmount(row.Quantity)
+		if found || netErr != nil || feeErr != nil || quantityErr != nil || quantity.String() != "1" || net.unscaled.Sign() <= 0 || !reportEqual(net, fee) {
+			return false
+		}
+		found = true
+	}
+	return found == (expected != "")
 }
 
 func replayIssuedAmounts(record financialDraftRecord, document string, recipient replayRecipient, net, tax, currency string) bool {

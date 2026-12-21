@@ -2,7 +2,8 @@
 type: ContractDesign
 title: Governed issuance configuration proposal and confirmation
 description: Public setup writes tied to exact selected-contract context and original actors.
-status: implemented
+status: draft
+original_status: implemented
 ---
 
 # Behavior

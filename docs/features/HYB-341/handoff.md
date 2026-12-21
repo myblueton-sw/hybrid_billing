@@ -2,7 +2,8 @@
 type: Handoff
 title: Reusable issuance setup handoff
 description: Completed implementation, preserved verification and next operator prerequisites for transfer to another machine.
-status: active
+status: draft
+original_status: active
 ---
 
 # Transfer boundary

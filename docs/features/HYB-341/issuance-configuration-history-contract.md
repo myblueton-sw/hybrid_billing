@@ -2,7 +2,8 @@
 type: ContractDesign
 title: Contract-scoped retained issuance configurations
 description: Pure historical discovery of reusable configuration and interrupted approval work.
-status: implemented
+status: draft
+original_status: implemented
 ---
 
 # Outcome

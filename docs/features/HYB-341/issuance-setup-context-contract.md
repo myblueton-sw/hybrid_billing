@@ -2,7 +2,8 @@
 type: ContractDesign
 title: Selected-contract context for issuance setup
 description: Initial authorized context read resolving server-owned contract and billing-profile versions.
-status: implemented
+status: draft
+original_status: implemented
 ---
 
 # Boundary

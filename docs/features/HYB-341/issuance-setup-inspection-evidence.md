@@ -2,7 +2,8 @@
 type: VerificationRecord
 title: Separate authority for issuance setup inspection
 description: Scoped implementation and logic evidence for protected-reference and payment-term inspection prerequisites.
-status: verified
+status: draft
+original_status: verified
 ---
 
 # Scope

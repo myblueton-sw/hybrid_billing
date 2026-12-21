@@ -3,7 +3,7 @@ import { validDay } from "../../../organizations/pages/contracts/live-model";
 import { focusLimits, focusProfile, policy, rule } from "./examples";
 
 export const methods = ["pass_through", "markup", "target_margin"] as const;
-export type Rate = { method: typeof methods[number]; percent: string; from: string; until: string; quantum: string; fees: boolean; usedOnly?: boolean };
+export type Rate = { method: typeof methods[number]; percent: string; from: string; until: string; quantum: string; fees: boolean; monthlyFee?: string; usedOnly?: boolean };
 
 export function fraction(percent: string) {
   if (!/^(0|[1-9]\d{0,5})(\.\d{1,16})?$/.test(percent)) return "";
@@ -34,6 +34,13 @@ export function contractSpec(scope: ReturnType<typeof resale>, workspace: string
   const pricing = policy(id, item);
   pricing.Currency = c.currency;
   pricing.Quantum = rate.quantum;
+  if (rate.monthlyFee) {
+    const amount = rate.monthlyFee;
+    if (!scope.fees || c.cycle !== "monthly" || !rate.from.endsWith("-01") || !rate.until.endsWith("-01") ||
+        !/^(0|[1-9]\d{0,17})(\.\d+)?$/.test(amount) || !/[1-9]/.test(amount) ||
+        (amount.split(".")[1]?.length ?? 0) > (rate.quantum.split(".")[1]?.length ?? 0)) return "";
+    pricing.Rules.push({...rule("monthly-fee", "contract"), Type:"monthly_fee", Amount:amount});
+  }
   if (rate.fees) pricing.Eligible.push("service_fee");
   return JSON.stringify({
     Mode: "synthetic", Scope: { Workspace: workspace, Customer: customer, Entity: c.issuer, Contract: c.id, BillingProfile: c.profile },

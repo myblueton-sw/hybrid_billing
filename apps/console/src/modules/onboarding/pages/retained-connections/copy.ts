@@ -133,9 +133,9 @@ export const words = {
     "لا يوجد اتصال مسجل أو معرّف دليل يطابق هذه البادئة.",
   ],
   noneYet: [
-    "아직 원천 연결이 없습니다. 비용 데이터를 수집하려면 클라우드 청구 원천을 연결하세요.",
-    "No source connections yet. Connect a cloud billing source to start collecting cost data.",
-    "لا توجد اتصالات مصادر بعد. اربط مصدر فوترة سحابياً لبدء جمع بيانات التكلفة.",
+    "등록된 수집 원천이 없습니다. 클라우드 설정을 저장한 뒤 청구 원천을 별도로 등록하세요.",
+    "No billing sources registered. After saving the cloud setup, register the billing source separately.",
+    "لا توجد مصادر فوترة مسجلة. بعد حفظ إعداد السحابة، سجّل مصدر الفوترة بشكل منفصل.",
   ],
   startOnboarding: ["원천 개통 시작", "Start source onboarding", "بدء تهيئة المصادر"],
   legacy: [

@@ -79,7 +79,7 @@ export const screenLabels: Record<string, Tr> = {
   B09: ["승인함", "Approvals", "الموافقات"],
   I01: ["청구서", "Invoices", "الفواتير"],
   B10: ["청구 반영 추적", "Billing coverage trace", "تتبّع تغطية الفوترة"],
-  B11: ["크레딧·문의", "Credits and inquiries", "الأرصدة الدائنة والاستفسارات"],
+  B11: ["문의 및 정정", "Inquiries and corrections", "الاستفسارات والتصحيحات"],
   I02: ["인계·전달", "Handoff and delivery", "التسليم والإرسال"],
   I03: ["파일 인계", "File handoff", "تسليم الملفات"],
   I04: ["전달 패키지", "Delivery packages", "حزم الإرسال"],

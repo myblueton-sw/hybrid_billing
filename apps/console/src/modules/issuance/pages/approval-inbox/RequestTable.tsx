@@ -119,8 +119,11 @@ export function RequestTable({ l, records, selected, select, actor, capability, 
       )
     ) },
     { key: "change", header: ix(l, "colChange"), label: ix(l, "colChange"), col: "b09-c-change", cell: (r) => <ChangeCell l={l} r={r} /> },
-    { key: "people", header: ix(l, "colPeople"), label: ix(l, "colPeople"), show: "wide", cell: (r) => (
-      <span className="b09-lines"><bdi dir="auto">{r.author?.label ?? ix(l, "nobody")}</bdi><bdi dir="auto" className="b09-meta">{r.requester?.label ?? ix(l, "nobody")}</bdi></span>
+    { key: "people", col: "b09-c-people", header: ix(l, "colPeople"), label: ix(l, "colPeople"), show: "wide", cell: (r) => (
+      <span className="b09-lines b09-people">
+        <span><span className="b09-meta">{l==="ko"?"작성":l==="ar"?"الكاتب":"Author"}</span> <bdi>{r.author?.label ?? ix(l,"nobody")}</bdi></span>
+        <span><span className="b09-meta">{l==="ko"?"요청":l==="ar"?"مقدّم الطلب":"Requester"}</span> <bdi>{r.requester?.label ?? ix(l,"nobody")}</bdi></span>
+      </span>
     ) },
     { key: "waiting", header: ix(l, "colWaiting"), label: ix(l, "colWaiting"), kind: "date", show: "wide", cell: (r) => <bdi dir="ltr">{waitingSince(r.updated_at)}</bdi> },
     { key: "blockers", header: ix(l, "colBlockers"), label: ix(l, "colBlockers"), col: "b09-c-blockers", cellClass: () => "b09-col-blockers", cell: (r) => <Blockers l={l} r={r} /> },

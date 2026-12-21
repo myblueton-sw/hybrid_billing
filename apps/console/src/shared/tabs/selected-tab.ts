@@ -42,7 +42,7 @@ export function useSelectedTabInView(ref: RefObject<HTMLElement | null>, selecti
     };
     list.addEventListener("scroll", mark, { passive: true });
     list.addEventListener("focusin", focus);
-    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(mark);
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => { revealSelectedTab(list); mark(); });
     observer?.observe(list);
     return () => {
       list.removeEventListener("scroll", mark);

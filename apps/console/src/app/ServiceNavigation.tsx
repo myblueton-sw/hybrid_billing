@@ -26,6 +26,7 @@ export default function ServiceNavigation({
   locale,
   entries,
   active,
+  caseQueue = false,
   searching = false,
   query,
   onNavigate,
@@ -35,6 +36,7 @@ export default function ServiceNavigation({
   locale: Locale;
   entries: PlanningScreen[];
   active?: string;
+  caseQueue?: boolean;
   searching?: boolean;
   query: URLSearchParams;
   onNavigate: (path: string, changes?: Record<string, string>) => void;
@@ -51,7 +53,7 @@ export default function ServiceNavigation({
       );
   }, [active]);
   const current = active ? parentFor(active) : undefined;
-  const allowed = new Set(entries.filter(s=>developer || !interimScreen(s.id)).map((s) => s.id));
+  const allowed = new Set(entries.filter(s=>developer || (caseQueue && s.id==="B11") || !interimScreen(s.id)).map((s) => s.id));
   const currentShown = serviceSections.some((g) =>
     navigationScreenIds(g, allowed, profile).includes(current ?? ""),
   )
@@ -68,8 +70,8 @@ export default function ServiceNavigation({
       }}
     >
       <span>{local(locale, screenLabel(s.id, profile))}</span>
-      {entryUnavailable(s.id) && " "}
-      {entryUnavailable(s.id) && <NotYetAvailable l={locale} />}
+      {!(caseQueue && s.id==="B11") && entryUnavailable(s.id) && " "}
+      {!(caseQueue && s.id==="B11") && entryUnavailable(s.id) && <NotYetAvailable l={locale} />}
       {developer && <small>{s.id}</small>}
     </a>
   );

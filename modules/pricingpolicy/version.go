@@ -9,7 +9,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/rating"
 )
 
-var knownTypes = map[rating.Type]bool{rating.PassThrough: true, rating.Markup: true, rating.TargetMargin: true, rating.UnitPrice: true, rating.Graduated: true, rating.Volume: true, rating.Flat: true, rating.Formula: true, rating.BasisFee: true}
+var knownTypes = map[rating.Type]bool{rating.PassThrough: true, rating.Markup: true, rating.TargetMargin: true, rating.UnitPrice: true, rating.Graduated: true, rating.Volume: true, rating.MonthlyFee: true, rating.Flat: true, rating.Formula: true, rating.BasisFee: true}
 
 func (r *Registry) UseCycles(cycles Cycles) error {
 	if nilPort(cycles) {

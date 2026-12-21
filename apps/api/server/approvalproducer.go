@@ -193,6 +193,11 @@ func decodeCandidate(record chargeRecord) (chargeCandidate, error) {
 }
 
 func (s *chargeCandidates) capture(in chargeInput) (chargeCandidate, error) {
+	for _, rule := range in.Policy.Rules {
+		if rule.Type == rating.MonthlyFee && (in.Binding == nil || in.Normalized.Pricing == nil) {
+			return chargeCandidate{}, errCandidateInvalid
+		}
+	}
 	if !candidateForm(in) || !validCandidateInput(in) || !validFXBinding(in.FX) || fxConverts(in) != (in.FX != nil) || in.FX != nil && len(in.Formulas) > 0 {
 		return chargeCandidate{}, errCandidateInvalid
 	}

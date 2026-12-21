@@ -52,3 +52,12 @@ test("only counted in-period FOCUS runs prefill a commitment binding", () => {
   for (const change of [{scope:""},{counted:false},{evicted:true},{period:"2027-02"},{source_version:"focus-1.5-usage"}])
     assert.equal(commitmentBinding(policy,{...run,...change}),"");
 });
+
+test("optional monthly fee requires monthly seller service coverage and exact currency units", () => {
+  assert.equal(build({monthlyFee:"50"}), "");
+  const scope = resale(detail, "contract")!;
+  const make = (monthlyFee:string, until=rate.until) => contractSpec({...scope, c:{...scope.c,cycle:"monthly"},fees:true}, "workspace", "id", {...rate,monthlyFee,until});
+  assert.deepEqual(JSON.parse(make("12.345")).Policy.Rules.map((r:{Type:string}) => r.Type), ["markup","monthly_fee"]);
+  assert.equal(make("1","2027-02-02"), "");
+  for (const x of ["0","0.0001","-1","1e3"]) assert.equal(make(x),"");
+});

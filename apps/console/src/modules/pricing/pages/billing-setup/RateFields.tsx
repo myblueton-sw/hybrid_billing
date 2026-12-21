@@ -19,6 +19,11 @@ export function RateFields({ l, scope, rate, change, locked }: {
       {rate.method !== "pass_through" && <label className="service-field">{labels[methods.indexOf(rate.method)]} (%)<input dir="ltr" inputMode="decimal" value={rate.percent} onChange={e => change({...rate, percent:e.target.value})}/></label>}
       <label className="service-field">{t("Rounding unit", "반올림 단위", "وحدة التقريب")} ({c.currency})<input dir="ltr" inputMode="decimal" value={rate.quantum} onChange={e => change({...rate, quantum:e.target.value})}/></label>
       <label><input type="checkbox" checked={!!rate.usedOnly} onChange={e => change({...rate, usedOnly:e.target.checked, fees:false})}/> {t("Bill used commitments only", "사용한 약정만 청구", "فوترة الالتزامات المستخدمة فقط")}</label>
+      {scope.fees && c.cycle === "monthly" && <label className="service-field">
+        {t("Monthly service fee", "월 고정 서비스 요금", "رسوم الخدمة الشهرية")} ({c.currency})
+        <input dir="ltr" inputMode="decimal" value={rate.monthlyFee ?? ""} onChange={e => change({...rate, monthlyFee:e.target.value})}/>
+        <small>{t("Optional. Added once per full month to usage charges. Both dates must be the first of a month.", "선택 사항입니다. 매월 사용료에 한 번 더합니다. 시작일과 종료일은 매월 1일로 설정하세요.", "اختياري. تضاف مرة لكل شهر كامل إلى رسوم الاستخدام. اختر أول الشهر لتاريخي البدء والانتهاء.")}</small>
+      </label>}
       {!rate.usedOnly && scope.fees && <label><input type="checkbox" checked={rate.fees} onChange={e => change({...rate, fees:e.target.checked})}/> {t("Apply the same rate to service fees", "서비스 요금에도 동일 요율 적용", "تطبيق التعرفة نفسها على رسوم الخدمة")}</label>}
     </fieldset>
     {rate.usedOnly && <p className="service-hint">{t("FOCUS 1.2 commitment usage only. Map Outcome to commitment_discount_status and Usage to csp_usage. The MSP absorbs unused cost.", "FOCUS 1.2 약정 사용량 전용입니다. 결과 열은 commitment_discount_status, Usage는 csp_usage로 연결하세요. 미사용 원가는 MSP가 부담합니다.", "لاستخدام الالتزامات في FOCUS 1.2 فقط. اربط النتيجة بالحقل commitment_discount_status وUsage بالفئة csp_usage. يتحمل مزود الخدمات تكلفة الجزء غير المستخدم.")}</p>}

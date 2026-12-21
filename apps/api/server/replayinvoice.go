@@ -332,6 +332,7 @@ func (s *Server) replayStatement(recipient replayRecipient, document string) (ma
 	}
 	evidence, done := lastCompletion(item)
 	if !done {
+		page["case_document"] = caseTarget(recipient, v).Document
 		page["statement"] = v
 		return page, true
 	}
@@ -365,6 +366,7 @@ func (s *Server) replayStatement(recipient replayRecipient, document string) (ma
 	if !validPortalInvoice(v, s.clock()) {
 		return nil, false
 	}
+	page["case_document"] = caseTarget(recipient, v).Document
 	page["invoices"] = []portalInvoice{v}
 	return page, true
 }

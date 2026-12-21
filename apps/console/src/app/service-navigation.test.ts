@@ -165,3 +165,13 @@ test("monthly billing returns from closing and reconciliation to the selected co
   }
   assert.deepEqual(billingContext("B08","O04",params,"2027-01").changes,{});
 });
+
+import { operationLinks } from "./operation-links";
+test("operation shortcuts target registered screens without self-links", () => {
+  const ids = new Set<string>(planningScreens.map(s => s.id));
+  for (const [source, targets] of Object.entries(operationLinks)) {
+    assert.ok(ids.has(source), source);
+    assert.equal(new Set([source, ...targets]).size, targets.length + 1);
+    for (const target of targets) assert.ok(ids.has(target), target);
+  }
+});

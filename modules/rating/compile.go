@@ -43,6 +43,7 @@ type rule struct {
 }
 
 type Compiled struct {
+	monthly  bool
 	profile  decimal.Profile
 	limits   Limits
 	policy   Policy
@@ -142,7 +143,7 @@ func (p parser) rule(spec Rule) (*rule, error) {
 	}
 	quantity := spec.Type.quantityBased()
 	tiered := spec.Type == Graduated || spec.Type == Volume
-	if (spec.Rate != "") != (spec.Type == Markup || spec.Type == BasisFee) || (len(spec.BasisClasses) > 0) != (spec.Type == BasisFee) || (spec.Margin != "") != (spec.Type == TargetMargin) || (spec.Amount != "") != (spec.Type == Flat) ||
+	if (spec.Rate != "") != (spec.Type == Markup || spec.Type == BasisFee) || (len(spec.BasisClasses) > 0) != (spec.Type == BasisFee) || (spec.Margin != "") != (spec.Type == TargetMargin) || (spec.Amount != "") != (spec.Type == Flat || spec.Type == MonthlyFee) ||
 		(spec.Price != Price{}) != (spec.Type == UnitPrice) || (len(spec.Tiers) > 0) != tiered || (spec.Included != "" && !quantity) {
 		return nil, ErrInvalid
 	}
@@ -203,6 +204,13 @@ func (p parser) rule(spec Rule) (*rule, error) {
 	case BasisFee:
 		if made.factor, made.basis, err = p.basis(spec); err != nil {
 			return nil, err
+		}
+	case MonthlyFee:
+		if p.policy.Path != Resale || spec.Level != Contract || spec.Key != "" || spec.From != "" || spec.To != "" || len(spec.Discounts) > 0 || spec.Minimum != "" || spec.Maximum != "" || len(spec.Includes) > 0 || spec.Source == FromTemplate {
+			return nil, ErrInvalid
+		}
+		if made.amount, err = p.quanta(spec.Amount); err != nil || made.amount.Sign() <= 0 {
+			return nil, ErrInvalid
 		}
 	case Flat:
 		if spec.Level == Default || (spec.Level == Contract && len(spec.Includes) == 0) {
@@ -311,7 +319,12 @@ func compile(profile decimal.Profile, limits Limits, policy Policy, formulas map
 			return nil, ErrInvalid
 		}
 		ids[spec.ID] = true
-		if err := made.place(spec, entry, seen); err != nil {
+		if spec.Type == MonthlyFee {
+			if made.monthly {
+				return nil, ErrInvalid
+			}
+			made.monthly = true
+		} else if err := made.place(spec, entry, seen); err != nil {
 			return nil, err
 		}
 		made.rules = append(made.rules, entry)

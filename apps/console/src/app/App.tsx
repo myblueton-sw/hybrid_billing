@@ -1,3 +1,5 @@
+import {CasePanel} from "../modules/customer-portal/pages/workspace/CasePanel";
+import { operationLinks } from "./operation-links";
 import { DataSource, dataSourceKind, useHeaderDisclosure } from "./DataSource";
 import { scopeSignature } from "../shared/scope-signature";
 import { previewLabel, previewScenarios } from "../shared/state-view/preview";
@@ -156,6 +158,7 @@ export default function App() {
     liveImports, liveReconcile, liveReconciliation, liveSourceData, liveEvidence, liveConnections, liveOnboarding, liveNormalized, liveRoles, liveCollectedSource, liveCredits, liveClaims, liveInbox, liveBilling, livePricing,
     liveOverview, liveIntake, receiptInspection, connectionInspection, remaining, liveReadWorkbench, liveService,
   } = live;
+  const caseQueue = demoServer && serviceSession && screen?.id === "B11" && audience === "admin";
   const pageTitle = screen ? pageTitleOf(l, screen.id, operating.profile) : "";
   const screenKey = `${liveService}:${screen?.id ?? route.path}:${audience}:${scopeSignature(screen?.id ?? "", screen?.scopeKeys ?? [], params)}:${scope}:${route.objectId ?? ""}:${mode}:${scenario}:${persona}:${liveOverview || liveCollectedSource || liveReadWorkbench || liveSourceData || liveEvidence || liveOnboarding || connectionInspection ? params.toString() : ""}`;
   const tabs = screen?.id === "U02" ? [] : (screen?.tabs ?? []);
@@ -309,6 +312,7 @@ export default function App() {
       <ServiceNavigation
         locale={l}
         entries={filtered}
+        caseQueue={demoServer && !!serviceSession}
         searching={!!search.trim()}
         active={screen?.id}
         query={serviceQuery(params, screen?.id ?? "")}
@@ -516,8 +520,20 @@ export default function App() {
             return [{ id, label: local(l, screenLabel(id, operating.profile)), href: planningUrl(path, serviceQuery(params, screen.id), changes), onGo: () => navigate(path, changes) }];
           })
       : [];
+  const workflow = screen && !developer && !chromeHidden && !chargePage && !customerPage && !!serviceSession && audience==="admin"
+    ? (operationLinks[screen.id] ?? []).flatMap(id=>{
+        const target=allowed.find(item=>item.id===id);
+        if (!target || interimScreen(id)) return [];
+        const related=relatedLinks.find(link=>link.id===id);
+        if (related) return [related];
+        const query=serviceQuery(params,screen.id);
+        const period=query.get("period");
+        const path=id==="B08" && period && /^\d{4}-(0[1-9]|1[0-2])$/.test(period) ? target.path+"/"+period : target.path;
+        return [{id,label:local(l,screenLabel(id,operating.profile)),href:planningUrl(path,query),onGo:()=>navigate(path)}];
+      }) : [];
+  const hasExtra=relatedLinks.some(link=>!workflow.some(action=>action.id===link.id));
   const fileHandoff = screen?.id === "I02" && relatedLinks.find((link) => link.id === "I03");
-  const bottomRelated = mobile && !chargePage && !customerPage && relatedLinks.length > 0;
+  const bottomRelated = mobile && !chargePage && !customerPage && hasExtra;
   const relatedMenu = <RelatedWork key="related" l={l} links={relatedLinks} />;
   const fileLink = fileHandoff && <a key="file" className="file-handoff-link" href={fileHandoff.href}>{fileHandoff.label}</a>;
   const reviewTools = (
@@ -749,7 +765,7 @@ export default function App() {
         )}
         homeHref={planningUrl(portal ? "/portal/overview" : "/home", params)}
         onHome={() => navigate(portal ? "/portal/overview" : "/home")}
-        environment={<DataSource l={l} source={dataSourceKind(!!serviceSession, demoServer)} detail={dataSourceDetailOf(l, screen?.id, environment)} />}
+        environment={<DataSource l={l} source={dataSourceKind(!!serviceSession, demoServer)} detail={dataSourceDetailOf(l, demoServer && screen?.id==="B11" ? undefined : screen?.id, environment)} />}
         search={nav === "persistent" ? menuSearch : undefined}
         utilities={<div className="shell-utilities">{headerUtilities}</div>}
         account={account}
@@ -897,7 +913,7 @@ export default function App() {
                 description={pageDescriptionOf(l, screen.id, operating.profile)}
                 actions={fileLink
                   ? mobile ? [fileLink] : [fileLink, relatedMenu]
-                  : !mobile && relatedLinks.length ? [relatedMenu] : undefined}
+                  : !mobile && hasExtra ? [relatedMenu] : undefined}
                 review={developer && (
                   <ReviewPanel
                     screen={screen.id}
@@ -958,6 +974,13 @@ export default function App() {
                   />
                 )}
               />}
+              {workflow.length>0 && <nav className="operation-links" aria-label={local(l,["관련 업무","Related work","الأعمال ذات الصلة"])}>
+                {workflow.map(link=><a key={link.id} href={link.href} onClick={e=>{
+                  if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+                  e.preventDefault();
+                  link.onGo();
+                }}>{link.label}</a>)}
+              </nav>}
               {!["U01", "U02"].includes(screen.id) && !liveCollectedSource && !liveService && (
                 <ScopeBar
                   l={l}
@@ -1075,8 +1098,8 @@ export default function App() {
                 }
               >
                 <PageChrome.Provider value={holdChrome}>
-                  <ScreenBody live={live} screen={screen} l={l} params={route.subjectId ? new URLSearchParams([...[...params].filter(([k]) => k !== "charge"), ["charge", route.subjectId]]) : params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
-                    objectId={route.objectId} cloud={route.cloud} serviceSession={serviceSession} onState={onState} setDirty={setDirty} canLeave={canLeave} />
+                  {caseQueue && serviceSession ? <CasePanel session={serviceSession.session} locale={l}/> : <ScreenBody live={live} screen={screen} l={l} params={route.subjectId ? new URLSearchParams([...[...params].filter(([k]) => k !== "charge"), ["charge", route.subjectId]]) : params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
+                    objectId={route.objectId} cloud={route.cloud} serviceSession={serviceSession} onState={onState} setDirty={setDirty} canLeave={canLeave} />}
                 </PageChrome.Provider>
               </div>
               {bottomRelated && <div className="mobile-related">{relatedMenu}</div>}

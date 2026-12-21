@@ -1,3 +1,4 @@
+import {CasePanel} from "./CasePanel";
 import { useEffect, useState } from "react";
 import type { Session } from "../../../../service/api";
 import type { Locale } from "../../../../shared/types";
@@ -10,7 +11,7 @@ type Invoice = {
   Number: string; Issuer: string; Period: string; Issued: string; Currency: string; Tax: string; Total: string;
   Lines: { Service: string; Amount: string }[];
 };
-type Published = { recorded_utc?: string; discount_line?: number; statement?: Invoice; recipient: string; invoices: Invoice[]; demo: boolean; expires_in: number };
+type Published = { case_document?: string; recorded_utc?: string; discount_line?: number; statement?: Invoice; recipient: string; invoices: Invoice[]; demo: boolean; expires_in: number };
 type Read = "loading" | "denied" | "error" | "expired" | Published;
 
 function formatMoney(text: string, currency: string, demo: boolean) {
@@ -168,6 +169,7 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
                 </tfoot>
               </table>
 
+              {data.demo && data.case_document && <CasePanel key={data.case_document} session={session} locale={locale} token={data.case_document} issued={!pending}/>}
             </article>
           </div>}
       </main>

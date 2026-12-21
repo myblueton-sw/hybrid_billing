@@ -85,6 +85,10 @@ export default function ReportsLive({ locale: l, params, onState, onDirty }: { l
   return (
     <section className="r01-screen" data-layout="containers" data-detail={selectedRow ? "open" : undefined} aria-label={c.t(l, "pageLabel")}>
       <h2 className="visually-hidden">{c.t(l, "heading")}</h2>
+      {scope && <p className="r01-basis">
+        {l==="ko"?"요율 계산 기준입니다. 승인된 조정은 월별 청구에서 확인하세요.":l==="ar"?"تستند الأرقام إلى التسعير. راجع التسويات المعتمدة في الفوترة الشهرية.":"Based on rated charges. Review approved adjustments in monthly billing."}{" "}
+        <a href={`#/billing-runs/${encodeURIComponent(scope.query.to)}?lang=${l}`}>{l==="ko"?"전체 고객":l==="ar"?"كل العملاء":"All customers"} · <bdi>{scope.query.to}</bdi></a>
+      </p>}
       <form className="r01-scope" aria-label={c.t(l, "scopeLabel")} onSubmit={(e) => e.preventDefault()}>
         <label>{c.t(l, "from")}
           <input type="month" value={scope?.query.from ?? ""} max={scope?.query.to} onChange={(e) => e.target.value && go(reportHref(params, { from: e.target.value }))} />

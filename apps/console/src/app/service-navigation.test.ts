@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { serviceQuery } from "./service-navigation";
+import { billingContext, serviceQuery } from "./service-navigation";
 import {
   serviceSections,
   contextualGroups,
@@ -109,10 +109,11 @@ function renderNav(l: "en" | "ko" | "ar", active: string, query = "") {
 
 test("every route appears at most once in the rendered navigation", () => {
   for (const l of ["en", "ko", "ar"] as const) {
-    const html = renderNav(l, "B11", "view=cases");
+    const html = renderNav(l, "I03");
     const routes = [...html.matchAll(/href="#([^"?]+)/g)].map((m) => m[1]);
     assert.equal(routes.length, new Set(routes).size, l);
-    assert.equal(routes.filter((r) => r === "/credits-cases").length, 1, l);
+    assert.ok(routes.includes("/handoffs"));
+    for(const route of ["/credits-cases","/submissions","/exports","/billing-findings","/demo"]) assert.ok(!routes.includes(route));
     assert.equal([...html.matchAll(/aria-current="page"/g)].length, 1, l);
     assert.doesNotMatch(html, /Billing inquiries|청구 문의|استفسارات الفوترة/);
   }
@@ -134,7 +135,7 @@ test("the menu label equals the page title for every screen in every language", 
 
 test("menu entries carry the design's billing-centered names", () => {
   const html = renderNav("en", "U01");
-  for (const name of ["Home", "Monthly billing", "Approvals", "Invoices", "Credits and inquiries", "Handoff and delivery", "Customers", "Contracts", "Organization structure", "Pricing rules", "Cost explorer", "Reports"])
+  for (const name of ["Home", "Monthly billing", "Approvals", "Invoices", "File handoff", "Customers", "Contracts", "Organization structure", "Pricing rules", "Cost explorer", "Reports"])
     assert.match(html, new RegExp(`<span>${name}</span>`), name);
   assert.equal(pageTitleOf("en", "U04"), "All actions needed");
   assert.equal(pageTitleOf("en", "B10"), "Billing coverage trace");
@@ -152,4 +153,15 @@ test("the page header, the document title and the menu search read the same labe
   assert.match(app, /mode=\{operating\}/);
   assert.match(app, /title=\{pageTitle\}/);
   assert.equal(app.includes("navigationLabels"), false);
+});
+
+test("monthly billing returns from closing and reconciliation to the selected contract only", () => {
+  const params = new URLSearchParams("row=media&snapshot=unrelated");
+  for (const id of ["U02", "S06"]) {
+    const next = billingContext("B08", id, params, "2027-01");
+    assert.deepEqual(next.changes, {"bill-month":"2027-01","bill-contract":"media"});
+    assert.deepEqual(billingContext(id,"B08",new URLSearchParams(next.changes)), {suffix:"/2027-01",changes:{row:"media"}});
+    assert.deepEqual(billingContext(id,"B08",new URLSearchParams("bill-month=2027-13&bill-contract=media")), {suffix:"",changes:{}});
+  }
+  assert.deepEqual(billingContext("B08","O04",params,"2027-01").changes,{});
 });

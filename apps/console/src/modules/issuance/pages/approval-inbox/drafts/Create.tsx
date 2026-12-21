@@ -7,7 +7,7 @@ import { DraftError,fixedMoney } from "./contract";
 import { DraftFeedback } from "./display";
 import { submissionIntent } from "./intents";
 import { Button } from "../../../../../shared/controls/Button";
-export function CreateDraft({locale:l,binding,request,digest,onDirty,onOpen}:{locale:Locale;binding:DraftBinding;request:string;digest:string;onDirty:(dirty:boolean)=>void;onOpen:(draft:string)=>void}) {
+export function CreateDraft({setup,locale:l,binding,request,digest,onDirty,onOpen}:{setup?:(terms:boolean)=>void;locale:Locale;binding:DraftBinding;request:string;digest:string;onDirty:(dirty:boolean)=>void;onOpen:(draft:string)=>void}) {
  const {store,state,session}=binding,current=state.context.value,c=current?.final_request===request&&current.final_digest===digest?current:undefined;
  const [language,setLanguage]=useState(""),[rationale,setRationale]=useState(""),[error,setError]=useState<string>();const input=useId();
  useEffect(()=>{onDirty(!!language||!!rationale);return()=>onDirty(false);},[language,rationale,onDirty]);
@@ -32,9 +32,9 @@ export function CreateDraft({locale:l,binding,request,digest,onDirty,onOpen}:{lo
       <p>{c.readiness==="configuration_missing"
         ? t(l,"No approved issuance settings were found for this billing month.","이 청구월에 적용할 승인된 발행 설정이 없습니다.","لا توجد إعدادات إصدار معتمدة لشهر الفوترة هذا.")
         : t(l,"Check the applicable payment terms and protected issuance settings.","적용할 납부 조건과 보호된 발행 설정을 확인하세요.","تحقق من شروط الدفع وإعدادات الإصدار المحمية.")}</p>
-      <p><a href={`#/contracts?${new URLSearchParams({lang:l,view:c.readiness==="terms_missing"?"payment-terms":"documents",buyer:c.customer_id,on:c.period+"-01"})}`}>
+      <p>{setup ? <Button onClick={()=>setup(c.readiness==="terms_missing")}>{t(l,"Review issuance settings","발행 설정 확인","مراجعة إعدادات الإصدار")}</Button> : <a href={`#/contracts?${new URLSearchParams({lang:l,view:c.readiness==="terms_missing"?"payment-terms":"documents",buyer:c.customer_id,on:c.period+"-01"})}`}>
         {t(l,"Select the customer’s contract","고객 계약 선택","اختيار عقد العميل")}
-      </a></p>
+      </a>}</p>
     </> : <p>{t(l,"Check the approved source and issuance settings before creating a draft.","초안 생성 전에 승인된 청구 내역과 발행 설정을 확인하세요.","تحقق من المصدر المعتمد وإعدادات الإصدار قبل إنشاء المسودة.")}</p>}
     {c.submit_permission==="denied" && <p>{t(l,"Your account cannot submit invoice drafts.","현재 계정에는 청구서 초안 제출 권한이 없습니다.","لا يملك حسابك صلاحية إرسال مسودات الفواتير.")}</p>}
     <details><summary>{t(l,"Technical reference","기술 참조","المرجع التقني")}</summary><bdi dir="ltr">{c.submit_action}</bdi></details></>}

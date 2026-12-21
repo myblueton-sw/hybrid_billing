@@ -9,7 +9,7 @@ import type { Recovery } from "./inspection";
 import type { DraftBinding } from "./use-drafts";
 import { Button } from "../../../../../shared/controls/Button";
 import { lc } from "../../../../../shared/list/list-copy";
-export function DraftActions({locale:l,binding,onDirty}:{locale:Locale;binding:DraftBinding;onDirty:(dirty:boolean)=>void}) {
+export function DraftActions({setup,locale:l,binding,onDirty}:{setup?:(terms:boolean)=>void;locale:Locale;binding:DraftBinding;onDirty:(dirty:boolean)=>void}) {
  const {state,store,session}=binding,draft=state.inspection.value,context=state.context.value;
  const [rationale,setRationale]=useState(""),[term,setTerm]=useState(""),[error,setError]=useState<string>(),[pages,setPages]=useState<string[]>([""]);
  const input=useId();
@@ -38,7 +38,7 @@ export function DraftActions({locale:l,binding,onDirty}:{locale:Locale;binding:D
     <p>{context.readiness==="terms_missing"
       ? t(l,"Check the current payment terms, payment account, invoice recipient and document template.","현재 적용되는 납부 조건, 수취 계좌, 청구서 수신자와 문서 양식을 확인하세요.","تحقق من شروط الدفع السارية وحساب الدفع ومستلم الفاتورة وقالب المستند.")
       : t(l,"Review is unavailable. Check the payment account, invoice recipient and document template, then refresh.","검토를 진행할 수 없습니다. 수취 계좌, 청구서 수신자, 문서 양식을 확인한 뒤 새로 조회하세요.","المراجعة غير متاحة. تحقق من حساب الدفع ومستلم الفاتورة وقالب المستند ثم حدّث الصفحة.")}</p>
-    <p><a href={`#/contracts?${new URLSearchParams({lang:l,view:context.readiness==="terms_missing"?"payment-terms":"documents",buyer:draft.customer_id,on:draft.period+"-01"})}`}>{t(l,"Select the customer’s contract","고객 계약 선택","اختيار عقد العميل")}</a></p>
+    <p>{setup ? <Button onClick={()=>setup(context.readiness==="terms_missing")}>{t(l,"Review issuance settings","발행 설정 확인","مراجعة إعدادات الإصدار")}</Button> : <a href={`#/contracts?${new URLSearchParams({lang:l,view:context.readiness==="terms_missing"?"payment-terms":"documents",buyer:draft.customer_id,on:draft.period+"-01"})}`}>{t(l,"Select the customer’s contract","고객 계약 선택","اختيار عقد العميل")}</a>}</p>
    </> : !readyPrepare&&!readyApprove&&!allowedRecovery.length&&<p>{t(l,"No action is currently available to this account. Check the latest eligibility details or ask the responsible operator to verify the prerequisites.","현재 계정에서 진행할 수 있는 작업이 없습니다. 최신 처리 요건을 확인하거나 담당 운영자에게 확인을 요청하세요.","لا يتوفر إجراء لهذا الحساب حاليًا. تحقق من أحدث تفاصيل الأهلية أو اطلب من المشغّل المسؤول التحقق من المتطلبات.")}</p>}
    {context&&!coherent&&<p>{t(l,"The inspection and current eligibility use different revisions. Refresh the review before acting.","조회한 검토와 현재 처리 요건의 리비전이 다릅니다. 검토를 새로 조회한 뒤 진행하세요.","تستخدم المراجعة المعروضة والأهلية الحالية مراجعتين مختلفتين. حدّث المراجعة قبل المتابعة.")}</p>}
    {context&&<p className="b09-draft-readiness" role="status">{readyPrepare?t(l,"Ready to save a review","검토 저장 가능","جاهز لحفظ المراجعة"):readyApprove?t(l,"Ready for an approval attempt","승인 시도 가능","جاهز لمحاولة الاعتماد"):t(l,"Action prerequisites need attention","처리 요건 확인 필요","متطلبات الإجراء تحتاج إلى تحقق")}</p>}

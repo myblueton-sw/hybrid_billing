@@ -9,7 +9,7 @@ import { screenTabText } from "./ScreenTabLabel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Mode } from "../shared/types";
 import { localeOf, shellLocale } from "../service/helpers";
-import { serviceQuery } from "./service-navigation";
+import { billingContext, serviceQuery } from "./service-navigation";
 import ServiceNavigation from "./ServiceNavigation";
 import { parentFor, sectionLabelFor, relatedScreens, screenLabel } from "./service-ia";
 import { interimScreen, interimTab } from "./interim-panels";
@@ -309,6 +309,7 @@ export default function App() {
       <ServiceNavigation
         locale={l}
         entries={filtered}
+        searching={!!search.trim()}
         active={screen?.id}
         query={serviceQuery(params, screen?.id ?? "")}
         onNavigate={navigate}
@@ -396,8 +397,8 @@ export default function App() {
     return () => document.removeEventListener("keydown", close);
   }, [drawerOpen]);
   const place = utilityPlace(nav, wide, mobile);
-  const hasTasks = allowed.some((s) => s.id === "U03");
-  const hasAssistant = context.assistant && allowed.some((s) => s.id === "A01");
+  const hasTasks = (developer || !interimScreen("U03")) && allowed.some((s) => s.id === "U03");
+  const hasAssistant = (developer || !interimScreen("A01")) && context.assistant && allowed.some((s) => s.id === "A01");
   const openJobs = () => {
     const menu = jobTrigger.current?.closest("details") ?? null;
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -508,10 +509,11 @@ export default function App() {
     screen && !chromeHidden && relatedScreens(screen.id).some((id) => allowed.some((s) => s.id === id))
       ? relatedScreens(screen.id)
           .flatMap((id) => {
-            const target = allowed.find((s) => s.id === id);
-            return target
-              ? [{ id, label: local(l, screenLabel(id, operating.profile)), href: planningUrl(target.path, serviceQuery(params, screen.id)), onGo: () => navigate(target.path) }]
-              : [];
+            const target = allowed.find((s) => s.id === id && (developer || !interimScreen(id)));
+            if (!target) return [];
+            const { suffix, changes } = billingContext(screen.id, id, params, route.objectId);
+            const path = target.path + suffix;
+            return [{ id, label: local(l, screenLabel(id, operating.profile)), href: planningUrl(path, serviceQuery(params, screen.id), changes), onGo: () => navigate(path, changes) }];
           })
       : [];
   const fileHandoff = screen?.id === "I02" && relatedLinks.find((link) => link.id === "I03");
@@ -1001,7 +1003,7 @@ export default function App() {
                   "عروض الشاشة",
                 ])}
               >
-                {tabs.map((t, i) => {
+                {tabs.filter(t=>developer || !interimTab(screen.id,t.key)).map((t, i) => {
                   const label = (screen.archetype.includes("wizard") ? `${i + 1}. ` : "") + screenTabText(screen.id, l, t);
                   return (
                   <button

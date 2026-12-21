@@ -178,7 +178,7 @@ func (s *Server) customerList(workspace string, answer identity.Answer, q custom
 	}
 	end := min(start+customerPage, len(matched))
 	page := matched[start:end]
-	body := customerListBody{Schema: 1, ReadOnly: true, Profile: profile, Period: q.period, PeriodSource: q.source, Types: q.types, TypeSource: q.typeSource, AmountBasis: billRunAmountRule,
+	body := customerListBody{Schema: 1, ReadOnly: true, Profile: profile, Period: q.period, PeriodSource: q.source, Types: q.types, TypeSource: q.typeSource, AmountBasis: releasedChargeBasis,
 		Matched: len(matched), Customers: []customerListRow{}, AccountScan: customerScanRead{Scanned: book.accounts.scanned, Stopped: book.accounts.stopped, Budget: customerAccountScan}, Omitted: rights.omitted()}
 	if end < len(matched) {
 		last := matched[end-1]

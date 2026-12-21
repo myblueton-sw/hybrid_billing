@@ -14,7 +14,7 @@ import { Amount } from "./RunParts";
 import type { Row } from "./runs-api";
 import "../../../issuance/pages/approval-inbox/screen.css";
 
-type Props = {l:Locale; row:Row; period:string; mode:"charge"|"erp"|"final"; onDirty:(dirty:boolean)=>void; reload:()=>void};
+type Props = {setup?:(terms:boolean)=>void;l:Locale; row:Row; period:string; mode:"charge"|"erp"|"final"; onDirty:(dirty:boolean)=>void; reload:()=>void};
 type Match = {data:Data; record:ApprovalRecord};
 const idle = ()=>{};
 
@@ -62,7 +62,7 @@ export function MonthlyApproval(props:Props) {
   return <BoundApproval {...props} {...read}/>;
 }
 
-function BoundApproval({l,row,period,mode,reload,onDirty,record,data}:Props&Match){
+function BoundApproval({setup,l,row,period,mode,reload,onDirty,record,data}:Props&Match){
   const t=(ko:string,en:string,ar:string)=>l==="ko"?ko:l==="ar"?ar:en;
   const scope=JSON.stringify([record.id,record.evidence.revision,data.snapshot,data.permission_revision]);
   const decision=useDecision(data,record,scope,false,reload);
@@ -95,6 +95,6 @@ function BoundApproval({l,row,period,mode,reload,onDirty,record,data}:Props&Matc
       <Attempts locale={l} binding={{...documents,state:{...ds,entries}}}/>
       {preps.length>0&&<ResultScreen key={JSON.stringify(preps)} scope={{customer:row.customer,period,preparations:preps}} locale={l} onDirty={setResultEditing} onState={idle}/>}
     </>}
-    {final&&digest&&<CreateDraft locale={l} binding={drafts} request={record.id} digest={digest} onDirty={setEditing} onOpen={reload}/>}
+    {final&&digest&&<CreateDraft setup={setup} locale={l} binding={drafts} request={record.id} digest={digest} onDirty={setEditing} onOpen={reload}/>}
   </section>;
 }

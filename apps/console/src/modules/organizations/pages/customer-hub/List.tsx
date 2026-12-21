@@ -68,6 +68,15 @@ export function ScopeBar({ l, query, page, periods, busy, onRefresh }: { l: Loca
   );
 }
 
+function CustomerAction({l,row:r,query,period}:{l:Locale;row:ListRow;query:URLSearchParams;period:string}) {
+  if (!r.next && r.status==="approved") {
+    const scoped=new URLSearchParams(query);
+    scoped.set("period",period);
+    return <a href={detailHref(r.id,scoped)}>{l==="ko"?"청구 내역 검토":l==="ar"?"مراجعة الفوترة":"Review billing"}</a>;
+  }
+  return <NextLink l={l} next={r.next} customer={r.id} query={query} period={period}/>;
+}
+
 function Stacked({ l, rows, page, query, withheld }: { l: Locale; rows: ListRow[]; page: ListPage; query: URLSearchParams; withheld: boolean }) {
   const { t } = useHubCopy();
   return (
@@ -80,7 +89,7 @@ function Stacked({ l, rows, page, query, withheld }: { l: Locale; rows: ListRow[
             <Status l={l} status={r.status} />
             <ChargeCell l={l} row={r} withheld={withheld} quiet />
           </div>
-          <NextLink l={l} next={r.next} customer={r.id} query={query} period={page.period} />
+          <CustomerAction l={l} row={r} query={query} period={page.period}/>
         </li>
       ))}
     </ul>
@@ -101,7 +110,7 @@ export function ListTable({ l, page, rows, next, query, width, selected, more, o
     ) },
     type: { key: "type", header: t(l, "colType"), label: t(l, "colType"), col: "o04-c-type", cell: (r) => typeLabel(l, r.type) },
     status: { key: "status", header: t(l, "colStatus"), label: t(l, "colStatus"), col: "o04-c-status", cell: (r) => <Status l={l} status={r.status} /> },
-    next: { key: "next", header: t(l, "colNext"), label: t(l, "colNext"), col: "o04-c-next", cellClass: () => "o04-cell-next", cell: (r) => <NextLink l={l} next={r.next} customer={r.id} query={query} period={page.period} /> },
+    next: { key: "next", header: t(l, "colNext"), label: t(l, "colNext"), col: "o04-c-next", cellClass: () => "o04-cell-next", cell: (r) => <CustomerAction l={l} row={r} query={query} period={page.period}/> },
     charge: { key: "charge", header: t(l, "colCharge", { period: page.period }), label: t(l, "colCharge", { period: page.period }), kind: "amount", col: "o04-c-money", cellClass: () => "o04-cell-charge", cell: (r) => <ChargeCell l={l} row={r} withheld={withheld} quiet /> },
     accounts: { key: "accounts", header: t(l, "colAccounts"), label: t(l, "colAccounts"), col: "o04-c-accounts", cell: (r) => <AccountsCell l={l} row={r} /> },
     change: { key: "change", header: t(l, "colChange"), label: t(l, "colChange"), kind: "amount", col: "o04-c-change", cellClass: () => "o04-cell-wrap", cell: (r) => <ChangeCell l={l} row={r} /> },

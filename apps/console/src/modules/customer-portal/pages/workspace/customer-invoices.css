@@ -210,12 +210,24 @@
 .recipient .recipient-summary h2 {
   font-size: 20px;
 }
-.recipient .recipient-discount {
-  display: grid;
-  gap: var(--space-4);
-  margin-block: var(--space-16);
-  padding-block-start: var(--space-16);
+.recipient .recipient-stage {
+  display: block;
+  color: var(--text-secondary);
+  margin-block-end: var(--space-16);
+  font-weight: 600;
+}
+.recipient .recipient-group th:only-child {
+  text-align: start;
+  background: var(--surface-muted);
+  font-weight: 600;
+  padding-block: var(--space-12);
+}
+.recipient-empty {
   border-block-start: 1px solid var(--border-divider);
+  padding-block: var(--space-16);
+}
+.recipient td bdi {
+  font-variant-numeric: tabular-nums;
 }
 .recipient tr > :last-child {
   text-align: end;

@@ -31,9 +31,16 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
   const pending = !history && !!data?.statement;
   const doc = pending ? data?.statement : invoice;
   const discount = data?.demo && data.discount_line !== undefined ? doc?.Lines[data.discount_line] : undefined;
-  const services = doc?.Lines.filter(line => line !== discount) ?? [];
+  const changes = new Map([
+    ["Monthly fixed fee", t("월 고정 요금","Monthly fixed fee","رسوم شهرية ثابتة")],
+    ["One-time adjustment", t("일회성 조정","One-time adjustment","تسوية لمرة واحدة")],
+    ["Additional discount", t("추가 할인","Additional discount","خصم إضافي")],
+  ]);
+  const change = (line: Invoice["Lines"][number]) => !!data?.demo && changes.has(line.Service);
+  const services = doc?.Lines.filter(line => line !== discount && !change(line)) ?? [];
+  const adjustments = doc?.Lines.filter(line => line !== discount && change(line)) ?? [];
   const money = (text: string, currency: string) => formatMoney(text, currency, !!data?.demo);
-  const pretax = t("할인 후 금액 · 세전","After discounts · before tax","بعد الخصم وقبل الضريبة");
+  const pretax = t("세전 청구액","Subtotal before tax","المجموع قبل الضريبة");
   const refresh = () => update(n => n + 1);
   useEffect(() => {
     const controller = new AbortController();
@@ -89,7 +96,7 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
         </nav>
         <div className="recipient-title">
           <h1>{history ? all : title}</h1>
-          {data?.demo && <strong>{t("FOCUS 1.0 · 데모","FOCUS 1.0 · Demo","FOCUS 1.0 · عرض تجريبي")}</strong>}
+          {data?.demo && <strong>{t("데모","Demo","عرض تجريبي")}</strong>}
           {data && <bdi>{data.recipient}</bdi>}
         </div>
         {!data ? <div role="status">
@@ -98,7 +105,12 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
             : result === "expired" ? t("접근 권한을 다시 확인해 주세요.","Please check your access again.","يرجى التحقق من صلاحية الوصول مجددًا.")
             : t("청구서를 불러오지 못했습니다.","Could not load invoices.","تعذّر تحميل الفواتير.")}</p>
           {result !== "loading" && <button onClick={refresh}>{t("다시 확인","Try again","إعادة المحاولة")}</button>}
-        </div> : !doc ? <p>{t("공개된 최종 청구서가 없습니다.","No issued invoices have been shared.","لا توجد فواتير صادرة تمت مشاركتها.")}</p> :
+        </div> : !doc ? <section className="recipient-empty">
+          <p>{t("공개된 최종 청구서가 없습니다.","No issued invoices have been shared.","لا توجد فواتير صادرة تمت مشاركتها.")}</p>
+          {history && data.statement && <a href={"#/portal/overview?lang="+locale}>
+            {t("발행 전 명세 보기","View current statement","عرض الكشف الأولي")} · <bdi>{data.statement.Period}</bdi>
+          </a>}
+        </section> :
           <div className="recipient-body" data-history={history}>
             {history && <section aria-label={all} className="recipient-list">
               {data.invoices.map(v => <button type="button" key={v.Number} aria-pressed={v === doc} onClick={() => {
@@ -111,6 +123,7 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
             </section>}
             <article id="customer-invoice" tabIndex={-1}>
               <div className="recipient-rail">
+              <span className="recipient-stage">{pending ? t("발행 전","Not issued","قبل الإصدار") : t("발행 완료","Issued","صدرت")}</span>
               <div className="recipient-summary">
                 <div>
                   <span>{t("청구 월","Billing month","شهر الفاتورة")}</span>
@@ -127,24 +140,28 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
                 <div><dt>{data.demo && data.discount_line !== undefined && !data.recorded_utc ? t("발행 기록일 (UTC)","Issue recorded (UTC)","تاريخ تسجيل الإصدار (UTC)") : t("최종 발행일","Issue date","تاريخ الإصدار")}</dt><dd><bdi dir="ltr">{doc.Issued}</bdi></dd></div>
                 {data.recorded_utc && <div><dt>{t("발행 기록일 (UTC)","Issue recorded (UTC)","تاريخ تسجيل الإصدار (UTC)")}</dt><dd><bdi dir="ltr">{data.recorded_utc}</bdi></dd></div>}
               </dl>}
-              {discount && <div className="recipient-discount">
-                <strong>{t("계약 할인","Contract discount","خصم العقد")}</strong>
-                <bdi dir="ltr">{discount.Service}</bdi>
-                <strong>{money(discount.Amount, doc.Currency)}</strong>
-              </div>}
               {!history && <a href={"#/portal/documents?lang="+locale}>{t("전체 발행 내역 보기","View all invoices","عرض كل الفواتير")}</a>}
               </div>
               <table>
                 <thead><tr><th scope="col">{t("상품 및 서비스","Products and services","المنتجات والخدمات")}</th><th scope="col">{t("금액","Amount","المبلغ")}</th></tr></thead>
                 <tbody>
                   {services.map((line,i) => (
-                    <tr key={i}><th scope="row"><bdi>{line.Service==="Monthly fixed fee"?t("월 고정 요금",line.Service,"رسوم شهرية ثابتة"):line.Service==="One-time adjustment"?t("일회성 조정",line.Service,"تسوية لمرة واحدة"):line.Service==="Additional discount"?t("추가 할인",line.Service,"خصم إضافي"):line.Service}</bdi></th><td>{money(line.Amount,doc.Currency)}</td></tr>
+                    <tr key={i}><th scope="row"><bdi>{line.Service}</bdi></th><td>{money(line.Amount,doc.Currency)}</td></tr>
                   ))}
+                </tbody>
+                {(adjustments.length>0 || discount) && <tbody>
+                  <tr className="recipient-group"><th scope="rowgroup" colSpan={2}>
+                    {t("요금 조정 및 할인","Fees, adjustments and discounts","الرسوم والتسويات والخصومات")}
+                  </th></tr>
+                  {adjustments.map((line,i) => <tr key={i}>
+                    <th scope="row">{changes.get(line.Service)}</th>
+                    <td>{money(line.Amount,doc.Currency)}</td>
+                  </tr>)}
                   {discount && <tr className="recipient-saving">
                     <th scope="row">{t("계약 할인 · ","Contract discount · ","خصم العقد · ")}<bdi dir="ltr">{discount.Service}</bdi></th>
                     <td>{money(discount.Amount,doc.Currency)}</td>
                   </tr>}
-                </tbody>
+                </tbody>}
                 <tfoot>
                   {!pending && <tr><th scope="row">{t("세금","Tax","الضريبة")}</th><td>{money(doc.Tax,doc.Currency)}</td></tr>}
                   <tr><th scope="row">{pending ? pretax : t("총 청구액","Total","الإجمالي")}</th><td>{money(doc.Total,doc.Currency)}</td></tr>

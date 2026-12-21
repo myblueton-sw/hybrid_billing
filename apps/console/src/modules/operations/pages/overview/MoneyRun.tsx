@@ -86,6 +86,7 @@ function marginTiles({ h, changeAbsent }: HomeCopy, l: Locale, row: MarginRow, p
 export function MoneyBody({ l, money, period }: { l: Locale; money: Money; period: string }) {
   const copy = useHomeCopy();
   const { h, changeAbsent } = copy;
+  if (money.state === "adjustment_blocked") return <p className="u01-unknown-line">{h.blockedCharge(l)}</p>;
   if (money.state === "no_bill_run") return <p className="u01-unknown-line">{h.noRun(l, { period })}</p>;
   const previous = money.previousPeriod;
   const currencies = [...new Set([...money.charge.map((r) => r.currency), ...money.margin.map((r) => r.currency)])].sort();

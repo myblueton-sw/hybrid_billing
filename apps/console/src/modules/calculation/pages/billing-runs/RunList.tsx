@@ -24,7 +24,7 @@ export function RunList({ l, runs, next, query, exact, more, moreFailed, onMore 
     { key: "period", header: c.colPeriod(l), label: c.colPeriod(l), rowHeader: true, cell: (r) => <a href={monthHref(r.period, query)}><bdi dir="ltr">{r.period}</bdi></a> },
     { key: "status", header: c.colStatus(l), label: c.colStatus(l), cell: (r) => <RunBadge l={l} status={r.status} /> },
     { key: "ready", header: c.colReady(l), label: c.colReady(l), cell: (r) => c.readyOf(l, readyCount(r), r.customers) },
-    { key: "charge", header: c.colCharge(l), label: c.colCharge(l), kind: "amount", cell: (r) => <MoneyLines l={l} money={r.charge} exact={exact} /> },
+    { key: "charge", header: c.colCharge(l), label: c.colCharge(l), kind: "amount", cell: (r) => <MoneyLines l={l} money={r.adjustmentBlocked?[]:r.adjusted??r.charge} exact={exact} /> },
     { key: "margin", header: c.colMargin(l), label: c.colMargin(l), show: "wide", cell: (r) => <MarginShort l={l} margins={r.margin} exact={exact} /> },
     { key: "pending", header: c.colPending(l), label: c.colPending(l), kind: "num", show: "wide", cell: (r) => (r.approvalsPending ? <bdi dir="ltr">{r.approvalsPending}</bdi> : c.none(l)) },
     { key: "due", header: c.colDue(l), label: c.colDue(l), kind: "date", show: "wide", cell: (r) => <bdi dir="ltr">{when(dueOf(r, "approve"))}</bdi> },

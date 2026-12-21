@@ -5,7 +5,7 @@ import { basisLabel, blockerText } from "../../../calculation/pages/billing-runs
 import { percentText } from "../../../calculation/pages/billing-runs/runs-model";
 import type { RunStatus } from "../../../calculation/pages/billing-runs/runs-api";
 import type { ChargeFigure, ContractPanel, Detail, Header, MarginFigure, Pricing, Summary } from "./hub-api";
-import { chargeHref, contractHref, monthHref, pricingHref, screenHref } from "./hub-model";
+import { contractHref, monthHref, pricingHref, screenHref } from "./hub-model";
 import { contractStateLabel, cycleLabel, partialText, pathLabel, roundingLabel, typeLabel, unavailableReason, t, useHubCopy } from "./hub-copy";
 import { Amount, Change, Ltr, NextLink, Status } from "./Parts";
 
@@ -174,17 +174,17 @@ function RunBlock({ l, summary, period, query, pane }: { l: Locale; summary: Sum
         </div>
       )}
       {summary.run && summary.contracts.map(c => (
-        <p key={c.contract}><a href={chargeHref(period, c.contract, query)}>
-          {l === "ko" ? "서비스별 청구액과 할인" : l === "ar" ? "رسوم الخدمات والخصومات" : "Service charges and discounts"}
+        <p key={c.contract}><a href={monthHref(period, query, c.contract)}>
+          {l === "ko" ? "월별 청구 열기" : l === "ar" ? "فتح الفوترة الشهرية" : "Open monthly billing"}
           {summary.contracts.length > 1 && <> · <bdi>{c.name || c.contract}</bdi></>}
         </a></p>
       ))}
-      {summary.run && <p><a href={monthHref(period, query)}>{t(l, "runOpen", { period })}</a></p>}
+      {summary.run && summary.contracts.length!==1 && <p><a href={monthHref(period, query)}>{t(l, "runOpen", { period })}</a></p>}
     </div>
   );
 }
 
-function ContractBlock({ l, contracts, customer, query }: { l: Locale; contracts: ContractPanel[]; customer: string; query: URLSearchParams }) {
+function ContractBlock({ l, contracts, customer, query, period }: { l: Locale; period:string; contracts: ContractPanel[]; customer: string; query: URLSearchParams }) {
   const { t } = useHubCopy();
   if (contracts.length === 0) {
     return <p>{t(l, "noContract")} <a href={screenHref("/contracts", query, { buyer: customer })}>{t(l, "startContract")}</a></p>;
@@ -208,7 +208,9 @@ function ContractBlock({ l, contracts, customer, query }: { l: Locale; contracts
             </div>
             <div className="o04-fact-wide">
               <dt>{t(l, "paymentTerms")}</dt>
-              <dd>{c.paymentTerms.state === "unavailable" ? <><span className="o04-unknown">{t(l, "notAvailableYet")}</span> <span className="o04-muted">{unavailableReason(l, c.paymentTerms.reason)}</span></> : "—"}</dd>
+              <dd><a href={screenHref("/contracts",query,{contract:c.id,buyer:customer,view:"payment-terms",on:period+"-01"})}>
+                {l==="ko"?"적용 조건 확인":l==="ar"?"عرض الشروط السارية":"View applicable terms"}
+              </a></dd>
             </div>
           </dl>
           <p><a href={contractHref(c.id, query)}>{t(l, "openContract")}</a></p>
@@ -268,7 +270,11 @@ export function SummaryBody({ l, detail, query, pane = false }: { l: Locale; det
         <>
           <section className="o04-block" aria-labelledby="o04-next-title">
             <h3 id="o04-next-title">{t(l, "nextHeading")}</h3>
-            {s ? (s.next ? <p><NextLink l={l} next={s.next} customer={detail.header.id} query={query} period={detail.period} /></p> : <p className="o04-muted">{t(l, "nothingNext")}</p>) : <p className="o04-unknown">{t(l, "moneyWithheld")}</p>}
+            {!s ? <p className="o04-unknown">{t(l, "moneyWithheld")}</p>
+              : s.next ? <p><NextLink l={l} next={s.next} customer={detail.header.id} query={query} period={detail.period} /></p>
+              : <p className="o04-muted">{s.run && s.contracts.length
+                ? (l==="ko"?"아래 계약에서 청구와 발행 상태를 확인하세요.":l==="ar"?"راجع الفوترة وحالة الإصدار لكل عقد أدناه.":"Review billing and issuance for each contract below.")
+                : t(l,"nothingNext")}</p>}
           </section>
           {run}
         </>
@@ -278,7 +284,7 @@ export function SummaryBody({ l, detail, query, pane = false }: { l: Locale; det
           <div className="o04-pair">
             <section id="o04-panel-contract" className="o04-block o04-anchor" aria-labelledby="o04-contract-title" tabIndex={-1}>
               <h3 id="o04-contract-title">{t(l, "contractHeading")}</h3>
-              <ContractBlock l={l} contracts={detail.contracts} customer={detail.header.id} query={query} />
+              <ContractBlock l={l} period={detail.period} contracts={detail.contracts} customer={detail.header.id} query={query} />
             </section>
             <section id="o04-panel-pricing" className="o04-block o04-anchor" aria-labelledby="o04-pricing-title" tabIndex={-1}>
               <h3 id="o04-pricing-title">{t(l, "pricingHeading")}</h3>

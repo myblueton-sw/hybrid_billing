@@ -1,3 +1,4 @@
+import { MonthlySetup } from "./MonthlySetup";
 import { MonthlyApproval } from "./MonthlyApproval";
 import type { Explanation } from "./explain-api";
 import Adjustments from "../../../history/pages/credits-cases/Adjustments";
@@ -28,7 +29,7 @@ type Props = Pick<MonthProps,"l"|"api"|"reader"|"names"|"viewer"|"query"|"exact"
 };
 const idle = () => {};
 
-function Approval({l,doc,onDirty,exact,expanded}:{expanded:boolean;exact:boolean;l:Locale;doc:Summary;onDirty:(d:boolean)=>void}) {
+function Approval({setup,l,doc,onDirty,exact,expanded}:{setup:(terms:boolean)=>void;expanded:boolean;exact:boolean;l:Locale;doc:Summary;onDirty:(d:boolean)=>void}) {
   const binding=useDrafts();
   const {store,state,unresolved}=binding;
   const [editing,setEditing]=useState(false);
@@ -48,7 +49,7 @@ function Approval({l,doc,onDirty,exact,expanded}:{expanded:boolean;exact:boolean
           <Amount currency={draft.currency} amount={draft.total} exact={exact}/>
           <bdi dir="ltr">{draft.draft}</bdi>
         </div>
-        <DraftActions key={draft.snapshot} locale={l} binding={binding} onDirty={setEditing}/>
+        <DraftActions setup={setup} key={draft.snapshot} locale={l} binding={binding} onDirty={setEditing}/>
       </> : <p role="alert">{l==="ko"?"문서가 변경됐습니다. 다시 조회하세요.":l==="ar"?"تغيّر المستند. أعد التحميل.":"The document changed. Reload to continue."}</p>)}
     </div>
   </details>;
@@ -76,6 +77,7 @@ export function BillingWorkspace({l,api,reader,names,viewer,query,exact,onDirty,
   useEffect(()=>{document.getElementById("mw-focus")?.focus();},[]);
   const lang=query.get("lang")??l;
   const labels=[t("요금 검토","Review charges","مراجعة الرسوم"),t("검토 및 승인","Review and approve","المراجعة والاعتماد"),t("청구서 및 발행","Invoice and issue","الفاتورة والإصدار"),t("처리 근거","Evidence","الأدلة"),t("고정 요금·조정·할인","Fees and adjustments","الرسوم والتسويات والخصومات"),t("ERP 연동","ERP","نظام تخطيط الموارد")];
+  labels.push(t("발행 설정","Issuance settings","إعدادات الإصدار"),t("납부 조건","Payment terms","شروط الدفع"));
   const ctx={l,api,run,lang,exact,onChanged,query};
   useEffect(()=>{onDirty(willDiscard||preview);return ()=>onDirty(false);},[willDiscard,preview,onDirty]);
   useEffect(()=>{
@@ -90,6 +92,7 @@ export function BillingWorkspace({l,api,reader,names,viewer,query,exact,onDirty,
     if(n===tab||willDiscard&&!window.confirm(t("입력한 내용을 버리고 이동할까요?","Discard unsaved input?","تجاهل المدخلات غير المحفوظة؟")))return;
     setDocuments(undefined);setBusy(false);setRecordEditing(false);setTab(n);
   };
+  const setup=(terms:boolean)=>switchTo(terms?7:6);
   return <section className="mw-selected" aria-label={title} onChangeCapture={e=>{
     const field = e.target;
     if (field instanceof HTMLTextAreaElement && field.closest('[data-command="closing.item_complete"]')) {
@@ -105,8 +108,16 @@ export function BillingWorkspace({l,api,reader,names,viewer,query,exact,onDirty,
       <button type="button" onClick={()=>switchTo(1)}>{closing?recordLabel:labels[1]} {l==="ar"?"←":"→"}</button>
     </div>}
     <nav className="mw-steps" aria-label={t("청구 작업","Billing tasks","مهام الفوترة")}>
-      {[0,4,1,5,2,3].map(i=><button type="button" key={i} aria-pressed={tab===i} onClick={()=>switchTo(i)}>{labels[i]}</button>)}
+      {[0,4,1,5,2,3,6].map(i=><button type="button" key={i} aria-pressed={tab===i||i===6&&tab===7} onClick={()=>switchTo(i)}>{labels[i]}</button>)}
     </nav>
+    {(tab===6||tab===7)&&<>
+      <div className="mw-setup-bar">
+        <button type="button" aria-pressed={tab===6} onClick={()=>setup(false)}>{labels[6]}</button>
+        <button type="button" aria-pressed={tab===7} onClick={()=>setup(true)}>{labels[7]}</button>
+        <button type="button" onClick={()=>switchTo(2)}>{labels[2]} {l==="ar"?"←":"→"}</button>
+      </div>
+      <MonthlySetup key={tab} {...{l,row,period}} terms={tab===7} onDirty={setBusy}/>
+    </>}
     {tab===5 && <MonthlyApproval mode="erp" {...{l,row,period}} onDirty={setBusy} reload={refreshed}/>}
     {tab===0 && row.adjusted?.some(a=>!row.charge.some(c=>c.currency===a.currency && c.amount===a.amount)) && !row.adjustmentBlocked && <p>{t("위 금액은 승인된 조정을 포함합니다. 아래는 조정 전 계산 내역입니다.","The total above includes approved adjustments. The calculation below shows the original charges.","يشمل الإجمالي أعلاه التسويات المعتمدة. تعرض التفاصيل أدناه الرسوم الأصلية.")}</p>}
     <div hidden={tab!==0} onChangeCapture={e=>{if((e.target as Element).closest(".charge-review"))setPreview(true);}}><ChargeExplanation onLoaded={setExplanation} l={l} reader={reader} period={period} contract={row.contract} exact={exact} lang={lang}/></div>
@@ -121,8 +132,8 @@ export function BillingWorkspace({l,api,reader,names,viewer,query,exact,onDirty,
       !rows ? <p role="status">{t("청구서 조회 중…","Loading invoice…","جارٍ تحميل الفاتورة…")}</p> :
       !doc ? tab===1 ? null : rows.some(r=>r.customer_id===row.customer&&r.period===period&&r.contract===row.contract) ?
         <p role="alert">{t("일치하는 청구서를 하나로 확정할 수 없습니다.","Cannot identify a unique matching invoice.","تعذر تحديد فاتورة مطابقة واحدة.")}</p> :
-        <MonthlyApproval mode="final" {...{l,row,period}} onDirty={setBusy} reload={refreshed}/> :
-      tab===1?<Approval expanded={!hasAction} exact={exact} l={l} doc={doc} onDirty={setBusy}/>:
+        <MonthlyApproval setup={setup} mode="final" {...{l,row,period}} onDirty={setBusy} reload={refreshed}/> :
+      tab===1?<Approval setup={setup} expanded={!hasAction} exact={exact} l={l} doc={doc} onDirty={setBusy}/>:
       <div className="i01-screen" onChangeCapture={()=>setBusy(true)}>
         <DetailPage key={doc.draft} expected={doc} l={l} client={client} reader={reader} api={api} id={doc.draft} query={query} names={names} user={viewer} onPhase={idle}/>
       </div>)}

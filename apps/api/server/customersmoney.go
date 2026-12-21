@@ -90,6 +90,7 @@ type customerFigures struct {
 }
 
 type customerTotals struct {
+	blocked    bool
 	adjusted   []billRunMoney
 	money      []billRunMoney
 	margins    []billRunMargin
@@ -165,7 +166,9 @@ func customerFiguresOf(rows []customerRunRow) (customerTotals, error) {
 	}
 	for i, r := range rows {
 		if r.row.AdjustmentBlocked {
-			out.margins = nil
+			out.blocked = true
+			out.money = []billRunMoney{}
+			out.margins = []billRunMargin{}
 			return out, nil
 		}
 		if r.row.adjustedFigures != nil {
@@ -173,6 +176,7 @@ func customerFiguresOf(rows []customerRunRow) (customerTotals, error) {
 		}
 	}
 	out.adjusted, out.margins, _, err = billRunTotals(statuses, figures)
+	out.money = out.adjusted
 	return out, err
 }
 
@@ -202,7 +206,7 @@ func customerMoneyOf(current, previous customerPeriodRows, customer string) (cus
 	if err != nil {
 		return out, err
 	}
-	if !now.calculated {
+	if !now.calculated && !now.blocked {
 		out.chargeAbsent = absentNotCalculated
 		return out, nil
 	}
@@ -218,6 +222,10 @@ func customerMoneyOf(current, previous customerPeriodRows, customer string) (cus
 	if len(now.partial) > 0 {
 		out.partial = now.partial
 	}
+	if now.blocked {
+		out.chargeAbsent, out.changeAbsent = adjustmentUnavailable, adjustmentUnavailable
+		return out, nil
+	}
 	missingNow, missingBefore := absentNotInCurPer, absentNotInPrevPer
 	if now.allWaived {
 		out.chargeAbsent, missingNow = absentWaived, absentWaived
@@ -232,7 +240,9 @@ func customerMoneyOf(current, previous customerPeriodRows, customer string) (cus
 		if prior, err = customerFiguresOf(previous.rows[customer]); err != nil {
 			return out, err
 		}
-		if !prior.calculated {
+		if prior.blocked {
+			out.changeAbsent = adjustmentUnavailable
+		} else if !prior.calculated {
 			out.changeAbsent = absentPreviousNoCalc
 		}
 	}

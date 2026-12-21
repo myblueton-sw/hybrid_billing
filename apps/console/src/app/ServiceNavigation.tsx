@@ -26,6 +26,7 @@ export default function ServiceNavigation({
   locale,
   entries,
   active,
+  searching = false,
   query,
   onNavigate,
   developer,
@@ -34,6 +35,7 @@ export default function ServiceNavigation({
   locale: Locale;
   entries: PlanningScreen[];
   active?: string;
+  searching?: boolean;
   query: URLSearchParams;
   onNavigate: (path: string, changes?: Record<string, string>) => void;
   developer: boolean;
@@ -49,7 +51,7 @@ export default function ServiceNavigation({
       );
   }, [active]);
   const current = active ? parentFor(active) : undefined;
-  const allowed = new Set(entries.map((s) => s.id));
+  const allowed = new Set(entries.filter(s=>developer || !interimScreen(s.id)).map((s) => s.id));
   const currentShown = serviceSections.some((g) =>
     navigationScreenIds(g, allowed, profile).includes(current ?? ""),
   )
@@ -88,8 +90,8 @@ export default function ServiceNavigation({
         key={group.key}
         data-section={group.key}
         open={
-          expanded[group.key] ??
-          (developer || pages.some((s) => s.id === currentShown))
+          searching || (expanded[group.key] ??
+          (developer || pages.some((s) => s.id === currentShown)))
         }
       >
         <summary
@@ -119,7 +121,8 @@ export default function ServiceNavigation({
           {shellCopy.profileUnset(locale)}
         </p>
       )}
-      <div className="service-business">{serviceSections.map(section)}</div>
+      <div className="service-business">{serviceSections.filter(g=>g.key!=="administration").map(section)}</div>
+      <div className="service-administration">{serviceSections.filter(g=>g.key==="administration").map(section)}</div>
     </nav>
   );
 }

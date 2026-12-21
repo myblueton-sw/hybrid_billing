@@ -168,6 +168,7 @@ const statusExtra: Record<string, Tr> = {
 export const statusLabel = (l: Locale, s: string) => (statusExtra[s] ? pick(l, statusExtra[s]) : rowStatusLabel(l, s));
 
 export const chargeAbsentText = known({
+  adjustment_blocked: ["Pending adjustment review", "조정 검토 필요", "بانتظار مراجعة التسويات"],
   no_bill_run: ["No bill run for this month", "이번 달 청구 실행 없음", "لا يوجد تشغيل فوترة لهذا الشهر"],
   not_in_run: ["Not in this month's bill run", "이번 달 청구 실행에 없음", "ليس في تشغيل فوترة هذا الشهر"],
   not_calculated: ["Not calculated yet (unknown, not zero)", "아직 계산되지 않음(0이 아니라 알 수 없음)", "لم يُحتسب بعد (غير معروف وليس صفرًا)"],
@@ -180,6 +181,7 @@ export const partialText = known({
 }, ["Not final", "확정 아님", "غير نهائي"]);
 
 export const changeAbsentText = known({
+  adjustment_blocked: ["Pending adjustment review", "조정 검토 필요", "بانتظار مراجعة التسويات"],
   no_previous_run: ["No previous bill run to compare", "비교할 이전 청구 실행 없음", "لا يوجد تشغيل فوترة سابق للمقارنة"],
   not_in_previous_run: ["Not in last month's bill run", "전월 청구 실행에 없음", "ليس في تشغيل فوترة الشهر السابق"],
   previous_not_calculated: ["Last month is not calculated; no comparison", "전월이 계산되지 않아 비교할 수 없음", "الشهر السابق غير محتسب؛ لا مقارنة"],

@@ -308,6 +308,8 @@ func (s *Server) customerChargesOf(workspace string, contracts []*contractMeta, 
 			month.Absent = absentNotInRun
 		} else if totals, err := customerFiguresOf(rows); err != nil {
 			return out, err
+		} else if totals.blocked {
+			month.Absent, month.Waived, month.Partial = adjustmentUnavailable, totals.waived, totals.partial
 		} else if !totals.calculated {
 			month.Absent = absentNotCalculated
 		} else {
@@ -342,7 +344,7 @@ func (s *Server) customerDetail(workspace string, answer identity.Answer, id str
 	}
 	rights := s.customerRights(answer)
 	contracts := book.contracts[id]
-	body := customerDetailBody{Schema: 1, ReadOnly: true, Profile: s.workspaceProfile(workspace), Period: q.period, PeriodSource: q.source, AmountBasis: billRunAmountRule, CostRule: billRunCostRule,
+	body := customerDetailBody{Schema: 1, ReadOnly: true, Profile: s.workspaceProfile(workspace), Period: q.period, PeriodSource: q.source, AmountBasis: releasedChargeBasis, CostRule: billRunCostRule,
 		Customer: s.customerHeaderOf(workspace, book, party), Contracts: s.customerContractPanels(workspace, contracts, now),
 		AccountScan: customerScanRead{Scanned: book.accounts.scanned, Stopped: book.accounts.stopped, Budget: customerAccountScan},
 		Invoices:    customerState{State: customerUnavailable, Reason: customerIssuanceLater}, Inquiries: customerState{State: customerUnavailable, Reason: customerCasesPending}, Omitted: rights.omitted()}

@@ -113,11 +113,12 @@ test("the summary states money with basis, run status, next action and the contr
   assert.doesNotMatch(text, /Next action/);
   assert.match(text, /Status in the 2027-01 bill run In review This customer In review/);
   assert.doesNotMatch(html, /o04-mini/);
-  assert.match(html, /href="#\/billing-runs\/2027-01\?lang=en"/);
+  assert.match(html, /href="#\/billing-runs\/2027-01\?lang=en&amp;row=sample-contract-01"/);
   assert.match(html, /id="o04-panel-contract"/);
   assert.match(html, /id="o04-panel-pricing"/);
   assert.match(text, /North managed cloud \(sample\) Active Start 2026-01-01 End No end date Currency USD Billing cycle Monthly/);
-  assert.match(text, /Payment terms Not available yet Payment terms come with invoices, which are not connected yet\./);
+  assert.match(text, /Payment terms View applicable terms/);
+  assert.match(html, /contract=sample-contract-01&amp;buyer=[^&]+&amp;view=payment-terms&amp;on=2027-01-01/);
   assert.match(html, /href="#\/contracts\?lang=en&amp;contract=sample-contract-01"/);
   assert.match(text, /Applied rule focus-2027-01-policy ?, version 1 Rounding Half to even Cost basis billed cost/);
   assert.match(html, /href="#\/rates\?lang=en&amp;view=rates"/);

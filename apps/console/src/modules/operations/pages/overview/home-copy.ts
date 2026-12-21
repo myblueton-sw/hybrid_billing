@@ -154,6 +154,7 @@ export const rightLabel = (l: Locale, right: string, kind: string) => {
 };
 
 const changeAbsentText: Record<string, Tr> = {
+  adjustment_blocked: ["Previous adjustments pending. Comparison unavailable.", "전월 조정이 끝나지 않아 비교할 수 없습니다.", "المقارنة غير متاحة حتى تسوية تعديلات الشهر السابق."],
   no_previous_bill_run: ["No change shown: {period} has no bill run.", "{period} 청구 실행이 없어 변동을 표시하지 않습니다.", "لا تغيير معروض: لا يوجد تشغيل فوترة لشهر {period}."],
   not_in_current_period: ["Nothing charged in {currency} this month.", "이번 달 {currency} 청구가 없습니다.", "لا رسوم بعملة {currency} هذا الشهر."],
   not_in_previous_period: ["No change shown: nothing was charged in {currency} in {period}.", "{period}에 {currency} 청구가 없어 변동을 표시하지 않습니다.", "لا تغيير معروض: لم تُفرض رسوم بعملة {currency} في {period}."],
@@ -205,6 +206,7 @@ export const h = {
     "{period} 청구 실행이 없습니다. 금액을 계산하지 않았으며 0이 아닙니다.",
     "لا يوجد تشغيل فوترة لشهر {period}. لم تُحتسب المبالغ؛ وهذا ليس صفرًا.",
   ]),
+  blockedCharge: said(["Charges and margin are unavailable until adjustments are resolved.", "조정이 끝나면 청구액과 마진을 확인할 수 있습니다.", "تتوفر الرسوم والهامش بعد تسوية التعديلات."]),
   noCharge: said(["No charge is calculated yet. This is not a zero.", "아직 계산된 청구 금액이 없습니다. 0이 아닙니다.", "لم تُحتسب أي رسوم بعد. وهذا ليس صفرًا."]),
   customers: counted("1 customer in this bill run", ["{n} customers in this bill run", "이 청구 실행의 고객 {n}곳", "العملاء في هذا التشغيل: {n}"]),
   notCalculated: counted("1 customer not calculated", ["{n} customers not calculated", "계산되지 않은 고객 {n}곳", "عملاء لم يُحتسبوا: {n}"]),

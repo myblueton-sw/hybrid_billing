@@ -81,3 +81,31 @@
 .mw-selected .b11-adjust .adj-split {display:grid;grid-template-columns:minmax(0,1fr)}
 .mw-selected .b11-adjust .pv-panel {min-inline-size:0;overflow-wrap:anywhere}
 .mw-selected .b11-adjust .adj-rows {font-variant-numeric:tabular-nums}
+
+.mw-setup-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin-block: var(--space-16);
+}
+.mw-setup-bar button {
+  background: var(--surface-base);
+  color: var(--text-body);
+  border: 1px solid var(--border-container);
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font: inherit;
+}
+.mw-setup-bar button[aria-pressed="true"] {
+  background: var(--surface-active);
+  font-weight: var(--weight-strong);
+}
+.mw-setup-bar button:last-child {
+  margin-inline-start: auto;
+  color: var(--int);
+}
+.mw-setup-bar button:hover { background: var(--surface-muted); }
+.mw-setup-bar button:focus-visible { outline: 2px solid var(--int); }
+.mw-selected .o03-live { min-inline-size: 0; overflow-wrap: anywhere; }

@@ -60,6 +60,7 @@ export function BillingWorkspace({l,api,reader,names,viewer,query,exact,onDirty,
   const session=useService()?.session;
   const client=useMemo(()=>session?draftReadClient(session):null,[session]);
   const [explanation,setExplanation]=useState<Explanation|null>(null);
+  const [expanded,setExpanded]=useState(false);
   const [tab,setTab]=useState(0);
   const [preview,setPreview]=useState(false);
   const [busy,setBusy]=useState(false);
@@ -88,10 +89,42 @@ export function BillingWorkspace({l,api,reader,names,viewer,query,exact,onDirty,
   },[client,tab]);
   const rows=documents?.client===client?documents.rows:undefined;
   const doc=rows&&matchingDocument(period,row,rows);
+  const canDiscard=()=>!willDiscard||window.confirm(t("입력한 내용을 버리고 이동할까요?","Discard unsaved input?","تجاهل المدخلات غير المحفوظة؟"));
   const switchTo=(n:number)=>{
-    if(n===tab||willDiscard&&!window.confirm(t("입력한 내용을 버리고 이동할까요?","Discard unsaved input?","تجاهل المدخلات غير المحفوظة؟")))return;
+    if(n===tab||!canDiscard())return;
+    setExpanded(false);
     setDocuments(undefined);setBusy(false);setRecordEditing(false);setTab(n);
   };
+  const showEditor=()=>{
+    if(tab!==0) {
+      if(!canDiscard())return;
+      setDocuments(undefined);
+      setBusy(false);
+      setRecordEditing(false);
+      setTab(0);
+    }
+    setExpanded(true);
+    requestAnimationFrame(()=>document.getElementById("mw-adjustments")?.focus());
+  };
+  const toggleEditor=()=>{
+    if(!expanded)showEditor();
+    else if(canDiscard()) {
+      setBusy(false);
+      setExpanded(false);
+    }
+  };
+  const adjustment={expanded,toggle:toggleEditor,panel:(
+    <section id="mw-adjustments" tabIndex={-1} hidden={!expanded} aria-label={labels[4]}>
+    {expanded && <>
+      <div className="mw-context">
+        <strong><bdi>{period}</bdi></strong>
+        {explanation?.layers.map(layer=><span key={layer.candidate}><bdi>{layer.providerName||layer.provider}</bdi> · <bdi>{layer.account}</bdi></span>)}
+        <span>{t("승인된 조정만 세전 금액에 반영됩니다. ERP 제출 준비 후에는 변경할 수 없습니다.","Only approved changes affect the subtotal. ERP preparation locks changes.","تُطبق التعديلات المعتمدة فقط قبل الضريبة، وتتوقف التعديلات عند تجهيز الإرسال.")}</span>
+      </div>
+      <Adjustments exact={exact} explanation={explanation} locked={row} released={()=>onChanged(t("조정을 반영했습니다.","Adjustment applied.","تم تطبيق التسوية."))} l={l} params={new URLSearchParams({period,lang})} onDirty={setBusy} onState={idle}/>
+    </>}
+    </section>
+  )};
   const setup=(terms:boolean)=>switchTo(terms?7:6);
   return <section className="mw-selected" aria-label={title} onChangeCapture={e=>{
     const field = e.target;
@@ -108,7 +141,7 @@ export function BillingWorkspace({l,api,reader,names,viewer,query,exact,onDirty,
       <button type="button" onClick={()=>switchTo(1)}>{closing?recordLabel:labels[1]} {l==="ar"?"←":"→"}</button>
     </div>}
     <nav className="mw-steps" aria-label={t("청구 작업","Billing tasks","مهام الفوترة")}>
-      {[0,4,1,5,2,3,6].map(i=><button type="button" key={i} aria-pressed={tab===i||i===6&&tab===7} onClick={()=>switchTo(i)}>{labels[i]}</button>)}
+      {[0,4,1,5,2,3,6].map(i=><button type="button" key={i} aria-pressed={i===4?undefined:tab===i||i===6&&tab===7} aria-expanded={i===4?expanded:undefined} aria-controls={i===4?"mw-adjustments":undefined} onClick={i===4?showEditor:()=>switchTo(i)}>{labels[i]}</button>)}
     </nav>
     {(tab===6||tab===7)&&<>
       <div className="mw-setup-bar">
@@ -120,18 +153,10 @@ export function BillingWorkspace({l,api,reader,names,viewer,query,exact,onDirty,
     </>}
     {tab===5 && <MonthlyApproval mode="erp" {...{l,row,period}} onDirty={setBusy} reload={refreshed}/>}
     {tab===0 && row.adjusted?.some(a=>!row.charge.some(c=>c.currency===a.currency && c.amount===a.amount)) && !row.adjustmentBlocked && <p>{t("위 금액은 승인된 조정을 포함합니다. 아래는 조정 전 계산 내역입니다.","The total above includes approved adjustments. The calculation below shows the original charges.","يشمل الإجمالي أعلاه التسويات المعتمدة. تعرض التفاصيل أدناه الرسوم الأصلية.")}</p>}
-    <div hidden={tab!==0} onChangeCapture={e=>{if((e.target as Element).closest(".charge-review"))setPreview(true);}}><ChargeExplanation onAdjust={()=>switchTo(4)} onLoaded={setExplanation} l={l} reader={reader} period={period} contract={row.contract} exact={exact} lang={lang}/></div>
-    {tab===4 && <>
-      <div className="mw-context">
-        <strong><bdi>{period}</bdi></strong>
-        {explanation?.layers.map(layer=><span key={layer.candidate}><bdi>{layer.providerName||layer.provider}</bdi> · <bdi>{layer.account}</bdi></span>)}
-        <span>{t("승인된 조정만 세전 금액에 반영됩니다. ERP 제출 준비 후에는 변경할 수 없습니다.","Only approved changes affect the subtotal. ERP preparation locks changes.","تُطبق التعديلات المعتمدة فقط قبل الضريبة، وتتوقف التعديلات عند تجهيز الإرسال.")}</span>
-      </div>
-      <Adjustments exact={exact} explanation={explanation} locked={row} released={()=>onChanged(t("조정을 반영했습니다.","Adjustment applied.","تم تطبيق التسوية."))} l={l} params={new URLSearchParams({period,lang})} onDirty={setBusy} onState={idle}/>
-    </>}
-    {([4,1,5].includes(tab))&&<div className="mw-next">
+    <div hidden={tab!==0} onChangeCapture={e=>{if((e.target as Element).closest(".charge-review"))setPreview(true);}}><ChargeExplanation adjustment={adjustment} onLoaded={setExplanation} l={l} reader={reader} period={period} contract={row.contract} exact={exact} lang={lang}/></div>
+    {([1,5].includes(tab))&&<div className="mw-next">
       <strong>{c.nextStep(l)}</strong>
-      <button type="button" onClick={()=>switchTo(tab===4?1:tab===1?5:2)}>{labels[tab===4?1:tab===1?5:2]} {l==="ar"?"←":"→"}</button>
+      <button type="button" onClick={()=>switchTo(tab===1?5:2)}>{labels[tab===1?5:2]} {l==="ar"?"←":"→"}</button>
     </div>}
     {tab===3&&<CustomerDetail ctx={ctx} row={row} title={title}/>}
     {tab===1&&pendingCharge&&<MonthlyApproval mode="charge" {...{l,row,period}} onDirty={setBusy} reload={refreshed}/>}

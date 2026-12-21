@@ -4,7 +4,7 @@ import type { Explanation } from "./explain-api";
 import { Amount } from "./RunParts";
 import { chargeDifference } from "./explain-model";
 
-export function ChargeReview({l,data,exact,onAdjust}:{onAdjust?:()=>void;l:Locale;data:Explanation;exact:boolean}) {
+export function ChargeReview({l,data,exact,adjustment}:{adjustment?:{expanded:boolean;toggle:()=>void};l:Locale;data:Explanation;exact:boolean}) {
   const [supplier, setSupplier] = useState("");
   const [target, setTarget] = useState("");
   const [mode, setMode] = useState("target");
@@ -42,7 +42,7 @@ export function ChargeReview({l,data,exact,onAdjust}:{onAdjust?:()=>void;l:Local
         </>}
         <a href={"#/reconciliation?lang="+l}>{t("공급사 대사 열기","Open reconciliation","فتح المطابقة")}</a>
       </details>
-      {onAdjust?<button type="button" className="mw-edit" onClick={onAdjust}>{t("할인·추가 요금 입력","Add a discount or charge","إضافة خصم أو رسم")}</button>:<details>
+      {adjustment?<button type="button" className="mw-edit" aria-expanded={adjustment.expanded} aria-controls="mw-adjustments" onClick={adjustment.toggle}><span aria-hidden="true">⌄</span> {t("할인·추가 요금 입력","Add a discount or charge","إضافة خصم أو رسم")}</button>:<details>
         <summary>{t("고객 청구액 조정 미리보기","Preview a customer adjustment","معاينة تسوية العميل")}<span><small>{t("세전 청구액","Charge before tax","الرسوم قبل الضريبة")}</small>{money(sale.amount)}</span></summary>
         <p>{t("세전 금액 기준입니다. 입력값은 저장되지 않으며 청구액이나 승인 상태가 바뀌지 않습니다.","Before tax. This preview is not saved and does not change charges or approvals.","قبل الضريبة. لا تُحفظ المعاينة ولا تتغير الرسوم أو الموافقات.")}</p>
         <label>{t("입력 방식","Adjustment method","طريقة التسوية")}

@@ -116,3 +116,7 @@
 @media(max-width:660px) {
  .b08r-screen .charge-checks .mw-edit {inline-size:100%}
 }
+.b08r-screen #mw-adjustments:not([hidden]) {min-inline-size:0;border-block-start:1px solid var(--border-container);padding-block:12px 24px;scroll-margin-block-start:80px}
+.b08r-screen .mw-edit > span {display:inline-block;transform:rotate(-90deg)}
+.b08r-screen [dir=rtl] .mw-edit > span, [dir=rtl] .b08r-screen .mw-edit > span {transform:rotate(90deg)}
+.b08r-screen .charge-checks .mw-edit[aria-expanded=true] > span {transform:none}

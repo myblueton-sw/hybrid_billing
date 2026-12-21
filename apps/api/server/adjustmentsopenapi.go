@@ -50,7 +50,7 @@ func adjustmentReadPaths() map[string]any {
 		"/adjustments": entry("adjustments.list", "adjustments by open time and ID, up to 100, next, partial, no_bill_run and optional totals per currency", "period required. Optional contract and after. No duplicate parameters.", []any{
 			map[string]any{"name": "period", "in": "query", "required": true, "schema": map[string]any{"type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"}},
 			map[string]any{"name": "contract", "in": "query", "required": false, "schema": text}, map[string]any{"name": "after", "in": "query", "required": false, "schema": text}}),
-		"/adjustments/{id}": entry("adjustments.detail", "adjustment with state, candidate, candidate_digest, revision, digest, subject, source, adjustment, total, gross, currency, flags, lines, entries, differences, check and outcome. Partial means live flags are unknown.", "No query parameters", []any{map[string]any{"name": "id", "in": "path", "required": true, "schema": text}}),
+		"/adjustments/{id}": entry("adjustments.detail", "adjustment with state, candidate, candidate_digest, revision, digest, subject, source, adjustment, total, gross, currency, flags, lines, entries, differences, check and outcome. Optional entries[].description is the operator-only rationale for adding that entry. Partial means live flags are unknown.", "No query parameters", []any{map[string]any{"name": "id", "in": "path", "required": true, "schema": text}}),
 	}
 }
 

@@ -1,3 +1,5 @@
+import { editKind, entryLabels, EntryHint, EntryNote, EntryTypeField, rateOnly, type EntryType } from "./EntryFields";
+import { rationaleProblem } from "../../../../shared/preservation/model";
 import { useState } from "react";
 import type { Locale } from "../../../../shared/types";
 import { Button } from "../../../../shared/controls/Button";
@@ -10,6 +12,8 @@ import { type EditKind, type postingScope, quoteEdit } from "./scoped-edit";
 type Scope = NonNullable<ReturnType<typeof postingScope>>;
 export type Proposed = {
   kind: EditKind;
+  type: EntryType;
+  note: string;
   line: string;
   amount: string;
   description: string;
@@ -40,8 +44,10 @@ export function ScopedEditor({
   const [selected, setSelected] = useState(
     scope.rows.length === 1 ? scope.rows[0].id : "",
   );
-  const [kind, setKind] = useState<EditKind>(initial?.kind ?? "discount");
-  const [method, setMethod] = useState("fixed");
+  const [type, setType] = useState<EntryType>(initial?.type ?? "general");
+  const [note, setNote] = useState(initial?.note ?? "");
+  const kind = editKind(type);
+  const [method, setMethod] = useState(rateOnly(type) ? "percent" : "fixed");
   const [input, setInput] = useState(initial?.input ?? "");
   const line = scope.rows.find((x) => x.id === selected);
   const bundle = scope.rows[0].bundle;
@@ -63,15 +69,10 @@ export function ScopedEditor({
     x.bundle
       ? tr("bundle")
       : [x.name, x.sku !== x.name ? x.sku : ""].filter(Boolean).join(" · ");
-  const labels = {
-    discount: t("추가 할인", "Additional discount", "خصم إضافي"),
-    once: t("추가 요금", "Additional charge", "رسوم إضافية"),
-    fee: t("이번 달 고정 요금", "This month’s fee", "رسوم هذا الشهر"),
-    target_total: tr("target_total"),
-  };
+  const label = entryLabels(l)[type];
   const reset = () => {
     setInput("");
-    onDirty(false);
+    onDirty(!!note);
   };
   const methodLabel =
     method === "scope"
@@ -104,7 +105,7 @@ export function ScopedEditor({
           <select
             value={selected}
             onChange={(e) => {
-              if (selected) reset();
+              if (selected) { setNote(""); setInput(""); onDirty(false); }
               setSelected(e.target.value);
             }}
           >
@@ -123,25 +124,15 @@ export function ScopedEditor({
             ))}
           </select>
         </label>
+        <EntryTypeField l={l} type={type} scoped change={v => {
+          setType(v);
+          setMethod(rateOnly(v) ? "percent" : "fixed");
+          setInput("");
+          setNote("");
+          onDirty(false);
+        }}/>
         <label>
-          {t("조정 유형", "Adjustment type", "نوع التسوية")}
-          <select
-            value={kind}
-            onChange={(e) => {
-              setKind(e.target.value as EditKind);
-              setMethod("fixed");
-              reset();
-            }}
-          >
-            {Object.entries(labels).map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {method === "fixed" ? d.currency : "%"} · {labels[kind]}
+          {method === "fixed" ? d.currency : "%"} · {label}
           <input
             dir="ltr"
             disabled={!line}
@@ -151,12 +142,14 @@ export function ScopedEditor({
             maxLength={35}
             onChange={(e) => {
               setInput(e.target.value);
-              onDirty(!!e.target.value);
+              onDirty(!!e.target.value || !!note);
             }}
           />
         </label>
+        <EntryNote l={l} note={note} change={v=>{setNote(v);onDirty(!!v || !!input);}}/>
       </div>
-      {kind !== "fee" && kind !== "target_total" && (
+      <EntryHint l={l} type={type}/>
+      {(type === "general" || type === "once") && (
         <details className="adj-percent" key={kind}>
           <summary>{method === "fixed" ? t("비율로 계산", "Calculate by percentage", "الحساب بالنسبة المئوية") : methodLabel + " %"}</summary>
         <label>
@@ -203,9 +196,9 @@ export function ScopedEditor({
           )}
         </p>
       )}
-      {input && !proposal && (
+      {input && line && !proposal && (
         <p role="alert">
-          {t(
+          {rateOnly(type) ? t("할인 후 금액은 양수여야 하며 할인액은 통화 자릿수에 맞아야 합니다.", "Keep the line positive and the discount exact at currency precision.", "يجب أن يبقى البند موجبًا وأن يطابق الخصم دقة العملة.") : t(
             "양수를 입력하세요. 조정 후 항목 금액은 0보다 커야 합니다. 반올림이 필요하면 정액으로 입력하세요.",
             "Enter a positive value. Keep the line above zero. Use a fixed amount if rounding is needed.",
             "أدخل قيمة موجبة مع إبقاء البند فوق الصفر. استخدم مبلغًا ثابتًا عند الحاجة إلى التقريب.",
@@ -231,16 +224,16 @@ export function ScopedEditor({
         </output>
         <Button
           variant="primary"
-          blocked={!proposal}
+          blocked={!proposal || !!rationaleProblem(note)}
           onClick={() => {
-            if (line && proposal)
+            if (line && proposal && !rationaleProblem(note))
               onReview({
-                kind,
+                type, note: note.trim(), kind,
                 line: line.id,
                 amount:
                   kind === "target_total" ? proposal.after : proposal.delta,
                 description: line.bundle ? tr("bundle") : line.name === line.id ? tr("line") : line.name,
-                label: labels[kind],
+                label,
                 before: line.current,
                 currency: d.currency,
                 calculation: method === "fixed" ? "" : methodLabel + " " + basis + " × " + input + "%",

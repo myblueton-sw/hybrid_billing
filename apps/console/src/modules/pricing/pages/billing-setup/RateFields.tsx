@@ -9,8 +9,9 @@ export function RateFields({ l, scope, rate, change, locked }: {
   const c = scope.c;
   return <>
     <h3><bdi>{c.name || c.id}</bdi> · <bdi>{c.currency}</bdi></h3>
-    <p><bdi>{scope.customer}</bdi> · <bdi>{c.id}</bdi> · <bdi>{c.profile_name || c.profile}</bdi> · <bdi>{c.issuer}</bdi></p>
+    <p className="bs-rate-context"><bdi>{scope.customer}</bdi><bdi>{c.id}</bdi><bdi>{c.profile_name || c.profile}</bdi><bdi>{c.issuer}</bdi></p>
     <p className="service-hint">{t("Synthetic FOCUS calculation · Billed cost of cloud usage · Half-even rounding", "FOCUS 모의 계산 · 클라우드 사용량 청구 원가 기준 · 짝수 반올림", "حساب تجريبي وفق FOCUS · التكلفة المفوترة لاستخدام السحابة · التقريب لأقرب عدد زوجي عند التعادل")}</p>
+    <p className="service-hint">{t("Set recurring rates here. For a one-off discount or credit, use Monthly billing.", "반복 적용할 요율을 설정합니다. 이번 달 할인과 크레딧은 월별 청구에서 입력하세요.", "اضبط الأسعار المتكررة هنا. أدخل الخصومات والأرصدة لمرة واحدة في الفوترة الشهرية.")}</p>
     <fieldset className="bs-rate" disabled={locked}>
       <legend>{t("Contract rate", "계약 요율", "تعرفة العقد")}</legend>
       <label className="service-field">{t("From (UTC)", "시작일 (UTC)", "من (UTC)")}<input type="date" value={rate.from} onChange={e => change({...rate, from:e.target.value})}/></label>

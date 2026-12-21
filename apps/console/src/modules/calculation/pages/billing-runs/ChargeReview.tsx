@@ -56,6 +56,7 @@ export function ChargeReview({l,data,exact,adjustment}:{adjustment?:{expanded:bo
     </div>
     <details className="contract-settings">
       <summary>{t("계약·요율 확인","Contract and rates","العقد والتعرفة")}</summary>
+      <p><bdi>{period}</bdi> · <bdi>{top.contract}</bdi> · <bdi>{sale.currency}</bdi></p>
       <a href={"#/contracts?"+contract}>{t("계약 범위","Contract scope","نطاق العقد")}</a>
       <a href={"#/rates?"+rates}>{t("계약 요율 설정","Contract rates","تعرفة العقد")}</a>
     </details>

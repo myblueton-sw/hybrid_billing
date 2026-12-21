@@ -170,31 +170,63 @@
 #main #content .mw-selected .mw-safety {margin-inline-start: auto}
 #main #content .adjustment-start {
   display: grid;
-  grid-template-columns: fit-content(26rem) minmax(8rem,11rem) minmax(9rem,1fr) auto;
+  grid-template-columns: minmax(11rem,1.35fr) minmax(9rem,1fr) minmax(13rem,2fr) minmax(10rem,auto) auto;
   align-items: end;
   gap: 10px var(--task-gap);
   padding-block: 8px;
 }
-#main #content .adjustment-start fieldset {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 16px;
-  border: 0;
-  padding: 0;
-  margin: 0;
+#main #content .b11-adjust .entry-field {
+  display: grid;
+  gap: 4px;
   min-inline-size: 0;
-}
-#main #content .adjustment-start fieldset label {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
-  min-height: 40px;
-  cursor: pointer;
+  color: var(--text-muted);
 }
-#main #content .adjustment-start input[type=radio] {margin: 0; width: 16px; height: 16px}
+#main #content .b11-adjust .entry-field :is(input,select) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 40px;
+  border: 1px solid var(--text-muted);
+  padding-inline: 10px;
+  background: var(--surface-base);
+  color: var(--text-body);
+  font-size: 14px;
+  font-weight: 400;
+}
+#main #content .b11-adjust :is(.entry-field,.adj-inputs) select {appearance:auto}
+#main #content .entry-value small {white-space:nowrap;flex-shrink:0}
+#main #content .entry-value input {flex:1; inline-size:0}
+#main #content .b11-adjust .adj-description {overflow-wrap: anywhere; margin-block: 4px}
+#main #content .b11-adjust .adj-inputs {grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr))}
+#main #content .mw-selected .contract-settings a {display:inline-flex; align-items:center; min-block-size:40px; margin-inline-end:24px}
+#main #content .mw-selected .charge-checks > details[open] {padding-block-end:16px}
+#main #content .mw-selected .charge-checks > details[open] label {display:grid; gap:6px; max-inline-size:24rem}
+#main #content .mw-selected .charge-checks > details[open] output {display:block; margin-block:12px}
+#main #content .bs-screen .bs-propose:has(.bs-rate), #main #content .bs-rate {max-inline-size:none; inline-size:100%; box-sizing:border-box}
+#main #content .bs-rate-context {display:flex; flex-wrap:wrap; gap:6px}
+#main #content .bs-rate-context bdi {background:var(--surface-muted); padding:4px 8px; overflow-wrap:anywhere}
+#main #content .bs-rate small {font-size:13px; font-weight:400; color:var(--text-muted)}
+#main #content .bs-rate {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));
+  align-items:start;
+  gap:16px 24px;
+}
+#main #content .bs-rate label {min-inline-size:0}
+#main #content .bs-rate label:has([type=checkbox]) {align-self:start; padding-block:12px}
+#main #content .b06-screen :is(.b06-counts,.b06-boundary,.b06-cost-summary) {
+  background:transparent;
+  border:0;
+  border-block-end:var(--task-rule);
+  padding:12px 0;
+  margin:0;
+}
+#main #content .b06-screen .b06-counts dl {margin:0}
+#main #content .b06-screen .b06-counts dd {margin:4px 0 0; font-size:20px}
+#main #content .b06-screen .b06-boundary p {margin:4px 0; font-size:13px}
+#main #content .b06-screen .b06-toolbar select {min-height:40px}
+#main #content .b06-screen .b06-account-scope {border:0; padding:8px 0; background:transparent}
+#main #content .b06-screen .b06-account-list button {border:0; min-block-size:40px; padding-inline:8px}
 #main #content .adjustment-start :is(.entry-amount,legend,output) {
   display: grid;
   gap: 4px;
@@ -295,9 +327,9 @@
 #main #content .pricing-route {border: 0; padding: 4px 0 12px; gap: 8px 18px}
 #main #content .rate-simulation {border-block-start: 0}
 #main #content .adjustment-start output {text-align: end}
-@media (max-width: 1080px) {
+@media (max-width: 1200px) {
   #main #content .adjustment-start {grid-template-columns: minmax(0,1fr) minmax(0,1fr)}
-  #main #content .adjustment-start fieldset {grid-column: 1/-1}
+  #main #content .adjustment-start .adjustment-note {grid-column: 1/-1}
   #main #content .entry-next {grid-column: 1/-1; justify-self: start}
 }
 @media (max-width: 767px) {
@@ -311,10 +343,9 @@
   #main #content .mw-selected .mw-safety {margin-inline-start: 0}
   #main #content .mw-selected .charge-checks summary {flex-wrap: wrap; gap: 4px 8px}
   #main #content .adjustment-start {grid-template-columns: minmax(0,1fr)}
-  #main #content .adjustment-start output {display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap}
+  #main #content .b11-adjust .adjustment-start output {display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap}
   #main #content .entry-next {position: sticky; inset-block-end: 8px; z-index: 1; inline-size: 100%; min-height: 44px}
-  #main #content .adjustment-start fieldset {gap: 0 12px}
-  #main #content .adjustment-start fieldset label {min-height: 44px}
+  #main #content .b11-adjust .entry-field :is(input,select) {min-block-size:44px}
   #main #content .adjustment-hint button {min-height: 36px}
   #main #content .entry-value input {min-height: 42px}
 }

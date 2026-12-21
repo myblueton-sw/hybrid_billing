@@ -37,6 +37,7 @@ export type Detail = Adjustment & {
     finding: string;
     evidence: string[];
     active: boolean;
+    description?: string;
     written_at: string;
     removed_by: string;
     removed_at: string;
@@ -99,6 +100,7 @@ export function detailOf(raw: Record<string, unknown>, selected: string, period:
       r.entries.every(
         (e) =>
           id(e.id) &&
+          (e.description === undefined || typeof e.description === "string") &&
           id(e.author) &&
           id(e.line) &&
           typeof e.active === "boolean" &&

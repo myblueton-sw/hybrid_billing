@@ -1,3 +1,4 @@
+import { editKind, entryLabels, entryTitle, rateOnly } from "./EntryFields";
 import { AdjustmentStart, type EntryInput } from "./AdjustmentStart";
 import { ScopedEditor, type Proposed } from "./ScopedEditor";
 import { sumDecimals } from "../../../calculation/pages/claim-history/model";
@@ -216,7 +217,7 @@ export function AdjustmentView({
     if (!d || !scope || block || !writable || stale || !scope.rows.some(x=>x.id===edit.line)) return;
     const target=edit.kind==="target_total";
     begin({op:"add",label:edit.kind,target:d.id,reference:edit.description,edit,
-      fixed:{...rev,kind:target?"target_total":"fixed",entry:edit.kind+"-"+unique(),line:edit.line,[target?"target":"amount"]:edit.amount},
+      fixed:{...rev,kind:target?"target_total":"fixed",entry:(edit.kind==="discount" ? "discount-"+edit.type : edit.kind)+"-"+unique(),line:edit.line,[target?"target":"amount"]:edit.amount},
       fields:[{
           name: "reason",
           label: tr("reason"),
@@ -246,12 +247,16 @@ export function AdjustmentView({
         proposal={false}
         action={intent.edit?.label ?? tr(intent.label)}
         overview={intent.transfer?.input ? <p className="entry-review">
-          {tr(intent.transfer.kind)} · <Amount currency={intent.transfer.currency} amount={(intent.transfer.kind === "discount" ? "-" : "") + intent.transfer.input} exact={exact}/>
+          {entryLabels(l)[intent.transfer.type]} · {rateOnly(intent.transfer.type)
+            ? <bdi>{intent.transfer.input}%</bdi>
+            : <Amount currency={intent.transfer.currency} amount={(editKind(intent.transfer.type) === "discount" ? "-" : "") + intent.transfer.input} exact={exact}/>}
+
         </p> : intent.edit && <ChangeSummary edit={intent.edit} l={l}/>}
-        rationaleLabel={intent.edit ? tr("explanation") : undefined}
+        rationaleLabel={intent.edit || intent.transfer?.input ? (l==="ko"?"항목 설명 (필수)":l==="ar"?"وصف البند (مطلوب)":"Item description (required)") : undefined}
         target={intent.target}
         fixed={intent.fixed}
-        initial={intent.op==="add" ? {reason:intent.label==="once"?"other":"contract_term"} : undefined}
+        initial={intent.edit ? {reason:intent.label==="once"?"other":"contract_term", rationale:intent.edit.note}
+          : intent.transfer ? {rationale:intent.transfer.note} : undefined}
         fields={intent.fields}
         facts={intent.edit ? [] : [
           [tr("month"), page.period],
@@ -276,10 +281,10 @@ export function AdjustmentView({
         )}
         final={() => true}
         onClose={() => begin()}
-        onDone={() => {
+        onDone={(_, openNote) => {
           if (!intent.transfer?.input) begin();
           if(intent.op==="release" || intent.op==="retire_approve"){released();return;}
-          change({ month: page.period, selected: ["open","add","submit","remove"].includes(intent.op)?intent.target:"", after: "" }, true, intent.transfer);
+          change({ month: page.period, selected: ["open","add","submit","remove"].includes(intent.op)?intent.target:"", after: "" }, true, intent.transfer && openNote && intent.transfer.input ? {...intent.transfer, note:openNote} : intent.transfer);
         }}
       /></>
     );
@@ -290,7 +295,7 @@ export function AdjustmentView({
       </div>}
       {d?.state==="released" && !d.resolution && <dl className="adj-breakdown">
         {d.entries.filter(e=>e.active).map(e=><div key={e.id}>
-          <dt>{tr(["fee","discount","once"].includes(e.id.split("-")[0]) ? e.id.split("-")[0] : e.kind)}</dt>
+          <dt>{entryTitle(l,e.id,e.kind)}</dt>
           <dd>{money(d.currency,e.amount || e.target,e.kind==="fixed"?"adjustment":"total")}</dd>
         </div>)}
       </dl>}
@@ -474,7 +479,8 @@ export function AdjustmentView({
                 {d.entries.map((e) => (
                   <div key={e.id}>
                     <div className={e.active ? "" : "adj-removed"}>
-                      <bdi title={e.line}>{service(e.line)}</bdi> · {tr(["fee","discount","once"].includes(e.id.split("-")[0]) ? e.id.split("-")[0] : e.kind)} · {tr(e.reason)}
+                      <bdi title={e.line}>{service(e.line)}</bdi> · {entryTitle(l,e.id,e.kind)} · {tr(e.reason)}
+                      {e.description && <div className="adj-description"><bdi>{e.description}</bdi></div>}
                       <div>{money(d.currency, e.amount || e.target, e.kind === "fixed" ? "adjustment" : "total")}</div>
                       <small>
                         <bdi>

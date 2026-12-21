@@ -3,51 +3,50 @@ import type { Locale } from "../../../../shared/types";
 import { Amount } from "../../../calculation/pages/billing-runs/RunParts";
 import { currencyDigits } from "../../../calculation/pages/billing-runs/runs-model";
 import { quoteEdit } from "./scoped-edit";
-import { translator } from "./adjustments-copy";
+import { rationaleProblem } from "../../../../shared/preservation/model";
+import { editKind, EntryHint, EntryNote, EntryTypeField, rateOnly, type EntryType } from "./EntryFields";
 
-export type EntryInput = { kind: "discount" | "once" | "fee"; input: string };
+export type EntryInput = { type: EntryType; input: string; note: string };
 
 export function AdjustmentStart({ l, total, currency, onContinue, onDirty }: {
   l: Locale; total: string; currency: string;
   onContinue: (value: EntryInput) => void; onDirty: (dirty: boolean) => void;
 }) {
   const t = (ko: string, en: string, ar: string) => l === "ko" ? ko : l === "ar" ? ar : en;
-  const tr = translator(l);
-  const [kind, setKind] = useState<EntryInput["kind"]>("discount");
+  const [type, setType] = useState<EntryType>("general");
   const [input, setInput] = useState("");
-  const quote = quoteEdit(kind, input, false, total, total, total, currencyDigits(currency));
-  const labels = {
-    discount: tr("discount"),
-    once: t("추가 요금", "Extra charge", "رسوم إضافية"),
-    fee: t("이번 달 고정 요금", "One-time fixed fee", "رسم ثابت لهذا الشهر"),
-  };
+  const [note, setNote] = useState("");
+  const rate = rateOnly(type);
+  const kind = editKind(type);
+  const quote = rate ? null : quoteEdit(kind, input, false, total, total, total, currencyDigits(currency));
+  const valid = rate ? /^(0|[1-9]\d?)(\.\d{1,4})?$/.test(input) && /[1-9]/.test(input) : !!quote;
+  const ready = valid && !rationaleProblem(note);
   return <form className="adjustment-start" onSubmit={e => {
     e.preventDefault();
-    if (quote) onContinue({ kind, input });
+    if (ready) onContinue({type,input,note:note.trim()});
   }}>
-    <fieldset>
-      <legend>{t("조정 유형", "Adjustment type", "نوع التسوية")}</legend>
-      {(["discount", "once", "fee"] as const).map(k =>
-        <label key={k}><input type="radio" name="adjustment-kind" checked={kind === k} onChange={() => setKind(k)} />{labels[k]}</label>
-      )}
-    </fieldset>
+    <EntryTypeField l={l} type={type} change={v=>{setType(v);setInput("");setNote("");onDirty(false);}}/>
     <label className="entry-amount">
-      <span>{t("금액", "Amount", "المبلغ")} · {currency}</span>
+      <span>{rate ? t("할인율", "Discount rate", "نسبة الخصم") : t("금액", "Amount", "المبلغ")}</span>
       <span className="entry-value" dir="ltr">
         <span aria-hidden="true">{kind === "discount" ? "−" : "+"}</span>
-        <input aria-describedby="entry-feedback" aria-invalid={!!input && !quote} inputMode="decimal" autoComplete="off" required maxLength={35} value={input}
-          onChange={e => {setInput(e.target.value); onDirty(!!e.target.value);}}/>
+        <input aria-describedby="entry-feedback" aria-invalid={!!input && !valid} inputMode="decimal" autoComplete="off" required maxLength={35} value={input}
+          onChange={e => {setInput(e.target.value); onDirty(!!e.target.value || !!note);}}/>
+        <small>{rate ? "%" : currency}</small>
       </span>
     </label>
+    <EntryNote l={l} note={note} change={v=>{setNote(v);onDirty(!!input || !!v);}}/>
     <output aria-live="polite">
-      {t("예상 세전 합계", "Estimated subtotal", "الإجمالي المتوقع قبل الضريبة")}
-      <strong>{input && !quote ? "—" : <Amount amount={quote?.net ?? total} currency={currency} exact={false}/>}</strong>
+      <span>{t("예상 세전 합계", "Estimated subtotal", "الإجمالي المتوقع قبل الضريبة")}</span>
+      <strong>{rate ? t("서비스 선택 후", "After selection", "بعد الاختيار") : input && !quote ? "—" : <Amount amount={quote?.net ?? total} currency={currency} exact={false}/>}</strong>
     </output>
-    <button className="entry-next" disabled={!quote}>{t("초안 검토", "Review draft", "مراجعة المسودة")}</button>
+    <button className="entry-next" disabled={!ready}>{t("초안 검토", "Review draft", "مراجعة المسودة")}</button>
     <div className="adjustment-hint" id="entry-feedback">
-      {input && !quote ? <span role="alert">{t("통화 자릿수에 맞는 양수를 입력하세요. 할인 후 합계는 0보다 커야 합니다.", "Enter a positive amount with valid currency precision. The discounted total must stay positive.", "أدخل مبلغًا موجبًا بدقة العملة. يجب أن يبقى الإجمالي بعد الخصم موجبًا.")}</span>
-        : t("초안 생성 후 적용 항목을 확인하세요. 승인 후에만 청구액이 바뀝니다.", "Check the applicable item after creating the draft. Charges change only after approval.", "راجع البند بعد إنشاء المسودة. لا تتغير الرسوم إلا بعد الموافقة.")}
-      {!input && <button type="button" onClick={() => onContinue({kind,input})}>{t("금액 없이 초안 시작", "Start draft without an amount", "بدء مسودة دون مبلغ")}</button>}
+      {input && !valid ? <span role="alert">{rate
+        ? t("0% 초과 100% 미만, 소수점 이하 4자리까지 입력하세요.", "Enter a rate above 0% and below 100%, up to four decimal places.", "أدخل نسبة أكبر من صفر وأقل من 100٪ حتى أربع منازل عشرية.")
+        : t("통화 자릿수에 맞는 양수를 입력하세요. 할인 후 합계는 0보다 커야 합니다.", "Enter a positive amount with valid currency precision. Keep the total positive.", "أدخل مبلغًا موجبًا بدقة العملة. يجب أن يبقى الإجمالي موجبًا.")}</span>
+        : <EntryHint l={l} type={type}/>}
+      {!input && !note && <button type="button" onClick={() => onContinue({type,input,note})}>{t("금액 없이 초안 시작", "Start draft without an amount", "بدء مسودة دون مبلغ")}</button>}
     </div>
   </form>;
 }

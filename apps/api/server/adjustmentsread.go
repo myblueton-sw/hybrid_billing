@@ -40,8 +40,12 @@ func (s *Server) adjustmentRow(ws string, e *adjustmentHistory, detail bool) (ma
 		row["released_at"] = correctionTime(v.Outcome.Released)
 	}
 	history := []map[string]string{}
+	descriptions := map[string]string{}
 	for _, r := range e.records {
 		if detail {
+			if r.Op == "add" && r.Fields["entry"] != "" {
+				descriptions[r.Fields["entry"]] = r.Rationale
+			}
 			history = append(history, map[string]string{"action": r.Op, "actor": r.Actor, "at": correctionTime(r.At), "reason": r.Rationale, "request": r.Fields["request"]})
 		}
 		if r.Op == "submit" {
@@ -107,7 +111,11 @@ func (s *Server) adjustmentRow(ws string, e *adjustmentHistory, detail bool) (ma
 		entries := []map[string]any{}
 		for _, item := range v.Entries {
 			a := item.Entry
-			entries = append(entries, map[string]any{"id": a.ID, "kind": a.Kind, "line": a.Line, "amount": a.Amount, "target": a.Target, "reason": a.Reason, "finding": a.Finding, "evidence": a.Evidence, "from": a.From, "to": a.To, "active": item.Active, "author": item.Author.ID, "written_at": correctionTime(item.Written), "removed_by": item.RemovedBy.ID, "removed_at": correctionTime(item.Removed)})
+			entry := map[string]any{"id": a.ID, "kind": a.Kind, "line": a.Line, "amount": a.Amount, "target": a.Target, "reason": a.Reason, "finding": a.Finding, "evidence": a.Evidence, "from": a.From, "to": a.To, "active": item.Active, "author": item.Author.ID, "written_at": correctionTime(item.Written), "removed_by": item.RemovedBy.ID, "removed_at": correctionTime(item.Removed)}
+			if description, ok := descriptions[a.ID]; ok {
+				entry["description"] = description
+			}
+			entries = append(entries, entry)
 		}
 		diffs := []map[string]string{}
 		for _, x := range v.Differences {

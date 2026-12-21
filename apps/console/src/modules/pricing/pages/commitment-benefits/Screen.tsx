@@ -454,6 +454,47 @@ export default function Screen({
         }
       }}
     >
+      {data && !current?.error && !isDenied(current?.error) && (
+          <div className="b06-counts">
+            {[
+              [t(l, "Source rows", "원천 행", "صفوف المصدر"), data.row_count],
+              [
+                t(
+                  l,
+                  "Identified commitment-ID rows",
+                  "약정 ID 식별 행",
+                  "صفوف ذات معرّف التزام",
+                ),
+                data.identified_rows,
+              ],
+              [
+                t(
+                  l,
+                  "Unidentified commitment-ID rows",
+                  "약정 ID 미식별 행",
+                  "صفوف دون معرّف التزام محدد",
+                ),
+                data.unidentified_rows,
+              ],
+              [
+                t(
+                  l,
+                  "Observed commitment ID groups",
+                  "관측된 약정 ID 그룹",
+                  "مجموعات معرّفات الالتزام المرصودة",
+                ),
+                data.group_count,
+              ],
+            ].map(([label, n]) => (
+              <dl key={label}>
+                <dt>{label}</dt>
+                <dd>
+                  <bdi dir="ltr">{n}</bdi>
+                </dd>
+              </dl>
+            ))}
+          </div>
+      )}
       <form
         className="b06-toolbar filter-toolbar"
         onSubmit={(e) => {
@@ -601,8 +642,8 @@ export default function Screen({
             </p>
             <p className="b06-meta">
               {t(l, "Observed at", "원천 조회 시각", "وقت الرصد")}:{" "}
-              <bdi dir="ltr" className="b06-date">
-                {data.observed_at}
+              <bdi dir="ltr" className="b06-date" title={data.observed_at}>
+                {data.observed_at.replace(/T(\d\d:\d\d:\d\d)(?:\.\d+)?Z$/, " $1 UTC")}
               </bdi>
             </p>
             {data.coverage.finalized_slices < data.coverage.slices && (
@@ -615,45 +656,6 @@ export default function Screen({
                 )}
               </p>
             )}
-          </div>
-          <div className="b06-counts">
-            {[
-              [t(l, "Source rows", "원천 행", "صفوف المصدر"), data.row_count],
-              [
-                t(
-                  l,
-                  "Identified commitment-ID rows",
-                  "약정 ID 식별 행",
-                  "صفوف ذات معرّف التزام",
-                ),
-                data.identified_rows,
-              ],
-              [
-                t(
-                  l,
-                  "Unidentified commitment-ID rows",
-                  "약정 ID 미식별 행",
-                  "صفوف دون معرّف التزام محدد",
-                ),
-                data.unidentified_rows,
-              ],
-              [
-                t(
-                  l,
-                  "Observed commitment ID groups",
-                  "관측된 약정 ID 그룹",
-                  "مجموعات معرّفات الالتزام المرصودة",
-                ),
-                data.group_count,
-              ],
-            ].map(([label, n]) => (
-              <dl key={label}>
-                <dt>{label}</dt>
-                <dd>
-                  <bdi dir="ltr">{n}</bdi>
-                </dd>
-              </dl>
-            ))}
           </div>
           <section className="b06-cost-summary">
             <h2>

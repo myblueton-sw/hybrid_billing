@@ -38,7 +38,7 @@ type Props = {
   overview?: ReactNode;
   approving?: boolean;
   rationaleLabel?: string;
-  onDone: (out: Outcome) => void;
+  onDone: (out: Outcome, openNote?: string) => void;
   onClose: () => void;
   onSignedOut?: () => void;
   initial?: Record<string, string>;
@@ -77,7 +77,7 @@ function valuesOf(fields: FieldSpec[], draft: Draft): Record<string, string> {
 
 export function CommandPanel({ l, api, command, target, expected: revisionOf, fixed, proposal: twoPersonCommand, describe, refusalTitle, final, action, fields: specs = [], facts = [], note, overview, approving = false, rationaleLabel, onDone, onClose, onSignedOut, initial, fieldError, check }: Props) {
   const id = "pv-" + command.replace(/^[a-z_]+\./, "") + "-" + target.replace(/[^A-Za-z0-9-]/g, "");
-  const [draft, setDraft] = useState<Draft>({ ...initial, rationale: "" });
+  const [draft, setDraft] = useState<Draft>({ ...initial, rationale: command === "adjustment.add" || command === "adjustment.open" ? initial?.rationale ?? "" : "" });
   const fields = specs.filter(f => !f.when || draft[f.when.field] === f.when.value);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [summaryKey, setSummaryKey] = useState(0);
@@ -144,7 +144,8 @@ export function CommandPanel({ l, api, command, target, expected: revisionOf, fi
       const out = await api.command(command, target, expected, draft.rationale.trim(), { ...valuesOf(fields, draft), ...fixed }, mutating(command) ? request : { request: request.request, key: "" });
       if (!live.current) return;
       tried.current = null;
-      onDone(out);
+      if (command === "adjustment.open") onDone(out, draft.rationale.trim());
+      else onDone(out);
     } catch (err) {
       if (!live.current) return;
       const failure = err instanceof AdminError ? err.failure : "unavailable";

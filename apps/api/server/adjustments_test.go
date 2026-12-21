@@ -68,6 +68,12 @@ func TestAdjustmentHTTP(t *testing.T) {
 	fields["kind"] = "fixed"
 	got = call(maker, "add", fields)
 	f.ok(t, "add", got, "open", "")
+	history := s.adjustments.entry(SampleWorkspace, "draft")
+	detail, _ := s.adjustmentRow(SampleWorkspace, history, true)
+	added := detail["entries"].([]map[string]any)[0]
+	if added["id"] != fields["entry"] || added["description"] != history.records[len(history.records)-1].Rationale {
+		t.Fatal("missing adjustment description")
+	}
 	if !sameAmount(field(got, "total"), "16") {
 		t.Fatal(got.raw)
 	}

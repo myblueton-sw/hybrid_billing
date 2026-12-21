@@ -176,3 +176,60 @@
   #main #content .cx-filters :is(.cx-actions,fieldset) {grid-column:1/-1}
   #main #content .cx-explorer .cx-summary {grid-template-columns:minmax(0,1fr)}
 }
+#main #content .u01-home .u01-headline .u01-top {border:0;padding:0}
+#main #content .u01-action[data-count="0"] .u01-action-title {color:var(--text-muted);font-weight:400}
+#main #content .cx-explorer .cx-summary {margin-block:0 6px}
+#main #content .cx-explorer .cx-filters {padding-block:4px;margin-block-end:2px}
+#main #content .cx-explorer .cx-amounts {margin:0;padding-block:0}
+#main #content .cx-providers .cx-link {text-align:start}
+#main #content .cx-providers .provider-label .muted {display:block;font-size:13px}
+#main #content .service-statement {gap:0}
+#main #content .service-statement .statement-total {margin:0;padding:12px 0;border:0}
+#main #content .service-statement .statement-total .b08r-amount {font-size:clamp(20px,2vw,28px);line-height:1.3}
+#main #content .service-statement .statement-fees {background:transparent;padding:8px 0;font-weight:500}
+#main #content .statement-provider > summary {inline-size:100%;padding-inline:0;border-block-start:1px solid var(--border-container);color:var(--text-body)}
+#main #content .statement-provider > details {margin-inline-start:16px}
+#main #content .statement-accounts {margin-block:4px}
+#main #content .charge-review .charge-checks {display:flex;align-items:baseline;flex-wrap:wrap;gap:12px;margin:0 0 8px}
+#main #content .charge-review .charge-checks > details[open] {flex-basis:100%}
+#main #content .charge-review .charge-checks .mw-edit {order:-1;justify-self:start;min-block-size:44px;border-radius:var(--radius-md);color:var(--text-link)}
+#main #content .charge-review .mw-edit span {font-size:18px;vertical-align:middle}
+#main #content .contract-settings a {display:inline-block;margin-inline-end:18px;padding-block:8px}
+#main #content :is(.customer-types,.contract-settings,.history-filter)>summary {cursor:pointer;color:var(--text-link);padding-block:8px;font-weight:500}
+#main #content :is(.r02-filters,.o04-scope,.adj-tools,.adj-actions) {gap:10px;flex-wrap:wrap}
+#main #content :is(.live-note,.live-note-rule,.ops-note,.r01-meta,.pricing-meta,.o04-text,.src-note,.adj-main p) {max-inline-size:68ch}
+#main #content .adj-actions>div {display:grid;align-content:start;gap:4px}
+#main #content .adj-actions button {min-block-size:40px}
+.recipient .recipient-inquiries .recipient-list {display:flex;flex-wrap:wrap;gap:12px;margin-block:12px}
+.recipient .recipient-inquiries button {max-inline-size:100%}
+@media (min-width:761px) {
+  #main #content .cx-providers .cx-provider-col {width:68%}
+  #main #content .cx-providers .cost-driver {display:grid;grid-template-columns:minmax(9rem,30%) minmax(0,1fr);gap:12px}
+  #main #content .cx-providers .cost-driver .cost-magnitude {inline-size:100%;max-inline-size:none;margin:0}
+  #main #content .cx-providers .cx-table .cx-num:last-child {width:8%}
+}
+@media (max-width:760px) {
+  #main #content .statement-provider > summary {grid-template-columns:14px minmax(0,1fr) auto;gap:6px}
+  #main #content .statement-provider > details {margin-inline-start:6px}
+  #main #content .statement-provider details summary {padding-inline:0;gap:6px}
+  #main #content .charge-checks > details {inline-size:100%}
+  #main #content :is(.adj-tools,.adj-actions,.o04-search,.o04-scope-end) {display:flex;flex-wrap:wrap;align-items:center}
+  #main #content :is(.adj-tools,.adj-actions,.o04-search,.o04-scope-end)>* {min-inline-size:0;max-inline-size:100%}
+}
+#main #content .statement-provider summary .b08r-amount {min-inline-size:0;inline-size:fit-content;justify-self:end}
+#main #content .cx-providers .cost-driver .cx-link {justify-content:flex-start}
+#main #content .b11-adjust .adj-inputs {grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr))}
+#main #content .adj-percent label {display:grid;gap:6px;max-inline-size:22rem}
+#main #content .adj-percent select {min-height:40px;font:inherit;color:inherit;background:var(--surface-base);border:1px solid var(--border-container)}
+#main #content :is(.adj-percent,.report-fx)>summary {cursor:pointer;color:var(--text-link);font-weight:500;padding-block:8px}
+#main #content :is(.live-tools,.live-group-actions,.m01-match-actions,.access-actions,.pv-row-actions,.m02-toolbar) {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#main #content :is(.fin-meta,.i03-rights,.r02-note,.r01-note,.svc-list-body p,.o03-pair-note) {max-inline-size:68ch;font-size:14px;line-height:1.5}
+#main #content :is(.i03-facts,.o03-filters,.r01-strip,.svc-list-stack,.live-sections) {row-gap:12px}
+#main #content .hb-cases .dt-table td small {display:block;color:var(--text-muted);margin-block-start:4px}
+#main #content .hb-case-actions {gap:10px}
+#main #content .hb-case-actions form {display:flex;flex-wrap:wrap;align-items:end;gap:8px}
+@media (max-width:760px) {
+  #main #content .b11-adjust .adj-inputs {grid-template-columns:minmax(0,1fr)}
+  #main #content .hb-case-actions form {display:grid;grid-template-columns:minmax(0,1fr)}
+  #main #content :is(.i03-facts,.r01-strip,.o03-filters) {grid-template-columns:minmax(0,1fr)}
+}

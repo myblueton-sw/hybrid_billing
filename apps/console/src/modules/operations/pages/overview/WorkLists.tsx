@@ -51,7 +51,7 @@ export function ActionItem({ l, action, period, query }: { l: Locale; action: Ac
   if (line.kind === "none") {
     return (
       <li className="u01-action" data-state="ok" data-kind={action.kind} data-count="0">
-        <span className="u01-action-title">{link(actionNone(l, action.kind))}</span>
+        <span className="u01-action-title">{actionNone(l, action.kind)}</span>
       </li>
     );
   }

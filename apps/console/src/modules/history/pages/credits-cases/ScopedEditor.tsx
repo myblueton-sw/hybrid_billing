@@ -139,10 +139,28 @@ export function ScopedEditor({
           </select>
         </label>
         <label>
+          {method === "fixed" ? d.currency : "%"} · {labels[kind]}
+          <input
+            dir="ltr"
+            disabled={!line}
+            autoComplete="off"
+            inputMode="decimal"
+            value={input}
+            maxLength={35}
+            onChange={(e) => {
+              setInput(e.target.value);
+              onDirty(!!e.target.value);
+            }}
+          />
+        </label>
+      </div>
+      {kind !== "fee" && kind !== "target_total" && (
+        <details className="adj-percent" key={kind}>
+          <summary>{method === "fixed" ? t("비율로 계산", "Calculate by percentage", "الحساب بالنسبة المئوية") : methodLabel + " %"}</summary>
+        <label>
           {t("계산 방식", "Basis", "أساس الحساب")}
           <select
             value={method}
-            disabled={kind === "fee" || kind === "target_total"}
             onChange={(e) => {
               setMethod(e.target.value);
               reset();
@@ -159,22 +177,8 @@ export function ScopedEditor({
             )}
           </select>
         </label>
-        <label>
-          {method === "fixed" ? d.currency : "%"} · {labels[kind]}
-          <input
-            dir="ltr"
-            disabled={!line}
-            autoComplete="off"
-            inputMode="decimal"
-            value={input}
-            maxLength={35}
-            onChange={(e) => {
-              setInput(e.target.value);
-              onDirty(!!e.target.value);
-            }}
-          />
-        </label>
-      </div>
+        </details>
+      )}
       {method === "scope" && (
         <p>
           {t(
@@ -242,7 +246,7 @@ export function ScopedEditor({
               });
           }}
         >
-          {t("변경 검토", "Review change", "مراجعة التغيير")}
+          <span aria-hidden="true">+ </span>{t("변경 검토", "Review change", "مراجعة التغيير")}
         </Button>
       </footer>
     </section>

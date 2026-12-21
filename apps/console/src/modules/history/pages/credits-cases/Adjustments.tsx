@@ -179,7 +179,7 @@ export function AdjustmentView({
           reasonId={why ? "adj-" + key : undefined}
           onClick={() => begin({ op, label, target: d.id, fixed, fields, reference: d.id })}
         >
-          {tr(label)}
+          {op === "remove" && <span aria-hidden="true">− </span>}{tr(label)}
         </Button>
         {reason(why, key)}
       </div>
@@ -310,7 +310,7 @@ export function AdjustmentView({
                   })
                 }
               >
-                {tr(replace ? "replace" : "new")}
+                <span aria-hidden="true">+ </span>{tr(replace ? "replace" : "new")}
               </Button>
               {reason(choice ? "" : "choose", "choice")}
             </div>

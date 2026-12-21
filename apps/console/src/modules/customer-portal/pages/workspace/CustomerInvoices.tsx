@@ -5,7 +5,7 @@ import type { Locale } from "../../../../shared/types";
 import logo from "../../../../../../../packages/design-system/assets/logo/hb-lockup-reverse.svg";
 import "./customer-invoices.css";
 
-export const portalRoute = (hash: string) => /^#\/portal\/(overview|documents)(?:\?|$)/.test(hash);
+export const portalRoute = (hash: string) => /^#\/portal\/(overview|documents|cases)(?:\?|$)/.test(hash);
 
 type Invoice = {
   Number: string; Issuer: string; Period: string; Issued: string; Currency: string; Tax: string; Total: string;
@@ -27,11 +27,22 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
   const [selection, select] = useState("");
   const result = read?.session === session && read.turn === turn ? read.result : "loading";
   const data = typeof result === "object" ? result : null;
-  const invoice = data?.invoices.find(v => v.Number === selection) ?? data?.invoices[0];
+  const inquiries = location.hash.split("?")[0] === "#/portal/cases";
+  const invoice = selection ? data?.invoices.find(v => v.Number === selection) : data?.invoices[0];
   const history = location.hash.split("?")[0] === "#/portal/documents";
   const pending = !history && !!data?.statement;
   const doc = pending ? data?.statement : invoice;
-  const caseToken = data?.demo && data.case_document ? data.case_document : doc && data?.case_documents && Object.hasOwn(data.case_documents,doc.Number) ? data.case_documents[doc.Number] : undefined;
+  const grant = (v: Invoice) => {
+    if (!data) return;
+    if (data.demo && data.case_document) {
+      if (data.statement ? v === data.statement && !data.invoices.length : data.invoices.length === 1 && v === data.invoices[0]) return data.case_document;
+      return;
+    }
+    if (v !== data.statement && v.Number && data.case_documents && Object.hasOwn(data.case_documents, v.Number)) return data.case_documents[v.Number];
+  };
+  const caseToken = doc && grant(doc);
+  const available = data ? [...(data.statement ? [data.statement] : []), ...data.invoices].filter(v => !!grant(v)) : [];
+  const selectedCase = selection && available.find(v => grant(v) === selection);
   const discount = data?.demo && data.discount_line !== undefined ? doc?.Lines[data.discount_line] : undefined;
   const changes = new Map([
     ["Monthly fixed fee", t("월 고정 요금","Monthly fixed fee","رسوم شهرية ثابتة")],
@@ -81,6 +92,7 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
     };
   }, [session, turn]);
   const title = t("내 청구서", "My invoices", "فواتيري");
+  const cases = t("내 문의", "My inquiries", "استفساراتي");
   const all = t("발행 내역", "Invoice history", "سجل الفواتير");
   return (
     <div className="recipient" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
@@ -93,11 +105,12 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
       </header>
       <main>
         <nav>
-          <a aria-current={!history ? "page" : undefined} href={"#/portal/overview?lang="+locale}>{title}</a>
+          <a aria-current={!history && !inquiries ? "page" : undefined} href={"#/portal/overview?lang="+locale}>{title}</a>
           <a aria-current={history ? "page" : undefined} href={"#/portal/documents?lang="+locale}>{all}</a>
+          <a aria-current={inquiries ? "page" : undefined} href={"#/portal/cases?lang="+locale}>{cases}</a>
         </nav>
         <div className="recipient-title">
-          <h1>{history ? all : title}</h1>
+          <h1>{inquiries ? cases : history ? all : title}</h1>
           {data?.demo && <strong>{t("데모","Demo","عرض تجريبي")}</strong>}
           {data && <bdi>{data.recipient}</bdi>}
         </div>
@@ -107,7 +120,18 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
             : result === "expired" ? t("접근 권한을 다시 확인해 주세요.","Please check your access again.","يرجى التحقق من صلاحية الوصول مجددًا.")
             : t("청구서를 불러오지 못했습니다.","Could not load invoices.","تعذّر تحميل الفواتير.")}</p>
           {result !== "loading" && <button onClick={refresh}>{t("다시 확인","Try again","إعادة المحاولة")}</button>}
-        </div> : !doc ? <section className="recipient-empty">
+        </div> : inquiries ? <section className="recipient-inquiries">
+          {!available.length ? <p role="status">{t("문의할 수 있는 명세서나 청구서가 없습니다.","No statements or invoices are available for inquiries.","لا توجد كشوف أو فواتير متاحة للاستفسار.")}</p> : <>
+            <h2>{t("문의할 문서 선택","Select a document","اختر مستندًا")}</h2>
+            <div className="recipient-list">
+              {available.map(v => <button key={grant(v)} type="button" aria-pressed={selectedCase === v} onClick={() => select(grant(v)!)}>
+                <bdi>{v.Period}</bdi> <bdi>{v === data.statement ? t("발행 전 명세","Statement","كشف أولي") : v.Number}</bdi>
+                <strong>{money(v.Total,v.Currency)}</strong>
+              </button>)}
+            </div>
+            {selectedCase && <CasePanel key={selection} session={session} locale={locale} token={selection} issued={selectedCase !== data.statement}/>}
+          </>}
+        </section> : !doc ? <section className="recipient-empty">
           <h2>{history ? t("발행 내역이 없습니다.","No invoice history","لا يوجد سجل فواتير") : t("아직 확인할 청구 내역이 없습니다.","No statement available yet","لا يوجد كشف متاح بعد")}</h2>
           <p>{history ? t("발행된 청구서를 월별로 확인할 수 있습니다.","Issued invoices will appear here by month.","ستظهر الفواتير الصادرة هنا حسب الشهر.") : t("명세가 공개되면 서비스별 요금과 할인을 확인할 수 있습니다.","See charges and discounts by service once a statement is shared.","ستظهر الرسوم والخصومات حسب الخدمة عند مشاركة الكشف.")}</p>
           {history && data.statement && <a href={"#/portal/overview?lang="+locale}>

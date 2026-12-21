@@ -49,12 +49,17 @@ export function ServiceCharges({ l, data, providers, exact }: {
   return (
     <section className="service-statement" aria-labelledby="service-statement-title">
       <h2 id="service-statement-title">{x(l, "serviceSummary")}</h2>
+      <div className="statement-total">
+        <strong>{x(l, "calculatedCharge")}</strong>
+        <MoneyLines l={l} money={data.top.charge} exact={exact} />
+      </div>
+      <StatementFees l={l} data={data} providers={providers} exact={exact}/>
       {providers.map((provider) => (
-        <section key={provider.key} className="statement-provider">
-          <h3>
+        <details key={provider.key} className="statement-provider">
+          <summary>
             <bdi>{provider.name || x(l, "notGiven")}</bdi>
             <Amount amount={provider.amount} currency={provider.currency} exact={exact} />
-          </h3>
+          </summary>
           {provider.services.map((service) => (
             <details key={service.key}>
               <summary>
@@ -76,13 +81,8 @@ export function ServiceCharges({ l, data, providers, exact }: {
               </ul>
             </details>
           ))}
-        </section>
+        </details>
       ))}
-      <StatementFees l={l} data={data} providers={providers} exact={exact}/>
-      <div className="statement-total">
-        <strong>{x(l, "calculatedCharge")}</strong>
-        <MoneyLines l={l} money={data.top.charge} exact={exact} />
-      </div>
     </section>
   );
 }

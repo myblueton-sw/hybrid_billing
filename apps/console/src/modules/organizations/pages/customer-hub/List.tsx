@@ -47,6 +47,8 @@ export function ScopeBar({ l, query, page, periods, busy, onRefresh }: { l: Loca
         <Button type="submit">{t(l, "searchButton")}</Button>
         {scope.q && <Button variant="ghost" onClick={() => go(listHref(query, { q: null, row: null }))}>{t(l, "clearSearch")}</Button>}
       </form>
+      <details className="customer-types" open={!!scope.type || undefined}>
+        <summary>{t(l, "show")} · {scope.type ? scope.type === "all" ? t(l, "typeAll") : typeLabel(l, scope.type) : t(l, "typeDefault")}</summary>
       <label className="o04-field">
         <span>{t(l, "show")}</span>
         <select value={scope.type} onChange={(e) => go(listHref(query, { type: e.target.value, row: null }))}>
@@ -55,6 +57,7 @@ export function ScopeBar({ l, query, page, periods, busy, onRefresh }: { l: Loca
           ))}
         </select>
       </label>
+      </details>
       <div className="o04-scope-end">
         <Button onClick={onRefresh} busy={busy}>{t(l, "refresh")}</Button>
         <a className="button o04-add" data-variant="primary" href={addCustomerHref(query)}>{t(l, "addCustomer")}</a>

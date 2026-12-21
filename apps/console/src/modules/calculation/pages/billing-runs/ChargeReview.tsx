@@ -24,12 +24,6 @@ export function ChargeReview({l,data,exact,adjustment}:{adjustment?:{expanded:bo
   const rates = new URLSearchParams({view:"setup",record:"policy",contract:top.contract,lang:l});
   const contract = new URLSearchParams({contract:top.contract,buyer:top.customer,on:period+"-01",lang:l});
   return <section className="charge-review">
-    <header>
-      <h2>{t("발행 전 검토","Before invoicing","قبل إصدار الفاتورة")}</h2>
-      <a href={"#/contracts?"+contract}>{t("계약 범위","Contract scope","نطاق العقد")}</a>
-      <a href={"#/rates?"+rates}>{t("계약 요율 설정","Contract rates","تعرفة العقد")}</a>
-    </header>
-    <p>{t("반복 관리비는 계약의 판매 서비스와 적용 기간을 확인하세요. 이미 포함된 금액은 다시 더하지 마세요.","Check the contract period and seller services for recurring fees. Exclude fees already included.","راجع فترة العقد وخدمات البائع للرسوم المتكررة. لا تضف الرسوم المشمولة مرة أخرى.")}</p>
     <div className="charge-checks">
       <details>
         <summary>{t("공급사 청구액 비교","Compare supplier charges","مقارنة رسوم المورد")}{billed && <span><small>{t("원천 비용","Billed cost","التكلفة المفوترة")}</small>{money(candidate.cost)}</span>}</summary>
@@ -42,7 +36,7 @@ export function ChargeReview({l,data,exact,adjustment}:{adjustment?:{expanded:bo
         </>}
         <a href={"#/reconciliation?lang="+l}>{t("공급사 대사 열기","Open reconciliation","فتح المطابقة")}</a>
       </details>
-      {adjustment?<button type="button" className="mw-edit" aria-expanded={adjustment.expanded} aria-controls="mw-adjustments" onClick={adjustment.toggle}><span aria-hidden="true">⌄</span> {t("할인·추가 요금 입력","Add a discount or charge","إضافة خصم أو رسم")}</button>:<details>
+      {adjustment?<button type="button" className="mw-edit" aria-expanded={adjustment.expanded} aria-controls="mw-adjustments" onClick={adjustment.toggle}><span aria-hidden="true">{adjustment.expanded ? "−" : "+"}</span> {adjustment.expanded ? t("입력 닫기","Close editor","إغلاق المحرر") : t("할인·추가 요금 입력","Add a discount or charge","إضافة خصم أو رسم")}</button>:<details>
         <summary>{t("고객 청구액 조정 미리보기","Preview a customer adjustment","معاينة تسوية العميل")}<span><small>{t("세전 청구액","Charge before tax","الرسوم قبل الضريبة")}</small>{money(sale.amount)}</span></summary>
         <p>{t("세전 금액 기준입니다. 입력값은 저장되지 않으며 청구액이나 승인 상태가 바뀌지 않습니다.","Before tax. This preview is not saved and does not change charges or approvals.","قبل الضريبة. لا تُحفظ المعاينة ولا تتغير الرسوم أو الموافقات.")}</p>
         <label>{t("입력 방식","Adjustment method","طريقة التسوية")}
@@ -57,5 +51,10 @@ export function ChargeReview({l,data,exact,adjustment}:{adjustment?:{expanded:bo
         <output>{mode==="target"?t("필요한 조정액","Required adjustment","التسوية المطلوبة"):t("조정 후 예상액","Proposed total","الإجمالي المقترح")} {target===""?"—":!valid?invalid:money(calculated!)}</output>
       </details>}
     </div>
+    <details className="contract-settings">
+      <summary>{t("계약·요율 확인","Contract and rates","العقد والتعرفة")}</summary>
+      <a href={"#/contracts?"+contract}>{t("계약 범위","Contract scope","نطاق العقد")}</a>
+      <a href={"#/rates?"+rates}>{t("계약 요율 설정","Contract rates","تعرفة العقد")}</a>
+    </details>
   </section>;
 }

@@ -189,10 +189,10 @@ export function ReportView({ l, report, by, params, selected, onClose }: { l: Lo
               {!showMargin && <p className="r01-meta">{c.t(l, "marginHidden")}</p>}
               <MarginTable l={l} by={by} rows={named(report.rows)} showMargin={showMargin} caption={`${c.t(l, tabKeys[by])}: ${c.t(l, "marginHead")}`} />
             </section>
-            <section className="r01-block" aria-labelledby="r01-fx-title">
-              <h3 id="r01-fx-title">{c.t(l, "fxHead")}</h3>
+            <details className="r01-block report-fx" open={report.rows.some(row => row.figures.fx.length > 0) || undefined}>
+              <summary>{c.t(l, "fxHead")}</summary>
               <FxTable l={l} by={by} rows={named(report.rows)} caption={`${c.t(l, tabKeys[by])}: ${c.t(l, "fxHead")}`} />
-            </section>
+            </details>
           </>
         )}
       </div>

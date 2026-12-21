@@ -166,6 +166,9 @@ func (l Layout15) CheckRow(dataset string, cells []*string) error {
 		}
 		size += len(*p)
 		if col.ID == "" {
+			if col.Kind != "" && !col.valid(*p) {
+				return errors.New("invalid custom column value")
+			}
 			continue
 		}
 		if !col.valid(*p) {

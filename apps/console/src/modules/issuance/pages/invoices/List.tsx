@@ -223,15 +223,18 @@ export function ListView({ l, client, reader, query, width, names, onPhase }: { 
   useEffect(() => onPhase(phase, period, run), [onPhase, phase, period, run]);
   const named = useMemo(() => (phase.kind === "loaded" ? { ...phase.docs, rows: phase.docs.rows.map((r) => withName(r, names)) } : null), [phase, names]);
   const refresh = () => setTurn((n) => n + 1);
+  const hasDocuments = named?.rows.some(row => row.period === period && (!scope.customer || row.customer_id === scope.customer));
+  const review = named && run?.kind === "loaded" && run.run.period === period && <BeforeDraft l={l} docs={named} run={run} query={query} names={names} />;
   const head = named?.count === 0 && !period ? null : <ScopeBar runPeriods={runPeriods} l={l} query={query} docs={named} busy={phase.kind === "loading"} onRefresh={refresh} />;
   return (
     <>
       <p className="i01-rights i01-text">{t(l, "rights")}</p>
       {head}
-      {named && run?.kind === "loaded" && run.run.period === period && <BeforeDraft l={l} docs={named} run={run} query={query} names={names} />}
+      {!hasDocuments && review}
       {phase.kind === "loading" ? <StateView l={l} evidence={{ kind: "loading" }} note={t(l, "loading")} />
         : phase.kind === "problem" ? <ListProblem l={l} problem={phase.problem} onRetry={() => setTurn((n) => n + 1)} />
         : <ListTable runPeriods={runPeriods} l={l} docs={named ?? phase.docs} run={run?.kind === "loaded" && run.run.period !== period ? null : run} query={query} width={width} onRefresh={refresh} corrections={corrections} />}
+      {hasDocuments && review}
     </>
   );
 }

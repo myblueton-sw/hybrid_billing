@@ -122,4 +122,99 @@ func TestBatch15(t *testing.T) {
 		_, record, _ := strings.Cut(files[name], "\n")
 		reject(name, files[name]+record+record)
 	}
+
+	for i, schema := range m.Metadata.Schema {
+		name := m.Metadata.DatasetInstance[i].FocusDatasetID
+		ref := m.References[name]
+		ref.ExtensionTypes = map[string]string{}
+		file := name + ".csv"
+		records, err := csv.NewReader(strings.NewReader(files[file])).ReadAll()
+		if err != nil {
+			t.Fatal(err)
+		}
+		encode := func() string {
+			var buf bytes.Buffer
+			if err := csv.NewWriter(&buf).WriteAll(records); err != nil {
+				t.Fatal(err)
+			}
+			return buf.String()
+		}
+		for _, tc := range []struct{ column, kind, value string }{
+			{"x_Region", "String", "West"},
+			{"x_BilledCost", "Decimal", "-999.50"},
+			{"x_Updated", "Date/Time", start},
+			{"x_Details", "Object", `{"team":"sales"}`},
+			{"x_Groups", "Array", `["one"]`},
+		} {
+			ref.ExtensionTypes[tc.column] = tc.kind
+			schema.ColumnDefinition = append(schema.ColumnDefinition, Definition15{ColumnName: tc.column, DataType: tc.kind})
+			records[0] = append(records[0], tc.column)
+			records[1] = append(records[1], tc.value)
+		}
+		m.References[name] = ref
+		m.Metadata.Schema[i] = schema
+		raw, err := json.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files["manifest.json"] = string(raw)
+		write("manifest.json", string(raw))
+		files[file] = encode()
+		write(file, files[file])
+		if got, err := CheckBatch15(dir); err != nil || got[name] != 1 {
+			t.Fatal(name, got, err)
+		}
+		if name != "CostAndUsage" {
+			continue
+		}
+		reject("manifest.json", strings.Replace(string(raw), `"x_Region":"String"`, `"x_Unknown":"String"`, 1))
+		for j, invalid := range []string{"  ", "1/3", "2026-02-30T00:00:00Z", `{"a":1,"a":2}`, "{}"} {
+			index := len(records[1]) - 5 + j
+			value := records[1][index]
+			records[1][index] = invalid
+			reject(file, encode())
+			records[1][index] = value
+		}
+		records[1][len(records[1])-1] = ""
+		write(file, encode())
+		if _, err := CheckBatch15(dir); err != nil {
+			t.Fatal(err)
+		}
+		write(file, files[file])
+	}
+
+	usage := m.References["CostAndUsage"]
+	usage.TimeSeries = true
+	m.References["CostAndUsage"] = usage
+	const mid = "2026-01-15T00:00:00Z"
+	incomplete := false
+	sectors := []Sector15{{mid, end, end, &complete}, {start, mid, mid, &complete}}
+	for i, report := range m.Metadata.Recency {
+		if report.DatasetInstanceID == usage.DatasetInstanceID {
+			m.Metadata.Recency[i] = Recency15{usage.DatasetInstanceID, end, nil, sectors}
+		}
+	}
+	manifest := func() string {
+		raw, err := json.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	files["manifest.json"] = manifest()
+	write("manifest.json", files["manifest.json"])
+	if got, err := CheckBatch15(dir); err != nil || got["CostAndUsage"] != 1 {
+		t.Fatal(got, err)
+	}
+	sectors[0].TimeSectorComplete = &incomplete
+	reject("manifest.json", manifest())
+	sectors[0].TimeSectorComplete = &complete
+	sectors[0].TimeSectorStart = "2026-01-15T00:00:01Z"
+	reject("manifest.json", manifest())
+	sectors[0].TimeSectorStart = mid
+	sectors[0].TimeSectorEnd = "2026-01-31T23:59:59Z"
+	reject("manifest.json", manifest())
+	sectors[0].TimeSectorEnd = end
+	sectors[1].TimeSectorStart = "2026-01-01T00:00:01Z"
+	reject("manifest.json", manifest())
 }

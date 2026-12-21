@@ -60,8 +60,8 @@ test("mode labels change the nouns, never the amounts or the actions", () => {
   const base = visible(within("msp", <ListTable l="en" docs={docs()} run={read()} query={new URLSearchParams()} width="wide" />));
   const enterprise = visible(within("single_enterprise", <ListTable l="en" docs={docs()} run={read()} query={new URLSearchParams()} width="wide" />));
   const group = visible(within("group", <ListTable l="en" docs={docs()} run={read()} query={new URLSearchParams()} width="wide" />));
-  assert.match(enterprise, /Chargeback statements, 2026-11 Department Review state Total Chargeback run Source charge/);
-  assert.match(group, /Invoices and internal statements, 2026-11 Group company Review state Total Bill run Source charge/);
+  assert.match(enterprise, /Chargeback statements, 2026-11 View issuance drafts Department Review state Total Chargeback run Source charge/);
+  assert.match(group, /Invoices and internal statements, 2026-11 View issuance drafts Group company Review state Total Bill run Source charge/);
   const amounts = (s: string) => s.match(/[\d,]+\.\d+ (USD|EUR)/g);
   assert.deepEqual(amounts(enterprise), amounts(base));
   assert.deepEqual(amounts(group), amounts(base));

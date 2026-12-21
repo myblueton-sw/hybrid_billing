@@ -162,14 +162,33 @@ func CheckBatch15(dir string) (map[string]int, error) {
 	if len(m.Metadata.Recency) != len(headers) {
 		return nil, errors.New("missing recency")
 	}
+	usage := m.References["CostAndUsage"]
+	var windowStart, windowEnd string
 	for _, report := range m.Metadata.Recency {
+		if usage.TimeSeries && report.DatasetInstanceID == usage.DatasetInstanceID {
+			sectors := report.TimeSectors
+			sort.Slice(sectors, func(i, j int) bool { return sectors[i].TimeSectorStart < sectors[j].TimeSectorStart })
+			for i, sector := range sectors {
+				if !*sector.TimeSectorComplete || i > 0 && sector.TimeSectorStart != windowEnd {
+					return nil, errors.New("incomplete CostAndUsage time coverage")
+				}
+				windowEnd = sector.TimeSectorEnd
+			}
+			windowStart = sectors[0].TimeSectorStart
+			continue
+		}
 		if report.DatasetInstanceComplete == nil || !*report.DatasetInstanceComplete {
 			return nil, errors.New("complete snapshots required")
 		}
 	}
-	for _, r := range m.References {
-		if r.TimeSeries || len(r.ExtensionTypes) > 0 {
+	for name, r := range m.References {
+		if r.TimeSeries && name != "CostAndUsage" {
 			return nil, errors.New("unsupported snapshot profile")
+		}
+		for i, field := range l.fields[name] {
+			if field.extension != "" {
+				l.fields[name][i].Kind = r.ExtensionTypes[field.extension]
+			}
 		}
 	}
 	rows := map[string][][]*string{}
@@ -202,7 +221,7 @@ func CheckBatch15(dir string) (map[string]int, error) {
 			return nil, fmt.Errorf("empty %s", name)
 		}
 	}
-	if err := l.joinBatch15(statements, rows); err != nil {
+	if err := l.joinBatch15(statements, rows, windowStart, windowEnd); err != nil {
 		return nil, err
 	}
 	return counts, nil
@@ -224,11 +243,11 @@ func (prices catalogPrices15) matches(k priceKey15, f map[string]string) bool {
 	return (p.end == "" || at < p.end) && (f["SkuId"] == "" || p.sku == f["SkuId"]) && (f["PricingUnit"] == "" || p.unit == f["PricingUnit"]) && (cat != "Usage" && cat != "Purchase" || p.category == cat)
 }
 
-func (l Layout15) joinBatch15(statements []Statement15, rows map[string][][]*string) error {
+func (l Layout15) joinBatch15(statements []Statement15, rows map[string][][]*string, windowStart, windowEnd string) error {
 	fields := func(name string, cells []*string) map[string]string {
 		f := map[string]string{}
 		for i, c := range l.fields[name] {
-			if cells[i] != nil {
+			if c.ID != "" && cells[i] != nil {
 				f[c.ID] = *cells[i]
 			}
 		}
@@ -303,6 +322,9 @@ func (l Layout15) joinBatch15(statements []Statement15, rows map[string][][]*str
 			if name == "InvoiceDetail" {
 				g.details = append(g.details, row)
 				continue
+			}
+			if windowStart != "" && (f["ChargePeriodStart"] < windowStart || f["ChargePeriodEnd"] > windowEnd) {
+				return errors.New("charge outside complete CostAndUsage time coverage")
 			}
 			g.usage = append(g.usage, row)
 			k := priceKey15{f["ServiceProviderName"], f["SkuPriceId"], "", f["PricingCurrency"], "List"}

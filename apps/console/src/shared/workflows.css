@@ -432,6 +432,25 @@
   .service-shell #content .m01-list .m01-selbar .m01-muted:not(:focus),
   .service-shell #content .m01-list .m01-selbar:has(.m01-muted) .m01-match-open[aria-expanded=false],
   .service-shell #content .m01-list .dt-density-label {display:none}
-  .service-shell #content .m01-list .live-toolbar .live-tools {display:flex;inline-size:100%;flex:1 0 100%;align-items:center;justify-content:space-between;gap:8px;margin:0}
+  .service-shell #content[data-workspace-page] .i01-scope:has(.i01-scope-text) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: end;
+  }
+  .service-shell #content .i01-scope .i01-scope-text {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    overflow-wrap: anywhere;
+  }
+  .service-shell #content .i01-scope:has(.i01-scope-text) .i01-field {
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .service-shell #content[data-workspace-page] .i01-scope:has(.i01-scope-text) .i01-scope-end button {
+    min-block-size: 40px;
+    padding-inline: 16px;
+  }
+  .service-shell #content .m01-list .live-toolbar .live-tools {display:flex;flex-direction:row;inline-size:100%;flex:1 0 100%;align-items:center;justify-content:space-between;gap:8px;margin:0}
   .service-shell #content .m01-list .live-tools :is(.dt-density,button) {inline-size:auto;flex:0 0 auto}
 }

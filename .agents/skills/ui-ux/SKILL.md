@@ -16,7 +16,7 @@ Adapted from Vercel Labs `web-design-guidelines` (MIT as stated in the upstream 
 Read and apply, in this order:
 
 1. Owner instructions and AGENTS.md.
-2. `.agents/rules/service-screen-style.md`: full viewport width, no decorative colored borders or accent edge strips, neutral selection and visible focus, external professional reference evidence.
+2. Follow [External design skills](../../rules/service-screen-style.md#external-design-skills) for composition, forms, tables and critique. Apply the same rule's viewport, neutral state, visible focus and professional reference requirements. Use this internal skill to verify the user journey and product constraints.
 3. `.agents/rules/design-system.md`, `docs/design-system.md` and `docs/design-build-guide.md`: canonical SVGs and tokens, local IBM Plex fonts, zero radius, no shadows, gradients, blur or translucent overlays, logical direction with LTR IDs, dates and money.
 4. `.agents/rules/screen-review.md`: per-screen design units, stable item IDs, owner-only `Confirm screen review` and revision-bound FIX.
 5. `.agents/rules/product-terminology.md`, `docs/ui/design-system/terminology.md`, `.agents/rules/usability.md` and `.agents/rules/platform-independence.md`.

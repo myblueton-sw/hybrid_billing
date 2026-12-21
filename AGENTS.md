@@ -31,7 +31,7 @@ For new or revised service screens and user-facing copy, also follow `.agents/ru
 ## Core rules
 
 - All designs must support installation and operation without dependence on a particular OS. Follow `.agents/rules/platform-independence.md`; distinguish portability targets from tested combinations.
-- Visual design leadership for service screens uses the Claude CLI `ui-designer` role under `.agents/rules/service-screen-style.md`; root retains implementation and integration ownership.
+- For every service screen and subview, use Interface Design as the primary design skill, UX Inputs and Forms for entry, Data Table Design for tables and Impeccable for visual critique. Follow the [external design skill rules](.agents/rules/service-screen-style.md#external-design-skills). The Claude CLI `ui-designer` leads visual design. Root owns implementation and integration.
 - Service screens MUST use the available viewport width and documented external professional references; MUST NOT use decorative colored borders or accent edge strips. Apply `.agents/rules/service-screen-style.md` before implementation and during rendered verification.
 
 - Do not add explanatory source comments or use docstrings/JSDoc to bypass this rule. Preserve required machine directives, legal headers and externally consumed API documentation.

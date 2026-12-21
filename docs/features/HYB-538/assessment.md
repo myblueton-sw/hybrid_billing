@@ -4,7 +4,7 @@ title: Enterprise cloud billing and FOCUS 1.5 readiness
 description: MSP billing workflow, gaps against the ratified standard and screen-specific acceptance scenarios for Hybrid Billing.
 status: draft
 ticket: HYB-538
-updated: 2026-12-21
+updated: 2026-12-22
 sources:
   - resource: ../HYB-492/design.md
   - resource: ../../planning/v1.16/domain-contracts.md
@@ -828,3 +828,55 @@ Independent financial design and change review passed. The scoped BillingWorkspa
 Claude CLI ui-designer defined the summary and single-column form from the supplied screenshot. First review flagged equal field widths, mismatched select border and identical actions. The scoped CSS correction set desktop field limits to 320, 480 and 640 pixels, equal neutral borders (125, 135, 145) and a filled primary Review action.
 
 The designer passed the three corrected items on all six final renders. Owner acceptance is pending.
+
+## Menu layout and usability review at 15f7be2d
+
+**FAIL for first-screen clarity.** The owner requested a fresh all-menu assessment prioritizing simplicity. The v1.16 DOCX digest matched source-inventory.json. Chapters 02–03, 16 B0198, 30 B0383 ADM01–08, 31 B0392–393, 48 B0605, 94 and 108–111 require a visible scope, a reason for blocked work and a next decision. Preserve supplier cost, contractual sale, approved adjustments and issued documents as distinct measures. The recommendations below are proposed changes only.
+
+**PASS for observation coverage.** On December 22, 2026, Playwright Chrome opened the [registered routes](../../../apps/console/src/planning/registry.ts) against 5200 in Korean at 1440 × 900 and 390 × 844. A navigation inspection enumerated the 22 rendered administrator sidebar destinations. The 50 registered route checks include contextual, interim and gated entries. These are landing observations, not 50 completed workflows. The guest, synthetic MSP administrator and Media customer used separate browser sessions. January 2027 uses 142 projected lines from 5,488,359 FOCUS 1.0 rows. No billing commands were submitted. The independent reviewer confirmed the main first-view blockers. Claude CLI ui-designer reviewed the capture sheets and proposed a single heading and scope row, one compact toolbar and an early first result. No new screen acceptance.
+
+Adopt the monthly service grouping of [Google Cloud Billing reports](https://docs.cloud.google.com/billing/docs/how-to/reports) and the trend-to-filtered-detail interaction of [AWS Cost Explorer](https://docs.aws.amazon.com/cost-management/latest/userguide/ce-exploring-data.html). Keep the selected billing month instead of silently switching to calendar today. With one observed month use ranked contributions instead of a one-bar trend. Use a service breakdown only where the source provides a supported grouping. Preserve unknowns and currency boundaries. Keep one clear title, date and scope, a decision or total, then results. Move secondary navigation, technical fields and general instructions behind contextual controls. Leave material warnings, authority, scope and financial impact visible. Use full width, neutral rules, focus indicators and mirrored layouts. On mobile show the decision before filters and place advanced controls in a disclosure.
+
+### Sidebar findings and redesign order
+
+| Priority and destination | Observed obstacle | Proposed first view and acceptance |
+| --- | --- | --- |
+| P0 U01 Home | Period and scope explanations separate money from work. | One month, calculated sales USD 111,249.98, four decisions and one reconciliation together. Open the scoped queue. Keep cost USD 102,845.77 and margin USD 8,404.21 secondary. |
+| P0 B08 Monthly billing | Mobile customer table begins at y=888. Retail shows seven tasks before its services. | Start with customers needing action. Inline Retail should show Google Cloud services 3.36 less 0.13 equals 3.23 USD, then edit and the permitted next step. Separate supplier cost 3.11. Retain approval, ERP and issuance controls in context. |
+| P0 I01 Invoices | Review amounts and an empty draft section appear together. | Separate pending, ready and issued states with counts. Show customer, period, product and amount first. Only issued rows offer the final document. |
+| P1 B11 Inquiries and corrections | Empty state refers to a current document without identifying one. | Show queue scope or request a document selection. Keep source invoice and resolution together. |
+| P1 I03 File handoff | Permission paragraphs precede file status. | Show month, customer, readiness and the next authorized action. Keep independent confirmation visible. The actual sidebar opens I03, not interim I02. |
+| P0 B09 Approvals | 33 requests including samples obscure four selectable charge decisions. The first mobile table starts at y=710. | Default to my actionable decisions with visible counts for the other groups. Keep customer, amount, change and blocker in one row. Preserve review before batch decisions. |
+| P1 O04 Customers | Month defaults and type controls precede the useful next-action column. | Keep search and the customer queue. Move optional types behind filters. Preserve month and customer when opening billing. |
+| P0 O03 Contracts | Eight contracts sit below a long topic strip and build limitations. | Select customer, product, term and current price together. Show seller, purchaser, recipient and effective date before changes. |
+| P1 O01 Organization structure | Filters explicitly exclude the tree. | Keep effective date and tree together. Scope filters to the account list and show the impact of a move separately. |
+| P0 B04 Pricing rules | Source search, multiple navigation levels and a browser preview precede the actual contract decision. Mobile height 11,935 px. | Start with contract, effective rate and one editable exception. Compare old and proposed charges. Distinguish simulation from saved policy and approval. |
+| P1 B05 Exchange and rounding | Source search and a long conversion form obscure the applicable rule. | Lead with currency pair, effective date, rule and a worked conversion. Reveal source rows on request. |
+| P0 S04 Cost explorer | One period occupies a trend chart. Provider composition starts below the 900 px view. | Show period, cost basis, total and ranked drivers first. Enable provider, account and supported service drill-down without losing scope. |
+| P1 B01 Infrastructure costs | Empty pool and permission text dominate. | Show missing pool and who can supply it. Do not present missing cost as zero. |
+| P1 B03 Allocations | The empty view describes operations unavailable locally. | Show prerequisite pool, allocation status and remaining amount if known. Offer only supported next steps. |
+| P1 B06 Commitments | Filters and source caveats precede the observed groups. | Show coverage and observed commitment count. Distinguish unknown savings from zero. |
+| P1 B07 Marketplace | Candidate rules precede the zero-candidate outcome. | Lead with zero candidates in 142 rows. Explain evidence limits on demand. No implied purchase or settlement. |
+| P1 S01 Connections | Setup and actual cloud collection are easy to confuse. | Show configured, verified and collecting separately per account. Mark configuration-only paths before setup. |
+| P1 S03 Imports | File identifiers and revision rows dominate. | Group by provider and month. Lead with missing, blocked and ready sources. Expand files for inspection. |
+| P1 R01 Reports | Filters and a tall trend separate totals from drivers. Mobile tables are wider than the viewport. | Show sales basis, cost and margin together with ranked customers. Use compact mobile rows and disclose raw columns. |
+| P2 M01 Users | Multiple filters and revocation controls compete with user search. | Lead with search, membership, role expiry and invite. Open revocation only on selection. |
+| P2 P02 Integrations | Rights, client metadata and multiple tasks stack to 20,510 px on mobile. | Show connection state and last outcome by integration. Open settings and retries per row. Do not imply actual outbound transmission. |
+| P2 P01 Installation | Technical identifiers and planning fields precede operational diagnosis. | Show health, blocker and next diagnostic. Keep system details and support evidence expandable. |
+
+### Other registered destinations and workspace states
+
+| Screens | Finding and proposed treatment |
+| --- | --- |
+| U02, U03, U04, A01 | Closing is read-only. Deep-link the month to B08. Tasks, all findings and assistant show unavailable messages. Use working approval and reconciliation links until the queues are connected. |
+| B10, I02, I04 | Trace needs invoice context. Handoff parent and delivery package are interim. Keep I03 as the file path and distinguish generated, acknowledged and delivered. |
+| O02, B02 | Lead organization changes with affected accounts and date. Lead metering with coverage gaps and assets before technical history. |
+| S02, S05, S06 | Label simulated onboarding before input. Start evidence from a selected charge. Put reconciliation residual, accountable person and next action above the comparison methods. |
+| R02 | Start with object, event and actor. Reveal technical before and after values only on selection. |
+| M02, M03, M04, M05 | Show sign-in readiness, effective grants, service account owner and personal security status respectively. Distinguish unavailable role definitions from effective access. |
+| P03, P04, P05, P06, P07 | Prioritize restore readiness, retention holds, evidence gaps, demo availability and entitlement respectively. Keep technical operations secondary. Demo route is interim. |
+| L01, L02, L03 | Keep the compact sign-in and separate demo choices. Bare activation and recovery routes presented sign-in. Token-based journeys remain unverified. |
+| C01, C02, C03 | Overview and history both show no released final invoice. Distinguish the current period from history. Direct cases route reports disconnected and differs from the portal shell. Verify document-bound inquiry separately. |
+| Help and selected month | The signed-in query-only help URL landed on Home. The explicit January route matched the default month. Show help for the current task without dropping its scope. |
+
+**UNVERIFIED** for issued customer content, document-bound support, every subtab, mutations, live CSP and ERP operations, other profiles, English and Arabic rendering, focus behavior and owner acceptance. No root horizontal overflow at 390 px establishes only page fit. It does not establish table readability or short task paths.

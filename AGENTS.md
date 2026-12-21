@@ -30,6 +30,8 @@ For new or revised service screens and user-facing copy, also follow `.agents/ru
 
 ## Core rules
 
+- After implementing any product addition, improvement, fix, change or removal, update the affected pages in [docs/wiki](docs/wiki/) in the same PR. The [wiki completion rule](.agents/rules/workflow.md#mandatory-wiki-update) applies to every contributor and agent. Do not merge or mark the work complete until the update and its verification pass.
+
 - All designs must support installation and operation without dependence on a particular OS. Follow `.agents/rules/platform-independence.md`; distinguish portability targets from tested combinations.
 - Visual design leadership for service screens uses the Claude CLI `ui-designer` role under `.agents/rules/service-screen-style.md`; root retains implementation and integration ownership.
 - Service screens MUST use the available viewport width and documented external professional references; MUST NOT use decorative colored borders or accent edge strips. Apply `.agents/rules/service-screen-style.md` before implementation and during rendered verification.

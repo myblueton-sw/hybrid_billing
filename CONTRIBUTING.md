@@ -9,3 +9,5 @@ Submit only material you have the right to contribute. Identify the applicable l
 Follow [AGENTS.md](AGENTS.md) and the repository's ticket, scoped branch, review, verification and PR sequence. The planning-complete declaration does not waive per-task permissions, review or merge requirements. Maintainers review provenance and licensing scope before accepting a contribution; a merged PR by itself does not prove authority to issue a different commercial license.
 
 For contribution or commercial-permission questions, contact [myblueton@gmail.com](mailto:myblueton@gmail.com). No contact or service purchase is required to exercise an existing MIT grant or a purpose already permitted by the applicable PolyForm license.
+
+After implementing a product change, update the affected [wiki pages](docs/wiki/) in the same PR. Run `python3 scripts/check_wiki.py origin/main` on the committed branch and link the updated pages in the PR. Follow the [mandatory wiki update rule](.agents/rules/workflow.md#mandatory-wiki-update) before merge.

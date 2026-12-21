@@ -104,7 +104,11 @@ export function BillingWorkspace({l,api,reader,names,viewer,query,exact,onDirty,
       setTab(0);
     }
     setExpanded(true);
-    requestAnimationFrame(()=>document.getElementById("mw-adjustments")?.focus());
+    requestAnimationFrame(()=>{
+      const panel=document.getElementById("mw-adjustments");
+      panel?.focus({preventScroll:true});
+      panel?.scrollIntoView({block:"start"});
+    });
   };
   const toggleEditor=()=>{
     if(!expanded)showEditor();

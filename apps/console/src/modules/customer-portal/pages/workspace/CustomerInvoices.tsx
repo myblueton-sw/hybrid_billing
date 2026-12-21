@@ -108,7 +108,8 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
             : t("청구서를 불러오지 못했습니다.","Could not load invoices.","تعذّر تحميل الفواتير.")}</p>
           {result !== "loading" && <button onClick={refresh}>{t("다시 확인","Try again","إعادة المحاولة")}</button>}
         </div> : !doc ? <section className="recipient-empty">
-          <p>{t("공개된 최종 청구서가 없습니다.","No issued invoices have been shared.","لا توجد فواتير صادرة تمت مشاركتها.")}</p>
+          <h2>{history ? t("발행 내역이 없습니다.","No invoice history","لا يوجد سجل فواتير") : t("아직 확인할 청구 내역이 없습니다.","No statement available yet","لا يوجد كشف متاح بعد")}</h2>
+          <p>{history ? t("발행된 청구서를 월별로 확인할 수 있습니다.","Issued invoices will appear here by month.","ستظهر الفواتير الصادرة هنا حسب الشهر.") : t("명세가 공개되면 서비스별 요금과 할인을 확인할 수 있습니다.","See charges and discounts by service once a statement is shared.","ستظهر الرسوم والخصومات حسب الخدمة عند مشاركة الكشف.")}</p>
           {history && data.statement && <a href={"#/portal/overview?lang="+locale}>
             {t("발행 전 명세 보기","View current statement","عرض الكشف الأولي")} · <bdi>{data.statement.Period}</bdi>
           </a>}

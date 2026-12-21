@@ -442,7 +442,7 @@
 }
 .service-navigation summary,
 .service-navigation .service-direct > a {
-  min-block-size: max(40px, var(--nav-item-h));
+  min-block-size: var(--nav-item-h);
   font-weight: var(--weight-strong);
 }
 [dir="rtl"] .service-navigation details > summary {
@@ -491,8 +491,8 @@
 }
 .service-navigation a[aria-current],
 .service-navigation a[aria-current]:hover {
-  background: var(--surface-active);
-  color: var(--text-body);
+  background: var(--int-fill);
+  color: var(--int);
   font-weight: var(--weight-strong);
 }
 .service-navigation :is(summary, a):focus-visible {

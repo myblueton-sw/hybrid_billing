@@ -1,0 +1,178 @@
+#main[data-page] {
+  --row-space: clamp(12px,1.2vw,20px);
+  font-variant-numeric: tabular-nums;
+  min-inline-size:0;
+  padding-block-start:14px;
+}
+#main[data-page] > .page-header {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:4px 20px;
+  align-items:center;
+  margin:0 0 14px;
+  padding:0;
+}
+#main[data-page] .page-header-crumbs {grid-column:1/-1;margin:0}
+#main[data-page] .page-header-title {min-inline-size:0;margin:0}
+#main[data-page] .page-header-heading h1 {font-size:clamp(22px,2vw,28px);line-height:1.3;letter-spacing:-.02em}
+#main[data-page] > .page-header .page-header-title {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;inline-size:100%}
+#main[data-page] .page-header .page-header-heading {display:flex;align-items:center;gap:6px}
+#main[data-page] .page-guide {display:grid;place-items:center;inline-size:36px;block-size:36px;padding:0;background:transparent;border:none;color:var(--text-muted);cursor:pointer}
+#main[data-page] .page-guide:is(:hover,[aria-expanded=true]) {background:var(--surface-muted);color:var(--text-link)}
+#main[data-page] .page-header-description {max-inline-size:72ch;margin:0 0 8px}
+#main[data-page] .service-related-menu {max-block-size:60vh;overflow-y:auto}
+#main[data-page] .planning-tabs,
+#content .mw-selected .mw-steps {
+  display:flex;
+  flex-flow:row nowrap;
+  gap:0 18px;
+  min-inline-size:0;
+  max-inline-size:100%;
+  overflow-x:auto;
+  padding:0 2px 3px;
+  scrollbar-width:thin;
+  margin-block:0 14px;
+  border-block-end:1px solid var(--border-container);
+}
+#main[data-page] .planning-tabs button,
+#content .mw-selected .mw-steps button {
+  flex:none;
+  white-space:nowrap;
+  min-block-size:40px;
+  padding-inline:2px;
+  font-size:14px;
+  border:0;
+  background:transparent;
+  color:var(--text-muted);
+}
+#main[data-page] .planning-tabs button[aria-current=page],
+#content .mw-selected .mw-steps button[aria-pressed=true] {
+  color:var(--text-body);
+  font-weight:600;
+  text-decoration:underline 2px;
+  text-underline-offset:9px;
+}
+#main[data-page] :is(.planning-tabs,.mw-steps) button:focus-visible {outline-offset:-2px}
+#main[data-page] #content {overflow-wrap:anywhere;min-inline-size:0}
+#main[data-page] #content :is(.live-toolbar,.filter-toolbar,.scope-bar,.work-toolbar,.src-box) {
+  row-gap:10px;
+  margin-block-start:0;
+}
+#main[data-page] #content :is(.filter-toolbar,.live-toolbar,.scope-bar,.work-toolbar) {
+  padding-block:12px;
+  margin-block-end:12px;
+}
+#main[data-page] #content :is(.live-meta,.work-meta,.src-meta,.service-hint,.live-sub) {
+  font-size:13px;line-height:1.5;color:var(--text-muted)
+}
+#main[data-page] #content table :is(th,td) {line-height:1.45}
+#main[data-page] #content table th[scope=col] {font-weight:600;font-size:13px}
+#main[data-page] #content :is(.live-table,.table-wrap,.cx-table-wrap,.fin-table-wrap) {max-inline-size:100%;overflow-x:auto}
+#main[data-page] #content :is(.live-empty,.ops-empty,.b08r-empty,.i01-empty) {padding-block:18px}
+#main[data-page] #content :is(.live-fields,.work-form-grid,.ops-grid,.fin-two) {gap:var(--row-space)}
+#main[data-page] #content :is(.live-note-rule,.work-note,.ops-note) {line-height:1.5;margin-block:8px}
+#main[data-page] #content :is(.live-facts,.ops-facts,.work-facts) {row-gap:8px}
+#main[data-page] #content :is(.live-buttons,.filter-bar-actions,.work-actions) {gap:8px;flex-wrap:wrap}
+#main[data-page] #content :is(.home-basis,.home-scope-info,.home-jump,.grant-list,.invoice-access,.rate-simulation)>summary {
+  cursor:pointer;
+  color:var(--text-link);
+  width:fit-content;
+  font-weight:500;
+  padding-block:6px;
+  font-size:14px;
+}
+#main[data-page] #content .u01-home {gap:12px}
+#content .u01-home .u01-top {padding:0;background:none;border:0;box-shadow:none}
+#content .u01-home .u01-scope {align-items:center;gap:8px 16px}
+#content .u01-home .u01-field {display:flex;flex-direction:row;align-items:center;gap:10px}
+#content .u01-home .u01-headline {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:0;gap:8px}
+#content .u01-home .u01-heading {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
+#content .u01-home .home-jump[open] {flex-basis:100%}
+#content .u01-home .u01-heading p {font-size:13px}
+#main #content .u01-home .u01-section {padding:16px;gap:10px;border:1px solid var(--border-container);background:var(--surface-base);border-radius:var(--radius-md)}
+#main #content .u01-home .u01-section[data-u01-section=money] {display:grid;grid-template-columns:minmax(0,1fr) auto}
+#main #content .u01-home [data-u01-section=money] > * {grid-column:1/-1}
+#main #content .u01-home .u01-action-title {font-size:15px}
+#main #content .u01-home .u01-work {gap:14px}
+#main #content .u01-home .u01-tiles {gap:12px;background:transparent}
+#main #content .u01-home .u01-tile {padding:4px 0}
+#main #content .u01-home .u01-counts {margin:0}
+#content .mw-selected .mw-steps {margin:0}
+#main #content .mw-selected {gap:10px}
+#main #content .b08r-summary-grid {grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
+#main #content .b08r-month-head {padding-block:8px}
+#main #content .b08r-summary {padding-block:10px}
+#main #content .b08r-readiness {padding-block:8px}
+#main #content .charge-review {padding-block:12px}
+#main #content .charge-review > p {font-size:13px}
+#main #content .cx-analysis[data-single=true] {grid-template-columns:minmax(0,1fr)}
+#main #content .cx-explorer .cx-summary {margin-bottom:12px}
+#main #content .cx-explorer .cx-note {margin-block:4px 10px}
+#main #content .cx-explorer .cx-amounts .kpi-value {font-size:32px;line-height:40px}
+#main #content .cx-table .cost-magnitude {display:block;block-size:5px;background:var(--surface-muted);margin-block-start:6px}
+#main #content .cx-table .cost-magnitude span {display:block;block-size:100%;background:var(--int)}
+#main #content .pricing-route {display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:16px 0}
+#main #content .pricing-route a:first-of-type {font-weight:600}
+#main #content .rate-simulation {border-block-start:1px solid var(--border-container);padding-block:12px;min-inline-size:0}
+#main #content .rate-simulation >summary {font-size:16px;margin-block-end:8px}
+#main #content .sales-pricing[data-pricing-selected-row=""] .pricing-rates {grid-template-columns:minmax(0,1fr)}
+#main #content .i01-before li {padding-block:12px}
+#main #content .invoice-access {margin-block:8px}
+#main #content .p02-grants {margin-block:12px;padding-block:10px}
+#main #content .p02-grants h3 {font-size:16px}
+#main #content .p02-grants .live-meta {margin-block:4px}
+#main #content .o03-table .live-open {font-weight:600}
+#main #content .o03-filter-fold:not([open]) {margin-block:4px}
+.recipient .recipient-empty {padding-block:32px;border-block-start:1px solid var(--border-container)}
+.recipient .recipient-empty h2 {font-size:18px;margin:0 0 8px}
+.recipient .recipient-empty p {color:var(--text-muted)}
+@media (max-width:760px) {
+  #main[data-page] > .page-header {display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin-bottom:10px}
+  #main[data-page] .page-header-title {display:flex;flex:1 1 auto;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  #main[data-page] .page-header-crumbs {flex-basis:100%}
+  #main[data-page] .page-header-actions {margin:0}
+  #main[data-page] .service-related {position:static}
+  #main[data-page] .page-header {position:relative}
+  #main[data-page] .service-related-menu {inset-inline:auto 0;inline-size:min(320px,100%);min-inline-size:0}
+  #main[data-page] #content .u01-scope {display:flex;flex-wrap:wrap}
+  #main #content .u01-home .u01-field {flex:1;min-inline-size:0}
+  #main #content .u01-home .u01-field select {min-inline-size:0;max-inline-size:100%}
+  #main #content .u01-home .home-scope-info {order:3;flex-basis:100%}
+  #main #content .u01-home .u01-section {padding:12px}
+  #main #content .b08r-summary-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  #main #content .b08r-summary-grid .b08r-tile {padding:0;min-inline-size:0}
+  #main #content .b08r-summary-grid .b08r-tile:first-child {grid-column:1/-1}
+  #main #content .mw-bar select {max-inline-size:100%}
+  #main #content .pricing-route {align-items:start;flex-direction:column}
+  #main #content .cx-table .cost-magnitude {max-inline-size:100%}
+  #main[data-page] #content :is(.live-toolbar,.filter-toolbar,.scope-bar,.work-toolbar) {padding-block:8px;gap:8px}
+}
+#main #content #mw-focus[tabindex="-1"]:focus {outline:none}
+#main #content .b08r-summary-grid {background:transparent}
+#main #content .u01-home [data-u01-section=money] > h2:not(:focus) {position:absolute;clip-path:inset(50%);inline-size:1px;block-size:1px;overflow:hidden}
+#main #content .u01-home .u01-top {flex:1 1 auto}
+#main #content .u01-home .u01-headline {border:0;margin:0}
+#main #content .u01-home a {font-weight:500;text-decoration:underline;text-underline-offset:3px}
+#main #content .u01-home .u01-tile .u01-value .b08r-amount {font-size:20px;line-height:28px}
+#main #content .u01-home .u01-tile:first-child .u01-value .b08r-amount {font-size:32px;line-height:40px}
+#main #content :is(.u01-tile dt,.u01-field,.cx-filters label,.cx-basis legend,.kpi-label) {font-size:13px;line-height:18px;font-weight:500}
+#main #content .cx-filters .cx-basis label {font-size:14px;line-height:20px}
+#main #content .cx-explorer .cx-filters {padding-block:8px;margin-block:0 8px}
+#main #content .cx-explorer .cx-summary {gap:0;border-block-start:1px solid var(--border-container)}
+#main #content .cx-explorer .cx-summary :is(.cx-scope,.cx-amounts,.kpi) {border-block-start:0;padding-block:8px}
+#main #content .cx-providers .cx-table :is(th,td) {padding-block:8px}
+#main:is([data-page=P03],[data-page=P04],[data-page=P05],[data-page=B01],[data-page=B02],[data-page=B03]) #content p {max-inline-size:72ch}
+@media (min-width:761px) {
+  #main #content .cx-explorer .cx-summary {grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+  #main #content .cost-driver {display:flex;align-items:center;gap:16px}
+  #main #content .cost-driver .cx-link {flex:0 1 12rem}
+  #main #content .cost-driver .cost-magnitude {flex:1;margin:0}
+}
+@media (max-width:760px) {
+  #main #content .nz-subject-form {margin-inline:0;padding-inline:0;inline-size:100%;box-sizing:border-box;min-inline-size:0}
+  #main #content .b08r-tile:last-child:nth-child(3) {grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+  #main #content .cx-explorer .cx-filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #main #content .cx-filters :is(label,select,fieldset) {min-inline-size:0;max-inline-size:100%}
+  #main #content .cx-filters :is(.cx-actions,fieldset) {grid-column:1/-1}
+  #main #content .cx-explorer .cx-summary {grid-template-columns:minmax(0,1fr)}
+}

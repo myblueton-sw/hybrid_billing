@@ -125,7 +125,7 @@ export function MoneyBody({ l, money, period }: { l: Locale; money: Money; perio
         {money.waivedCount > 0 && <li>{h.waived(l, { n: money.waivedCount })}</li>}
         {money.notCalculated === 0 && money.customers > 0 && <li>{h.allCalculated(l)}</li>}
       </ul>
-      <p className="u01-muted">{h.basisNote(l)}</p>
+      <details className="home-basis"><summary>{l==="ko"?"금액 산정 기준":l==="ar"?"أساس الحساب":"Calculation basis"}</summary><p className="u01-muted">{h.basisNote(l)}</p></details>
       {money.notCalculated > 0 && <p className="u01-muted">{h.notCalculatedNote(l)}</p>}
       {money.waived.length > 0 && (
         <p className="u01-muted">

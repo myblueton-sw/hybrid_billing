@@ -13,7 +13,7 @@ import { Attempts } from "./documents/Review";
 import { useDecision } from "./use-decision";
 import { DecisionResult } from "./DecisionPanel";
 import { dc } from "./decision-copy";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "../../../../shared/types";
 import {
   query,
@@ -340,7 +340,7 @@ function ApprovalScreen({
           </label>
           <label className="b09-live-only" htmlFor="b09-live-only">
             <input id="b09-live-only" type="checkbox" checked={liveOnly(params)} aria-describedby="b09-live-only-help"
-              onChange={(e) => scope("origin", e.target.checked ? "live" : "")} />
+              onChange={(e) => scope("origin", e.target.checked ? "live" : "all")} />
             {ix(l, "liveOnly")}
             <small id="b09-live-only-help">{ix(l, "liveOnlyHelp")}</small>
           </label>
@@ -528,10 +528,15 @@ function ApprovalScreen({
 }
 
 export default function Screen(props: Parameters<typeof ApprovalScreen>[0]) {
+ const params = useMemo(() => {
+   const next = new URLSearchParams(props.params);
+   if (props.view === "pending" && ![...next.keys()].some(key => key.startsWith("approval-"))) next.set("approval-origin", "live");
+   return next;
+ }, [props.params, props.view]);
  return (
   <>
    <InboxTabs l={props.locale} view={props.view} params={props.params} />
-   {props.view === "drafts" ? <DraftScreen locale={props.locale} onState={props.onState} onDirty={props.onDirty} /> : props.view === "results" ? <ResultScreen locale={props.locale} onState={props.onState} onDirty={props.onDirty} /> : <ApprovalScreen {...props} />}
+   {props.view === "drafts" ? <DraftScreen locale={props.locale} onState={props.onState} onDirty={props.onDirty} /> : props.view === "results" ? <ResultScreen locale={props.locale} onState={props.onState} onDirty={props.onDirty} /> : <ApprovalScreen {...props} params={params} />}
   </>
  );
 }

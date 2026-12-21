@@ -71,6 +71,7 @@ import {
   reviewContext as inboxContext,
 } from "../modules/issuance/pages/approval-inbox/copy";
 import "../planning/planning.css";
+import "./workspaces.css";
 import { guardUnload } from "../shared/unload-intent";
 import { clearPlaces, setPlaceFrame } from "../shared/list-place";
 import { PageChrome } from "../shared/page-chrome";
@@ -544,10 +545,11 @@ export default function App() {
         const path=id==="B08" && period && /^\d{4}-(0[1-9]|1[0-2])$/.test(period) ? target.path+"/"+period : target.path;
         return [{id,label:local(l,screenLabel(id,operating.profile)),href:planningUrl(path,query),onGo:()=>navigate(path)}];
       }) : [];
-  const hasExtra=relatedLinks.some(link=>!workflow.some(action=>action.id===link.id));
+  const destinations = [...workflow, ...relatedLinks.filter(link=>!workflow.some(action=>action.id===link.id))];
+  const hasExtra=destinations.length>0;
   const fileHandoff = screen?.id === "I02" && relatedLinks.find((link) => link.id === "I03");
-  const bottomRelated = mobile && !chargePage && !customerPage && hasExtra;
-  const relatedMenu = <RelatedWork key="related" l={l} links={relatedLinks} />;
+
+  const relatedMenu = <RelatedWork key="related" l={l} links={destinations} />;
   const fileLink = fileHandoff && <a key="file" className="file-handoff-link" href={fileHandoff.href}>{fileHandoff.label}</a>;
   const reviewTools = (
     <details className="planning-review-tools">
@@ -850,7 +852,7 @@ export default function App() {
             }}
           />
         )}
-        <main id="main" tabIndex={-1} className="planning-main">
+        <main data-page={developer ? undefined : screen?.id} id="main" tabIndex={-1} className="planning-main">
           {demoData}
           {route.tool ? (
             <>
@@ -923,10 +925,11 @@ export default function App() {
                 devId={developer ? screen.id : undefined}
                 tags={developer ? [{ label: local(l, ["검토 시안", "Review candidate", "معاينة للمراجعة"]), cue: "plain" }] : []}
                 title={pageTitle}
+                compact={!developer}
                 description={pageDescriptionOf(l, screen.id, operating.profile)}
                 actions={fileLink
                   ? mobile ? [fileLink] : [fileLink, relatedMenu]
-                  : !mobile && hasExtra ? [relatedMenu] : undefined}
+                  : hasExtra ? [relatedMenu] : undefined}
                 review={developer && (
                   <ReviewPanel
                     screen={screen.id}
@@ -987,13 +990,6 @@ export default function App() {
                   />
                 )}
               />}
-              {workflow.length>0 && <nav className="operation-links" aria-label={local(l,["관련 업무","Related work","الأعمال ذات الصلة"])}>
-                {workflow.map(link=><a key={link.id} href={link.href} onClick={e=>{
-                  if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
-                  e.preventDefault();
-                  link.onGo();
-                }}>{link.label}</a>)}
-              </nav>}
               {!["U01", "U02"].includes(screen.id) && !liveCollectedSource && !liveService && (
                 <ScopeBar
                   l={l}
@@ -1115,7 +1111,7 @@ export default function App() {
                     objectId={route.objectId} cloud={route.cloud} serviceSession={serviceSession} onState={onState} setDirty={setDirty} canLeave={canLeave} />}
                 </PageChrome.Provider>
               </div>
-              {bottomRelated && <div className="mobile-related">{relatedMenu}</div>}
+              {mobile && fileHandoff && <div className="mobile-related">{relatedMenu}</div>}
               <p className="planning-legacy-map" hidden={!developer}>
                 {local(l, [
                   "기존 화면 연결",

@@ -110,7 +110,6 @@ function Loaded({ l, scope, data, names }: { l: Locale; scope: ExplorerScope; da
       <DataNote className="cx-muted">
         {xc.samples(l)} <bdi dir="ltr">{data.versions.join(", ")}</bdi> · {xc.noFx(l)}
       </DataNote>
-      <p className="cx-note">{xc.notCharges(l)}</p>
       <div className="cx-summary">
         <Summary l={l} data={data} basis={basis} />
         <section className="src-box cx-scope" aria-labelledby="cx-scope-title">
@@ -123,8 +122,11 @@ function Loaded({ l, scope, data, names }: { l: Locale; scope: ExplorerScope; da
           <a href={rowsHref}>{xc.openRows(l)}</a>
         </section>
       </div>
-      <div className="cx-analysis">
+      <p className="cx-note">{xc.notCharges(l)}</p>
+      <div className="cx-analysis" data-single={data.months.length <= 1}>
+        {data.months.length > 1 && <>
         <FocusChart data={data} currency={currency} locale={l} onCurrency={(v) => change({ currency: v })} onMonth={(v) => change({ period: v })} />
+        </>}
         <Providers data={data} basis={basis} names={names} locale={l} onProvider={(p) => change({ provider: p, account: "" })} />
       </div>
       <Accounts data={data} names={names} locale={l} search={scope.query.get("q") ?? ""} onChange={change} />

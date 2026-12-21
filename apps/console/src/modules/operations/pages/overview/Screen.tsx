@@ -78,10 +78,12 @@ export function HomeBody({ l, summary, query, recent, narrow, onJump, scope }: {
   return (
     <>
       <div className="u01-headline">
+        {scope}
         <header className="u01-heading">
           <h2>{h.heading(l, { month: summary.period })}</h2>
           <p className="u01-muted">{asOfText(l, summary.asOf)}</p>
         </header>
+        <details className="home-jump"><summary>{h.onThisPage(l)}</summary>
         <nav className="u01-anchors" aria-label={h.onThisPage(l)}>
           <ul>
             {order.map((a) => (
@@ -90,9 +92,9 @@ export function HomeBody({ l, summary, query, recent, narrow, onJump, scope }: {
               </li>
             ))}
           </ul>
-        </nav>
+        </nav></details>
       </div>
-      {narrow ? <>{scope}{order.map(section)}</> : (
+      {narrow ? <>{order.map(section)}</> : (
         <>
           {section("money")}
           <div className="u01-work" data-dues={summary.dues ? "true" : "false"}>{order.filter((a) => work.includes(a)).map(section)}</div>
@@ -123,12 +125,15 @@ export function ScopeBar({ l, summary, periods, query, refresh }: { l: Locale; s
           {options.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
       </label>
+      <details className="home-scope-info">
+        <summary>{h.scopeLabel(l)}</summary>
       {summary && (
         <p className="u01-source">
           <Fill text={h.shownBecause(l, { period: "{period}", source: "{source}" })} values={{ period: <bdi dir="ltr">{summary.period}</bdi>, source: <strong>{sourceLabel(l, summary.source)}</strong> }} />
         </p>
       )}
       <p className="u01-muted u01-scope-note">{scopeNote(l)}</p>
+      </details>
       {!mode.known && <p className="u01-muted u01-scope-note" role="note" data-u01-mode-notice="">{shellCopy.profileUnset(l)}</p>}
       {refresh && <div className="u01-refresh">{refresh}</div>}
     </div>
@@ -213,7 +218,7 @@ export default function Screen({ locale: l, onState }: ScreenProps & { view?: st
   );
   return (
     <section className="u01-home" data-layout="containers" data-u01-state={phase.kind} aria-label={h.pageLabel(l)}>
-      {(!narrow || !summary) && scope}
+      {!summary && scope}
       {phase.kind === "loading" && <StateView l={l} evidence={{ kind: "loading" }} note={h.loading(l)} />}
       {problem?.kind === "signed-out" && <SignedOut l={l} />}
       {problem && problem.kind !== "signed-out" && (

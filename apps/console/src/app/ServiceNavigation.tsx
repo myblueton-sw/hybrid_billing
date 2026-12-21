@@ -47,11 +47,8 @@ export default function ServiceNavigation({
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   useEffect(() => {
     const group = sectionFor(active ?? "");
-    if (group)
-      setExpanded((old) =>
-        old[group.key] ? old : { ...old, [group.key]: true },
-      );
-  }, [active]);
+    if (!developer) setExpanded(group ? { [group.key]: true } : {});
+  }, [active, developer]);
   const current = active ? parentFor(active) : undefined;
   const allowed = new Set(entries.filter(s=>developer || (caseQueue && s.id==="B11") || !interimScreen(s.id)).map((s) => s.id));
   const currentShown = serviceSections.some((g) =>
@@ -93,14 +90,15 @@ export default function ServiceNavigation({
         data-section={group.key}
         open={
           searching || (expanded[group.key] ??
-          (developer || pages.some((s) => s.id === currentShown)))
+          (developer || (!Object.keys(expanded).length && pages.some((s) => s.id === currentShown))))
         }
       >
         <summary
           onClick={(e) => {
             e.preventDefault();
             const node = e.currentTarget.parentElement as HTMLDetailsElement;
-            setExpanded((old) => ({ ...old, [group.key]: !node.open }));
+            const open = !node.open;
+            setExpanded((old) => ({ ...(developer ? old : {}), [group.key]: open }));
           }}
         >
           {local(locale, inMode(group.label, profile))}

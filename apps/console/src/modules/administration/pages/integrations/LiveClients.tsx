@@ -95,9 +95,12 @@ export function ClientsView({ l, page }: Pick<Shared, "l" | "page">) {
           <h3 id={"p02-grants-title-" + i}>{k.grantsTitle(l)}</h3>
           <p className="live-meta">{k.colClient(l)} <Known l={l} value={x.id} /></p>
           {x.id === "console" && <p><a href={`#/access?view=grants&area=result&client=console&lang=${l}`}>{t(l,"Manage ERP result permissions","ERP 결과 권한 관리","إدارة صلاحيات نتائج ERP")}</a></p>}
+          <details className="grant-list">
+          <summary>{k.colGrants(l)} · <Num l={l} n={x.grants === null ? null : x.grants.length} /></summary>
           <ListOr l={l} items={x.grants} empty={k.noGrants(l)}>
             {(grants) => <Grants l={l} grants={grants} />}
           </ListOr>
+          </details>
         </section>
       ))}
       <section className="p02-section p02-service-users" aria-labelledby="p02-service-users-title">

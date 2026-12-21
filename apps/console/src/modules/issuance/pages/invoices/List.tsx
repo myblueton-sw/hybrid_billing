@@ -228,8 +228,11 @@ export function ListView({ l, client, reader, query, width, names, onPhase }: { 
   const head = named?.count === 0 && !period ? null : <ScopeBar runPeriods={runPeriods} l={l} query={query} docs={named} busy={phase.kind === "loading"} onRefresh={refresh} />;
   return (
     <>
-      <p className="i01-rights i01-text">{t(l, "rights")}</p>
       {head}
+      <details className="invoice-access">
+        <summary>{l==="ko"?"청구서 발행 권한":l==="ar"?"صلاحيات إصدار الفواتير":"Invoice permissions"}</summary>
+        <p className="i01-rights i01-text">{t(l, "rights")}</p>
+      </details>
       {!hasDocuments && review}
       {phase.kind === "loading" ? <StateView l={l} evidence={{ kind: "loading" }} note={t(l, "loading")} />
         : phase.kind === "problem" ? <ListProblem l={l} problem={phase.problem} onRetry={() => setTurn((n) => n + 1)} />

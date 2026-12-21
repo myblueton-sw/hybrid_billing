@@ -41,10 +41,10 @@ export function Summary({ l, detail, exact, lang }: { l: Locale; detail: RunDeta
           <h3 className="sr-only">{c.costMarginHead(l)}</h3>
           <MarginTable l={l} margins={run.margin} exact={exact} />
         </div>
-        <div className="b08r-tile">
+        {(run.waived.length > 0 || run.counts.waived > 0) && <div className="b08r-tile">
           <h3>{c.waivedHead(l)}</h3>
           {run.waived.length === 0 ? <p className="b08r-muted">{run.counts.waived > 0 ? <Fill text={c.waivedNoAmount(l)} values={{ n: <Ltr v={run.counts.waived} /> }} /> : c.waivedNone(l)}</p> : <><p className="b08r-kpi"><MoneyLines l={l} money={run.waived} exact={exact} /></p><p className="b08r-muted">{c.waivedNote(l)}</p></>}
-        </div>
+        </div>}
         <div className="b08r-tile">
           <h3>{c.pendingHead(l)}</h3>
           <p>{run.approvalsPending ? c.pendingSome(l, run.approvalsPending) : c.pendingNone(l)}</p>
@@ -55,9 +55,13 @@ export function Summary({ l, detail, exact, lang }: { l: Locale; detail: RunDeta
       <div className="b08r-readiness">
         <h3 className="sr-only">{c.customersHead(l)}</h3>
         <p className="b08r-ready"><strong>{c.readyToClose(l, detail.rows.filter(rowReady).length, run.customers)}</strong></p>
+        <details className="run-counts">
+        <summary>{c.customersHead(l)}</summary>
+        {run.waived.length === 0 && run.counts.waived === 0 && <p className="b08r-muted">{c.waivedNone(l)}</p>}
         <ul className="b08r-counts">
           {statusCounts(run).map((g) => <li key={g.status}><span>{rowStatusLabel(l, g.status)}</span> <bdi dir="ltr">{g.count}</bdi></li>)}
         </ul>
+        </details>
       </div>
       {run.blockers.length > 0 && (
         <>

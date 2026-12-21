@@ -2,7 +2,8 @@
 type: ContractDesign
 title: Point-in-time setup action inspection
 description: Caller-specific setup guidance without granting authority or reconciling retained operations.
-status: implemented
+status: draft
+original_status: implemented
 ---
 
 # Scope

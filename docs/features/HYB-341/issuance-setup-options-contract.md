@@ -2,7 +2,8 @@
 type: ContractDesign
 title: Named synthetic issuance setup option
 description: Contract-scoped discovery of an explicit sample preset without invented tax applicability.
-status: implemented
+status: draft
+original_status: implemented
 ---
 
 # User outcome and scope

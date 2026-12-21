@@ -109,3 +109,10 @@
 .mw-setup-bar button:hover { background: var(--surface-muted); }
 .mw-setup-bar button:focus-visible { outline: 2px solid var(--int); }
 .mw-selected .o03-live { min-inline-size: 0; overflow-wrap: anywhere; }
+.b08r-screen .mw-context {display:flex;align-items:baseline;gap:8px 16px;flex-wrap:wrap}
+.b08r-screen .mw-context span:last-child {color:var(--text-muted);font-size:14px}
+.b08r-screen .charge-checks .mw-edit {align-self:start;justify-self:end;cursor:pointer;font:inherit;font-weight:600;background:var(--surface-base);color:var(--text-body);border:1px solid var(--border-container);padding:10px 16px;min-block-size:44px}
+.b08r-screen .mw-edit:focus-visible {outline:2px solid currentColor;outline-offset:2px}
+@media(max-width:660px) {
+ .b08r-screen .charge-checks .mw-edit {inline-size:100%}
+}

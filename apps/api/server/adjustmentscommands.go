@@ -124,6 +124,9 @@ func (s *Server) runAdjustment(r adjustmentRecord) (map[string]string, error) {
 	} else if op != "open" {
 		return nil, refuse(commands.PermissionDenied)
 	}
+	if op == "add" && f["line"] == monthlyDocumentLine {
+		return nil, correctionRefuse("line_unknown")
+	}
 	if strings.HasPrefix(op, "retire_") {
 		return s.resolveAdjustment(e, r)
 	}

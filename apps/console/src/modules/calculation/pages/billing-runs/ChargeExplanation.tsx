@@ -41,8 +41,8 @@ function JumpLinks({ l, data }: { l: Locale; data: Explanation }) {
   );
 }
 
-export function ExplanationBody({ l, data, items, shown = linesStep, next, exact, lang, more, moreFailed, onMore, variant = "page" }: {
-  l: Locale; data: Explanation; items: readonly Line[]; shown?: number; next: string; exact: boolean; lang: string; more: boolean; moreFailed: boolean; onMore: () => void; variant?: "page" | "pane";
+export function ExplanationBody({ l, data, items, shown = linesStep, next, exact, lang, more, moreFailed, onMore, onAdjust, variant = "page" }: {
+  l: Locale; data: Explanation; items: readonly Line[]; shown?: number; next: string; exact: boolean; lang: string; more: boolean; moreFailed: boolean; onMore: () => void; onAdjust?:()=>void; variant?: "page" | "pane";
 }) {
   if (variant === "pane") {
     return (
@@ -60,7 +60,7 @@ export function ExplanationBody({ l, data, items, shown = linesStep, next, exact
       <ExplainBounds l={l} data={data} />
       {data.withheld || !data.lines ? <p className="b08x-withheld" role="note">{x(l, "withheld")}</p> :
         <>
-          <ChargeReview exact={exact} key={JSON.stringify([data.period,data.top.contract,data.top.candidates.map(c => c.digest)])} l={l} data={data} />
+          <ChargeReview onAdjust={onAdjust} exact={exact} key={JSON.stringify([data.period,data.top.contract,data.top.candidates.map(c => c.digest)])} l={l} data={data} />
           {providers && <ServiceCharges l={l} data={data} providers={providers} exact={exact} />}
           <details className="statement-accounts">
             <summary>{x(l, "accountAmounts")}</summary>
@@ -87,8 +87,8 @@ export function ExplanationBody({ l, data, items, shown = linesStep, next, exact
   );
 }
 
-export function ChargeExplanation({ l, reader, period, contract, exact, lang, onLoaded, variant = "page" }: {
-  l: Locale; reader: Reader; period: string; contract: string; exact: boolean; lang: string; onLoaded?: (data: Explanation | null) => void; variant?: "page" | "pane";
+export function ChargeExplanation({ l, reader, period, contract, exact, lang, onLoaded, onAdjust, variant = "page" }: {
+  l: Locale; reader: Reader; period: string; contract: string; exact: boolean; lang: string; onLoaded?: (data: Explanation | null) => void; onAdjust?:()=>void; variant?: "page" | "pane";
 }) {
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [shown, setShown] = useState(linesStep);
@@ -139,12 +139,17 @@ export function ChargeExplanation({ l, reader, period, contract, exact, lang, on
     loadExplanation(reader, period, contract, phase.next).then(
       (page) => {
         if (mine !== seq.current) return;
-        setPhase({ kind: "loaded", data: phase.data, items: appendLines(phase.items, page.lines?.items ?? []), next: page.lines?.next ?? "" });
+        const items=appendLines(phase.items,page.lines?.items??[]);
+        const next=page.lines?.next??"";
+        setPhase({ kind: "loaded", data: phase.data, items, next });
+        if(phase.data.lines && phase.data.top.candidates.length===1 && page.top.candidates.length===1 && phase.data.top.candidates[0].digest===page.top.candidates[0].digest && phase.data.top.candidates[0].id===page.top.candidates[0].id && page.period===period && page.top.contract===contract && page.top.customer===phase.data.top.customer)
+          loaded.current?.({...phase.data,lines:{...phase.data.lines,items,next}});
+        else loaded.current?.(null);
         setShown(shown + linesStep);
         setMore("idle");
       },
       () => { if (mine === seq.current) setMore("failed"); },
     );
   };
-  return <ExplanationBody l={l} data={phase.data} items={phase.items} shown={shown} next={phase.next} exact={exact} lang={lang} more={more === "busy"} moreFailed={more === "failed"} onMore={onMore} variant={variant} />;
+  return <ExplanationBody onAdjust={onAdjust} l={l} data={phase.data} items={phase.items} shown={shown} next={phase.next} exact={exact} lang={lang} more={more === "busy"} moreFailed={more === "failed"} onMore={onMore} variant={variant} />;
 }

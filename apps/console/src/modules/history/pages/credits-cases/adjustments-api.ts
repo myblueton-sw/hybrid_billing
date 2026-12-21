@@ -25,7 +25,7 @@ export type Adjustment = Totals & {
   approver?: string;
 };
 export type Detail = Adjustment & {
-  lines: { id: string; amount: string; adjusted: string }[];
+  lines: { id: string; charge?: string; amount: string; adjusted: string }[];
   entries: {
     id: string;
     kind: string;

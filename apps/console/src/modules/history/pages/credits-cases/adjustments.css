@@ -216,3 +216,28 @@
     text-align: end;
   }
 }
+.b11-adjust .adj-editor {display:grid; gap:12px; padding-block:16px; border-block:1px solid var(--border-container)}
+.b11-adjust .adj-editor :is(header,footer) {display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px}
+.b11-adjust .adj-editor header > :last-child, .b11-adjust .adj-editor footer button {margin-inline-start:auto}
+.b11-adjust .adj-inputs {display:grid; grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr)); gap:12px; align-items:end}
+.b11-adjust .adj-inputs label {min-inline-size:0; font-size:14px}
+.b11-adjust .adj-inputs :is(input,select) {inline-size:100%; min-inline-size:0; min-block-size:40px; box-sizing:border-box; border:1px solid var(--border-container); padding-inline:10px; background:var(--surface-base); color:inherit; font:inherit; font-weight:400}
+.b11-adjust .adj-editor output {font-variant-numeric:tabular-nums}
+.b11-adjust .adj-editor p {margin:0; font-size:14px}
+.b11-adjust .adj-split {display:block}
+.b11-adjust .adj-split .adj-main {display:none}
+.b11-adjust .adj-split article {padding-inline:0; border:0}
+@media(max-width:1100px) {
+ .b11-adjust .adj-inputs {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:620px) {
+ .b11-adjust .adj-inputs {grid-template-columns:minmax(0,1fr)}
+ .b11-adjust .adj-editor :is(input,select,button) {inline-size:100%;min-block-size:44px}
+}
+
+.b11-adjust .adj-status {display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.b11-adjust .adj-status h3 {margin:0}
+.b11-adjust .adj-status button {margin-inline-start:auto}
+.mw-selected .b11-adjust .adj-actions {align-items:flex-start}
+.b11-adjust .adj-editor .b08r-amount {direction:ltr; unicode-bidi:isolate; display:inline-block}
+.b11-adjust .adj-editor output {display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}

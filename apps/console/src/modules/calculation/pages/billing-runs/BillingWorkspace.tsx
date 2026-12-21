@@ -120,11 +120,19 @@ export function BillingWorkspace({l,api,reader,names,viewer,query,exact,onDirty,
     </>}
     {tab===5 && <MonthlyApproval mode="erp" {...{l,row,period}} onDirty={setBusy} reload={refreshed}/>}
     {tab===0 && row.adjusted?.some(a=>!row.charge.some(c=>c.currency===a.currency && c.amount===a.amount)) && !row.adjustmentBlocked && <p>{t("위 금액은 승인된 조정을 포함합니다. 아래는 조정 전 계산 내역입니다.","The total above includes approved adjustments. The calculation below shows the original charges.","يشمل الإجمالي أعلاه التسويات المعتمدة. تعرض التفاصيل أدناه الرسوم الأصلية.")}</p>}
-    <div hidden={tab!==0} onChangeCapture={e=>{if((e.target as Element).closest(".charge-review"))setPreview(true);}}><ChargeExplanation onLoaded={setExplanation} l={l} reader={reader} period={period} contract={row.contract} exact={exact} lang={lang}/></div>
+    <div hidden={tab!==0} onChangeCapture={e=>{if((e.target as Element).closest(".charge-review"))setPreview(true);}}><ChargeExplanation onAdjust={()=>switchTo(4)} onLoaded={setExplanation} l={l} reader={reader} period={period} contract={row.contract} exact={exact} lang={lang}/></div>
     {tab===4 && <>
-      <p>{t("이 달의 고정 요금과 일회성 증감, 추가 할인을 한 조정안에 담으세요. 다른 담당자가 승인하면 세전 청구액에 반영됩니다. ERP 제출 준비가 끝난 건은 수정할 수 없습니다.","Include this month’s fee, one-time changes and discounts in one proposal. Independent approval updates the net charge. Prepared ERP submissions are locked.","أضف رسم الشهر والتسويات والخصومات في مقترح واحد. يتغير الصافي بعد اعتماد مستقل. لا يمكن تعديل ما جُهز للإرسال.")}</p>
-      <Adjustments exact={exact} services={new Map(explanation?.lines?.items.map(v=>[v.id,v.service||v.productName||v.sku]))} locked={row} released={()=>onChanged(t("조정을 반영했습니다.","Adjustment applied.","تم تطبيق التسوية."))} l={l} params={new URLSearchParams({period,lang})} onDirty={setBusy} onState={idle}/>
+      <div className="mw-context">
+        <strong><bdi>{period}</bdi></strong>
+        {explanation?.layers.map(layer=><span key={layer.candidate}><bdi>{layer.providerName||layer.provider}</bdi> · <bdi>{layer.account}</bdi></span>)}
+        <span>{t("승인된 조정만 세전 금액에 반영됩니다. ERP 제출 준비 후에는 변경할 수 없습니다.","Only approved changes affect the subtotal. ERP preparation locks changes.","تُطبق التعديلات المعتمدة فقط قبل الضريبة، وتتوقف التعديلات عند تجهيز الإرسال.")}</span>
+      </div>
+      <Adjustments exact={exact} explanation={explanation} locked={row} released={()=>onChanged(t("조정을 반영했습니다.","Adjustment applied.","تم تطبيق التسوية."))} l={l} params={new URLSearchParams({period,lang})} onDirty={setBusy} onState={idle}/>
     </>}
+    {([4,1,5].includes(tab))&&<div className="mw-next">
+      <strong>{c.nextStep(l)}</strong>
+      <button type="button" onClick={()=>switchTo(tab===4?1:tab===1?5:2)}>{labels[tab===4?1:tab===1?5:2]} {l==="ar"?"←":"→"}</button>
+    </div>}
     {tab===3&&<CustomerDetail ctx={ctx} row={row} title={title}/>}
     {tab===1&&pendingCharge&&<MonthlyApproval mode="charge" {...{l,row,period}} onDirty={setBusy} reload={refreshed}/>}
     {tab===1&&hasAction&&!pendingCharge&&<NextStep act={{l,api,cycle:run.cycle,lang,onChanged}} row={row} closed={run.status==="closed"}/>}

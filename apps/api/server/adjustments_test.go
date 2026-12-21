@@ -58,6 +58,11 @@ func TestAdjustmentHTTP(t *testing.T) {
 		t.Fatal(r.raw)
 	}
 	fields := map[string]string{"revision": field(got, "revision"), "entry": "first", "line": line, "amount": "1", "kind": "fixed", "reason": "goodwill", "evidence": "case"}
+	fields["line"] = monthlyDocumentLine
+	if result := call(maker, "add", fields); result.status < 400 || !strings.Contains(result.raw, "line_unknown") {
+		t.Fatal("protected fee", result.raw)
+	}
+	fields["line"] = line
 	fields["kind"] = "quantity"
 	wantReasons(t, "unpriced", call(maker, "add", fields), "no_unit_price")
 	fields["kind"] = "fixed"

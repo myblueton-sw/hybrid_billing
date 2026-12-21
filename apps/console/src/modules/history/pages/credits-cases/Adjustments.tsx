@@ -1,3 +1,6 @@
+import { ScopedEditor, type Proposed } from "./ScopedEditor";
+import { postingScope } from "./scoped-edit";
+import type { Explanation } from "../../../calculation/pages/billing-runs/explain-api";
 import "../../../../shared/amount/amount.css";
 import { useEffect, useRef, useState } from "react";
 import type { Locale } from "../../../../shared/types";
@@ -11,9 +14,9 @@ import { correctionsHref } from "../../../issuance/pages/invoices/corrections-mo
 import { translator } from "./adjustments-copy";
 import { chargeBlock, latestRead, readPage, type Page, type Totals, type Adjustment } from "./adjustments-api";
 import "./adjustments.css";
-type Props = { exact:boolean; services:ReadonlyMap<string,string>; locked: import("../../../calculation/pages/billing-runs/runs-api").Row; released:()=>void; l: Locale; params: URLSearchParams; onState: (s: string, i: string[]) => void; onDirty: (dirty: boolean) => void };
+type Props = { exact:boolean; explanation:Explanation|null; locked: import("../../../calculation/pages/billing-runs/runs-api").Row; released:()=>void; l: Locale; params: URLSearchParams; onState: (s: string, i: string[]) => void; onDirty: (dirty: boolean) => void };
 type Op = Extract<CommandId, `adjustment.${string}`> extends `adjustment.${infer K}` ? K : never;
-type Intent = { op: Op; label: string; target: string; fixed: Record<string, string>; fields: FieldSpec[]; reference: string };
+type Intent = { edit?:Proposed; op: Op; label: string; target: string; fixed: Record<string, string>; fields: FieldSpec[]; reference: string };
 const items = ["B11:scope:read-query", "B11:data:adjustments", "B11:action:inspect", "B11:state:async"];
 const unique = () => crypto.randomUUID();
 const status = (r: Adjustment) => r.resolution || (r.request ? "pending" : r.state);
@@ -36,8 +39,8 @@ export default function Adjustments(props: Props) {
     readPage(api, scope.month, scope.contract, scope.after, scope.selected).then(
       (page) => {
         if (!current()) return;
-        const live=page.rows.filter(r=>r.state==="released" && !r.resolution);
-        if (!scope.version && !page.partial && live.length===1) change({selected:live[0].id});
+        const live=page.rows.filter(r=>["open","submitted","released"].includes(r.state) && !r.resolution);
+        if (!scope.version && !page.partial && !page.next && live.length===1) change({selected:live[0].id});
         else setData({ page });
       },
       (e) => {
@@ -83,7 +86,7 @@ type Change = (next: Partial<{ month: string; contract: string; after: string; s
 export function AdjustmentView({
   l,
   params,
-  locked, released, services, exact,
+  locked, released, explanation, exact,
   page,
   contract,
   after,
@@ -94,8 +97,14 @@ export function AdjustmentView({
     user = useService()?.session.user,
     mode = useOperatingMode().profile,
     tr = translator(l);
-  const service=(id:string)=>services.get(id) || (services.size>1&&page.detail?.lines.length===1 ? tr("bundle") : tr("line"))+" · "+id.slice(0,8);
   const d = page.detail;
+  const scope=d?postingScope(d,explanation):null;
+  const service=(id:string)=>{
+    if(id==="monthly-service-fee")return tr("fee");
+    const row=scope?.rows.find(x=>x.id===id);
+    return row?[scope?.provider,scope?.account,row.bundle?tr("bundle"):row.name,row.sku,scope?.rows.some(x=>x.id!==id&&x.name===row.name&&x.sku===row.sku)?id:""].filter(Boolean).join(" · "):tr("line")+" · "+id;
+  };
+  const [unsaved, setUnsaved] = useState(false);
   const [intent, setIntent] = useState<Intent>();
   const pick=locked.candidates[0]?.id;
   const customer = tr(mode === "single_enterprise" ? "department" : mode === "group" ? "company" : "customer");
@@ -119,7 +128,7 @@ export function AdjustmentView({
   const flags = (r: Adjustment) => (page.partial ? tr("unchecked") : r.flags.map(tr).join(" · "));
   const reset = { month: page.period, contract, after: "", selected: "" };
   const writable = !page.partial && !page.closed && !page.missing;
-  const block = d ? chargeBlock(page.contracts.find((r) => r.contract === d.contract)) : "";
+  const block = chargeBlock(page.contracts.find((r) => r.contract === contract));
   const stale = d?.flags.includes("superseded");
   const replace = !!d && stale && d.state === "released" && !d.resolution;
   const choices = page.contracts
@@ -131,6 +140,8 @@ export function AdjustmentView({
     );
   const choice = choices.find((x) => x.c.id === pick);
   const begin = (next?: Intent) => {
+    if (unsaved && next && next.op !== "add") return;
+    setUnsaved(false);
     setIntent(next);
     onDirty(!!next);
   };
@@ -138,6 +149,7 @@ export function AdjustmentView({
   const action = (op: Op, fixed: Record<string, string>, why = "", fields: FieldSpec[] = [], label: string = op) => {
     if (!d) return null;
     if (["submit", "add", "remove", "release"].includes(op) && block) why = block;
+    if (unsaved) why = "unsaved";
     const key = label + (fixed.entry ?? "");
     return (
       <div>
@@ -156,21 +168,12 @@ export function AdjustmentView({
   const rev = { revision: String(d?.revision) };
   const independent = d?.history.some((h) => h.actor === user) || !user ? "independent" : "";
   const request = { subject: d?.subject ?? "", request: d?.request ?? "", request_digest: d?.request_digest ?? "" };
-  const add = (label: "fee" | "once" | "discount") =>
-    action(
-      "add",
-      { ...rev, kind:"fixed", entry: label+"-"+unique() },
-      "",
-      [
-        {
-          name: "line",
-          label: tr("line"),
-          kind: "select",
-          required: true,
-          options: d?.lines.map((x) => ({ label: service(x.id) + " · " + x.adjusted + " " + d.currency, value: x.id })),
-        },
-        { name: "amount", kind: "text", label: tr(label) + " (" + d?.currency + ")", required: true },
-        {
+  const add = (edit:Proposed) => {
+    if (!d || !scope || block || !writable || stale || !scope.rows.some(x=>x.id===edit.line)) return;
+    const target=edit.kind==="target_total";
+    begin({op:"add",label:edit.kind,target:d.id,reference:edit.description,edit,
+      fixed:{...rev,kind:target?"target_total":"fixed",entry:edit.kind+"-"+unique(),line:edit.line,[target?"target":"amount"]:edit.amount},
+      fields:[{
           name: "reason",
           label: tr("reason"),
           kind: "select",
@@ -182,12 +185,13 @@ export function AdjustmentView({
         },
         { name: "evidence", label: tr("evidence"), kind: "text", required: true },
         { name: "finding", label: tr("finding"), kind: "id", required: false },
-      ],
-      label,
-    );
+      ]});
+  };
   const editable = d && ["open", "submitted"].includes(d.state);
   if (intent)
     return (
+      <>
+      {intent.edit&&<p><bdi>{intent.reference}</bdi> · <bdi dir="ltr">{intent.edit.effect}</bdi></p>}
       <CommandPanel
         api={api}
         l={l}
@@ -197,13 +201,12 @@ export function AdjustmentView({
         action={tr(intent.label)}
         target={intent.target}
         fixed={intent.fixed}
-        initial={intent.op==="add" ? {line:d?.lines.length===1 ? d.lines[0].id : "", reason:intent.label==="once"?"other":"contract_term"} : undefined}
-        check={(name,v)=>name==="amount" && (!/^-?(0|[1-9]\d*)(\.\d{1,4})?$/.test(v) || !/[1-9]/.test(v) ||
-          intent.label==="fee" && v.startsWith("-") || intent.label==="discount" && !v.startsWith("-")) ? tr("invalidAmount") : ""}
+        initial={intent.op==="add" ? {reason:intent.label==="once"?"other":"contract_term"} : undefined}
         fields={intent.fields}
         facts={[
           [tr("month"), page.period],
-          [tr(intent.op === "open" ? "candidate" : "draftId"), <bdi>{intent.reference}</bdi>],
+          [tr(intent.edit?"line":intent.op === "open" ? "candidate" : "draftId"), <bdi>{intent.reference}</bdi>],
+          ...(intent.edit?[[tr("total"),<bdi dir="ltr">{intent.edit.effect}</bdi>] as [string,React.ReactNode]]:[]),
           ...(d
             ? ([
                 [
@@ -229,12 +232,12 @@ export function AdjustmentView({
           if(intent.op==="release" || intent.op==="retire_approve"){released();return;}
           change({ month: page.period, selected: ["open","add","submit","remove"].includes(intent.op)?intent.target:"", after: "" }, true);
         }}
-      />
+      /></>
     );
   return (
     <>
       <div className="adj-tools">
-        <Button onClick={() => change(reset)}>{tr("refresh")}</Button>
+        <Button blocked={unsaved} onClick={() => change(reset)}>{tr("refresh")}</Button>
       </div>
       {d?.state==="released" && !d.resolution && <dl className="adj-breakdown">
         {d.entries.filter(e=>e.active).map(e=><div key={e.id}>
@@ -257,7 +260,8 @@ export function AdjustmentView({
               <a href={correctionsHref(params, page.period)}>{tr(mode === "single_enterprise" ? "statement" : "correct")}</a>
             </p>
           )}
-          {writable && <p>{tr("rights")}</p>}
+          {block==="waived" && <p>{tr("waived")}</p>}
+          {writable && !d && !block && <p>{tr("rights")}</p>}
           {writable && choice && ((!d && !page.rows.some(r=>["open","submitted","released"].includes(r.state) && !r.resolution)) || (replace && !block)) && (
             <div className="adj-tools">
               <Button
@@ -291,6 +295,12 @@ export function AdjustmentView({
               {reason(choice ? "" : "choose", "choice")}
             </div>
           )}
+          {d && writable && editable && !stale && !block && (scope ?
+            <ScopedEditor key={d.id+"-"+d.revision} l={l} d={d} scope={scope} onReview={add} onDirty={(dirty) => {
+              setUnsaved(dirty);
+              onDirty(dirty);
+            }}/> :
+            <p role="alert">{tr("scopeMissing")}</p>)}
           <div className={d ? "adj-split" : "adj-list"}>
             <div className="adj-main">
               {!page.partial && !!page.totals?.length && (
@@ -329,6 +339,7 @@ export function AdjustmentView({
                         <tr key={r.id} data-current={d?.id === r.id}>
                           <td>
                             <Button
+                              blocked={unsaved}
                               aria-pressed={d?.id === r.id}
                               variant="ghost"
                               onClick={() => change({ month: page.period, selected: r.id })}
@@ -356,21 +367,21 @@ export function AdjustmentView({
                   </table>
                 </div>
               )}
-              {after && <Button onClick={() => change(reset)}>{tr("back")}</Button>}
-              {page.next && <Button onClick={() => change({ ...reset, after: page.next })}>{tr("next")}</Button>}
+              {after && <Button blocked={unsaved} onClick={() => change(reset)}>{tr("back")}</Button>}
+              {page.next && <Button blocked={unsaved} onClick={() => change({ ...reset, after: page.next })}>{tr("next")}</Button>}
             </div>
             {d && (
               <article>
-                <Button onClick={() => change({ month: page.period, selected: "" })}>{tr("back")}</Button>
+                <header className="adj-status">
                 <h3>
-                  <bdi>
-                    {d.customer} · {d.contract}
-                  </bdi>
+                  {tr("total")} · {money(d.currency,d.total,"total")}
                 </h3>
-                <bdi>
-                  {d.id} · {d.candidate}
-                </bdi>
-                <p>{[tr(status(d)), flags(d)].filter(Boolean).join(" · ")}</p>
+                <span>{[tr(status(d)), flags(d)].filter(Boolean).join(" · ")}</span>
+                <Button blocked={unsaved} onClick={() => change({ month: page.period, selected: "" })}>{tr("back")}</Button>
+                </header>
+                <details><summary>{tr("draftId")}</summary><bdi>{d.id} · {d.candidate}</bdi></details>
+
+                <details open={!editable}><summary>{tr("lines")} · {d.lines.length}</summary>
                 <div className="adj-scroll">
                   <table className="adj-rows">
                     <caption>{tr("lines")}</caption>
@@ -394,6 +405,7 @@ export function AdjustmentView({
                     </tbody>
                   </table>
                 </div>
+                </details>
                 <h4>{tr("changes")}</h4>
                 {d.entries.map((e) => (
                   <div key={e.id}>
@@ -468,8 +480,6 @@ export function AdjustmentView({
                       <>
                         {!stale && (
                           <>
-                            {add("fee")} {add("once")}
-                            {add("discount")}
                             {d.state === "open"
                               ? action("submit", { ...rev, digest: d.digest }, d.entries.some((e) => e.active) ? "" : "edit")
                               : action("release", { ...rev, subject: d.subject }, independent)}

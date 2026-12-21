@@ -23,6 +23,15 @@ func TestMonthlyDocumentThroughERP(t *testing.T) {
 	res.Charges = append(res.Charges, rating.Charge{Kind: rating.FlatCharge, Rule: rule.ID, Amount: "25"})
 	res.Total = "40"
 	s.Amount = "40"
+	base, err := adjustmentDraft("service-edit", c)
+	if err != nil || len(base.Lines) != 3 || base.Lines[2].ID != monthlyDocumentLine || base.Lines[2].Amount != "25" || base.Lines[2].Quantity != "1" {
+		t.Fatal("monthly adjustment basis", err)
+	}
+	collision := cloneDocumentValue(t, c)
+	collision.Envelope.Input.Lines[0].ID = monthlyDocumentLine
+	if _, err := adjustmentDraft("collision", collision); err == nil {
+		t.Fatal("reserved monthly line accepted")
+	}
 	b.ExpectedNet = "40"
 	line := b.Lines[0]
 	line.Line = monthlyDocumentLine

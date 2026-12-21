@@ -1,10 +1,12 @@
 import type { Locale } from "../../../../shared/types";
 import { t } from "./copy";
 const words: Record<string, [string, string, string]> = {
+  unsaved: ["Review the change or clear the amount first.", "입력한 변경을 검토하거나 금액을 지우세요.", "راجع التغيير أو امسح المبلغ أولاً."],
   bundle: ["Monthly services","월간 서비스 합계","مجموع خدمات الشهر"],
   fee: ["Fixed fee for this month (+)", "이번 달 고정 요금 (+)", "رسم ثابت لهذا الشهر (+)"],
   once: ["One-time adjustment (+/−)", "일회성 조정 (+/−)", "تسوية لمرة واحدة (+/−)"],
-  discount: ["Additional discount (negative)", "추가 할인 (음수)", "خصم إضافي (سالب)"],
+  discount: ["Additional discount", "추가 할인", "خصم إضافي"],
+  scopeMissing: ["Service mapping is incomplete. Load all charge lines under Review charges before editing.", "서비스 연결을 확인할 수 없습니다. 요금 검토에서 전체 청구 항목을 불러오세요.", "تعذّر التحقق من الخدمات. حمّل جميع البنود من مراجعة الرسوم قبل التعديل."],
   invalidAmount: ["Enter a nonzero amount. Use a positive fee and a negative discount.", "0이 아닌 금액을 입력하세요. 고정 요금은 양수, 할인은 음수입니다.", "أدخل مبلغًا غير صفري. الرسم موجب والخصم سالب."],
   month: ["Billing month", "청구 월", "شهر الفوترة"],
   customer: ["Customer", "고객", "العميل"],

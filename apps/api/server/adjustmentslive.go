@@ -99,10 +99,15 @@ func adjustmentDraft(id string, c chargeCandidate) (*adjustments.Draft, error) {
 	in, result, fx := c.Envelope.Input, c.Envelope.Result, c.Envelope.FXResult
 	b := in.Normalized.Binding
 	p, ok := correctionPeriod(b.Period)
-	if !ok || len(in.Lines) == 0 || len(in.Lines) != len(result.Charges) || len(result.Excluded) != 0 {
+	fee, monthly := monthlyCharge(c)
+	expected := len(in.Lines)
+	if monthly {
+		expected++
+	}
+	if !ok || len(in.Lines) == 0 || expected != len(result.Charges) || len(result.Excluded) != 0 {
 		return nil, correctionRefuse("candidate_mismatch")
 	}
-	if len(in.Lines) > financialDocumentLimit {
+	if expected > financialDocumentLimit {
 		return nil, correctionRefuse("limit")
 	}
 	quantum, mode := result.Quantum, result.Mode
@@ -130,13 +135,22 @@ func adjustmentDraft(id string, c chargeCandidate) (*adjustments.Draft, error) {
 	d := &adjustments.Draft{ID: id, Customer: in.Customer, Contract: b.Contract, From: p.From, To: p.To, Base: base}
 	quantities := map[string]string{}
 	for _, line := range in.Lines {
+		if line.ID == monthlyDocumentLine {
+			return nil, correctionRefuse("candidate_mismatch")
+		}
 		if strings.HasPrefix(line.Quantity, "-") {
 			return nil, correctionRefuse("negative_quantity")
 		}
 		quantities[line.ID] = line.Quantity
 	}
+	if monthly {
+		quantities[monthlyDocumentLine] = "1"
+	}
 	sum := new(big.Int)
 	for _, charge := range billed {
+		if monthly && charge == fee {
+			charge.Line, charge.Kind = monthlyDocumentLine, rating.Rated
+		}
 		q, ok := quantities[charge.Line]
 		if !ok || charge.Kind != rating.Rated {
 			return nil, correctionRefuse("candidate_mismatch")

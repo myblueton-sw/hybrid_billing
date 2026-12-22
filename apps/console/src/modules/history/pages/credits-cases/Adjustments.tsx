@@ -1,0 +1,517 @@
+import "../../../../shared/amount/amount.css";
+import { useEffect, useRef, useState } from "react";
+import type { Locale } from "../../../../shared/types";
+import { useAdminClient, useOperatingMode, useService } from "../../../../service/context";
+import { AdminError, type CommandId } from "../../../../service/admin";
+import { Amount } from "../../../../shared/amount/Amount";
+import { Button } from "../../../../shared/controls/Button";
+import { CommandPanel, type FieldSpec } from "../../../../shared/preservation/CommandPanel";
+import { revisionOf } from "../../../calculation/pages/billing-runs/CloseActions";
+import { correctionsHref } from "../../../issuance/pages/invoices/corrections-model";
+import { translator } from "./adjustments-copy";
+import { chargeBlock, latestRead, readPage, type Page, type Totals, type Adjustment } from "./adjustments-api";
+import "./adjustments.css";
+type Props = { l: Locale; params: URLSearchParams; onState: (s: string, i: string[]) => void; onDirty: (dirty: boolean) => void };
+type Op = Extract<CommandId, `adjustment.${string}`> extends `adjustment.${infer K}` ? K : never;
+type Intent = { op: Op; label: string; target: string; fixed: Record<string, string>; fields: FieldSpec[]; reference: string };
+const items = ["B11:scope:read-query", "B11:data:adjustments", "B11:action:inspect", "B11:state:async"];
+const unique = () => crypto.randomUUID();
+const status = (r: Adjustment) => r.resolution || (r.request ? "pending" : r.state);
+export default function Adjustments(props: Props) {
+  const { params, onDirty, onState, l } = props;
+  const api = useAdminClient(),
+    tr = translator(l);
+  const [scope, setScope] = useState({ month: params.get("period") || "", contract: "", after: "", selected: "", version: 0 });
+  const [data, setData] = useState<{ page?: Page; error?: string; request?: string }>({});
+  const [saved, setSaved] = useState(false);
+  const guard = useRef(latestRead());
+  const change = (next: Partial<typeof scope>, done = false) => {
+    guard.current.cancel();
+    setSaved(done);
+    setData({});
+    setScope({ ...scope, ...next, version: scope.version + 1 });
+  };
+  useEffect(() => {
+    const current = guard.current.start();
+    readPage(api, scope.month, scope.contract, scope.after, scope.selected).then(
+      (page) => {
+        if (current()) setData({ page });
+      },
+      (e) => {
+        if (current())
+          setData({
+            error: e instanceof AdminError && e.failure === "denied" ? "denied" : "unknown",
+            request: e instanceof AdminError ? e.request : "",
+          });
+      },
+    );
+    return () => guard.current.cancel();
+  }, [api, scope]);
+  const phase = data.error || (data.page ? (data.page.partial ? "unknown" : data.page.rows.length ? "ready" : "empty") : "loading");
+  useEffect(() => onState(phase, items), [phase, onState]);
+  useEffect(() => () => onDirty(false), [onDirty]);
+  const reset = () => change({ selected: "", after: "", contract: "", month: "" });
+  return (
+    <section className="b11-adjust" data-layout="containers">
+      {saved && <p role="status">{tr("saved")}</p>}
+      {data.page ? (
+        <AdjustmentView {...props} page={data.page} contract={scope.contract} after={scope.after} change={change} />
+      ) : (
+        <>
+          <p role={data.error ? "alert" : "status"}>
+            {tr(phase)} <bdi>{data.request}</bdi>
+          </p>
+          {data.error && <Button onClick={reset}>{tr("refresh")}</Button>}
+        </>
+      )}
+    </section>
+  );
+}
+type Change = (next: Partial<{ month: string; contract: string; after: string; selected: string }>, done?: boolean) => void;
+export function AdjustmentView({
+  l,
+  params,
+  page,
+  contract,
+  after,
+  change,
+  onDirty,
+}: Props & { page: Page; contract: string; after: string; change: Change }) {
+  const api = useAdminClient(),
+    user = useService()?.session.user,
+    mode = useOperatingMode().profile,
+    tr = translator(l);
+  const d = page.detail;
+  const [intent, setIntent] = useState<Intent>();
+  const [pick, setPick] = useState("");
+  const customer = tr(mode === "single_enterprise" ? "department" : mode === "group" ? "company" : "customer");
+  const money = (currency: string, value: string, k: "source" | "adjustment" | "total") => (
+    <Amount
+      l={l}
+      input={{ meaning: `net-${k}`, currency, exactPermitted: false, value: { kind: "decimal", display: value, rounded: false } }}
+    />
+  );
+  const figures = (r: Totals) => (
+    <>
+      {(["source", "adjustment", "total"] as const).map((k) => (
+        <td key={k} data-label={tr(k)}>
+          {money(r.currency, r[k], k)}
+        </td>
+      ))}
+    </>
+  );
+  const headings = ["source", "adjustment", "total"].map((k) => (
+    <th scope="col" key={k}>
+      {tr(k)}
+    </th>
+  ));
+  const flags = (r: Adjustment) => (page.partial ? tr("unchecked") : r.flags.map(tr).join(" · "));
+  const reset = { month: page.period, contract, after: "", selected: "" };
+  const writable = !page.partial && !page.closed && !page.missing;
+  const block = d ? chargeBlock(page.contracts.find((r) => r.contract === d.contract)) : "";
+  const stale = d?.flags.includes("superseded");
+  const replace = !!d && stale && d.state === "released" && !d.resolution;
+  const choices = page.contracts
+    .filter((r) => (!contract || contract === r.contract) && (!d || d.contract === r.contract) && !chargeBlock(r))
+    .flatMap((r) =>
+      r.candidates
+        .filter((c) => c.id !== d?.candidate || c.digest !== d?.candidate_digest)
+        .map((c) => ({ c, contract: r.contract, customer: r.customer })),
+    );
+  const choice = choices.find((x) => x.c.id === pick);
+  const begin = (next?: Intent) => {
+    setIntent(next);
+    onDirty(!!next);
+  };
+  const reason = (why: string, key: string) => (why ? <small id={"adj-" + key}>{tr(why)}</small> : null);
+  const action = (op: Op, fixed: Record<string, string>, why = "", fields: FieldSpec[] = [], label: string = op) => {
+    if (!d) return null;
+    if (["submit", "add", "remove", "release"].includes(op) && block) why = block;
+    const key = label + (fixed.entry ?? "");
+    return (
+      <div>
+        <Button
+          variant={op === "release" || op === "submit" ? "primary" : "secondary"}
+          blocked={!!why}
+          reasonId={why ? "adj-" + key : undefined}
+          onClick={() => begin({ op, label, target: d.id, fixed, fields, reference: d.id })}
+        >
+          {tr(label)}
+        </Button>
+        {reason(why, key)}
+      </div>
+    );
+  };
+  const rev = { revision: String(d?.revision) };
+  const independent = d?.history.some((h) => h.actor === user) || !user ? "independent" : "";
+  const request = { subject: d?.subject ?? "", request: d?.request ?? "", request_digest: d?.request_digest ?? "" };
+  const add = (kind: "fixed" | "target_total") =>
+    action(
+      "add",
+      { ...rev, kind, entry: unique() },
+      "",
+      [
+        {
+          name: "line",
+          label: tr("line"),
+          kind: "select",
+          required: true,
+          options: d?.lines.map((x) => ({ label: x.id + " · " + x.adjusted + " " + d.currency, value: x.id })),
+        },
+        { name: kind === "fixed" ? "amount" : "target", kind: "text", label: tr(kind) + " (" + d?.currency + ")", required: true },
+        {
+          name: "reason",
+          label: tr("reason"),
+          kind: "select",
+          required: true,
+          options: ["contract_term", "source_error", "goodwill", "measurement", "rounding", "other"].map((value) => ({
+            value,
+            label: tr(value),
+          })),
+        },
+        { name: "evidence", label: tr("evidence"), kind: "text", required: true },
+        { name: "finding", label: tr("finding"), kind: "id", required: false },
+      ],
+      kind,
+    );
+  const editable = d && ["open", "submitted"].includes(d.state);
+  if (intent)
+    return (
+      <CommandPanel
+        api={api}
+        l={l}
+        command={`adjustment.${intent.op}`}
+        expected={revisionOf(api)}
+        proposal={false}
+        action={tr(intent.label)}
+        target={intent.target}
+        fixed={intent.fixed}
+        fields={intent.fields}
+        facts={[
+          [tr("month"), page.period],
+          [tr(intent.op === "open" ? "candidate" : "draftId"), <bdi>{intent.reference}</bdi>],
+          ...(d
+            ? ([
+                [
+                  ["source", "adjustment", "total"].map((k) => tr(k)).join(" / "),
+                  <>
+                    {money(d.currency, d.source, "source")} {money(d.currency, d.adjustment, "adjustment")}{" "}
+                    {money(d.currency, d.total, "total")}
+                  </>,
+                ],
+              ] as [string, React.ReactNode][])
+            : []),
+        ]}
+        refusalTitle={tr("failed")}
+        describe={(e) => (
+          <>
+            {tr("failed")} {e instanceof AdminError && <bdi>{[e.code, ...e.fields, e.request].join(" ")}</bdi>}
+          </>
+        )}
+        final={() => true}
+        onClose={() => begin()}
+        onDone={() => {
+          begin();
+          change({ month: page.period, selected: "", after: "" }, true);
+        }}
+      />
+    );
+  return (
+    <>
+      <div className="adj-tools">
+        <label>
+          {tr("month")}
+          <select value={page.period} onChange={(e) => change({ ...reset, contract: "", month: e.target.value })}>
+            {[...new Set([page.period, ...page.months])].map((p) => (
+              <option key={p}>{p}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {customer} / {tr("contract")}
+          <select value={contract} onChange={(e) => change({ ...reset, contract: e.target.value })}>
+            <option value="">{tr("all")}</option>
+            {page.contracts.map((r) => (
+              <option key={r.contract} value={r.contract}>
+                {r.customer} · {r.name || r.contract}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Button onClick={() => change(reset)}>{tr("refresh")}</Button>
+      </div>
+      {page.missing ? (
+        <p>{tr(mode === "single_enterprise" ? "internal" : "missing")}</p>
+      ) : (
+        <>
+          {page.partial && (
+            <p role="alert">
+              {tr("unknown")} <bdi>{page.request}</bdi>
+            </p>
+          )}
+          {(page.closed || block === "issued") && (
+            <p>
+              {tr(page.closed ? "closed" : "issued")}{" "}
+              <a href={correctionsHref(params, page.period)}>{tr(mode === "single_enterprise" ? "statement" : "correct")}</a>
+            </p>
+          )}
+          {writable && <p>{tr("rights")}</p>}
+          {writable && (!d || (replace && !block)) && (
+            <div className="adj-tools">
+              <label>
+                {tr("candidate")}
+                <select value={pick} onChange={(e) => setPick(e.target.value)}>
+                  <option value="">{tr("choose")}</option>
+                  {choices.map(({ c, contract, customer }) => (
+                    <option key={c.id} value={c.id}>
+                      {customer} · {contract} · {c.id} · {c.converted || c.total} {c.convertedCurrency || c.currency}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Button
+                variant="primary"
+                blocked={!choice}
+                reasonId={!choice ? "adj-choice" : undefined}
+                onClick={() =>
+                  choice &&
+                  begin({
+                    op: "open",
+                    label: replace ? "replace" : "new",
+                    target: unique(),
+                    reference: [
+                      choice.customer,
+                      choice.contract,
+                      choice.c.id,
+                      choice.c.converted || choice.c.total,
+                      choice.c.convertedCurrency || choice.c.currency,
+                    ].join(" · "),
+                    fixed: {
+                      candidate: choice.c.id,
+                      candidate_digest: choice.c.digest,
+                      ...(replace && d ? { replaces: d.id, replaces_subject: d.subject } : {}),
+                    },
+                    fields: [],
+                  })
+                }
+              >
+                {tr(replace ? "replace" : "new")}
+              </Button>
+              {reason(choice ? "" : "choose", "choice")}
+            </div>
+          )}
+          <div className={d ? "adj-split" : "adj-list"}>
+            <div className="adj-main">
+              {!page.partial && !!page.totals?.length && (
+                <div className="adj-scroll">
+                  <table className="adj-rows">
+                    <caption>{tr("totals")}</caption>
+                    <thead>
+                      <tr>{headings}</tr>
+                    </thead>
+                    <tbody>
+                      {page.totals.map((r) => (
+                        <tr key={r.currency}>{figures(r)}</tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {!page.rows.length ? (
+                !page.partial && <p>{tr("empty")}</p>
+              ) : (
+                <div className="adj-scroll">
+                  <table className="adj-rows">
+                    <thead>
+                      <tr>
+                        <th>
+                          {customer} / {tr("contract")}
+                        </th>
+                        <th>{tr("candidate")}</th>
+                        {headings}
+                        <th>{tr("state")}</th>
+                        <th>{tr("opener")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {page.rows.map((r) => (
+                        <tr key={r.id} data-current={d?.id === r.id}>
+                          <td>
+                            <Button
+                              aria-pressed={d?.id === r.id}
+                              variant="ghost"
+                              onClick={() => change({ month: page.period, selected: r.id })}
+                            >
+                              <bdi>
+                                {r.customer} · {r.contract}
+                              </bdi>
+                            </Button>
+                            <small>
+                              <bdi>{r.id}</bdi>
+                            </small>
+                          </td>
+                          <td data-label={tr("candidate")}>
+                            <bdi>{r.candidate}</bdi>
+                          </td>
+                          {figures(r)}
+                          <td data-label={tr("state")}>
+                            {tr(status(r))}
+                            <small>{flags(r)}</small>
+                          </td>
+                          <td data-label={tr("opener")}>
+                            <bdi>{r.opener}</bdi>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {after && <Button onClick={() => change(reset)}>{tr("back")}</Button>}
+              {page.next && <Button onClick={() => change({ ...reset, after: page.next })}>{tr("next")}</Button>}
+            </div>
+            {d && (
+              <article>
+                <Button onClick={() => change({ month: page.period, selected: "" })}>{tr("back")}</Button>
+                <h3>
+                  <bdi>
+                    {d.customer} · {d.contract}
+                  </bdi>
+                </h3>
+                <bdi>
+                  {d.id} · {d.candidate}
+                </bdi>
+                <p>{[tr(status(d)), flags(d)].filter(Boolean).join(" · ")}</p>
+                <div className="adj-scroll">
+                  <table className="adj-rows">
+                    <caption>{tr("lines")}</caption>
+                    <thead>
+                      <tr>
+                        <th>{tr("line")}</th>
+                        <th>{tr("source")}</th>
+                        <th>{tr("total")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {d.lines.map((x) => (
+                        <tr key={x.id}>
+                          <td>
+                            <bdi>{x.id}</bdi>
+                          </td>
+                          <td data-label={tr("source")}>{money(d.currency, x.amount, "source")}</td>
+                          <td data-label={tr("total")}>{money(d.currency, x.adjusted, "total")}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <h4>{tr("changes")}</h4>
+                {d.entries.map((e) => (
+                  <div key={e.id}>
+                    <div className={e.active ? "" : "adj-removed"}>
+                      <bdi>{e.line}</bdi> · {tr(e.kind)} · {tr(e.reason)}
+                      <div>{money(d.currency, e.amount || e.target, e.kind === "fixed" ? "adjustment" : "total")}</div>
+                      <small>
+                        <bdi>
+                          {e.author} · {e.written_at}
+                        </bdi>
+                      </small>
+                      <bdi>
+                        {e.evidence.join(", ")} {e.finding}
+                      </bdi>
+                    </div>
+                    {d.differences
+                      .filter((x) => x.entry === e.id)
+                      .map((x) => (
+                        <p key={x.line}>
+                          {tr("adjustment")} {money(d.currency, x.amount, "adjustment")}
+                        </p>
+                      ))}
+                    {!e.active ? (
+                      <small>
+                        <bdi>
+                          {e.removed_by} · {e.removed_at}
+                        </bdi>
+                      </small>
+                    ) : (
+                      writable && editable && !stale && action("remove", { ...rev, entry: e.id })
+                    )}
+                  </div>
+                ))}
+                {d.check && (
+                  <details>
+                    <summary>{tr("check")}</summary>
+                    {money(d.currency, d.check.final, "total")} <p>{tr("tax")}</p>
+                    <p>
+                      <bdi>{d.check.tax}</bdi>
+                    </p>
+                    {tr("allocation")} <bdi>{d.check.allocation}</bdi>
+                  </details>
+                )}
+                <details>
+                  <summary>{tr("history")}</summary>
+                  {d.history.map((h, i) => (
+                    <p key={i}>
+                      {tr(h.action === "open" ? "new" : h.action)} ·{" "}
+                      <bdi>
+                        {h.actor} · {h.at} {h.request}
+                      </bdi>
+                      <br />
+                      {h.reason}
+                    </p>
+                  ))}
+                  <bdi>{d.subject}</bdi>
+                </details>
+                {(d.replaces || d.replaced_by) && (
+                  <details>
+                    <summary>{tr("links")}</summary>
+                    <bdi>
+                      {d.replaces} {d.replaces_subject}
+                    </bdi>{" "}
+                    <bdi>
+                      {d.replaced_by} {d.replaced_by_subject}
+                    </bdi>
+                  </details>
+                )}
+                {writable && (
+                  <div className="adj-actions">
+                    {editable && (
+                      <>
+                        {!stale && (
+                          <>
+                            {add("fixed")}
+                            {add("target_total")}
+                            {d.state === "open"
+                              ? action("submit", { ...rev, digest: d.digest }, d.entries.some((e) => e.active) ? "" : "edit")
+                              : action("release", { ...rev, subject: d.subject }, independent)}
+                          </>
+                        )}
+                        {action("withdraw", rev, user === d.opener ? "" : "owner")}
+                        {action("decline", rev, independent)}
+                      </>
+                    )}
+                    {replace && (
+                      <>
+                        {d.request && (
+                          <p>
+                            {tr("retry")}{" "}
+                            <bdi>
+                              {d.requester} · {d.request}
+                            </bdi>
+                          </p>
+                        )}
+                        {action("retire_request", { subject: d.subject, request: unique() })}
+                        {d.request && action("retire_approve", request, user === d.requester ? "independent" : "")}
+                      </>
+                    )}
+                    {d.request && action("retire_cancel", request, user === d.requester ? "" : "owner")}
+                  </div>
+                )}
+              </article>
+            )}
+          </div>
+        </>
+      )}
+    </>
+  );
+}

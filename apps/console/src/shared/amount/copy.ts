@@ -5,6 +5,9 @@ export type Words = readonly [en: string, ko: string, ar: string];
 export const say = (l: Locale, w: Words) => (l === "ko" ? w[1] : l === "ar" ? w[2] : w[0]);
 
 export const meanings = {
+  "net-source": ["Original net", "조정 전 공급가액", "الصافي الأصلي"],
+  "net-adjustment": ["Net change", "공급가액 증감", "صافي التغيير"],
+  "net-total": ["Adjusted net", "조정 후 공급가액", "الصافي بعد التعديل"],
   "provider-provisional": ["Provider original, provisional", "원본 잠정", "الأصل لدى المزوّد، مؤقت"],
   "provider-final": ["Provider original, final", "원본 확정", "الأصل لدى المزوّد، نهائي"],
   "internal-cost": ["Internal cost", "내부 원가", "التكلفة الداخلية"],

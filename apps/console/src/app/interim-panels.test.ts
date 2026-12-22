@@ -42,8 +42,8 @@ test("every registered interim path names a pending HYB-492 step, a real screen 
 
 test("paths that answered 404 or 501 because they are not built resolve to the interim panel on every tab", () => {
   for (const id of ["B11"]) {
-    assert.ok(interimScreen(id), id);
-    for (const t of screen(id)!.tabs) assert.ok(interimFor(id, t.key), `${id}:${t.key}`);
+    assert.equal(interimScreen(id), false);
+    for (const t of screen(id)!.tabs) assert.equal(!!interimFor(id, t.key), t.key !== "adjustments", `${id}:${t.key}`);
   }
   assert.ok(interimFor("B09", "recognition"));
   assert.equal(interimFor("B09", "pending"), undefined);
@@ -68,7 +68,7 @@ test("the panel uses the plain copy, names itself by its heading, keeps the step
     ["ar", "هذه الصفحة غير متاحة بعد.", `في الأثناء، تحقّق من شروط الدفع لكل عميل في <a href="#/contracts?lang=ar&amp;view=payment-terms">العقود</a>.`],
   ] as const) {
     const html = renderToStaticMarkup(createElement(InterimPanel, { l, entry, query: new URLSearchParams("lang=" + l) })).replaceAll("&#x27;", "'");
-    assert.match(html, /<section class="interim-panel" data-layout="containers" data-step="S7\.3c" data-interim="B11" aria-labelledby="interim-title-B11"><h2 id="interim-title-B11">/);
+    assert.match(html, /<section class="interim-panel" data-layout="containers" data-step="S7\.3c" data-interim="B11:cases" aria-labelledby="interim-title-B11-cases"><h2 id="interim-title-B11-cases">/);
     assert.doesNotMatch(html, /role="status"/);
     assert.ok(html.includes(`>${title}</h2>`), l);
     assert.ok(html.includes(sentence), l);
@@ -89,7 +89,7 @@ test("interim screens drop the purpose subtitle and say in About this data that 
     assert.equal(dataSourceDetailOf("en", id, "Work service not connected"), "This page is not built yet; other pages use demo data.");
   }
   assert.equal(dataSourceDetailOf("ko", "I02", "x"), "이 화면은 아직 만들어지지 않았습니다. 다른 화면은 데모 데이터를 사용합니다.");
-  assert.equal(dataSourceDetailOf("ar", "B11", "x"), "هذه الصفحة لم تُبنَ بعد؛ تستخدم الصفحات الأخرى البيانات التجريبية.");
+  assert.equal(dataSourceDetailOf("ar", "B11", "x"), "x");
   assert.ok(pageDescriptionOf("en", "B09"));
   assert.equal(dataSourceDetailOf("en", "B09", "Approval review"), "Approval review");
   const app = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");

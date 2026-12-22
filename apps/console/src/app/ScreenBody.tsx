@@ -22,6 +22,7 @@ import ReconcileService from "../modules/sources/pages/reconciliation-service/Sc
 import VMHistory from "../modules/sources/pages/vm-history/Screen";
 import LiveImports from "../modules/sources/pages/live-imports/Screen";
 import CandidateWorkbench from "../planning/CandidateWorkbench";
+import Adjustments from "../modules/history/pages/credits-cases/Adjustments";
 import CreditsCases from "../modules/history/pages/credits-cases/Screen";
 import ClaimHistory from "../modules/calculation/pages/claim-history/Screen";
 import ApprovalInbox from "../modules/issuance/pages/approval-inbox/Screen";
@@ -58,6 +59,8 @@ export default function ScreenBody({ live, screen, l, params, tab, audience, mod
   const interim = audience === "admin" ? interimFor(screen.id, tab) : undefined;
   return interim ? (
     <InterimPanel l={l} entry={interim} query={serviceQuery(params, screen.id)} />
+  ) : liveCredits && tab === "adjustments" ? (
+    <Adjustments key={JSON.stringify([serviceSession?.session.workspace, serviceSession?.session.user, serviceSession?.session.role, serviceSession?.session.profile, scope, params.toString()])} l={l} params={params} onState={onState} onDirty={setDirty} />
   ) : liveMeters ? (
     <VMHistory key={`${serviceSession?.session.workspace}:${serviceSession?.session.user}`} locale={l} params={params} onState={onState} />
   ) : liveInvoices ? (

@@ -50,13 +50,13 @@ func billRunReadPaths() map[string]any {
 			"x-cost-rule":   billRunCostText,
 			"responses":     responses}}
 	}
-	summary := "period, cycle, status, customers, counts per row status, charge, margin, waived, approvals_pending (current candidates with a pending request), blockers (code and, for late_usage_after_close, period), close_ready, close_refusal, close and stage_dues"
+	summary := "period, cycle, status, customers, counts per row status, charge, charge_after_adjustments, adjustment_blocked, margin, waived, approvals_pending (current candidates with a pending request), blockers (code and, for late_usage_after_close, period), close_ready, close_refusal, close and stage_dues"
 	return map[string]any{
 		"/bill-runs": entry("bill_runs.list", "runs: one summary per bill-run cycle of the workspace, newest period first: "+summary,
 			"pages of at most 24 runs; next names the last period of a page that has more, and after=next returns the following page; an after that names no period is 422 invalid_request",
 			[]any{after}),
 		"/bill-runs/{period}": entry("bill_runs.detail", "run: the period's summary; rows: one row per target contract with contract, contract_name, customer, billing_profile, status, held, blockers, closing_items (stage, state, waiver_pending), "+
-			"candidates (id, digest, rating_total, currency, cost_basis, cost, approval_state approved, pending or none, approval, rejected_request, converted_total, converted_currency, fx_snapshot), charge and margin",
+			"candidates (id, digest, rating_total, currency, cost_basis, cost, approval_state approved, pending or none, approval, rejected_request, converted_total, converted_currency, fx_snapshot), adjustments, charge, charge_after_adjustments in billed currencies, adjustment_blocked and margin on adjusted charges where cost is comparable",
 			"rows are paged by contract: at most 100 rows per page in contract order; the run summary always covers every row; next names the last contract of a page that has more, and after=next returns the following page; an after that names no contract is 422 invalid_request",
 			[]any{map[string]any{"name": "period", "in": "path", "required": true, "schema": map[string]any{"type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"}}, after}),
 	}

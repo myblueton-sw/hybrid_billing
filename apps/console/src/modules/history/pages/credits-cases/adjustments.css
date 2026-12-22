@@ -1,0 +1,204 @@
+.b11-adjust {
+  inline-size: 100%;
+  min-inline-size: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  color: var(--text-body);
+}
+.b11-adjust .adj-tools,
+.b11-adjust .adj-actions {
+  display: flex;
+  align-items: end;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-block: 16px;
+  border-block-end: 1px solid var(--border-container);
+}
+.b11-adjust .adj-actions {
+  align-items: start;
+}
+.b11-adjust label {
+  display: grid;
+  gap: 4px;
+  max-inline-size: 100%;
+  font-weight: var(--weight-strong);
+}
+.b11-adjust select {
+  font: inherit;
+  font-weight: 400;
+  color: inherit;
+  background: var(--surface-base);
+  padding-inline: 12px;
+  min-block-size: 40px;
+  border: 1px solid var(--border-container);
+  border-radius: 0;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+.b11-adjust .adj-tools:first-child label:first-child {
+  inline-size: min(160px, 100%);
+}
+.b11-adjust .adj-tools:first-child label:nth-child(2) {
+  inline-size: min(320px, 100%);
+}
+.b11-adjust .adj-scroll {
+  overflow: auto;
+  margin-block: 16px;
+}
+.b11-adjust table {
+  border-collapse: collapse;
+  inline-size: 100%;
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+}
+.b11-adjust :is(caption, th) {
+  text-align: start;
+  font-weight: var(--weight-strong);
+}
+.b11-adjust caption {
+  padding-block: 10px;
+}
+.b11-adjust :is(td, th) {
+  padding: 12px;
+  vertical-align: top;
+  border-block-end: 1px solid var(--border-container);
+}
+.b11-adjust :is(th, tr[data-current="true"]) {
+  background: var(--surface-subtle, #f4f4f4);
+}
+.b11-adjust tr[data-current="true"] {
+  font-weight: var(--weight-strong);
+}
+.b11-adjust :is(td:has(.amount), th:not(.adj-rows th)) {
+  text-align: end;
+}
+.b11-adjust .adj-rows th:nth-child(n + 3):nth-child(-n + 5) {
+  text-align: end;
+}
+.b11-adjust .amount {
+  white-space: nowrap;
+}
+.b11-adjust small {
+  display: block;
+  color: var(--text-muted);
+  font-size: inherit;
+  max-inline-size: 38ch;
+}
+.b11-adjust .adj-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(420px, 32%);
+  gap: 24px;
+}
+.b11-adjust article {
+  min-inline-size: 0;
+  border-inline-start: 1px solid var(--border-container);
+  padding: 16px 24px;
+}
+.b11-adjust :is(details, h4) {
+  margin-block: 16px;
+}
+.b11-adjust summary {
+  cursor: pointer;
+  font-weight: var(--weight-strong);
+}
+.b11-adjust .adj-removed {
+  text-decoration: line-through;
+}
+.b11-adjust :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+@media (max-width: 1199px) {
+  .b11-adjust .adj-split {
+    display: block;
+  }
+  .b11-adjust .adj-split .adj-main {
+    display: none;
+  }
+  .b11-adjust article {
+    border: 0;
+    padding-inline: 0;
+  }
+}
+@media (max-width: 700px) {
+  .b11-adjust .adj-rows thead {
+    position: absolute;
+    clip-path: inset(50%);
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+  }
+  .b11-adjust :is(.adj-rows, .adj-rows tbody, .adj-rows tr) {
+    display: block;
+  }
+  .b11-adjust .adj-rows tr {
+    border-block-end: 1px solid var(--border-container);
+    padding-block: 12px;
+  }
+  .b11-adjust .adj-rows td {
+    block-size: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: space-between;
+    padding: 6px 0;
+    border: 0;
+  }
+  .b11-adjust .adj-rows td[data-label]::before {
+    content: attr(data-label);
+    font-weight: var(--weight-strong);
+  }
+  .b11-adjust .adj-actions {
+    display: grid;
+  }
+  .b11-adjust .adj-tools label {
+    inline-size: 100%;
+  }
+}
+.b11-adjust .amount {
+  display: inline-grid;
+  text-align: end;
+  gap: 0;
+}
+.b11-adjust .amount-meaning {
+  font-size: var(--text-14);
+}
+.b11-adjust .adj-rows td:has(.amount) {
+  text-align: end;
+}
+.b11-adjust .adj-scroll caption {
+  text-align: start;
+}
+@media (max-width: 700px) {
+  .b11-adjust .adj-rows caption {
+    display: block;
+  }
+  .b11-adjust .adj-rows td:has(.amount) {
+    align-items: center;
+  }
+}
+.b11-adjust {
+  box-sizing: border-box;
+  padding-inline: clamp(12px, 2vw, 24px);
+}
+.b11-adjust .adj-rows th:not(:first-child):has(+ th:last-child):nth-child(2),
+.b11-adjust .adj-rows th:first-child:nth-last-child(3),
+.b11-adjust .adj-rows th:last-child:nth-child(3) {
+  text-align: end;
+}
+.b11-adjust .amount-figure {
+  inline-size: max-content;
+  justify-self: end;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.b11-adjust small:empty {
+  display: none;
+}
+@media (max-width: 700px) {
+  .b11-adjust .adj-rows td small:not(:empty) {
+    flex-basis: 100%;
+    max-inline-size: none;
+    text-align: end;
+  }
+}

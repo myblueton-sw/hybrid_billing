@@ -76,6 +76,7 @@ func (s *Server) Document() ([]byte, error) {
 	costPoolDocument(doc["paths"].(map[string]any), reads)
 	exportsDocument(doc["paths"].(map[string]any), reads)
 	sharedPoolDocument(doc["paths"].(map[string]any), reads)
+	adjustmentDocument(doc["paths"].(map[string]any), reads)
 	correctionDocument(doc["paths"].(map[string]any), reads)
 	for path, entry := range normalizeReadPaths() {
 		reads[path] = entry

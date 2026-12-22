@@ -40,8 +40,8 @@ export function StatementFees({ l, data, providers = [], exact }: {
   })}</>;
 }
 
-export function ServiceCharges({ l, data, providers, exact }: {
-  l: Locale; data: Explanation; providers: Provider[]; exact: boolean;
+export function ServiceCharges({ l, data, providers, exact, monthly }: {
+  l: Locale; data: Explanation; providers: Provider[]; exact: boolean; monthly?: boolean;
 }) {
   if (data.withheld || !data.lines) return null;
   const fees = data.lines.totals.unattached;
@@ -49,11 +49,13 @@ export function ServiceCharges({ l, data, providers, exact }: {
   return (
     <section className="service-statement" aria-labelledby="service-statement-title">
       <h2 id="service-statement-title">{x(l, "serviceSummary")}</h2>
+      {!monthly && <>
       <div className="statement-total">
         <strong>{x(l, "calculatedCharge")}</strong>
         <MoneyLines l={l} money={data.top.charge} exact={exact} />
       </div>
       <StatementFees l={l} data={data} providers={providers} exact={exact}/>
+      </>}
       {providers.map((provider) => (
         <details key={provider.key} className="statement-provider">
           <summary>
@@ -83,6 +85,7 @@ export function ServiceCharges({ l, data, providers, exact }: {
           ))}
         </details>
       ))}
+      {monthly && <StatementFees l={l} data={data} providers={providers} exact={exact}/>}
     </section>
   );
 }

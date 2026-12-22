@@ -85,7 +85,7 @@ test("hub rows show states, the D2b scope and masked account when present and de
   ];
   const html = renderToStaticMarkup(<HubView l="en" data={{ status: "ready", rows, next: null, more: "idle" }} params={params} selected="setup-2" onMore={noop} onRetry={noop} />);
   const text = plain(html);
-  for (const s of ["Choosing setup options", "AWS steps listed", "Not supported", "Retired", "Nothing to do yet: access checks are not available"]) assert.ok(text.includes(s), s);
+  for (const s of ["Choosing setup options", "AWS steps listed", "Not supported", "Retired", "Access verification unavailable"]) assert.ok(text.includes(s), s);
   assert.ok(text.includes("Open the setup to see its scope") && text.includes("This account only") && text.includes("Not chosen yet"));
   assert.ok(html.includes("••9012") && !/\d{12}/.test(html));
   assert.ok(html.includes('aria-current="true"') && html.includes('id="cloud-row-setup-2"') && html.includes('href="#/connections/cloud/setup-2?lang=en"'));

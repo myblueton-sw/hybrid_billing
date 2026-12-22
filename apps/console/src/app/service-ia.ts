@@ -13,15 +13,9 @@ export function inMode<T>(value: ByMode<T>, mode: OperatingProfile): T {
 export const serviceSections: readonly ServiceSection[] = [
   { key: "home", label: { msp: ["홈", "Home", "الرئيسية"] }, screens: { msp: ["U01"] }, direct: true },
   {
-    key: "billing",
-    label: { msp: ["청구 관리", "Billing", "الفوترة"] },
-    screens: { msp: ["B08", "I01", "B11", "I02"] },
-  },
-  { key: "approvals", label: {msp: ["승인함", "Approvals", "الموافقات"]}, screens: {msp: ["B09"]}, direct: true },
-  {
     key: "customers",
     label: {
-      msp: ["고객 및 계약", "Customers and contracts", "العملاء والعقود"],
+      msp: ["고객", "Customers", "العملاء والعقود"],
       single_enterprise: ["부서", "Departments", "الأقسام"],
       group: ["계열사", "Group companies", "شركات المجموعة"],
     },
@@ -33,29 +27,29 @@ export const serviceSections: readonly ServiceSection[] = [
   },
   {
     key: "costs",
-    label: { msp: ["비용 관리", "Costs and data", "التكاليف والبيانات"] },
+    label: { msp: ["비용", "Costs", "التكاليف والبيانات"] },
     screens: {
-      msp: ["S04", "B01", "B03", "B06", "B07", "S01", "S03"],
-      single_enterprise: ["B03", "S04", "B01", "B06", "B07", "S01", "S03"],
+      msp: ["S04", "B01", "B03", "B06", "B07", "S01", "S03", "S06"],
+      single_enterprise: ["B03", "S04", "B01", "B06", "B07", "S01", "S03", "S06"],
     },
   },
-  { key: "reports", label: { msp: ["리포트", "Reports", "التقارير"] }, screens: { msp: ["R01"] }, direct: true },
+  { key: "billing", label: { msp: ["청구", "Billing", "الفوترة"] }, screens: { msp: ["B08", "B09", "U02"] } },
+  { key: "invoices", label: { msp: ["청구서", "Invoices", "الفواتير"], single_enterprise: ["명세서","Statements","الكشوف"] }, screens: { msp: ["I01", "B11", "I02"] } },
+  { key: "reports", label: { msp: ["분석", "Analysis", "التحليل"] }, screens: { msp: ["R01", "R02"] } },
   {
     key: "administration",
-    label: { msp: ["관리 설정", "Administration", "الإدارة"] },
+    label: { msp: ["설정", "Settings", "الإدارة"] },
     screens: { msp: ["M01", "P02", "P01"] },
   },
 ];
 export const contextualGroups = [
   { parent: "U01", screens: ["U04"] },
-  { parent: "B08", screens: ["U02", "S06"] },
   { parent: "I01", screens: ["B10"] },
   { parent: "I02", screens: ["I03", "I04"] },
   { parent: "O01", screens: ["O02"] },
   { parent: "B01", screens: ["B02"] },
   { parent: "S01", screens: ["S02"] },
   { parent: "S03", screens: ["S05"] },
-  { parent: "R01", screens: ["R02"] },
   { parent: "M01", screens: ["M02", "M03", "M04"] },
   { parent: "P01", screens: ["P03", "P04", "P05", "P06", "P07"] },
 ] as const;
@@ -100,7 +94,7 @@ export const screenLabels: Record<string, Tr> = {
   B06: ["약정", "Commitments", "الالتزامات"],
   B07: ["마켓플레이스", "Marketplace", "سوق Marketplace"],
   S01: ["연결", "Connections", "الاتصالات"],
-  S02: ["온보딩", "Onboarding", "التهيئة"],
+  S02: ["온보딩 예제", "Onboarding example", "مثال على التهيئة"],
   S03: ["수집 내역", "Received inputs", "المدخلات المستلمة"],
   S05: ["증빙", "Evidence", "الأدلة"],
   R01: ["리포트", "Reports", "التقارير"],
@@ -111,7 +105,7 @@ export const screenLabels: Record<string, Tr> = {
   M04: ["서비스 계정", "Service accounts", "حسابات الخدمة"],
   P02: ["연동", "Integrations", "التكاملات"],
   P01: ["설치·운영", "Installation and operations", "التثبيت والتشغيل"],
-  P03: ["복구", "Recovery", "الاسترداد"],
+  P03: ["복구 검토 기록", "Recovery decisions", "قرارات الاسترداد"],
   P04: ["데이터 보존", "Data retention", "الاحتفاظ بالبيانات"],
   P05: ["릴리스 증빙", "Release evidence", "أدلة الإصدار"],
   P06: ["데모 데이터", "Demo data", "البيانات التجريبية"],

@@ -91,7 +91,7 @@ export function CasePanel({session,locale,token,issued}:{session:Session;locale:
       </div>;
   return <section className="hb-cases" aria-busy={busy}>
     <header>
-      <h2>{token?t("이 문서에 문의하기","Ask about this document","استفسر عن هذا المستند"):t("현재 문서의 요청","Requests for current documents","طلبات المستندات الحالية")}</h2>
+      <h2>{token?t("이 문서에 문의하기","Ask about this document","استفسر عن هذا المستند"):t("접수된 고객 문의","Customer inquiries","استفسارات العملاء")}</h2>
       <Button blocked={busy} type="button" onClick={()=>void call()}>{t("새로고침","Refresh","تحديث")}</Button>
     </header>
     {status==="error"&&<p role="alert">{t("문서와 접근 권한을 다시 확인하세요.","Check the current document and your access.","تحقق من المستند الحالي وصلاحياتك.")}</p>}
@@ -107,7 +107,7 @@ export function CasePanel({session,locale,token,issued}:{session:Session;locale:
       <Button variant="primary" blocked={busy} type="submit">{kind==="dispute"?t("정정 요청 보내기","Request correction","إرسال طلب التصحيح"):t("문의 보내기","Send inquiry","إرسال الاستفسار")}</Button>
     </form>}
     {kind==="dispute"&&<p>{t("담당자 검토와 승인 전에는 발행 금액이 바뀌지 않습니다.","The invoice stays unchanged until review and approval.","لا تتغير الفاتورة قبل المراجعة والموافقة.")}</p>}
-    {page?.operator&&!rows.length&&<p>{t("현재 문서에 접수된 문의가 없습니다.","No requests for current documents.","لا توجد طلبات للمستندات الحالية.")}</p>}
+    {page?.operator&&!rows.length&&<p>{t("조회 가능한 문서에 접수된 문의가 없습니다.","No inquiries for the documents you can access.","لا توجد استفسارات للمستندات المتاحة لك.")}</p>}
     {page?.operator && rows.length>0 && <DataTable<Row> id="case-queue" l={locale} rows={rows} rowKey={r=>r.Document+r.ID}
       label={t("고객 요청","Customer requests","طلبات العملاء")}
       columns={[

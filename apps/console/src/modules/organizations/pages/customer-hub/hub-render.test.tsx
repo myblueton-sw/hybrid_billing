@@ -24,17 +24,17 @@ function table(l: (typeof locales)[number], page = listOf(listBody()), opts: { w
   );
 }
 
-test("the list leads with name, status and next action, orders rows that need action first and notes inquiries once", () => {
+test("the list ends with next action, orders rows that need action first and notes inquiries once", () => {
   const html = table("en");
   const text = visible(html);
-  assert.match(text, /Name Status in the bill run Next action Charge, 2027-01 Accounts Change from last month/);
+  assert.match(text, /Name Status in the bill run Charge, 2027-01 Accounts Change from last month Next action/);
   assert.doesNotMatch(text, /\bType\b|Open inquiries Next/);
   assert.match(text, /Open inquiries are not shown yet: inquiries are not connected in this build\./);
   const order = [...html.matchAll(/id="o04-row-([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(order, ["demo-fintech", "demo-media", "demo-retail", "sample-le-north", "sample-le-south", "demo-customer"]);
-  assert.match(text, /North Holdings \(sample\) In review Decide the approval 6,970\.11 USD 1 of 4 charged No previous bill run to compare/);
+  assert.match(text, /North Holdings \(sample\) In review 6,970\.11 USD 1 of 4 charged No previous bill run to compare Decide the approval/);
   assert.match(html, /href="#\/approvals\?lang=en&amp;view=pending&amp;approval-q=focus-2027-01-charge"/);
-  assert.match(text, /Demo Customer Not in the bill run Start a contract — Not in this month's bill run No accounts found/);
+  assert.match(text, /Demo Customer Not in the bill run — Not in this month's bill run No accounts found — Start a contract/);
   assert.match(html, /href="#\/contracts\?lang=en&amp;buyer=demo-customer"/);
   assert.match(html, /href="#\/closing\?lang=en"/);
   assert.match(text, /6 shown; end of list/);
@@ -61,11 +61,11 @@ test("the state fixture states withheld money, unknown accounts, partial charges
   const html = table("en", listOf(stateListBody()), { next: "cursor" });
   const text = visible(html);
   assert.match(html, /--o04-table-min:67rem/);
-  assert.match(text, /Demo Media Group \(synthetic\) On hold Release the hold 12,396\.02 USD Not final: includes a charge on hold/);
-  assert.match(text, /Demo Retail Co\. \(synthetic\) Not calculated Calculate the charge 8,904\.20 USD Waived 120\.00 USD Not final: some charges are not calculated yet/);
+  assert.match(text, /Demo Media Group \(synthetic\) On hold 12,396\.02 USD Not final: includes a charge on hold 1 of 1 charged No previous bill run to compare Release the hold/);
+  assert.match(text, /Demo Retail Co\. \(synthetic\) Not calculated 8,904\.20 USD Waived 120\.00 USD Not final: some charges are not calculated yet 1 of 1 charged No previous bill run to compare Calculate the charge/);
   assert.match(text, /32,508\.83 USD 410\.00 EUR 1 of 1 charged \+2,408\.83 USD EUR New this month in this currency/);
   assert.match(text, /1 of 4 charged 2 unknown/);
-  assert.match(text, /South Trading \(sample\) Not in the bill run Add to the 2027-01 bill run Not shown ?Not shown: needs the bill-run read right Not shown ?Not shown: needs the bill-run read right/);
+  assert.match(text, /South Trading \(sample\) Not in the bill run Not shown ?Not shown: needs the bill-run read right Not shown ?Not shown: needs the bill-run read right — Add to the 2027-01 bill run/);
   assert.match(text, /Not shown: charge and account figures need the bill-run read right\./);
   assert.match(html, /<span class="o04-nowrap">1 of 4 charged<\/span>/);
   assert.match(text, /6 of 6 shown/);

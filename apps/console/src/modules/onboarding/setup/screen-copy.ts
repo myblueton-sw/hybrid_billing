@@ -5,16 +5,16 @@ export const screenCopyReview = { en: "source", ko: "draft-needs-tw-review", ar:
 const copy = {
   "hub.title": ["Cloud connections", "클라우드 연결", "اتصالات السحابة"],
   "hub.purpose": [
-    "Connect a cloud billing account so its cost data can be read. A setup saves your choices and lists the steps to do in that cloud.",
-    "클라우드 결제 계정을 연결해 비용 데이터를 읽을 수 있게 합니다. 설정은 선택 내용을 저장하고 해당 클라우드에서 할 단계를 안내합니다.",
-    "اربط حساب فوترة سحابيًا لتتمكن من قراءة بيانات تكلفته. يحفظ الإعداد اختياراتك ويعرض الخطوات التي تنفذها في تلك السحابة.",
+    "Save the billing account settings and check the steps for your provider.",
+    "결제 계정 설정을 저장한 뒤 공급사에서 할 일을 확인하세요.",
+    "احفظ إعدادات حساب الفوترة وراجع الخطوات لدى المورّد.",
   ],
   "hub.notice": [
     "Cloud data is not read yet. Setups save your choices only; no cloud is contacted.",
     "아직 클라우드 데이터를 읽지 않습니다. 설정은 선택 내용만 저장하며 클라우드에 연결하지 않습니다.",
     "لا تُقرأ بيانات السحابة بعد. تحفظ الإعدادات اختياراتك فقط، ولا يجري الاتصال بأي سحابة.",
   ],
-  "hub.connect": ["Connect a cloud", "클라우드 연결하기", "ربط سحابة"],
+  "hub.connect": ["Set up a connection", "연결 설정 추가", "إعداد اتصال"],
   "hub.empty": ["No cloud connections yet.", "아직 클라우드 연결이 없습니다.", "لا توجد اتصالات سحابية بعد."],
   "hub.emptyPurpose": [
     "A setup walks you through the choices for one cloud billing account and lists the steps to do in that cloud.",
@@ -39,9 +39,9 @@ const copy = {
   "state.unknown": ["Can't be shown", "표시할 수 없음", "لا يمكن عرضه"],
   "next.choosing": ["Continue setup", "설정 계속하기", "متابعة الإعداد"],
   "next.listed": [
-    "Nothing to do yet: access checks are not available",
-    "아직 할 일 없음: 접근 확인을 사용할 수 없습니다",
-    "لا شيء لتفعله بعد: فحوص الوصول غير متاحة",
+    "Access verification unavailable",
+    "접근 확인 미지원",
+    "التحقق من الوصول غير متاح",
   ],
   "next.unsupported": ["Change an answer or retire the setup", "답변을 바꾸거나 설정을 종료하세요", "غيّر إجابة أو أوقف الإعداد"],
   "next.retired": ["None", "없음", "لا شيء"],
@@ -157,7 +157,7 @@ const copy = {
   "step.unsupported": ["Can't be connected", "연결할 수 없음", "لا يمكن الربط"],
   "step.conflict": ["Needs your choice", "선택 필요", "يحتاج إلى اختيارك"],
   "step.error": ["Can't be shown", "표시할 수 없음", "لا يمكن عرضه"],
-  "start.title": ["Connect a cloud", "클라우드 연결하기", "ربط سحابة"],
+  "start.title": ["Set up a connection", "연결 설정 추가", "إعداد اتصال"],
   "start.cloud": ["Cloud", "클라우드", "السحابة"],
   "start.name": ["Name", "이름", "الاسم"],
   "start.nameHelp": [

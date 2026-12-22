@@ -57,7 +57,7 @@ test("actions are ranked as served, link to their filtered targets, say who can 
   assert.match(text, /Close deadline in 5 days Due 2027-01-25 00:00 UTC Who can act: closing operators, close approvers/);
   assert.doesNotMatch(text, /Not available yet/);
   assert.doesNotMatch(text, /Reconciliations to confirm|reconciliations to confirm/);
-  assert.match(html, /href="#\/billing-findings\?lang=en">See all actions needed/);
+  assert.match(html, /href="#\/billing-runs\/[^"]+">View billing by customer/);
   const order = [...html.matchAll(/data-kind="([a-z_]+)"/g)].map((m) => m[1]);
   assert.deepEqual(order, ["approvals_waiting", "customers_not_calculated", "close_deadline", "accounts_with_data_no_charge", "inquiries_open"]);
 });

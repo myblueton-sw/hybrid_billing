@@ -317,7 +317,7 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
             <div className="service-demo-accounts">
               {demo?.accounts.map((a) => (
                 <Button key={a.login} blocked={busy} onClick={() => signInDemo(a.login, a.password)}>
-                  <span className="sr-only">{c.signInAsDemo(l)} </span><bdi dir="ltr">{portalAccounts[a.login] ?? a.login}</bdi><span className="entry-direction" aria-hidden="true" />
+                  <span className="sr-only">{c.signInAsDemo(l)} </span><span>{portalAccounts[a.login] ? (l==="ko"?"고객":l==="ar"?"عميل":"Customer") : (l==="ko"?"운영자":l==="ar"?"مشغّل":"Operator")} · <bdi dir="ltr">{portalAccounts[a.login] ?? a.login}</bdi></span><span className="entry-direction" aria-hidden="true" />
                 </Button>
               ))}
               {preview && <Button blocked={busy} onClick={fillPreview}>{c.fillLocalSample(l)}</Button>}

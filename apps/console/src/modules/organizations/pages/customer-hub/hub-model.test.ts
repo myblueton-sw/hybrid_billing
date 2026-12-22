@@ -121,7 +121,7 @@ test("rows that need action come first in action order, then by name, and column
   const row = (id: string, name: string, code: string | null) => ({ id, name, next: code ? { code, kind: "contract", id: "c", period: "2027-01" } : null });
   const ordered = needsActionOrder([row("a", "Zed", null), row("b", "Beta", "decide_approval"), row("c", "Alpha", "decide_approval"), row("d", "Delta", "release_hold"), row("e", "Echo", "start_contract")]);
   assert.deepEqual(ordered.map((r) => r.id), ["d", "c", "b", "e", "a"]);
-  assert.deepEqual(listColumns("wide", false, false), ["name", "status", "next", "charge", "accounts", "change"]);
-  assert.deepEqual(listColumns("mid", false, true), ["name", "type", "status", "next", "charge", "accounts"]);
-  assert.deepEqual(listColumns("wide", true, false), ["name", "status", "next", "charge", "accounts"]);
+  assert.deepEqual(listColumns("wide", false, false), ["name", "status", "charge", "accounts", "change", "next"]);
+  assert.deepEqual(listColumns("mid", false, true), ["name", "type", "status", "charge", "accounts", "next"]);
+  assert.deepEqual(listColumns("wide", true, false), ["name", "status", "charge", "accounts", "next"]);
 });

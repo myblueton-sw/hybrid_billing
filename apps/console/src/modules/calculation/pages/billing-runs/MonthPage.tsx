@@ -228,7 +228,11 @@ export function MonthPage({ onDirty, tools, l, api, reader, period, params, quer
   const blocking = detail.rows.filter((r) => !rowReady(r)).map((r) => ({ contract: r.contract, title: rowTitle(r, names), href: select(r.contract), held: standingOf(r).kind === "held" }));
   return (
     <div className="b08r-month" data-detail={row ? "open" : "closed"}>
-      {head}
+      {row ? <details className="month-controls">
+        <summary>{t("청구월 변경 및 마감 정보","Change month and view closing details","تغيير الشهر وتفاصيل الإقفال")}</summary>
+        {head}
+        {notes}
+      </details> : head}
       {message && <p className="b08r-notice" role="status">{message}</p>}
       {row ? <>
         <div className="mw-bar">
@@ -237,7 +241,7 @@ export function MonthPage({ onDirty, tools, l, api, reader, period, params, quer
             {detail.rows.map(r=><option key={r.contract} value={r.contract}>{rowTitle(r,names)} · {r.contract}</option>)}
           </select>
         </div>
-        <BillingWorkspace blocker={firstBlocker(l,row)} key={row.contract} {...{l,api,reader,names,viewer,query,exact,onDirty,row,run}} title={rowTitle(row,names)} onChanged={changed}/>
+        <BillingWorkspace key={row.contract} {...{l,api,reader,names,viewer,query,exact,onDirty,row,run}} title={rowTitle(row,names)} onChanged={changed}/>
       </> : <>
         <Summary l={l} detail={detail} exact={exact} lang={lang} />
         <section className="b08r-table-area" aria-labelledby="b08r-table-title">
@@ -261,7 +265,7 @@ export function MonthPage({ onDirty, tools, l, api, reader, period, params, quer
           )}
         </section>
         </>}
-      {notes}
+      {!row && notes}
       {!row && <CloseActions l={l} api={api} run={run} viewer={viewer} lang={lang} onChanged={changed} blocking={blocking} partial={!!detail.next} />}
       {details}
     </div>

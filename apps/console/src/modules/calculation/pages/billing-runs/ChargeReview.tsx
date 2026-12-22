@@ -14,15 +14,21 @@ export function ChargeReview({l,data,exact,adjustment}:{adjustment?:{expanded:bo
   const [candidate] = top.candidates;
   if (data.withheld || !lines || !lines.totals.complete || bounds.truncated || bounds.accountsTruncated ||
       bounds.candidates!==1 || top.candidates.length!==1 || !candidate || top.charge.length!==1 || !sale ||
-      top.status==="waived" || top.status==="invoiced" || top.items.some(i => i.stage==="issue" && i.state==="done")) return adjustment?.panel ?? null;
+      top.status==="waived" || top.status==="invoiced" || top.items.some(i => i.stage==="issue" && i.state==="done")) return adjustment ? <>
+    <button type="button" className="mw-edit" aria-expanded={adjustment.expanded} aria-controls="mw-adjustments" onClick={adjustment.toggle}>
+      {t("조정 내역","Adjustments","التسويات")}
+    </button>
+    {adjustment.panel}
+  </> : null;
   const billed = candidate.basis==="billed" && candidate.cost && !candidate.converted && candidate.currency===sale.currency;
   const variance = billed ? chargeDifference(supplier,candidate.cost) : null;
   const calculated = chargeDifference(target,sale.amount,mode==="amount");
   const valid = calculated!==null && !(mode==="amount"?calculated:target).startsWith("-");
   const money = (value:string, currency = sale.currency) => <Amount amount={value} currency={currency} exact={exact} />;
   const invalid = t("금액과 소수점을 확인하세요.","Check the amount and decimal point.","تحقق من المبلغ والفاصلة العشرية.");
-  const rates = new URLSearchParams({view:"setup",record:"policy",contract:top.contract,lang:l});
-  const contract = new URLSearchParams({contract:top.contract,buyer:top.customer,on:period+"-01",lang:l});
+  const back = {"bill-month":period,"bill-contract":top.contract};
+  const rates = new URLSearchParams({...back,view:"setup",record:"policy",contract:top.contract,lang:l});
+  const contract = new URLSearchParams({...back,contract:top.contract,buyer:top.customer,on:period+"-01",lang:l});
   return <>
       {adjustment && <button type="button" className="mw-edit" aria-expanded={adjustment.expanded} aria-controls="mw-adjustments" onClick={adjustment.toggle}><span aria-hidden="true">{adjustment.expanded ? "−" : "+"}</span> {adjustment.expanded ? t("입력 닫기","Close editor","إغلاق المحرر") : t("할인·추가 요금 입력","Add a discount or charge","إضافة خصم أو رسم")}</button>}
     {adjustment?.panel}
@@ -30,14 +36,15 @@ export function ChargeReview({l,data,exact,adjustment}:{adjustment?:{expanded:bo
     <div className="charge-checks">
       <details>
         <summary>{t("공급사 청구액 비교","Compare supplier charges","مقارنة رسوم المورد")}{billed && <span><small>{t("원천 비용","Billed cost","التكلفة المفوترة")}</small>{money(candidate.cost)}</span>}</summary>
-        {billed && <>
-          <p>{t("같은 기간·계정·세금 기준의 공급사 청구액에서 원천 비용을 뺍니다. 고객 판매액에는 반영되지 않습니다.","Subtract billed cost from supplier charges for the same period, account and tax basis. Customer charges stay unchanged.","يُطرح مبلغ التكلفة من رسوم المورد لنفس الفترة والحساب والأساس الضريبي. لا تتغير رسوم العميل.")}</p>
+        {billed && <div className="supplier-diff">
+          <strong><bdi>{period}</bdi> · <bdi>{data.layers.find(v=>v.candidate===candidate.id)?.providerName || data.layers.find(v=>v.candidate===candidate.id)?.provider}</bdi> · <bdi>{data.layers.find(v=>v.candidate===candidate.id)?.account}</bdi></strong>
+          <p>{t("같은 기간·계정·세금 기준의 인보이스 금액을 입력하세요. 원천 비용과의 차이만 확인하며 저장하거나 고객에게 청구하지 않습니다.","Subtract billed cost from supplier charges for the same period, account and tax basis. Preview only. This does not save or change customer charges.","يُطرح مبلغ التكلفة من رسوم المورد لنفس الفترة والحساب والأساس الضريبي. للمعاينة فقط، دون حفظ أو تعديل رسوم العميل.")}</p>
           <label>{t("공급사 인보이스 금액","Supplier invoice amount","مبلغ فاتورة المورد")} ({sale.currency})
             <input dir="ltr" autoComplete="off" inputMode="decimal" maxLength={78} value={supplier} onChange={e=>setSupplier(e.target.value)} />
           </label>
-          <output>{t("원천 비용 대비 차액","Variance from billed cost","الفرق عن التكلفة المفوترة")} {supplier===""?"—":variance===null?invalid:money(variance)}</output>
-        </>}
-        <a href={"#/reconciliation?lang="+l}>{t("공급사 대사 열기","Open reconciliation","فتح المطابقة")}</a>
+          <output aria-live="polite">{t("원천 비용 대비 차액","Variance from billed cost","الفرق عن التكلفة المفوترة")} {supplier===""?"—":variance===null?invalid:money(variance)}</output>
+        </div>}
+        <a href={"#/reconciliation?"+new URLSearchParams({...back,lang:l})}>{t("공급사 대사 열기","Open reconciliation","فتح المطابقة")}</a>
       </details>
       {!adjustment && <details>
         <summary>{t("고객 청구액 조정 미리보기","Preview a customer adjustment","معاينة تسوية العميل")}<span><small>{t("세전 청구액","Charge before tax","الرسوم قبل الضريبة")}</small>{money(sale.amount)}</span></summary>

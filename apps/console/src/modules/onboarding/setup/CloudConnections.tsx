@@ -368,7 +368,10 @@ export default function CloudConnections({ l, route, params, onState, existing }
         )}
       </div>
       <LiveRegion message={live} />
-      {!selected && <div className="section-rule cloud-rest" data-layout="containers">{existing(merged)}</div>}
+      {!selected && <details className="section-rule cloud-rest" data-layout="containers" open={params.has("view") || params.has("connection") || undefined}>
+        <summary>{l==="ko"?"등록된 수집 원천 확인":l==="ar"?"عرض مصادر الجمع المسجلة":"Check registered collection sources"}</summary>
+        {existing(merged)}
+      </details>}
     </div>
   );
 }

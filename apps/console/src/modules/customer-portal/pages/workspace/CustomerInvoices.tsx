@@ -121,7 +121,7 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
             : t("청구서를 불러오지 못했습니다.","Could not load invoices.","تعذّر تحميل الفواتير.")}</p>
           {result !== "loading" && <button onClick={refresh}>{t("다시 확인","Try again","إعادة المحاولة")}</button>}
         </div> : inquiries ? <section className="recipient-inquiries">
-          {!available.length ? <p role="status">{t("문의할 수 있는 명세서나 청구서가 없습니다.","No statements or invoices are available for inquiries.","لا توجد كشوف أو فواتير متاحة للاستفسار.")}</p> : <>
+          {!available.length ? <p role="status">{t("문의 가능한 문서가 없습니다. 명세서나 청구서가 공개되고 문의 권한이 있으면 여기서 선택할 수 있습니다.","You can select a shared statement or invoice here once you have permission to ask about it.","يمكنك اختيار كشف أو فاتورة مشتركة هنا عند توفر صلاحية الاستفسار عنها.")}</p> : <>
             <h2>{t("문의할 문서 선택","Select a document","اختر مستندًا")}</h2>
             <div className="recipient-list">
               {available.map(v => <button key={grant(v)} type="button" aria-pressed={selectedCase === v} onClick={() => select(grant(v)!)}>
@@ -132,7 +132,7 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
             {selectedCase && <CasePanel key={selection} session={session} locale={locale} token={selection} issued={selectedCase !== data.statement}/>}
           </>}
         </section> : !doc ? <section className="recipient-empty">
-          <h2>{history ? t("발행 내역이 없습니다.","No invoice history","لا يوجد سجل فواتير") : t("아직 확인할 청구 내역이 없습니다.","No statement available yet","لا يوجد كشف متاح بعد")}</h2>
+          <h2>{history ? t("발행 내역이 없습니다.","No invoice history","لا يوجد سجل فواتير") : t("아직 공개된 명세서가 없습니다.","No statement shared yet","لم تتم مشاركة كشف بعد")}</h2>
           <p>{history ? t("발행된 청구서를 월별로 확인할 수 있습니다.","Issued invoices will appear here by month.","ستظهر الفواتير الصادرة هنا حسب الشهر.") : t("명세가 공개되면 서비스별 요금과 할인을 확인할 수 있습니다.","See charges and discounts by service once a statement is shared.","ستظهر الرسوم والخصومات حسب الخدمة عند مشاركة الكشف.")}</p>
           {history && data.statement && <a href={"#/portal/overview?lang="+locale}>
             {t("발행 전 명세 보기","View current statement","عرض الكشف الأولي")} · <bdi>{data.statement.Period}</bdi>

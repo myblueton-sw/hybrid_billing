@@ -12,7 +12,7 @@ import { CustomerHeader, HeaderFacts, SummaryBody } from "./Summary";
 import { NextLink, Status } from "./Parts";
 import { PageHeader } from "../../../../shared/page-header/PageHeader";
 import { useSelectedTabInView } from "../../../../shared/tabs/selected-tab";
-import { AccountsTab, ApprovalsTab, ChargesTab, InterimTab } from "./DetailTabs";
+import { AccountsTab, ApprovalsTab, ChargesTab } from "./DetailTabs";
 
 export type DetailPhase = { kind: "loading" } | { kind: "loaded"; detail: Detail } | { kind: "problem"; problem: Problem };
 
@@ -105,13 +105,20 @@ export function DetailPage({ l, reader, id, query, narrow, onPhase }: {
   if (phase.kind === "loading") return <div className="o04-detail"><DetailHead l={l} id={id} query={query} detail={null} /><StateView l={l} evidence={{ kind: "loading" }} note={t(l, "loadingOne")} /></div>;
   if (phase.kind === "problem") return <div className="o04-detail"><DetailHead l={l} id={id} query={query} detail={null} /><DetailProblem l={l} problem={phase.problem} query={query} onRetry={() => setTurn((n) => n + 1)} /></div>;
   const d = phase.detail;
+  const docs = "#/invoices?"+new URLSearchParams({customer:id,period:d.period,lang:l});
   const body: Record<Tab, ReactNode> = {
     summary: <SummaryBody l={l} detail={d} query={query} />,
     accounts: <AccountsTab l={l} detail={d} narrow={narrow} />,
     charges: <ChargesTab l={l} detail={d} query={query} names={names} narrow={narrow} />,
     approvals: <ApprovalsTab l={l} detail={d} query={query} narrow={narrow} />,
-    invoices: <InterimTab l={l} which="invoices" state={d.invoices} query={query} />,
-    inquiries: <InterimTab l={l} which="inquiries" state={d.inquiries} query={query} />,
+    invoices: <div className="o04-tab-body customer-task">
+      <bdi>{d.header.name || id} · {d.period}</bdi>
+      <a href={docs}>{l==="ko"?"이 고객의 청구 예정액과 발행 문서 확인":l==="ar"?"عرض الرسوم والفواتير لهذا العميل":"View this customer’s charges and invoices"}</a>
+    </div>,
+    inquiries: <div className="o04-tab-body customer-task">
+      <p>{l==="ko"?"고객별 문의는 아직 연결되지 않았습니다. 먼저 문의 대상 문서를 확인하세요.":l==="ar"?"استفسارات العميل غير مرتبطة بعد. راجع المستند المعني أولاً.":"Customer inquiries are not linked here yet. Check the document first."}</p>
+      <a href={docs}>{l==="ko"?"이 고객의 문서 확인":l==="ar"?"عرض مستندات العميل":"Check this customer’s documents"}</a>
+    </div>,
   };
   return (
     <div className="o04-detail" data-o04-tab={landing.tab}>

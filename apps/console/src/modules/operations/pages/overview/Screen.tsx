@@ -67,7 +67,7 @@ export function HomeBody({ l, summary, query, recent, narrow, onJump, scope }: {
   const body: Record<Anchor, ReactNode> = {
     money: <MoneyBody l={l} money={summary.money} period={summary.period} />,
     "bill-run": <BillRunBody l={l} run={summary.billRun} monthLink={monthHref(summary.period, keep)} closingLink={screenHref("U02", query)} />,
-    actions: <ActionList l={l} actions={summary.actions} period={summary.period} query={query} seeAll={screenHref("U04", query)} />,
+    actions: <ActionList l={l} actions={summary.actions} period={summary.period} query={query} seeAll={monthHref(summary.period, keep)} />,
     "due-dates": summary.dues ? <DuesBody l={l} dues={summary.dues} /> : null,
     changes: (
       <RecentBody l={l} recent={recent} allHref={screenHref("R02", query)} entryHref={(id) => screenHref("R02", query, { view: "detail", "hist-entry": id })} />

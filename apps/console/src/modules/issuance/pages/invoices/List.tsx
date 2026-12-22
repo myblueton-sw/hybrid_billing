@@ -236,7 +236,9 @@ export function ListView({ l, client, reader, query, width, names, onPhase }: { 
       {!hasDocuments && review}
       {phase.kind === "loading" ? <StateView l={l} evidence={{ kind: "loading" }} note={t(l, "loading")} />
         : phase.kind === "problem" ? <ListProblem l={l} problem={phase.problem} onRetry={() => setTurn((n) => n + 1)} />
-        : <ListTable runPeriods={runPeriods} l={l} docs={named ?? phase.docs} run={run?.kind === "loaded" && run.run.period !== period ? null : run} query={query} width={width} onRefresh={refresh} corrections={corrections} />}
+        : review && !phase.docs.count && run?.kind==="loaded" && run.rows.some(r=>
+          (!scope.customer || scope.customer===r.customer) && r.status!=="waived" && r.status!=="invoiced" && r.charge.length)
+        ? null : <ListTable runPeriods={runPeriods} l={l} docs={named ?? phase.docs} run={run?.kind === "loaded" && run.run.period !== period ? null : run} query={query} width={width} onRefresh={refresh} corrections={corrections} />}
       {hasDocuments && review}
     </>
   );

@@ -2,7 +2,7 @@ import { MonthlySetup } from "./MonthlySetup";
 import { MonthlyApproval } from "./MonthlyApproval";
 import type { Explanation } from "./explain-api";
 import Adjustments from "../../../history/pages/credits-cases/Adjustments";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useService } from "../../../../service/context";
 import type { Locale } from "../../../../shared/types";
 import { draftReadClient } from "../../../issuance/pages/approval-inbox/drafts/client";
@@ -25,7 +25,7 @@ import "../../../issuance/pages/approval-inbox/drafts/screen.css";
 import "../../../issuance/pages/invoices/invoices.css";
 
 type Props = Pick<MonthProps,"l"|"api"|"reader"|"names"|"viewer"|"query"|"exact"|"onDirty"> & {
-  row: Row; run: Run; blocker: ReactNode; title: string; onChanged: (text:string)=>void;
+  row: Row; run: Run; title: string; onChanged: (text:string)=>void;
 };
 const idle = () => {};
 
@@ -55,7 +55,7 @@ function Approval({setup,l,doc,onDirty,exact,expanded}:{setup:(terms:boolean)=>v
   </details>;
 }
 
-export function BillingWorkspace({l,api,reader,names,viewer,query,exact,onDirty,row,run,title,onChanged,blocker}:Props) {
+export function BillingWorkspace({l,api,reader,names,viewer,query,exact,onDirty,row,run,title,onChanged}:Props) {
   const t=(ko:string,en:string,ar:string)=>l==="ko"?ko:l==="ar"?ar:en;
   const session=useService()?.session;
   const client=useMemo(()=>session?draftReadClient(session):null,[session]);
@@ -70,6 +70,7 @@ export function BillingWorkspace({l,api,reader,names,viewer,query,exact,onDirty,
   const {period}=run;
   const next=nextAction(row,run.status==="closed");
   const hasAction=next.kind!=="none";
+  const needsCalculation=next.kind==="calculate" || next.kind==="recalculate";
   const pendingCharge=next.kind==="decide_approval";
   const refreshed=()=>onChanged(t("처리 결과를 다시 조회했습니다.","Billing refreshed.","تم تحديث الفوترة."));
   const closing=next.kind==="record_approval";
@@ -136,16 +137,31 @@ export function BillingWorkspace({l,api,reader,names,viewer,query,exact,onDirty,
       setRecordEditing(field.value.length > 0);
     }
   }}>
-    <header><h3 tabIndex={-1} id="mw-focus">{title}</h3>
-      <span className="mw-state">{t("요금 상태","Charge status","حالة الرسوم")} <RowBadge l={l} status={row.status}/></span><MoneyLines l={l} money={row.adjustmentBlocked?[]:row.adjusted??row.charge} exact={exact}/>
+    <header className="bill-heading">
+      <div>
+        <div className="bill-scope"><bdi>{period}</bdi><RowBadge l={l} status={row.status}/></div>
+        <h3 tabIndex={-1} id="mw-focus">{title}</h3>
+      </div>
+      <div className="bill-amount">
+        <span>{t("고객 청구액","Customer charge","رسوم العميل")}</span>
+        {needsCalculation && !row.charge.length ? <strong>—</strong> : row.adjustmentBlocked ? <strong>{t("조정 확인 필요","Check adjustments","تحقق من التسويات")}</strong> :
+          <MoneyLines l={l} money={row.adjusted??row.charge} exact={exact}/>}
+      </div>
+      {hasAction && !needsCalculation && tab===0 &&
+        <button className="bill-action" type="button" onClick={()=>switchTo(1)}>
+          {closing?recordLabel:pendingCharge?labels[1]:t("다음 작업 확인","View next task","عرض المهمة التالية")}
+        </button>}
     </header>
-    {hasAction && tab===0 && <div className="mw-next">
-      <strong>{c.nextStep(l)}</strong>
-      <span>{blocker}</span>
-      <button type="button" onClick={()=>switchTo(1)}>{closing?recordLabel:labels[1]} {l==="ar"?"←":"→"}</button>
+    {tab===0 && needsCalculation && <div className="bill-start">
+      <strong>{t("청구액을 먼저 계산하세요","Calculate the charge first","احسب الرسوم أولاً")}</strong>
+      <a href={"#/rates?"+new URLSearchParams({lang,view:"setup",record:"policy",contract:row.contract,"bill-month":period,"bill-contract":row.contract})}>
+        {t("계약 요율 확인","Check contract pricing","تحقق من تسعير العقد")}
+      </a>
+      <NextStep act={{l,api,period,cycle:run.cycle,lang,onChanged}} row={row} closed={run.status==="closed"}/>
     </div>}
     <nav className="mw-steps" aria-label={t("청구 작업","Billing tasks","مهام الفوترة")}>
-      {[0,4,1,5,2,3,6].map(i=><button type="button" key={i} aria-pressed={i===4?undefined:tab===i||i===6&&tab===7} aria-expanded={i===4?expanded:undefined} aria-controls={i===4?"mw-adjustments":undefined} onClick={i===4?showEditor:()=>switchTo(i)}>{labels[i]}</button>)}
+      {[0,1,5,2,3,6].map(i=><button type="button" key={i} aria-pressed={tab===i||i===6&&tab===7}
+        onClick={()=>switchTo(i)}>{i===0?t("요금 및 조정","Charges and adjustments","الرسوم والتسويات"):labels[i]}</button>)}
     </nav>
     {(tab===6||tab===7)&&<>
       <div className="mw-setup-bar">
@@ -158,16 +174,19 @@ export function BillingWorkspace({l,api,reader,names,viewer,query,exact,onDirty,
     {tab===5 && <MonthlyApproval mode="erp" {...{l,row,period}} onDirty={setBusy} reload={refreshed}/>}
     {tab===0 && row.adjusted?.some(a=>!row.charge.some(c=>c.currency===a.currency && c.amount===a.amount)) && !row.adjustmentBlocked && <p>{t("위 금액은 승인된 조정을 포함합니다. 아래는 조정 전 계산 내역입니다.","The total above includes approved adjustments. The calculation below shows the original charges.","يشمل الإجمالي أعلاه التسويات المعتمدة. تعرض التفاصيل أدناه الرسوم الأصلية.")}</p>}
     <div hidden={tab!==0} onChangeCapture={e=>{if((e.target as Element).closest(".charge-review"))setPreview(true);}}><ChargeExplanation adjustment={adjustment} onLoaded={setExplanation} l={l} reader={reader} period={period} contract={row.contract} exact={exact} lang={lang}/></div>
-    {([1,5].includes(tab))&&<div className="mw-next">
+    {(tab===5 || tab===1 && !hasAction)&&<div className="mw-next">
       <strong>{c.nextStep(l)}</strong>
       <button type="button" onClick={()=>switchTo(tab===1?5:2)}>{labels[tab===1?5:2]} {l==="ar"?"←":"→"}</button>
     </div>}
     {tab===3&&<CustomerDetail ctx={ctx} row={row} title={title}/>}
     {tab===1&&pendingCharge&&<MonthlyApproval mode="charge" {...{l,row,period}} onDirty={setBusy} reload={refreshed}/>}
-    {tab===1&&hasAction&&!pendingCharge&&<NextStep act={{l,api,cycle:run.cycle,lang,onChanged}} row={row} closed={run.status==="closed"}/>}
+    {tab===1&&hasAction&&!needsCalculation&&!pendingCharge&&<NextStep act={{l,api,period,cycle:run.cycle,lang,onChanged}} row={row} closed={run.status==="closed"}/>}
     {(tab===1||tab===2)&&(!client || rows===null ? <p role="alert">{t("청구서 조회 권한 또는 연결을 확인하세요.","Check invoice access or connection.","تحقق من صلاحية الوصول أو الاتصال.")}</p> :
       !rows ? <p role="status">{t("청구서 조회 중…","Loading invoice…","جارٍ تحميل الفاتورة…")}</p> :
-      !doc ? tab===1 ? null : rows.some(r=>r.customer_id===row.customer&&r.period===period&&r.contract===row.contract) ?
+      !doc ? tab===1 ? (needsCalculation || !hasAction ? <div className="bill-start">
+        <span>{needsCalculation?t("청구액 계산 후 승인을 요청할 수 있습니다.","Calculate charges before requesting approval.","احسب الرسوم قبل طلب الاعتماد."):t("현재 검토할 요청이 없습니다.","No requests to review.","لا توجد طلبات للمراجعة.")}</span>
+        <button type="button" className="mw-edit" onClick={()=>switchTo(0)}>{t("요금 및 조정으로 돌아가기","Return to charges","العودة إلى الرسوم")}</button>
+      </div> : null) : rows.some(r=>r.customer_id===row.customer&&r.period===period&&r.contract===row.contract) ?
         <p role="alert">{t("일치하는 청구서를 하나로 확정할 수 없습니다.","Cannot identify a unique matching invoice.","تعذر تحديد فاتورة مطابقة واحدة.")}</p> :
         <MonthlyApproval setup={setup} mode="final" {...{l,row,period}} onDirty={setBusy} reload={refreshed}/> :
       tab===1?<Approval setup={setup} expanded={!hasAction} exact={exact} l={l} doc={doc} onDirty={setBusy}/>:

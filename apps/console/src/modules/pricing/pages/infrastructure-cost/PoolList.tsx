@@ -52,6 +52,10 @@ export function PoolList({ l, pools, next, query, more, moreFailed, onMore, choo
       <section className="b01-panel b01-empty" aria-labelledby="b01-empty-title" data-b01-state="empty">
         <h2 id="b01-empty-title">{c.emptyTitle(l)}</h2>
         <p className="b01-text">{c.emptyText(l)}</p>
+        <details>
+          <summary>{l==="ko"?"생성 요청에 필요한 정보":l==="ar"?"معلومات طلب الإنشاء":"What to include in the request"}</summary>
+          <p>{l==="ko"?"관리자에게 청구월, 대상 자산, 통화와 배분 기준을 전달하세요. 관리자는 원가 풀 API에서 생성합니다.":l==="ar"?"أرسل الشهر والأصول والعملة وأساس التوزيع إلى المسؤول لإنشاء التجمّع عبر الواجهة البرمجية.":"Send the administrator the billing month, assets, currency and allocation basis. The administrator creates the pool through the API."} <code dir="ltr">cost_pool.open</code></p>
+        </details>
       </section>
     );
   }

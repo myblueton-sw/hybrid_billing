@@ -37,17 +37,17 @@ test("business navigation preserves service mode and shared scope without leakin
 test("the billing-centered sections come in one fixed order with the design's entries", () => {
   assert.deepEqual(
     serviceSections.map((s) => s.key),
-    ["home", "billing", "approvals", "customers", "costs", "reports", "administration"],
+    ["home", "customers", "costs", "billing", "invoices", "reports", "administration"],
   );
   assert.deepEqual(
     Object.fromEntries(serviceSections.map((s) => [s.key, s.screens.msp])),
     {
       home: ["U01"],
-      billing: ["B08", "I01", "B11", "I02"],
+      billing: ["B08", "B09", "U02"],
       customers: ["O04", "O03", "O01", "B04", "B05"],
-      approvals: ["B09"],
-      costs: ["S04", "B01", "B03", "B06", "B07", "S01", "S03"],
-      reports: ["R01"],
+      invoices: ["I01", "B11", "I02"],
+      costs: ["S04", "B01", "B03", "B06", "B07", "S01", "S03", "S06"],
+      reports: ["R01", "R02"],
       administration: ["M01", "P02", "P01"],
     },
   );
@@ -71,14 +71,12 @@ test("contextual children follow the job that starts them", () => {
     I03: "I02",
     B02: "B01",
     S05: "S03",
-    U02: "B08",
-    S06: "B08",
     U04: "U01",
     O02: "O01",
   };
   for (const [child, parent] of Object.entries(parents)) assert.equal(parentFor(child), parent, child);
   for (const top of ["B06", "B07", "I02"]) assert.equal(parentFor(top), top, top);
-  assert.equal(sectionFor("I03")?.key, "billing");
+  assert.equal(sectionFor("I03")?.key, "invoices");
   assert.equal(sectionFor("S05")?.key, "costs");
   assert.equal(sectionFor("B02")?.key, "costs");
   assert.equal(relatedScreens("I01").includes("I03"), false);
@@ -173,5 +171,14 @@ test("operation shortcuts target registered screens without self-links", () => {
     assert.ok(ids.has(source), source);
     assert.equal(new Set([source, ...targets]).size, targets.length + 1);
     for (const target of targets) assert.ok(ids.has(target), target);
+  }
+});
+
+test("return from pricing only restores the same contract", () => {
+  for(const source of ["B04","O03"]) {
+    const q=new URLSearchParams("bill-month=2027-01&bill-contract=media&contract=media");
+    assert.deepEqual(billingContext(source,"B08",q),{suffix:"/2027-01",changes:{row:"media"}});
+    q.set("contract","retail");
+    assert.deepEqual(billingContext(source,"B08",q),{suffix:"",changes:{}});
   }
 });

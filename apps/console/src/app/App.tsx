@@ -73,6 +73,7 @@ import {
 import "../planning/planning.css";
 import "./workspaces.css";
 import "./task-layout.css";
+import "./workflow.css";
 import { guardUnload } from "../shared/unload-intent";
 import { clearPlaces, setPlaceFrame } from "../shared/list-place";
 import { PageChrome } from "../shared/page-chrome";
@@ -177,7 +178,7 @@ export default function App() {
   const pageTitle = screen ? pageTitleOf(l, screen.id, operating.profile) : "";
   const screenKey = `${liveService}:${screen?.id ?? route.path}:${audience}:${scopeSignature(screen?.id ?? "", screen?.scopeKeys ?? [], params)}:${scope}:${route.objectId ?? ""}:${mode}:${scenario}:${persona}:${liveOverview || liveCollectedSource || liveReadWorkbench || liveSourceData || liveEvidence || liveOnboarding || connectionInspection ? params.toString() : ""}`;
   const tabs = screen?.id === "U02" ? [] : (screen?.tabs ?? []);
-  const requestedTab = params.get("view") ?? route.tab ?? route.step;
+  const requestedTab = params.get("view") ?? (!developer && screen?.id==="M03" ? "grants" : route.tab ?? route.step);
   const tab = tabs.some((t) => t.key === requestedTab)
     ? requestedTab!
     : (tabs[0]?.key ?? "");
@@ -536,18 +537,20 @@ export default function App() {
           })
       : [];
   const workflow = screen && !developer && !chromeHidden && !chargePage && !customerPage && !!serviceSession && audience==="admin"
-    ? (operationLinks[screen.id] ?? []).flatMap(id=>{
+    ? (screen.id==="B08" && tab==="charges" && params.has("bill-month") ? ["B08"] : operationLinks[screen.id] ?? []).flatMap(id=>{
         const target=allowed.find(item=>item.id===id);
         if (!target || interimScreen(id)) return [];
-        const related=relatedLinks.find(link=>link.id===id);
-        if (related) return [related];
         const query=serviceQuery(params,screen.id);
         const period=query.get("period");
-        const path=id==="B08" && period && /^\d{4}-(0[1-9]|1[0-2])$/.test(period) ? target.path+"/"+period : target.path;
-        return [{id,label:local(l,screenLabel(id,operating.profile)),href:planningUrl(path,query),onGo:()=>navigate(path)}];
+        const {suffix,changes}=billingContext(screen.id,id,params,route.objectId);
+        const path=target.path+(suffix || (id==="B08" && period && /^\d{4}-(0[1-9]|1[0-2])$/.test(period) ? "/"+period : ""));
+        if (screen.id==="B08" && id==="I01" && route.objectId && /^\d{4}-(0[1-9]|1[0-2])$/.test(route.objectId)) changes.period=route.objectId;
+        const label=suffix ? local(l,["월별 청구로 돌아가기","Return to monthly billing","العودة للفوترة الشهرية"])+" · "+suffix.slice(1) : local(l,screenLabel(id,operating.profile));
+        return [{id,label,href:planningUrl(path,query,changes),onGo:()=>navigate(path,changes)}];
       }) : [];
   const destinations = [...workflow, ...relatedLinks.filter(link=>!workflow.some(action=>action.id===link.id))];
   const hasExtra=destinations.length>0;
+  const quickLinks=workflow.length && screen?.id!=="I02" ? destinations.slice().sort((a,b)=>Number(b.id==="B08" && params.has("bill-month"))-Number(a.id==="B08" && params.has("bill-month"))) : [];
   const fileHandoff = screen?.id === "I02" && relatedLinks.find((link) => link.id === "I03");
 
   const relatedMenu = <RelatedWork key="related" l={l} links={destinations} />;
@@ -945,7 +948,7 @@ export default function App() {
                 description={pageDescriptionOf(l, screen.id, operating.profile)}
                 actions={fileLink
                   ? mobile ? [fileLink] : [fileLink, relatedMenu]
-                  : hasExtra ? [relatedMenu] : undefined}
+                  : hasExtra && !quickLinks.length ? [relatedMenu] : undefined}
                 review={developer && (
                   <ReviewPanel
                     screen={screen.id}
@@ -1103,6 +1106,13 @@ export default function App() {
                     )}
                   </Button>
                 )}
+              {!!quickLinks.length && <nav className="job-links" aria-label={local(l,["관련 업무","Related work","الأعمال ذات الصلة"])}>
+                {quickLinks.map(link=><a key={link.id} href={link.href} onClick={e=>{
+                  if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+                  e.preventDefault();
+                  link.onGo();
+                }}>{link.label}</a>)}
+              </nav>}
               <div
                 id="content" data-workspace-page={screen.id}
                 key={

@@ -137,7 +137,7 @@ export const words = {
     "No billing sources registered. After saving the cloud setup, register the billing source separately.",
     "لا توجد مصادر فوترة مسجلة. بعد حفظ إعداد السحابة، سجّل مصدر الفوترة بشكل منفصل.",
   ],
-  startOnboarding: ["원천 개통 시작", "Start source onboarding", "بدء تهيئة المصادر"],
+  startOnboarding: ["온보딩 예제 보기", "View onboarding example", "عرض مثال على التهيئة"],
   legacy: [
     "기존 수집 접수만으로 연결 등록을 추정하지 않습니다.",
     "Existing collection deliveries do not imply a connection registration.",

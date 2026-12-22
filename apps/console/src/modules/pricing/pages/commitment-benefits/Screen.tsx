@@ -454,6 +454,8 @@ export default function Screen({
         }
       }}
     >
+      {data && !current?.error && data.identified_rows===0 && data.unidentified_rows>0 &&
+        <p>{t(l,"No commitment IDs were found. Savings cannot be determined from these rows.","약정 ID가 없어 이 자료로는 약정 할인액을 확인할 수 없습니다.","لم تُعثر على معرّفات التزام. لا يمكن تحديد الوفورات من هذه الصفوف.")}</p>}
       {data && !current?.error && !isDenied(current?.error) && (
           <div className="b06-counts">
             {[

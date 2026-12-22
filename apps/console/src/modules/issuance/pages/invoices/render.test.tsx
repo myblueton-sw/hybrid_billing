@@ -153,7 +153,7 @@ test("charge review stays within customer scope and excludes contracts with a dr
   const scoped = render("customer=media");
   assert.match(scoped, /Media Group/);
   assert.match(scoped, /42\.51 USD/);
-  assert.match(scoped, /billing-runs\/2026-11\/media-contract/);
+  assert.match(scoped, /billing-runs\/2026-11\?row=media-contract/);
   assert.doesNotMatch(scoped, /retail-contract/);
 });
 

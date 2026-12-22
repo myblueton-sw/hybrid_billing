@@ -76,6 +76,9 @@ func (s *Server) Start() error {
 	if err := checkData(s.cfg.Data); err != nil {
 		return err
 	}
+	if err := s.openDemoCheckpoint(); err != nil {
+		return err
+	}
 	s.deriveDemoFocusDirs()
 	if err := s.checkFocusDirs(); err != nil {
 		return err
@@ -199,6 +202,9 @@ func (s *Server) Start() error {
 	}
 	s.log.Info("activation links written", "file", link)
 	if err := s.openLicense(); err != nil {
+		return err
+	}
+	if err := s.finishDemoStart(); err != nil {
 		return err
 	}
 	s.runWorker()

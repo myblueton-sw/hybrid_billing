@@ -86,6 +86,9 @@ func (s *Server) Close() error {
 	s.workers.Wait()
 	var errs []error
 	s.domain.Lock()
+	if s.checkpoint != nil {
+		errs = append(errs, s.checkpoint.log.Close())
+	}
 	if s.license != nil {
 		errs = append(errs, s.license.Close())
 	}

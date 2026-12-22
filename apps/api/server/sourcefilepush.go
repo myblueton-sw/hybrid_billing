@@ -199,6 +199,11 @@ func (s *Server) sourceFilePush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.domain.Lock()
+	if s.checkpoint != nil && (s.checkpoint.failed.Load() || s.demoLoad.view().State == demoLoadRunning) {
+		s.domain.Unlock()
+		refusePush(w, http.StatusServiceUnavailable, pushUnavailable)
+		return
+	}
 	stored, err := s.storeChecked(admitted.Workspace, intake.Actor{ID: admission.Connection, Kind: intake.Connection}, fields, held)
 	if err == nil {
 		s.counter++

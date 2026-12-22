@@ -189,7 +189,7 @@ func (s *Server) receiveFile(w http.ResponseWriter, r *http.Request, command, ta
 	}
 	call := commands.Call{Answer: gate.Answer(answer), Client: ConsoleClient, Request: q.Get("request_id"), Command: command, Target: target,
 		Key: q.Get("idempotency_key"), Expected: q.Get("expected_revision"), Rationale: q.Get("rationale"), Fields: values}
-	writeResult(w, s.lockedExecute(command, call, found.verifier))
+	writeResult(w, s.executeFrom(command, call, found.verifier, r.Context().Value(demoLoaderKey{}) == true))
 }
 
 func (s *Server) uploadSource(w http.ResponseWriter, r *http.Request) {

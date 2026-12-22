@@ -76,6 +76,7 @@ var (
 var DefaultOrigins = []string{"http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"}
 
 type Config struct {
+	PersistDemo       bool
 	PortalPublication string
 
 	ReplayPath      string
@@ -104,6 +105,7 @@ type Config struct {
 }
 
 type Server struct {
+	checkpoint                 *demoCheckpoint
 	draftAuthority             *serverGrantAuthority
 	protectedAuthority         *serverGrantAuthority
 	termAuthority              *serverGrantAuthority

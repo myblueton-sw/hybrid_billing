@@ -222,6 +222,10 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		request := s.requestID()
+		if s.checkpoint != nil && s.checkpoint.failed.Load() {
+			failCode(w, commands.DependencyUnavailable, request)
+			return
+		}
 		r.Header.Set("X-Request-Id", request)
 		defer func() {
 			if v := recover(); v != nil {

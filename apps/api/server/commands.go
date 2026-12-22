@@ -212,7 +212,7 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 	command := r.PathValue("command")
 	call := commands.Call{Answer: gate.Answer(answer), Client: ConsoleClient, Request: body.RequestID, Command: command, Target: body.TargetID,
 		Key: body.Key, Expected: body.Expected, Rationale: body.Rationale, Fields: body.Fields}
-	writeResult(w, s.lockedExecute(command, call, found.verifier))
+	writeResult(w, s.executeFrom(command, call, found.verifier, r.Context().Value(demoLoaderKey{}) == true))
 }
 
 func boundaryResult(code commands.Code, request string) commands.Result {
@@ -222,9 +222,23 @@ func boundaryResult(code commands.Code, request string) commands.Result {
 }
 
 func (s *Server) lockedExecute(command string, call commands.Call, caller identity.Verifier) commands.Result {
+	return s.executeFrom(command, call, caller, false)
+}
+
+func (s *Server) executeFrom(command string, call commands.Call, caller identity.Verifier, loading bool) commands.Result {
 	s.domain.Lock()
 	defer s.domain.Unlock()
-	return s.execute(command, call, caller)
+	if s.checkpoint != nil && !loading && s.mutating[command] && s.demoLoad.view().State == demoLoadRunning {
+		return boundaryResult(commands.DependencyUnavailable, call.Request)
+	}
+	if s.checkpoint != nil && s.checkpoint.failed.Load() {
+		return boundaryResult(commands.DependencyUnavailable, call.Request)
+	}
+	result := s.execute(command, call, caller)
+	if s.checkpoint != nil && changed(s.mutating[command], result) && s.demoLoad.view().State != demoLoadRunning && !s.commitDemo() {
+		return boundaryResult(commands.DependencyUnavailable, call.Request)
+	}
+	return result
 }
 
 func (s *Server) execute(command string, call commands.Call, caller identity.Verifier) commands.Result {

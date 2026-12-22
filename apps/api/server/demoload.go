@@ -130,6 +130,8 @@ func (s *Server) startDemoLoad(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	request := r.Header.Get("X-Request-Id")
+	s.domain.Lock()
+	defer s.domain.Unlock()
 	j := &s.demoLoad
 	j.mu.Lock()
 	start := j.state == "" || j.state == demoLoadIdle || j.state == demoLoadFailed
@@ -138,6 +140,12 @@ func (s *Server) startDemoLoad(w http.ResponseWriter, r *http.Request) {
 			j.mu.Unlock()
 			failCode(w, commands.DependencyUnavailable, request)
 			return
+		}
+		if s.checkpoint != nil {
+			s.checkpoint.prior = map[string]bool{}
+			for _, a := range s.chargeProducer.intake.StoredArtifacts() {
+				s.checkpoint.prior[a.ID] = true
+			}
 		}
 		j.started = s.clock()
 		j.retry = j.state == demoLoadFailed
@@ -172,6 +180,8 @@ func (s *Server) boundHost() string {
 	return ""
 }
 
+type demoLoaderKey struct{}
+
 type handlerTransport struct {
 	h    http.Handler
 	stop <-chan struct{}
@@ -184,7 +194,7 @@ func (t handlerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	default:
 	}
 	rec := httptest.NewRecorder()
-	r = r.Clone(r.Context())
+	r = r.Clone(context.WithValue(r.Context(), demoLoaderKey{}, true))
 	r.RequestURI = r.URL.RequestURI()
 	r.RemoteAddr = "127.0.0.1:0"
 	t.h.ServeHTTP(rec, r)
@@ -201,6 +211,7 @@ func (s *Server) runDemoLoad() {
 			j.add("fail", "the loader stopped unexpectedly")
 			state = demoLoadFailed
 		}
+		state = s.finishDemoLoad(state)
 		s.log.Info("demo_load_finished", "state", state)
 		j.finish(state)
 	}()

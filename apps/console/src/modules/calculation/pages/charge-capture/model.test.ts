@@ -123,3 +123,34 @@ test("review findings: capture, review and tax wording", () => {
   assert.match(c.reasonsLead("ko"), /:$/);
   assert.equal(c.captureAction("en"), "Check and capture");
 });
+
+import { detailOf } from "../../../pricing/pages/billing-setup/api";
+import { costShortfall, matchingLinks, serviceTotals } from "./model";
+
+test("capture matches approved parties, exact binding version, digest and effective interval", () => {
+  const scope = {customer:"a",contract:"c",entity:"e",billing_profile:"p"};
+  const base = {state:"approved", scope, version:1, from:"2027-01-01",to:"2027-02-01"};
+  const policy = detailOf({record:{...base,id:"rate",kind:"policy",digest:"p",target:{current:"matched"}}});
+  const binding = detailOf({record:{...base,id:"binding",kind:"binding",digest:"d",mapping:{...base,...scope,accounts:["a1"]},
+    links:[{...base,run:"r",account:"a1",binding_version:1,binding_digest:"d"}]}});
+  assert.equal(matchingLinks(policy,binding).length,1);
+  for (const changed of [{digest:"wrong"},{version:2},{state:"pending"},{mapping:{...binding.mapping!,customer:"other"}}])
+    assert.deepEqual(matchingLinks(policy,{...binding,...changed}),[]);
+  assert.deepEqual(matchingLinks({...policy,to:"2027-01-31"},binding),[]);
+});
+
+test("service groups reconcile credits exactly and fall back to detail if totals differ", () => {
+  const p = previewOf({state:"preview_not_issued",currency:"USD",net:"0.2",lines:[
+    {product_name:"Storage",amount:"0.30"},{product_name:"Storage",amount:"-0.1"}]});
+  assert.deepEqual(serviceTotals(p),[["Storage","0.2"]]);
+  assert.deepEqual(serviceTotals({...p,net:"0.19"}),[]);
+});
+
+test("the operator sees the full commitment cost gap only with complete comparable inputs", () => {
+  const d = candidateDetailOf({record:{id:"candidate",digest:"b".repeat(64),cost_basis:"billed",lines:3,currency:"USD",rating_total:"93.50",
+    input_lines:["60","25","15"].map((cost,i)=>({id:"line"+i,cost,currency:"USD"}))}});
+  assert.deepEqual(costShortfall(d),{cost:"100",difference:"-6.5"});
+  assert.equal(costShortfall({...d,currency:"EUR"}),null);
+  assert.equal(costShortfall({...d,lines:4}),null);
+  assert.equal(costShortfall({...d,total:"100"}),null);
+});

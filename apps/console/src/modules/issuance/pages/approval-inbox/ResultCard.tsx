@@ -5,7 +5,8 @@ import type { DocumentBinding } from "./documents/use-documents";
 import DecisionPanel from "./DecisionPanel";
 import type { DecisionBinding } from "./use-decision";
 import { dc } from "./decision-copy";
-import { serviceDecisionRecord } from "./decision-api";
+import { previewHref } from "../../../calculation/pages/charge-capture/model";
+import { decisionFamily, serviceDecisionRecord } from "./decision-api";
 import type { Locale } from "../../../../shared/types";
 import type { ApprovalRecord, Data } from "./contract";
 import {
@@ -261,6 +262,8 @@ export default function ResultCard({
           {t(l, "Close details", "상세 닫기", "إغلاق التفاصيل")}
         </Button>
       </header>
+      {r.status === "approved" && decisionFamily(r) === "financial_charge" &&
+        <p><a href={previewHref(r.id, l)}>{t(l,"Preview customer invoice before issue","발행 전 고객 청구서 미리보기","معاينة فاتورة العميل قبل الإصدار")}</a></p>}
       {lead}
       <DecisionPanel locale={l} record={r} binding={decision} surface={surface} refresh={refresh} />
       {after}

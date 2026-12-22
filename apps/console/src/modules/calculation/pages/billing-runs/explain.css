@@ -321,3 +321,419 @@
     white-space: normal;
   }
 }
+
+.b08x-accounts-view {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+.b08x-charge-total {
+  padding-block: 16px 24px;
+  border-block-start: 1px solid var(--border-section);
+}
+.b08x-charge-total h2 {
+  color: var(--text-muted);
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.b08x-charge-total .b08r-amount {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 600;
+}
+.b08x-accounts-view h3 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+.b08x-accounts-view ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.b08x-accounts-view .b08x-account-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(165px, 0.8fr);
+  gap: 24px;
+  padding: 16px 12px;
+  border-block-end: 1px solid var(--border-divider);
+  overflow-wrap: anywhere;
+}
+.b08x-account-row > :last-child {
+  text-align: end;
+  font-weight: 600;
+}
+.b08x-account-row strong {
+  display: block;
+  font-size: 16px;
+  margin-block-end: 4px;
+}
+.b08x-accounts-view .b08x-account-labels {
+  padding-block: 10px;
+  background: var(--surface-muted);
+  font-weight: 600;
+}
+.b08x-accounts-view :is(.b08x-account-labels, .b08r-muted) {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.b08x-services summary, .b08x-calculation > summary, .cc-preview th summary {
+  color: var(--text-link);
+  cursor: pointer;
+  width: fit-content;
+  padding-block: 6px;
+}
+.b08x-calculation {
+  border-block-start: 1px solid var(--border-section);
+}
+.b08x-calculation > summary {
+  padding-block: 14px;
+  font-weight: 600;
+}
+@container (max-width: 680px) {
+  .b08x-accounts-view .b08x-account-labels {
+    display: none;
+  }
+  .b08x-accounts-view li.b08x-account-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    padding-inline: 0;
+    gap: 8px 12px;
+    border-block-start: 1px solid var(--border-divider);
+    border-block-end: 0;
+  }
+  .b08x-account-row > :nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .b08x-services summary {
+    padding-block: 12px;
+  }
+}
+.b08x-customer {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  vertical-align: baseline;
+}
+.b08x-title-period {
+  white-space: nowrap;
+}
+
+.product-charges {
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 8px;
+}
+.product-charges > ul {
+  inline-size: 100%;
+  max-block-size: min(54vh, 36rem);
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.product-charges .product-charge-row {
+  display: grid;
+  inline-size: 100%;
+  grid-template-columns: 1.4fr 1fr .7fr 1fr;
+  align-items: baseline;
+  padding: 10px 12px;
+  gap: 4px 16px;
+  border-block-end: 1px solid var(--border-section);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.product-charge-row > :nth-last-child(-n+2) {
+  text-align: end;
+}
+.product-charge-row strong {
+  display: block;
+  font-weight: 600;
+}
+.product-charge-row > div:nth-child(2),
+.product-charge-row .b08r-muted {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.product-charge-row .b08r-amount {
+  font-weight: 600;
+}
+.product-charges .product-charge-labels {
+  background: var(--surface-muted);
+  font-size: 13px;
+  font-weight: 600;
+  margin-block-end: -8px;
+}
+@media (min-width: 801px) {
+  .product-qty {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+}
+@media (max-width: 800px) {
+  .product-charges .product-charge-labels {
+    display: none;
+  }
+  .product-charges .product-charge-row:not(.product-charge-labels) {
+    grid-template-columns: 1fr minmax(6rem, 40%);
+    padding-inline: 0;
+  }
+  .product-charge-row > div:nth-child(4) {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  .product-charge-row > div:nth-child(3) {
+    text-align: start;
+    font-size: 13px;
+  }
+}
+
+.statement-head {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 32px;
+}
+.statement-head > div:first-child {
+  flex: 1 1 26rem;
+  min-inline-size: 0;
+}
+.statement-head .b08x-page-meta {
+  gap: 8px 14px;
+  margin: 0;
+}
+.statement-head .b08x-charge-total {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  max-inline-size: 100%;
+  border: 0;
+  padding: 0;
+}
+.statement-head .b08x-charge-total .b08r-amount {
+  font-size: clamp(24px, 2.4vw, 32px);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.statement-head .b08r-exact {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.statement-head .b08r-lines {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.service-statement {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+}
+.service-shell #content .service-statement h2 {
+  font-size: 18px;
+  line-height: 24px;
+  margin: 0;
+}
+.service-shell #content .statement-provider h3,
+.statement-fees {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  background: var(--surface-muted);
+  color: var(--text-body);
+  font-size: 14px;
+  line-height: 20px;
+  margin: 0;
+  padding: 10px 16px;
+  font-weight: 600;
+}
+.statement-provider details {
+  border-block-end: 1px solid var(--border-section);
+}
+.statement-provider summary,
+.statement-provider li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  min-block-size: 48px;
+  overflow-wrap: anywhere;
+}
+.statement-provider summary,
+.statement-accounts > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.service-shell .statement-provider details > summary {
+  inline-size: 100%;
+  color: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+.statement-provider summary > .b08r-amount {
+  justify-self: end;
+}
+.statement-provider summary:focus-visible {
+  outline-offset: -2px;
+}
+.statement-provider summary:hover,
+.statement-provider details[open] summary {
+  background: var(--surface-muted);
+}
+.statement-provider ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.statement-provider li {
+  padding-inline-start: 44px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .65fr) auto;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.statement-provider li > div {
+  display: grid;
+}
+.statement-provider .b08r-amount {
+  text-align: end;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-inline-size: min(36ch, 39vw);
+}
+.statement-accounts > summary {
+  padding-block: 8px;
+  color: var(--text-link);
+}
+@media (max-width: 767px) {
+  .statement-head .b08x-charge-total {
+    justify-items: start;
+    inline-size: 100%;
+  }
+  .statement-provider summary {
+    padding-inline: 6px;
+    gap: 8px;
+  }
+  .statement-provider li {
+    padding-inline: 30px 6px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 10px;
+  }
+  .statement-provider li > div {
+    grid-column: 1 / -1;
+  }
+  .statement-provider li > .b08r-amount {
+    justify-self: end;
+    color: var(--text-body);
+    font-weight: 600;
+  }
+  .service-shell #content .statement-provider h3 {
+    padding-inline: 6px;
+  }
+}
+
+.service-statement .statement-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-16);
+  border-block-start: 1px solid var(--border-divider);
+  font-size: var(--text-16);
+}
+.statement-total .b08r-lines {
+  text-align: end;
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+.service-shell #content .service-statement .statement-provider summary {
+  min-block-size: 44px;
+  padding-block: var(--space-8);
+  font-weight: var(--weight-regular);
+}
+.service-shell #content .service-statement .statement-provider summary > .b08r-amount {
+  font-weight: var(--weight-regular);
+}
+.service-statement .statement-provider li strong {
+  color: var(--text-body);
+}
+.service-statement .statement-provider li div > span {
+  font-size: var(--text-12);
+}
+@media (min-width: 1100px) {
+  .service-statement .statement-provider details > summary {
+    grid-template-columns: 16px minmax(0, 1fr) minmax(10rem, auto);
+  }
+}
+[dir="rtl"] .service-statement .statement-provider summary > bdi:first-child {
+  text-align: right;
+}
+[dir="rtl"] .service-statement .statement-provider summary > .b08r-amount {
+  inline-size: min(10rem, 34vw);
+  text-align: right;
+}
+
+.charge-review {
+  padding-block: var(--space-16);
+  border-block-start: 1px solid var(--border-divider);
+}
+.charge-review header, .charge-checks summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-16);
+}
+.charge-review h2 {
+  margin-inline-end: auto;
+}
+.charge-review p {
+  color: var(--text-secondary);
+  margin-block: var(--space-12);
+}
+.charge-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,390px),1fr));
+  gap: var(--space-16);
+  align-items: start;
+}
+.charge-checks details {
+  background: var(--surface-muted);
+  padding-inline: var(--space-16);
+  min-width: 0;
+}
+.charge-checks summary {
+  min-block-size: 44px;
+  padding-block: var(--space-12);
+  font-weight: 600;
+  cursor: pointer;
+}
+.charge-checks summary > span {
+  margin-inline-start: auto;
+  display: grid;
+  color: var(--text-body);
+  text-align: end;
+}
+.charge-checks small {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+.charge-checks label, .charge-checks output, .charge-checks details > a {
+  display: block;
+  margin-block: var(--space-16);
+}
+.charge-checks :is(input, select) {
+  display: block;
+  margin-block-start: var(--space-4);
+  inline-size: min(100%, 300px);
+  min-block-size: 40px;
+}
+.charge-checks bdi {
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

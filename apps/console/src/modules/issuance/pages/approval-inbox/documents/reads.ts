@@ -3,14 +3,16 @@ import { bytes, decimal, digest, exact, fail, freeze, id, json, object, permissi
 
 export function headerOf(raw: unknown, workspace: string): ContextHeader {
   const v = json(raw);
-  exact(v, [...headerKeys, ...(object(v) && Object.hasOwn(v, "fx") ? ["fx"] : [])]);
+  const adjusted = object(v) && Object.hasOwn(v,"adjustment_id");
+  exact(v, [...headerKeys,...(adjusted?["rated_total","adjustment_id","adjustment_subject"]:[]), ...(object(v) && Object.hasOwn(v, "fx") ? ["fx"] : [])]);
+  if (adjusted && (!id(v.adjustment_id) || !digest(v.adjustment_subject) || !decimal(v.rated_total,4,true))) return fail();
   if (!id(v.candidate) || !digest(v.candidate_digest) || v.profile !== "synthetic_individual_net_v1" || typeof v.currency !== "string" || !/^[A-Z]{3}$/.test(v.currency) || !decimal(v.total, 4, true) || !id(v.customer) || typeof v.period !== "string" || !/^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/.test(v.period)) return fail();
   exact(v.organization, ["WorkspaceID", "IssuerLegalEntityID", "BuyerLegalEntityID", "PayerID", "Currency", "Path"]);
   const o = v.organization;
   if (o.WorkspaceID !== workspace || ![o.WorkspaceID, o.IssuerLegalEntityID, o.BuyerLegalEntityID, o.PayerID].every(id) || o.Currency !== v.currency || o.Path !== "external_invoice") return fail();
   exact(v.erp, ["connection", "product", "tax_code", "scale"]);
   if (![v.erp.connection, v.erp.product, v.erp.tax_code].every(id) || !Number.isInteger(v.erp.scale) || Number(v.erp.scale) < 0 || Number(v.erp.scale) > 4 || !decimal(v.total, Number(v.erp.scale), true)) return fail();
-  if (Object.hasOwn(v, "fx")) fxOf(v.fx, String(v.currency), String(v.total));
+  if (Object.hasOwn(v, "fx")) fxOf(v.fx, String(v.currency), String(adjusted?v.rated_total:v.total));
   return freeze(v) as ContextHeader;
 }
 const headerKeys = ["candidate", "candidate_digest", "profile", "currency", "total", "customer", "period", "organization", "erp"];

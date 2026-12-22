@@ -49,34 +49,35 @@ const entryRoutes = (html: string, section: string) => {
 const route = (id: string) => planningScreens.find((s) => s.id === id)!.path;
 
 test("the section order and each section's membership are the same in every mode; only the in-section order moves", () => {
-  const fixed = ["home", "billing", "customers", "pricing", "costs", "data", "reports", "administration"];
+  const fixed = ["home", "customers", "costs", "billing", "invoices", "reports", "administration"];
   for (const profile of operatingProfiles) {
     for (const l of locales) assert.deepEqual(sectionOrder(nav(l, known(profile))), fixed, `${profile} ${l}`);
     for (const s of serviceSections) assert.deepEqual([...inMode(s.screens, profile)].sort(), [...s.screens.msp].sort(), `${profile} ${s.key}`);
   }
   assert.deepEqual(sectionOrder(nav("en", { profile: "msp", known: false })), fixed);
   const expected: Record<OperatingProfile, Record<string, string[]>> = {
-    msp: { customers: ["O04", "O03", "O01"], costs: ["S04", "B01", "B03", "B06", "B07"] },
-    single_enterprise: { customers: ["O04", "O01", "O03"], costs: ["B03", "S04", "B01", "B06", "B07"] },
-    group: { customers: ["O01", "O04", "O03"], costs: ["S04", "B01", "B03", "B06", "B07"] },
+    msp: { customers: ["O04", "O03", "O01", "B04", "B05"], costs: ["S04", "B01", "B03", "B06", "B07", "S01", "S03", "S06"] },
+    single_enterprise: { customers: ["O04", "O01", "O03", "B04", "B05"], costs: ["B03", "S04", "B01", "B06", "B07", "S01", "S03", "S06"] },
+    group: { customers: ["O01", "O04", "O03", "B04", "B05"], costs: ["S04", "B01", "B03", "B06", "B07", "S01", "S03", "S06"] },
   };
   for (const profile of operatingProfiles) {
     const html = nav("en", known(profile), "O04");
     for (const [section, ids] of Object.entries(expected[profile])) assert.deepEqual(entryRoutes(html, section), ids.map(route), `${profile} ${section}`);
-    assert.deepEqual(entryRoutes(html, "billing"), ["B08", "B09", "I01", "B11", "I02"].map(route), profile);
+    assert.deepEqual(entryRoutes(html, "billing"), ["B08", "B09", "U02"].map(route), profile);
+    assert.deepEqual(entryRoutes(html, "invoices"), ["I01", "I03"].map(route), profile);
   }
-  for (const id of ["O02", "B02", "U02", "B10"]) assert.equal(sectionFor(id)?.key, { O02: "customers", B02: "costs", U02: "billing", B10: "billing" }[id]);
+  for (const id of ["O02", "B02", "U02", "B10"]) assert.equal(sectionFor(id)?.key, { O02: "customers", B02: "costs", U02: "billing", B10: "invoices" }[id]);
 });
 
 test("labels follow the mode, and the menu label equals the page title in every mode and language", () => {
   const html = (profile: OperatingProfile) => visible(nav("en", known(profile), "O04"));
   assert.match(html("msp"), /Customers Customers Contracts Organization structure/);
-  assert.match(html("msp"), /Bill runs Approvals Invoices/);
+  assert.match(html("msp"), /Monthly billing Approvals Closing Invoices/);
   assert.match(html("single_enterprise"), /Departments Departments Organization structure Contracts/);
-  assert.match(html("single_enterprise"), /Chargeback runs Approvals Chargeback statements/);
+  assert.match(html("single_enterprise"), /Chargeback runs Approvals Closing Statements Chargeback statements/);
   assert.match(html("single_enterprise"), /Costs Allocation Cost explorer/);
   assert.match(html("group"), /Group companies Organization structure Group companies Contracts/);
-  assert.match(html("group"), /Bill runs Approvals Invoices and internal statements/);
+  assert.match(html("group"), /Monthly billing Approvals Closing Invoices Invoices and internal statements/);
   assert.match(visible(nav("ko", known("single_enterprise"), "O04")), /부서 부서 조직 구조 계약/);
   assert.match(visible(nav("ar", known("group"), "O04")), /شركات المجموعة/);
   for (const profile of operatingProfiles)

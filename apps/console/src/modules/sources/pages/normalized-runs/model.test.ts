@@ -87,3 +87,11 @@ test("refusal text loses its duplicate prefix and counts are labelled per value"
   const ar = renderToStaticMarkup(createElement(SplitCounts, { l: "ar", normal: 2, errors: 0, quarantined: 1 }));
   assert.match(ar, /سليم <bdi dir="ltr">2<\/bdi>/);
 });
+
+test("sample usage adoptions reject mismatched targets before showing decisions", async () => {
+  const reads = (target: string) => normalizeReads({ read: async () => ({ target, declared: 1, pending: { revision: 1, proposer: "a" } }) });
+  const sample = reads("focus-1.5-subset");
+  assert.equal((await sample.adoptions("p", "focus-1.5-usage")).pending?.revision, 1);
+  await assert.rejects(sample.adoptions("p", "synthetic-cloud"), AdminError);
+  await assert.rejects(reads("focus-1.2-subset").adoptions("p", "focus-1.5-usage"), AdminError);
+});

@@ -193,6 +193,11 @@ func decodeCandidate(record chargeRecord) (chargeCandidate, error) {
 }
 
 func (s *chargeCandidates) capture(in chargeInput) (chargeCandidate, error) {
+	for _, rule := range in.Policy.Rules {
+		if rule.Type == rating.MonthlyFee && (in.Binding == nil || in.Normalized.Pricing == nil) {
+			return chargeCandidate{}, errCandidateInvalid
+		}
+	}
 	if !candidateForm(in) || !validCandidateInput(in) || !validFXBinding(in.FX) || fxConverts(in) != (in.FX != nil) || in.FX != nil && len(in.Formulas) > 0 {
 		return chargeCandidate{}, errCandidateInvalid
 	}
@@ -278,6 +283,13 @@ func (s *chargeCandidates) capture(in chargeInput) (chargeCandidate, error) {
 }
 
 func rateCandidateInput(in chargeInput, formulas candidateFormulas) (rating.Result, error) {
+	if slices.Equal(in.Policy.Sellable, []string{"Used"}) {
+		b := in.Normalized.Binding
+		if in.Binding == nil || in.Normalized.Pricing == nil || b.SourceVersion != focusExport || b.Outcome != "commitment_discount_status" ||
+			b.Class != "charge_category" || len(b.Classes) != 1 || b.Classes[0].Source != "Usage" || b.Classes[0].Class != "csp_usage" {
+			return rating.Result{}, errCandidateInvalid
+		}
+	}
 	profile, err := decimal.NewProfile(in.Profile)
 	if err != nil {
 		return rating.Result{}, err

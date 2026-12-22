@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { serviceQuery } from "./service-navigation";
+import { billingContext, serviceQuery } from "./service-navigation";
 import {
   serviceSections,
   contextualGroups,
@@ -37,18 +37,17 @@ test("business navigation preserves service mode and shared scope without leakin
 test("the billing-centered sections come in one fixed order with the design's entries", () => {
   assert.deepEqual(
     serviceSections.map((s) => s.key),
-    ["home", "billing", "customers", "pricing", "costs", "data", "reports", "administration"],
+    ["home", "customers", "costs", "billing", "invoices", "reports", "administration"],
   );
   assert.deepEqual(
     Object.fromEntries(serviceSections.map((s) => [s.key, s.screens.msp])),
     {
       home: ["U01"],
-      billing: ["B08", "B09", "I01", "B11", "I02"],
-      customers: ["O04", "O03", "O01"],
-      pricing: ["B04", "B05"],
-      costs: ["S04", "B01", "B03", "B06", "B07"],
-      data: ["S01", "S03"],
-      reports: ["R01"],
+      billing: ["B08", "B09", "U02"],
+      customers: ["O04", "O03", "O01", "B04", "B05"],
+      invoices: ["I01", "B11", "I02"],
+      costs: ["S04", "B01", "B03", "B06", "B07", "S01", "S03", "S06"],
+      reports: ["R01", "R02"],
       administration: ["M01", "P02", "P01"],
     },
   );
@@ -72,15 +71,13 @@ test("contextual children follow the job that starts them", () => {
     I03: "I02",
     B02: "B01",
     S05: "S03",
-    U02: "B08",
-    S06: "B08",
     U04: "U01",
     O02: "O01",
   };
   for (const [child, parent] of Object.entries(parents)) assert.equal(parentFor(child), parent, child);
   for (const top of ["B06", "B07", "I02"]) assert.equal(parentFor(top), top, top);
-  assert.equal(sectionFor("I03")?.key, "billing");
-  assert.equal(sectionFor("S05")?.key, "data");
+  assert.equal(sectionFor("I03")?.key, "invoices");
+  assert.equal(sectionFor("S05")?.key, "costs");
   assert.equal(sectionFor("B02")?.key, "costs");
   assert.equal(relatedScreens("I01").includes("I03"), false);
   assert.deepEqual(relatedScreens("I02"), ["I03", "I04"]);
@@ -110,10 +107,11 @@ function renderNav(l: "en" | "ko" | "ar", active: string, query = "") {
 
 test("every route appears at most once in the rendered navigation", () => {
   for (const l of ["en", "ko", "ar"] as const) {
-    const html = renderNav(l, "B11", "view=cases");
+    const html = renderNav(l, "I03");
     const routes = [...html.matchAll(/href="#([^"?]+)/g)].map((m) => m[1]);
     assert.equal(routes.length, new Set(routes).size, l);
-    assert.equal(routes.filter((r) => r === "/credits-cases").length, 1, l);
+    assert.ok(routes.includes("/handoffs"));
+    for(const route of ["/credits-cases","/submissions","/exports","/billing-findings","/demo"]) assert.ok(!routes.includes(route));
     assert.equal([...html.matchAll(/aria-current="page"/g)].length, 1, l);
     assert.doesNotMatch(html, /Billing inquiries|청구 문의|استفسارات الفوترة/);
   }
@@ -135,14 +133,14 @@ test("the menu label equals the page title for every screen in every language", 
 
 test("menu entries carry the design's billing-centered names", () => {
   const html = renderNav("en", "U01");
-  for (const name of ["Home", "Bill runs", "Approvals", "Invoices", "Credits and inquiries", "Handoff and delivery", "Customers", "Contracts", "Organization structure", "Pricing rules", "Cost explorer", "Reports"])
+  for (const name of ["Home", "Monthly billing", "Approvals", "Invoices", "File handoff", "Customers", "Contracts", "Organization structure", "Pricing rules", "Cost explorer", "Reports"])
     assert.match(html, new RegExp(`<span>${name}</span>`), name);
   assert.equal(pageTitleOf("en", "U04"), "All actions needed");
   assert.equal(pageTitleOf("en", "B10"), "Billing coverage trace");
-  assert.equal(pageTitleOf("ar", "B08"), "تشغيلات الفوترة");
+  assert.equal(pageTitleOf("ar", "B08"), "الفوترة الشهرية");
   assert.equal(pageTitleOf("ko", "S04"), "비용 탐색기");
   assert.equal(pageTitleOf("en", "S06"), "Reconciliation");
-  assert.equal(pageTitleOf("ko", "B08"), "청구 실행");
+  assert.equal(pageTitleOf("ko", "B08"), "월별 청구");
 });
 
 test("the page header, the document title and the menu search read the same label source as the menu", () => {
@@ -153,4 +151,34 @@ test("the page header, the document title and the menu search read the same labe
   assert.match(app, /mode=\{operating\}/);
   assert.match(app, /title=\{pageTitle\}/);
   assert.equal(app.includes("navigationLabels"), false);
+});
+
+test("monthly billing returns from closing and reconciliation to the selected contract only", () => {
+  const params = new URLSearchParams("row=media&snapshot=unrelated");
+  for (const id of ["U02", "S06"]) {
+    const next = billingContext("B08", id, params, "2027-01");
+    assert.deepEqual(next.changes, {"bill-month":"2027-01","bill-contract":"media"});
+    assert.deepEqual(billingContext(id,"B08",new URLSearchParams(next.changes)), {suffix:"/2027-01",changes:{row:"media"}});
+    assert.deepEqual(billingContext(id,"B08",new URLSearchParams("bill-month=2027-13&bill-contract=media")), {suffix:"",changes:{}});
+  }
+  assert.deepEqual(billingContext("B08","O04",params,"2027-01").changes,{});
+});
+
+import { operationLinks } from "./operation-links";
+test("operation shortcuts target registered screens without self-links", () => {
+  const ids = new Set<string>(planningScreens.map(s => s.id));
+  for (const [source, targets] of Object.entries(operationLinks)) {
+    assert.ok(ids.has(source), source);
+    assert.equal(new Set([source, ...targets]).size, targets.length + 1);
+    for (const target of targets) assert.ok(ids.has(target), target);
+  }
+});
+
+test("return from pricing only restores the same contract", () => {
+  for(const source of ["B04","O03"]) {
+    const q=new URLSearchParams("bill-month=2027-01&bill-contract=media&contract=media");
+    assert.deepEqual(billingContext(source,"B08",q),{suffix:"/2027-01",changes:{row:"media"}});
+    q.set("contract","retail");
+    assert.deepEqual(billingContext(source,"B08",q),{suffix:"",changes:{}});
+  }
 });

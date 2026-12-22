@@ -44,7 +44,7 @@ function useNarrow(): boolean {
 }
 
 export function sectionOrder(narrow: boolean, dues: boolean): Anchor[] {
-  const order: Anchor[] = narrow ? ["actions", "money", "bill-run", "due-dates", "changes"] : ["money", "bill-run", "actions", "due-dates", "changes"];
+  const order: Anchor[] = narrow ? ["actions", "money", "bill-run", "due-dates", "changes"] : ["money", "actions", "bill-run", "due-dates", "changes"];
   return dues ? order : order.filter((a) => a !== "due-dates");
 }
 
@@ -58,8 +58,8 @@ export function Section({ l, anchor, children }: { l: Locale; anchor: Anchor; ch
   );
 }
 
-export function HomeBody({ l, summary, query, recent, narrow, onJump }: {
-  l: Locale; summary: Summary; query: URLSearchParams; recent: Recent; narrow: boolean; onJump?: (a: Anchor) => void;
+export function HomeBody({ l, summary, query, recent, narrow, onJump, scope }: {
+  l: Locale; summary: Summary; query: URLSearchParams; recent: Recent; narrow: boolean; scope?: ReactNode; onJump?: (a: Anchor) => void;
 }) {
   const { h, anchorLabel } = useHomeCopy();
   const keep = carried(query);
@@ -67,7 +67,7 @@ export function HomeBody({ l, summary, query, recent, narrow, onJump }: {
   const body: Record<Anchor, ReactNode> = {
     money: <MoneyBody l={l} money={summary.money} period={summary.period} />,
     "bill-run": <BillRunBody l={l} run={summary.billRun} monthLink={monthHref(summary.period, keep)} closingLink={screenHref("U02", query)} />,
-    actions: <ActionList l={l} actions={summary.actions} period={summary.period} query={query} seeAll={screenHref("U04", query)} />,
+    actions: <ActionList l={l} actions={summary.actions} period={summary.period} query={query} seeAll={monthHref(summary.period, keep)} />,
     "due-dates": summary.dues ? <DuesBody l={l} dues={summary.dues} /> : null,
     changes: (
       <RecentBody l={l} recent={recent} allHref={screenHref("R02", query)} entryHref={(id) => screenHref("R02", query, { view: "detail", "hist-entry": id })} />
@@ -78,10 +78,12 @@ export function HomeBody({ l, summary, query, recent, narrow, onJump }: {
   return (
     <>
       <div className="u01-headline">
+        {scope}
         <header className="u01-heading">
           <h2>{h.heading(l, { month: summary.period })}</h2>
           <p className="u01-muted">{asOfText(l, summary.asOf)}</p>
         </header>
+        <details className="home-jump"><summary>{h.onThisPage(l)}</summary>
         <nav className="u01-anchors" aria-label={h.onThisPage(l)}>
           <ul>
             {order.map((a) => (
@@ -90,9 +92,9 @@ export function HomeBody({ l, summary, query, recent, narrow, onJump }: {
               </li>
             ))}
           </ul>
-        </nav>
+        </nav></details>
       </div>
-      {narrow ? order.map(section) : (
+      {narrow ? <>{order.map(section)}</> : (
         <>
           {section("money")}
           <div className="u01-work" data-dues={summary.dues ? "true" : "false"}>{order.filter((a) => work.includes(a)).map(section)}</div>
@@ -123,12 +125,15 @@ export function ScopeBar({ l, summary, periods, query, refresh }: { l: Locale; s
           {options.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
       </label>
+      <details className="home-scope-info">
+        <summary>{h.scopeLabel(l)}</summary>
       {summary && (
         <p className="u01-source">
           <Fill text={h.shownBecause(l, { period: "{period}", source: "{source}" })} values={{ period: <bdi dir="ltr">{summary.period}</bdi>, source: <strong>{sourceLabel(l, summary.source)}</strong> }} />
         </p>
       )}
       <p className="u01-muted u01-scope-note">{scopeNote(l)}</p>
+      </details>
       {!mode.known && <p className="u01-muted u01-scope-note" role="note" data-u01-mode-notice="">{shellCopy.profileUnset(l)}</p>}
       {refresh && <div className="u01-refresh">{refresh}</div>}
     </div>
@@ -206,11 +211,14 @@ export default function Screen({ locale: l, onState }: ScreenProps & { view?: st
       </section>
     );
   }
-  return (
-    <section className="u01-home" data-layout="containers" data-u01-state={phase.kind} aria-label={h.pageLabel(l)}>
+  const scope = (
       <div className="u01-top">
         <ScopeBar l={l} summary={summary} periods={periods} query={query} refresh={<Button onClick={() => setTurn((n) => n + 1)} busy={phase.kind === "loading"}>{h.refresh(l)}</Button>} />
       </div>
+  );
+  return (
+    <section className="u01-home" data-layout="containers" data-u01-state={phase.kind} aria-label={h.pageLabel(l)}>
+      {!summary && scope}
       {phase.kind === "loading" && <StateView l={l} evidence={{ kind: "loading" }} note={h.loading(l)} />}
       {problem?.kind === "signed-out" && <SignedOut l={l} />}
       {problem && problem.kind !== "signed-out" && (
@@ -221,7 +229,7 @@ export default function Screen({ locale: l, onState }: ScreenProps & { view?: st
           <TechnicalRef l={l} code={problem.kind === "failed" ? problem.code : "unsupported_command"} />
         </section>
       )}
-      {summary && <HomeBody l={l} summary={summary} query={query} recent={recent} narrow={narrow} onJump={jump} />}
+      {summary && <HomeBody l={l} summary={summary} query={query} recent={recent} narrow={narrow} onJump={jump} scope={scope} />}
     </section>
   );
 }

@@ -137,7 +137,10 @@ export function ActivityBody({ l, data, filters, utc, params, onChange, onOlder 
   const detailHref = (e: Entry) => hashWith(params, { view: "detail", "hist-entry": e.id });
   return (
     <>
-      <FilterBar l={l} filters={filters} actors={data.page.actors} utc={utc} onChange={onChange} />
+      <details className="history-filter" open={filtered || utc || undefined}>
+        <summary>{c.filters(l)}</summary>
+        <FilterBar l={l} filters={filters} actors={data.page.actors} utc={utc} onChange={onChange} />
+      </details>
       {periodProblem(filters) ? null : data.entries.length ? (
         <ActivityTable l={l} entries={data.entries} utc={utc} more={!!data.next} detailHref={detailHref} />
       ) : (

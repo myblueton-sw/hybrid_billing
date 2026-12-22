@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -25,9 +26,14 @@ import (
 
 func setupDemo(t *testing.T, seed string, demo bool) world {
 	t.Helper()
+	return setupDemoWithReplay(t, seed, demo, "")
+}
+
+func setupDemoWithReplay(t *testing.T, seed string, demo bool, replay string) world {
+	t.Helper()
 	now := start
 	mu := &sync.Mutex{}
-	s, err := New(Config{ServiceCatalog: testServiceCatalog(), Data: t.TempDir() + "/data", Seed: seed, DemoGrants: demo, Fields: map[string]gate.FieldClass{"state": gate.General}, Passwords: fastPasswords(), Clock: func() time.Time {
+	s, err := New(Config{ReplayPath: replay, ServiceCatalog: testServiceCatalog(), Data: t.TempDir() + "/data", Seed: seed, DemoGrants: demo, Fields: map[string]gate.FieldClass{"state": gate.General}, Passwords: fastPasswords(), Clock: func() time.Time {
 		mu.Lock()
 		defer mu.Unlock()
 		return now
@@ -269,4 +275,87 @@ func TestDemoProvisioningKeepsFourEyes(t *testing.T) {
 		}
 		return false, nil
 	}))
+}
+
+func TestReplaySetupInspection(t *testing.T) {
+	f := setupDemo(t, SeedSample, true).demoReady()
+	defer f.s.Close()
+	drafts := issuanceGrantCount(f, draftGrantAuthority)
+	if err := f.s.seedReplayERPGrants(*f.now); err != nil {
+		t.Fatal(err)
+	}
+	f.must(f.s.currentOwnedFinancialAuthorityCoverage(SampleWorkspace, SampleAdmin, erpFinalPolicyStage, "USD", "1133.85"))
+	if f.s.currentOwnedFinancialAuthorityCoverage(SampleWorkspace, SampleAdmin, erpFinalPolicyStage, "USD", "1200.01") == nil {
+		t.Fatal("the replay final ceiling was exceeded")
+	}
+	if issuanceGrantCount(f, protectedGrantAuthority) != 10 || issuanceGrantCount(f, termGrantAuthority) != 12 || issuanceGrantCount(f, draftGrantAuthority) != drafts+4 {
+		t.Fatal("unexpected issuance grant scope")
+	}
+
+	for _, c := range []struct {
+		domain            grantAuthorityDomain
+		capability, login string
+	}{
+		{protectedGrantAuthority, "register_channel", Admin3Login},
+		{protectedGrantAuthority, "admit_channel", AdminLogin},
+		{protectedGrantAuthority, "request_change", ""},
+		{protectedGrantAuthority, "verify_change", ""},
+		{protectedGrantAuthority, "approve_change", ""},
+		{termGrantAuthority, "record", Admin2Login}, {termGrantAuthority, "approve", AdminLogin}, {termGrantAuthority, "bind", Admin2Login}, {termGrantAuthority, "approve_binding", AdminLogin}, {draftGrantAuthority, "submit", Admin2Login}, {draftGrantAuthority, "approve", AdminLogin},
+	} {
+		terms, err := c.domain.terms(SampleWorkspace, c.capability)
+		f.must(err)
+		request := gate.Request{Action: terms.Action, Kind: terms.Kind, Fields: terms.Fields, Resource: gate.Resource{WorkspaceID: SampleWorkspace}}
+		for _, login := range []string{AdminLogin, Admin2Login, Admin3Login} {
+			f.must(inputAuthorityAs(f, f.as(login), func() error {
+				if f.s.gate.Decide(f.s.answer, ConsoleClient, request).Allowed != (login == c.login) {
+					t.Fatal(c.capability, login)
+				}
+				return nil
+			}))
+		}
+	}
+}
+
+func TestPinnedIssuanceRoles(t *testing.T) {
+	path := os.Getenv("HB_FOCUS_REPLAY_TEST")
+	if path == "" {
+		t.Skip("requires local pinned FOCUS summary")
+	}
+	f := setupDemoWithReplay(t, SeedSample, true, path).demoReady()
+	defer f.s.Close()
+	if len(f.s.demo) != 5 {
+		t.Fatal("missing separate replay actors")
+	}
+	f.advance(25 * time.Hour)
+	for _, stage := range []financialPolicyStage{chargePolicyStage, erpFinalPolicyStage} {
+		f.must(f.s.currentOwnedFinancialAuthorityCoverage(SampleWorkspace, SampleAdmin, stage, "USD", "80000"))
+		if f.s.currentOwnedFinancialAuthorityCoverage(SampleWorkspace, SampleAdmin, stage, "USD", "80000.01") == nil || f.s.currentOwnedFinancialAuthorityCoverage(SampleWorkspace, SampleAdmin2, stage, "USD", "80000") == nil {
+			t.Fatal("unbounded replay authority")
+		}
+	}
+	for _, c := range []struct {
+		domain            grantAuthorityDomain
+		capability, login string
+	}{
+		{protectedGrantAuthority, "request_change", replayRequestLogin},
+		{protectedGrantAuthority, "verify_change", replayVerifyLogin},
+		{protectedGrantAuthority, "approve_change", Admin2Login},
+		{protectedGrantAuthority, "register_channel", Admin3Login},
+		{protectedGrantAuthority, "admit_channel", AdminLogin},
+		{draftGrantAuthority, "approve", AdminLogin},
+		{draftGrantAuthority, "submit", Admin2Login},
+	} {
+		terms, err := c.domain.terms(SampleWorkspace, c.capability)
+		f.must(err)
+		req := gate.Request{Action: terms.Action, Kind: terms.Kind, Fields: terms.Fields, Resource: gate.Resource{WorkspaceID: SampleWorkspace}}
+		for _, a := range f.s.demo {
+			f.must(inputAuthorityAs(f, f.as(a.Login), func() error {
+				if f.s.gate.Decide(f.s.answer, ConsoleClient, req).Allowed != (a.Login == c.login) {
+					t.Fatal(c.capability, a.Login)
+				}
+				return nil
+			}))
+		}
+	}
 }

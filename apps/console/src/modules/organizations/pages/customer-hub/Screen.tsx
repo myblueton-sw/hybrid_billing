@@ -4,7 +4,7 @@ import { useAdminClient } from "../../../../service/context";
 import { useWide } from "../../../issuance/pages/approval-inbox/use-wide";
 import type { Reader } from "./hub-api";
 import { validId } from "./hub-api";
-import { addCustomerHref, listHref } from "./hub-model";
+import { listHref } from "./hub-model";
 import { useHubCopy } from "./hub-copy";
 import { DetailPage, DetailProblem, type DetailPhase } from "./Detail";
 import { ListView, type ListPhase } from "./List";
@@ -54,11 +54,6 @@ export default function Screen({ locale: l, params, objectId, onState, onDirty }
   const detail = objectId !== undefined;
   return (
     <section className="o04-screen" data-layout="containers" data-o04-route={detail ? "detail" : "list"} aria-label={t(l, "pageLabel")}>
-      {!detail && (
-        <div className="o04-top">
-          <a className="button o04-add" data-variant="primary" href={addCustomerHref(params)}>{t(l, "addCustomer")}</a>
-        </div>
-      )}
       {!detail ? (
         <ListView l={l} reader={reader} query={params} width={wide ? "wide" : narrow ? "narrow" : "mid"} onPhase={onList} />
       ) : validId(objectId) ? (

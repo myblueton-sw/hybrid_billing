@@ -35,12 +35,14 @@ export function MoneyList({ money }: { money: readonly Money[] }) {
 type ChargeLike = { charge: ChargeFigure[] | null; waived: Money[]; partial: string[]; chargeAbsent: string };
 
 export function ChargeCell({ l, row, withheld, quiet = false }: { l: Locale; row: ChargeLike; withheld: boolean; quiet?: boolean }) {
-  const { raw, chargeAbsentText } = useHubCopy();
+  const { raw, chargeAbsentText, t } = useHubCopy();
   if (withheld && !row.charge && !row.chargeAbsent) return <NotShown l={l} />;
   return (
     <span className="o04-lines">
       {row.charge && row.charge.filter((c) => c.amount).map((c) => <Amount key={c.currency} amount={c.amount} currency={c.currency} />)}
-      {row.chargeAbsent && (quiet && statusShown(row.chargeAbsent)
+      {row.chargeAbsent && (quiet && row.chargeAbsent === "not_calculated"
+        ? <span className="o04-unknown"><span aria-hidden="true">{t(l, "uncalculated")}</span><span className="sr-only">{chargeAbsentText(l, row.chargeAbsent)}</span></span>
+        : quiet && statusShown(row.chargeAbsent)
         ? <span className="o04-muted" title={chargeAbsentText(l, row.chargeAbsent)}>—<span className="sr-only"> {chargeAbsentText(l, row.chargeAbsent)}</span></span>
         : <span className={row.chargeAbsent === "not_calculated" ? "o04-unknown" : "o04-muted"}>{chargeAbsentText(l, row.chargeAbsent)}</span>)}
       {row.waived.map((w) => (

@@ -11,6 +11,7 @@ export type FieldSpec = {
   label: string;
   kind: "id" | "text" | "select" | "datetime";
   required?: boolean;
+  when?: { field: string; value: string };
   options?: { value: string; label: string }[];
   hint?: string;
   width?: "short";
@@ -34,9 +35,10 @@ type Props = {
   fields?: FieldSpec[];
   facts?: Fact[];
   note?: ReactNode;
+  overview?: ReactNode;
   approving?: boolean;
   rationaleLabel?: string;
-  onDone: (out: Outcome) => void;
+  onDone: (out: Outcome, openNote?: string) => void;
   onClose: () => void;
   onSignedOut?: () => void;
   initial?: Record<string, string>;
@@ -73,9 +75,10 @@ function valuesOf(fields: FieldSpec[], draft: Draft): Record<string, string> {
   return out;
 }
 
-export function CommandPanel({ l, api, command, target, expected: revisionOf, fixed, proposal: twoPersonCommand, describe, refusalTitle, final, action, fields = [], facts = [], note, approving = false, rationaleLabel, onDone, onClose, onSignedOut, initial, fieldError, check }: Props) {
+export function CommandPanel({ l, api, command, target, expected: revisionOf, fixed, proposal: twoPersonCommand, describe, refusalTitle, final, action, fields: specs = [], facts = [], note, overview, approving = false, rationaleLabel, onDone, onClose, onSignedOut, initial, fieldError, check }: Props) {
   const id = "pv-" + command.replace(/^[a-z_]+\./, "") + "-" + target.replace(/[^A-Za-z0-9-]/g, "");
-  const [draft, setDraft] = useState<Draft>({ ...initial, rationale: "" });
+  const [draft, setDraft] = useState<Draft>({ ...initial, rationale: command === "adjustment.add" || command === "adjustment.open" ? initial?.rationale ?? "" : "" });
+  const fields = specs.filter(f => !f.when || draft[f.when.field] === f.when.value);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [summaryKey, setSummaryKey] = useState(0);
   const [step, setStep] = useState<"edit" | "confirm">("edit");
@@ -95,8 +98,12 @@ export function CommandPanel({ l, api, command, target, expected: revisionOf, fi
   useEffect(() => { if (message) messageRef.current?.focus(); }, [message]);
 
   const set = (name: string, v: string) => {
-    setDraft((d) => ({ ...d, [name]: v }));
-    setErrors((e) => { const next = { ...e }; delete next[name]; return next; });
+    setDraft((d) => {
+      const next = { ...d, [name]: v };
+      for (const f of specs) if (f.when?.field === name && f.when.value !== v) delete next[f.name];
+      return next;
+    });
+    setErrors((e) => { const next = { ...e }; delete next[name]; for (const f of specs) if (f.when?.field === name) delete next[f.name]; return next; });
     tried.current = null;
     setMessage(null);
   };
@@ -137,7 +144,8 @@ export function CommandPanel({ l, api, command, target, expected: revisionOf, fi
       const out = await api.command(command, target, expected, draft.rationale.trim(), { ...valuesOf(fields, draft), ...fixed }, mutating(command) ? request : { request: request.request, key: "" });
       if (!live.current) return;
       tried.current = null;
-      onDone(out);
+      if (command === "adjustment.open") onDone(out, draft.rationale.trim());
+      else onDone(out);
     } catch (err) {
       if (!live.current) return;
       const failure = err instanceof AdminError ? err.failure : "unavailable";
@@ -176,6 +184,7 @@ export function CommandPanel({ l, api, command, target, expected: revisionOf, fi
   return (
     <div className="pv-panel" data-command={command}>
       <h4 ref={heading} tabIndex={-1} className="pv-panel-title">{step === "edit" || refused ? action : pc.confirmTitle(l, action)}</h4>
+      {overview}
       {message && (
         <div ref={messageRef} tabIndex={-1} className={message.alert && refusalTitle ? "service-summary pv-refusal" : message.alert ? "live-error" : "live-note-rule"} role={message.alert ? "alert" : "status"}>
           {message.alert && refusalTitle && <h5 className="pv-refusal-title">{refusalTitle}</h5>}

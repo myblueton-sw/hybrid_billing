@@ -1,9 +1,11 @@
+import { CustomerInvoices, portalRoute } from "../modules/customer-portal/pages/workspace/CustomerInvoices";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Locale } from "../shared/types";
 import HeaderSelect from "../app/HeaderSelect";
-import logo from "../../../../packages/design-system/assets/logo/hb-lockup-color.svg";
+import logo from "../../../../packages/design-system/assets/logo/hb-lockup-reverse.svg";
+import { BillingDrawing } from "./BillingDrawing";
 import { c, retryPhrase } from "./copy";
-import { fragmentToken, serviceClient, ServiceError, type LinkInfo, type ServiceClient, type Session } from "./api";
+import { fragmentToken, serviceClient, ServiceError, type LinkInfo, type OrganizationChoice, type ServiceClient, type Session } from "./api";
 import { ServiceContext } from "./context";
 import { adminClient } from "./admin";
 import { ServiceAccountRecoveryProvider } from "../modules/identity/pages/service-accounts/recovery-context";
@@ -44,34 +46,40 @@ export function Notice({ locale: l }: { locale: Locale }) {
 }
 
 function Frame({ locale: l, children, onLocale }: { locale: Locale; children: ReactNode; onLocale: (l: Locale) => void }) {
+  useLayoutEffect(() => {
+    document.documentElement.lang = l;
+    document.documentElement.dir = l === "ar" ? "rtl" : "ltr";
+  }, [l]);
   return (
     <div className="entry-shell service-entry" lang={l} dir={l === "ar" ? "rtl" : "ltr"}>
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>
         {c.skip(l)}
       </a>
       <Notice locale={l} />
-      <main id="main" className="service-main" tabIndex={-1}>
-        <a className="brand service-brand" dir="ltr" href={serviceUrl("signin", l)}>
-          <img className="brand-logo" src={logo} width="155" height="32" alt="Hybrid Billing" />
-        </a>
-        {children}
-      </main>
-      <footer className="entry-footer service-footer">
-        <span className="service-footer-group">
-          <a href={serviceUrl("help", l)}>{c.helpSignIn(l)}</a>
-          <a href={serviceUrl("signin", l)}>{c.signIn(l)}</a>
-        </span>
-        <HeaderSelect
-          label={c.language(l)}
-          value={l}
-          options={[
-            { value: "en", label: "English (US)" },
-            { value: "ko", label: "한국어" },
-            { value: "ar", label: "العربية (الإمارات)" },
-          ]}
-          onChange={(v) => onLocale(v as Locale)}
-        />
-      </footer>
+      <div className="service-access">
+        <div className="service-identity">
+          <a className="brand service-brand" dir="ltr" href={serviceUrl("signin", l)}>
+            <img className="brand-logo" src={logo} width="155" height="32" alt="Hybrid Billing" />
+          </a>
+          <p>{c.costManagement(l)}<br />{c.customerBilling(l)}</p>
+          <BillingDrawing />
+        </div>
+        <div className="service-language">
+          <HeaderSelect
+            label={c.language(l)}
+            value={l}
+            options={[
+              { value: "en", label: "English (US)" },
+              { value: "ko", label: "한국어" },
+              { value: "ar", label: "العربية (الإمارات)" },
+            ]}
+            onChange={(v) => onLocale(v as Locale)}
+          />
+        </div>
+        <main id="main" className="service-main" tabIndex={-1}>
+          {children}
+        </main>
+      </div>
     </div>
   );
 }
@@ -173,13 +181,15 @@ function failureMessage(l: Locale, e: unknown, fallback = c.failed): string {
 export function SignIn({ locale: l, client, status, onSession, notice }: {
   locale: Locale; client: ServiceClient; status: string; onSession: (s: Session) => void; notice?: ReactNode;
 }) {
-  const [workspace, setWorkspace] = useState(""), [email, setEmail] = useState(""), [password, setPassword] = useState("");
+  const [choice, setChoice] = useState<(OrganizationChoice & { expires: number }) | null>(null);
+  const [selected, setSelected] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [email, setEmail] = useState(""), [password, setPassword] = useState("");
   const [problems, setProblems] = useState<Problems>([]), [message, setMessage] = useState(""), [busy, setBusy] = useState(false), [tick, setTick] = useState(0);
   const loginButton = useRef<HTMLButtonElement>(null);
   const preview = localPreviewLogin(typeof location === "undefined" ? "" : location.hostname, typeof __LOCAL_PREVIEW_LOGIN__ === "undefined" ? null : __LOCAL_PREVIEW_LOGIN__);
   const fillPreview = () => {
     if (!preview || busy) return;
-    setWorkspace(preview.workspace);
     setEmail(preview.email);
     setPassword(preview.password);
     setProblems([]);
@@ -189,13 +199,30 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
   const [demo, setDemo] = useState<DemoSignIn | null>(null);
   useEffect(() => {
     let live = true;
-    void loadDemoSignIn().then((d) => { if (live) setDemo(d); });
+    void loadDemoSignIn().then((d) => { if (!live) return;
+      const accounts = d?.accounts.filter(a => portalRoute(location.hash) === Object.hasOwn(portalAccounts, a.login));
+      setDemo(d && accounts?.length ? { ...d, accounts } : null); });
     return () => { live = false; };
   }, []);
-  const signInAs = async (ws: string, login: string, secret: string) => {
+  useEffect(() => {
+    if (!choice) return;
+    heading.current?.focus();
+    const timeout = window.setTimeout(() => {
+      setChoice(null);
+      setMessage(c.ended(l));
+      setTick(n => n + 1);
+    }, Math.max(0, choice.expires - Date.now()));
+    return () => window.clearTimeout(timeout);
+  }, [choice, l]);
+  const signInAs = async (login: string, secret: string) => {
     setBusy(true);
     try {
-      onSession(await client.login(ws, login, secret));
+      const result = await client.login(login, secret);
+      setPassword("");
+      if ("workspaces" in result) {
+        setSelected("");
+        setChoice({ ...result, expires: Date.now() + 120000 });
+      } else onSession(result);
     } catch (err) {
       setPassword("");
       setMessage(failureMessage(l, err));
@@ -206,25 +233,62 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
   };
   const signInDemo = (login: string, secret: string) => {
     if (!demo || busy) return;
-    setWorkspace(demo.workspace);
     setEmail(login);
     setPassword(secret);
     setProblems([]);
     setMessage("");
-    void signInAs(demo.workspace, login, secret);
+    void signInAs(login, secret);
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
     const found: Problems = [];
-    if (!workspace.trim()) found.push({ field: "signin-workspace", message: c.enterWorkspace(l) });
     if (!email.trim()) found.push({ field: "signin-email", message: c.enterEmail(l) });
     if (!password) found.push({ field: "signin-password", message: c.enterPassword(l) });
     setProblems(found);
     setMessage("");
     if (found.length) { setTick((n) => n + 1); return; }
-    await signInAs(workspace.trim(), email.trim(), password);
+    await signInAs(email.trim(), password);
   };
+  if (choice) {
+    const choose = async (e: FormEvent) => {
+      e.preventDefault();
+      if (!selected || busy) return;
+      setBusy(true);
+      try {
+        onSession(await client.chooseOrganization(choice.selection_token, selected));
+      } catch (err) {
+        setChoice(null);
+        setMessage(failureMessage(l, err, c.ended));
+        setTick(n => n + 1);
+      } finally {
+        setBusy(false);
+      }
+    };
+    return (
+      <div className="service-columns">
+        <section className="service-task">
+          {notice}
+          <h1 ref={heading} tabIndex={-1} id="organization-heading">{c.chooseOrganization(l)}</h1>
+          <p className="service-lead"><bdi dir="ltr">{email}</bdi></p>
+          <form onSubmit={choose} aria-busy={busy}>
+            <fieldset className="service-organizations" aria-labelledby="organization-heading" disabled={busy}>
+              {choice.workspaces.map(id => (
+                <label key={id}>
+                  <input type="radio" name="organization" value={id} checked={selected === id} onChange={() => setSelected(id)} required />
+                  <bdi dir="ltr">{id}</bdi>
+                </label>
+              ))}
+            </fieldset>
+            <div className="service-actions">
+              <Button type="submit" variant="primary" blocked={busy || !selected}>{busy ? c.signingIn(l) : c.continueSignIn(l)}</Button>
+              <Button variant="ghost" blocked={busy} onClick={() => { setChoice(null); requestAnimationFrame(() => document.getElementById("signin-email")?.focus()); }}>{c.backSignIn(l)}</Button>
+            </div>
+          </form>
+        </section>
+      </div>
+    );
+  }
   const error = (f: string) => problems.find((p) => p.field === f)?.message;
   return (
     <div className="service-columns service-signin">
@@ -233,38 +297,34 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
         {status === "signed-out" && <p className="service-status" role="status">{c.signedOut(l)}</p>}
         {status === "ended" && <p className="service-status" role="status">{c.ended(l)}</p>}
         <h1>{c.signIn(l)}</h1>
-        <p className="service-lead">{c.lead(l)}</p>
         {(problems.length > 0 || message) && (
           <Summary locale={l} title={message || c.check(l)} problems={problems} focusKey={tick} />
         )}
         <form noValidate onSubmit={submit} aria-busy={busy}>
-          <TextField locale={l} id="signin-workspace" label={c.workspace(l)} value={workspace} onChange={setWorkspace} autoComplete="off" error={error("signin-workspace")} />
           <TextField locale={l} id="signin-email" label={c.email(l)} value={email} onChange={setEmail} type="email" autoComplete="username" error={error("signin-email")} />
           <PasswordField locale={l} id="signin-password" label={c.password(l)} value={password} onChange={setPassword} autoComplete="current-password" error={error("signin-password")} />
-          <button ref={loginButton} className="primary service-submit" type="submit" aria-disabled={busy}>
-            {busy ? c.signingIn(l) : c.signIn(l)}
-          </button>
+          <div className="service-actions">
+            <button ref={loginButton} className="primary service-submit" type="submit" aria-disabled={busy}>
+              {busy ? c.signingIn(l) : c.signIn(l)}
+            </button>
+            <a href={serviceUrl("help", l)}>{c.cantSignIn(l)}</a>
+          </div>
         </form>
-        <a className="service-secondary service-cant" href={serviceUrl("help", l)}>{c.cantSignIn(l)}</a>
         {(demo || preview) && (
-          <section className="service-demo" aria-labelledby={demo ? "signin-demo-title" : undefined}>
-            {demo && <h2 id="signin-demo-title">{c.demoAccounts(l)}</h2>}
+          <details className="service-demo" open>
+            <summary>{c.demoAccounts(l)}</summary>
             {demo && <p className="service-hint">{c.demoAccountsHint(l)}</p>}
             <div className="service-demo-accounts">
               {demo?.accounts.map((a) => (
                 <Button key={a.login} blocked={busy} onClick={() => signInDemo(a.login, a.password)}>
-                  {c.signInAsDemo(l)} <bdi dir="ltr">{a.login}</bdi>
+                  <span className="sr-only">{c.signInAsDemo(l)} </span><span>{portalAccounts[a.login] ? (l==="ko"?"고객":l==="ar"?"عميل":"Customer") : (l==="ko"?"운영자":l==="ar"?"مشغّل":"Operator")} · <bdi dir="ltr">{portalAccounts[a.login] ?? a.login}</bdi></span><span className="entry-direction" aria-hidden="true" />
                 </Button>
               ))}
               {preview && <Button blocked={busy} onClick={fillPreview}>{c.fillLocalSample(l)}</Button>}
             </div>
-          </section>
+          </details>
         )}
       </section>
-      <aside className="service-help">
-        <h2>{c.helpTitle(l)}</h2>
-        <p>{c.helpBody(l)}</p>
-      </aside>
     </div>
   );
 }
@@ -275,6 +335,7 @@ export function Help({ locale: l }: { locale: Locale }) {
       <section className="service-task">
         <h1>{c.helpSignIn(l)}</h1>
         <div className="service-sections">
+          <section><h2>{c.helpTitle(l)}</h2><p>{c.helpBody(l)}</p></section>
           <section><h2>{c.forgot(l)}</h2><p>{c.forgotBody(l)}</p></section>
           <section><h2>{c.attempts(l)}</h2><p>{c.attemptsBody(l)}</p></section>
           <section><h2>{c.restart(l)}</h2><p>{c.restartBody(l)}</p></section>
@@ -414,7 +475,10 @@ export function Activate({ locale: l, client, token }: { locale: Locale; client:
 
 export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: ServiceClient }) {
   const client = useMemo(() => given ?? serviceClient(), [given]);
-  const [locale, setLocale] = useState<Locale>(() => localeOf(location.search));
+  const [locale, setLocale] = useState<Locale>(() => {
+    const initial = localeOf(location.search);
+    return location.pathname === "/activate" ? initial : shellLocale(location.hash, initial);
+  });
   const [session, setSessionState] = useState<Session | null | undefined>(undefined);
   const sessionRef = useRef<Session | null | undefined>(undefined);
   const setSession = useCallback((next: Session | null | undefined) => {
@@ -498,7 +562,7 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
   const signOutIn = async (l: Locale) => {
     if (session) await client.logout(session).catch(() => undefined);
     leaveDeliberately();
-    location.assign(serviceUrl("signin", l, "signed-out"));
+    location.assign(serviceUrl("signin", l, "signed-out") + (portalRoute(location.hash) ? "#/portal/overview" : ""));
   };
   if (activating) {
     return <Frame locale={locale} onLocale={changeLocale}><Activate locale={locale} client={client} token={token} /></Frame>;
@@ -506,6 +570,9 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
   if (session) {
     const shown = shellLocale(hash, locale);
     const signOut = () => { setLocale(shown); void signOutIn(shown); };
+    if (portalRoute(hash)) {
+      return <CustomerInvoices key={hash} locale={shown} session={session} signOut={signOut} />;
+    }
     return (
       <ServiceContext.Provider value={{ session, signOut, endSession: () => retireAuthentication(session), stepUp, client: authenticatedClient }}>
         <ServiceAccountRecoveryProvider client={authenticatedClient!} session={session} isCurrentSession={matchesSession}>
@@ -537,3 +604,11 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
     </Frame>
   );
 }
+
+
+const portalAccounts: Record<string, string> = {
+  "member@example.invalid": "Demo Media Group · Oracle",
+  "fintech@example.invalid": "Demo Fintech Ltd. · Azure",
+  "retail@example.invalid": "Demo Retail Co. · Google Cloud",
+  "north@example.invalid": "North Holdings · AWS",
+};

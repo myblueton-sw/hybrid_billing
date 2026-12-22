@@ -22,7 +22,7 @@ const fields = ["q", "subject", "action", "customer", "legal_entity", "source", 
 type Field = (typeof fields)[number];
 const states: PermissionState[] = ["active", "pending", "revocation_unconfirmed", "expired", "revoked", "ended"];
 const identifier = /^[A-Za-z0-9._:-]{1,128}$/;
-export const pageSize = 50;
+export const pageSize = 10;
 
 export type PermissionFilters = { valid: true; query: PermissionQuery; applied: number; draft: Record<Field, string> } | { valid: false };
 

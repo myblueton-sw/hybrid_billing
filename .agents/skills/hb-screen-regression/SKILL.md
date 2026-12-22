@@ -1,9 +1,11 @@
 ---
 name: hb-screen-regression
-description: Verify rendered Hybrid Billing screens and user journeys after UI changes, including EN/KO/AR layout, keyboard behavior, asynchronous failures and isolated per-screen review records.
+description: Check rendered Hybrid Billing workflows after a UI change, including accessibility, responsive behavior and English, Korean and Arabic layouts.
 ---
 
 # Rendered screen regression
+
+Retain the customer, period, currency and role through the affected handoff. Verify keyboard paths and RTL amounts. Use hb-product-fit for a baseline product audit without a UI change.
 
 Apply AGENTS.md, the affected screen contract, local qa/ui-ux responsibilities and the design/build guides. Use this skill for browser-visible behavior; use the numeric/domain test workflow for billing invariants. A read-only reviewer reports findings; the assigned writer applies fixes.
 

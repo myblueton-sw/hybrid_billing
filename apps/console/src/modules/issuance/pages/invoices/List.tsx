@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "../../../../shared/types";
+import { BeforeDraft } from "./BeforeDraft";
+import { loadRuns } from "../../../calculation/pages/billing-runs/runs-api";
 import { Button } from "../../../../shared/controls/Button";
 import { Denied, SignedOut } from "../../../../shared/state-view/SignedOut";
 import { StateView } from "../../../../shared/state-view/StateView";
 import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import { DataTable, type Column } from "../../../../shared/table/DataTable";
 import { loadDocuments, loadRunRows, problemOf, type DraftReader, type Documents, type Problem, type Reader, type RunRead, type Summary } from "./api";
-import { approvedTotals, chosenPeriod, customerName, customersOf, detailHref, listHref, periodsOf, runLinkOf, scopeOf, shownRows, withName } from "./model";
+import { approvedTotals, customerName, customersOf, detailHref, draftsHref, listHref, periodsOf, runLinkOf, scopeOf, shownRows, withName } from "./model";
 import { useInvoiceCopy } from "./copy";
 import { Amount, ChargeLink, ReviewBadge, RunCell } from "./Parts";
 import { loadCorrections, type CorrectionRead } from "./corrections-api";
@@ -26,13 +28,24 @@ export type ListWidth = "wide" | "narrow";
 
 const go = (href: string) => { location.hash = href; };
 
-export function ScopeBar({ l, query, docs, busy, onRefresh }: { l: Locale; query: URLSearchParams; docs: Documents | null; busy: boolean; onRefresh: () => void }) {
+function invoicePeriods(rows: Summary[], runs: string[], requested: string) {
+  return [...new Set([...periodsOf(rows), ...runs, requested].filter(Boolean))].sort().reverse();
+}
+
+export function ScopeBar({ l, query, docs, busy, onRefresh, runPeriods = [] }: { runPeriods?: string[]; l: Locale; query: URLSearchParams; docs: Documents | null; busy: boolean; onRefresh: () => void }) {
   const { t } = useInvoiceCopy();
   const scope = scopeOf(query);
   const rows = docs?.rows ?? [];
-  const periods = periodsOf(rows);
-  const period = chosenPeriod(scope, rows);
+  const periods = invoicePeriods(rows, runPeriods, scope.period);
+  const period = scope.period || periods[0] || "";
   const customers = customersOf(rows, period);
+  if (scope.customer && docs && !customers.some(c => c.id === scope.customer)) return (
+    <div className="i01-scope">
+      <p><bdi>{period}</bdi> · <bdi>{scope.customer}</bdi></p>
+      <a href={listHref(query, {customer:null, period:null})}>{l === "ko" ? "모든 고객 보기" : l === "ar" ? "عرض كل العملاء" : "Show all customers"}</a>
+      <Button onClick={onRefresh} busy={busy}>{t(l, "refresh")}</Button>
+    </div>
+  );
   return (
     <div className="i01-scope" role="group" aria-label={t(l, "scopeLabel")}>
       {periods.length > 0 && (
@@ -69,7 +82,7 @@ function Stacked({ l, rows, run, query, corrections }: { l: Locale; rows: Summar
       {rows.map((r) => (
         <li key={r.draft} className="i01-stack-item">
           <a className="i01-name" href={detailHref(r.draft, query)} dir="auto">{customerName(r)}</a>
-          <span className="i01-id">{t(l, "documentId", { id: r.draft })}</span>
+          <details className="i01-reference"><summary>{l==="ko"?"문서 번호":l==="ar"?"رقم المستند":"Document ID"}</summary><bdi className="i01-id" dir="ltr">{r.draft}</bdi></details>
           <div className="i01-stack-line">
             <ReviewBadge l={l} row={r} />
             <Amount amount={r.total} currency={r.currency} />
@@ -85,19 +98,19 @@ function Stacked({ l, rows, run, query, corrections }: { l: Locale; rows: Summar
   );
 }
 
-export function ListTable({ l, docs, run, query, width, onRefresh, corrections }: { l: Locale; docs: Documents; run: RunRead | null; query: URLSearchParams; width: ListWidth; onRefresh?: () => void; corrections?: CorrectionRead | null }) {
+export function ListTable({ l, docs, run, query, width, onRefresh, corrections, runPeriods = [] }: { runPeriods?: string[]; l: Locale; docs: Documents; run: RunRead | null; query: URLSearchParams; width: ListWidth; onRefresh?: () => void; corrections?: CorrectionRead | null }) {
   const { t } = useInvoiceCopy();
   const { c: cc } = useCorrectionCopy();
   const scope = scopeOf(query);
-  const period = chosenPeriod(scope, docs.rows);
-  const customer = customersOf(docs.rows, period).some((c) => c.id === scope.customer) ? scope.customer : "";
+  const period = scope.period || invoicePeriods(docs.rows, runPeriods, "")[0] || "";
+  const customer = scope.customer;
   const rows = shownRows(docs.rows, period, customer);
   const sums = approvedTotals(rows);
   const columns: Column<Summary>[] = [
     { key: "customer", header: t(l, "colCustomer"), label: t(l, "colCustomer"), rowHeader: true, col: "i01-c-name", cellClass: () => "i01-cell-name", cell: (r) => (
       <span className="i01-lines">
         <a className="i01-name" href={detailHref(r.draft, query)} title={customerName(r)} dir="auto">{customerName(r)}</a>
-        <span className="i01-id">{t(l, "documentId", { id: r.draft })}</span>
+        <details className="i01-reference"><summary>{l==="ko"?"문서 번호":l==="ar"?"رقم المستند":"Document ID"}</summary><bdi className="i01-id" dir="ltr">{r.draft}</bdi></details>
       </span>
     ) },
     { key: "review", header: t(l, "colReview"), label: t(l, "colReview"), col: "i01-c-review", cell: (r) => <span className="i01-lines"><ReviewBadge l={l} row={r} /><Marker l={l} read={corrections} draft={r.draft} /></span> },
@@ -105,10 +118,23 @@ export function ListTable({ l, docs, run, query, width, onRefresh, corrections }
     { key: "run", header: t(l, "colRun"), label: t(l, "colRun"), col: "i01-c-run", cell: (r) => <RunCell l={l} link={runLinkOf(run, r.contract)} short /> },
     { key: "charge", header: t(l, "colCharge"), label: t(l, "colCharge"), col: "i01-c-charge", cellClass: () => "i01-cell-wrap", cell: (r) => <ChargeLink l={l} row={r} query={query} /> },
   ];
-  if (docs.count === 0) return <section className="i01-block" aria-labelledby="i01-empty-title"><h2 id="i01-empty-title">{t(l, "pageLabel")}</h2><p className="i01-text">{t(l, "noDocuments")}</p>{onRefresh && <div><Button onClick={onRefresh}>{t(l, "refresh")}</Button></div>}</section>;
+  if (docs.count === 0) return (
+    <section className="i01-block" aria-labelledby="i01-empty-title">
+      <h2 id="i01-empty-title">{t(l, "awaitingDraft")}</h2>
+      {scope.customer && <p><bdi>{period}</bdi> · <bdi>{scope.customer}</bdi></p>}
+      <p className="i01-text">{t(l, "noDocuments")}</p>
+      <div className="i01-empty-actions">
+        <a href={draftsHref(query)}>{t(l, "openDrafts")}</a>
+        {onRefresh && <Button onClick={onRefresh}>{t(l, "refresh")}</Button>}
+      </div>
+    </section>
+  );
   return (
     <section className="i01-block i01-table-area" aria-labelledby="i01-table-title">
-      <h2 id="i01-table-title">{t(l, "tableLabel", { period })}</h2>
+      <div className="i01-list-heading">
+        <h2 id="i01-table-title">{t(l, "tableLabel", { period })}</h2>
+        <a href={draftsHref(query)}>{t(l, "openDrafts")}</a>
+      </div>
       {run?.kind === "failed" || run?.kind === "denied" ? <p className="i01-muted i01-text">{t(l, "runReadFailed")}</p> : null}
       {corrections && corrections.kind !== "loaded" ? <p className="i01-muted i01-text" data-i01-markers="unknown">{cc(l, "markersUnknown")}</p> : null}
       {corrections?.kind === "loaded" && period ? <p><a href={correctionsHref(query, period)}>{cc(l, "monthLink", { period })}</a></p> : null}
@@ -162,7 +188,26 @@ export function ListView({ l, client, reader, query, width, names, onPhase }: { 
     );
     return () => { seq.current++; };
   }, [client, turn]);
-  const period = phase.kind === "loaded" ? chosenPeriod(scopeOf(query), phase.docs.rows) : "";
+  const [runPeriods, setRunPeriods] = useState<string[]>([]);
+  const scope = scopeOf(query);
+  useEffect(() => {
+    setRunPeriods([]);
+    if (phase.kind !== "loaded") return;
+    let live = true;
+    void (async () => {
+      const months: string[] = [];
+      let after = "";
+      for (let i = 0; live && i < 5; i++) {
+        const page = await loadRuns(reader, after);
+        months.push(...page.runs.map(r => r.period));
+        if (!page.next || page.next === after) break;
+        after = page.next;
+      }
+      if (live) setRunPeriods(months);
+    })().catch(() => {});
+    return () => { live = false; };
+  }, [reader, phase]);
+  const period = phase.kind === "loaded" ? scope.period || invoicePeriods(phase.docs.rows, runPeriods, "")[0] || "" : "";
   useEffect(() => {
     setRun(null);
     setCorrections(null);
@@ -178,14 +223,23 @@ export function ListView({ l, client, reader, query, width, names, onPhase }: { 
   useEffect(() => onPhase(phase, period, run), [onPhase, phase, period, run]);
   const named = useMemo(() => (phase.kind === "loaded" ? { ...phase.docs, rows: phase.docs.rows.map((r) => withName(r, names)) } : null), [phase, names]);
   const refresh = () => setTurn((n) => n + 1);
-  const head = named?.count === 0 ? null : <ScopeBar l={l} query={query} docs={named} busy={phase.kind === "loading"} onRefresh={refresh} />;
+  const hasDocuments = named?.rows.some(row => row.period === period && (!scope.customer || row.customer_id === scope.customer));
+  const review = named && run?.kind === "loaded" && run.run.period === period && <BeforeDraft l={l} docs={named} run={run} query={query} names={names} />;
+  const head = named?.count === 0 && !period ? null : <ScopeBar runPeriods={runPeriods} l={l} query={query} docs={named} busy={phase.kind === "loading"} onRefresh={refresh} />;
   return (
     <>
-      <p className="i01-rights i01-text">{t(l, "rights")}</p>
       {head}
+      <details className="invoice-access">
+        <summary>{l==="ko"?"청구서 발행 권한":l==="ar"?"صلاحيات إصدار الفواتير":"Invoice permissions"}</summary>
+        <p className="i01-rights i01-text">{t(l, "rights")}</p>
+      </details>
+      {!hasDocuments && review}
       {phase.kind === "loading" ? <StateView l={l} evidence={{ kind: "loading" }} note={t(l, "loading")} />
         : phase.kind === "problem" ? <ListProblem l={l} problem={phase.problem} onRetry={() => setTurn((n) => n + 1)} />
-        : <ListTable l={l} docs={named ?? phase.docs} run={run} query={query} width={width} onRefresh={refresh} corrections={corrections} />}
+        : review && !phase.docs.count && run?.kind==="loaded" && run.rows.some(r=>
+          (!scope.customer || scope.customer===r.customer) && r.status!=="waived" && r.status!=="invoiced" && r.charge.length)
+        ? null : <ListTable runPeriods={runPeriods} l={l} docs={named ?? phase.docs} run={run?.kind === "loaded" && run.run.period !== period ? null : run} query={query} width={width} onRefresh={refresh} corrections={corrections} />}
+      {hasDocuments && review}
     </>
   );
 }

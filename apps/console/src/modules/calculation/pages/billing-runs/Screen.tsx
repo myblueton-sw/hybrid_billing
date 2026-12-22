@@ -17,6 +17,7 @@ import { chargeOf } from "./explain-model";
 import SourceEvidence, { evidenceItems } from "./SourceEvidence";
 import "./screen.css";
 import "./runs.css";
+import "./workbench.css";
 
 export const items = [
   "B08:list:months", "B08:list:older", "B08:month:header", "B08:month:stepper", "B08:month:rights", "B08:month:summary", "B08:month:customers", "B08:month:detail",
@@ -51,11 +52,11 @@ function ListPage({ l, reader, params, query, section, unknownObject, exact, onR
   }, [reader, turn]);
   const newest = phase.kind === "loaded" ? phase.runs[0]?.period ?? "" : "";
   useEffect(() => {
-    if (section && newest) {
+    if (newest && (section || (!unknownObject && !params.has("months") && !params.has("view") && !params.has("period")))) {
       history.replaceState(history.state, "", monthHref(newest, params, { view: section }));
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     }
-  }, [section, newest, params]);
+  }, [section, newest, params, unknownObject]);
   const report = useCallback((r: string) => setEvidence(r), []);
   useEffect(() => {
     onReview(JSON.stringify({ phase: "bill-run-list", status: phase.kind === "problem" ? phase.problem.kind : phase.kind, runs: phase.kind === "loaded" ? phase.runs.map((r) => [r.period, r.status]) : [],
@@ -136,19 +137,18 @@ export default function Screen({ locale: l, params, view, objectId, onState, onD
   const review = useCallback((r: string) => onState(JSON.stringify({ screen: "B08", exact, review: JSON.parse(r) }), items), [onState, exact]);
   return (
     <section className="b08r-screen" data-layout="containers" data-b08-route={landing.kind} aria-label={c.listLabel(l)}>
-      {!(landing.kind === "month" && charge) && (
-        <div className="b08r-head">
-          <p className="b08r-rights">{c.rights(l)}</p>
-          {exactToggle}
-          <p id="b08r-exact-note" className="b08r-muted">{c.exactNote(l)}</p>
-        </div>
-      )}
+      {landing.kind !== "month" && <div className="b08r-head"><p className="b08r-rights">{c.rights(l)}</p>{exactToggle}</div>}
       {landing.kind === "month" && charge ? (
         <ChargeDetail key={`${landing.period}|${charge}`} l={l} reader={reader} period={landing.period} contract={charge} query={query} exact={exact} names={names} onReview={review} tools={exactToggle} />
       ) : landing.kind === "month" ? (
-        <MonthPage key={landing.period} l={l} api={api} reader={reader} period={landing.period} params={params} query={query} section={landing.section} viewer={viewer} exact={exact} names={names} onReview={review} />
+        <MonthPage onDirty={onDirty} tools={exactToggle} key={JSON.stringify([service?.session.workspace,viewer,landing.period])} l={l} api={api} reader={reader} period={landing.period} params={params} query={query} section={landing.section} viewer={viewer} exact={exact} names={names} onReview={review} />
       ) : (
         <ListPage l={l} reader={reader} params={params} query={query} section={landing.section} unknownObject={landing.kind === "unknown-object"} exact={exact} onReview={review} />
+      )}
+      {landing.kind !== "month" && (
+        <div className="b08r-notes">
+          <p id="b08r-exact-note">{c.exactNote(l)}</p>
+        </div>
       )}
     </section>
   );

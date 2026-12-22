@@ -17,7 +17,7 @@ export function dataSourceKind(signedIn: boolean, demoServer: boolean): DataSour
   return !signedIn ? "preview" : demoServer ? "demo" : "service";
 }
 
-export function DataSource({ l, source, detail }: { l: Locale; source: DataSourceKind; detail: string }) {
+export function useHeaderDisclosure() {
   const root = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const close = (refocus: boolean) => {
@@ -32,16 +32,23 @@ export function DataSource({ l, source, detail }: { l: Locale; source: DataSourc
       e.preventDefault();
       close(root.current.contains(document.activeElement));
     };
-    const onPointer = (e: PointerEvent) => {
+    const onOutside = (e: Event) => {
       if (root.current && e.target instanceof Node && !root.current.contains(e.target)) close(false);
     };
     document.addEventListener("keydown", onKey, true);
-    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("pointerdown", onOutside);
+    document.addEventListener("focusin", onOutside);
     return () => {
       document.removeEventListener("keydown", onKey, true);
-      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("pointerdown", onOutside);
+      document.removeEventListener("focusin", onOutside);
     };
   }, []);
+  return root;
+}
+
+export function DataSource({ l, source, detail }: { l: Locale; source: DataSourceKind; detail: string }) {
+  const root = useHeaderDisclosure();
   return (
     <details className="data-source" ref={root}>
       <summary>

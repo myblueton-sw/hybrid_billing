@@ -13,7 +13,7 @@ import { Attempts } from "./documents/Review";
 import { useDecision } from "./use-decision";
 import { DecisionResult } from "./DecisionPanel";
 import { dc } from "./decision-copy";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "../../../../shared/types";
 import {
   query,
@@ -93,6 +93,7 @@ function ApprovalScreen({
     [state, setState] = useState<State>({ key: "" }),
     [retry, setRetry] = useState(0),
     [attempts, setAttempts] = useState(0),
+    [filtersOpen, setFiltersOpen] = useState(false),
     [search, setSearch] = useState(q.get("q") ?? ""),
     [selection, setSelection] = useState<{ key: string; id: string } | null>(
       null,
@@ -281,11 +282,15 @@ function ApprovalScreen({
       {phase !== "unconnected" && view !== "delegation" && !denied && (
         <form
           className="b09-toolbar filter-toolbar"
+          data-expanded={filtersOpen || !!q.get("kind") || liveOnly(params) || view === "recognition"}
           onSubmit={(e) => {
             e.preventDefault();
             scope("q", search);
           }}
         >
+          <button className="b09-filter-toggle" type="button" hidden={!!q.get("kind") || liveOnly(params) || view === "recognition"} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
+            {t(l, "Filters", "필터", "عوامل التصفية")}
+          </button>
           {view === "recognition" ? (
             <div className="b09-fixed-kind">
               <span>{t(l, "Approval type", "승인 유형", "نوع الاعتماد")}</span>
@@ -335,13 +340,13 @@ function ApprovalScreen({
           </label>
           <label className="b09-live-only" htmlFor="b09-live-only">
             <input id="b09-live-only" type="checkbox" checked={liveOnly(params)} aria-describedby="b09-live-only-help"
-              onChange={(e) => scope("origin", e.target.checked ? "live" : "")} />
+              onChange={(e) => scope("origin", e.target.checked ? "live" : "all")} />
             {ix(l, "liveOnly")}
             <small id="b09-live-only-help">{ix(l, "liveOnlyHelp")}</small>
           </label>
           <div className="filter-bar-actions">
-            <Button type="submit">{t(l, "Search", "검색", "بحث")}</Button>
-            <Button blocked={current?.error === "unauthenticated"} reasonId={signedOutTitleId} data-blocked={current?.error === "unauthenticated" ? "signed-out" : undefined} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
+            <Button type="submit" variant="primary" icon="search">{t(l, "Search", "검색", "بحث")}</Button>
+            <Button variant="ghost" blocked={current?.error === "unauthenticated"} reasonId={signedOutTitleId} data-blocked={current?.error === "unauthenticated" ? "signed-out" : undefined} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
               {t(l, "New query", "새 조회", "استعلام جديد")}
             </Button>
           </div>
@@ -375,7 +380,7 @@ function ApprovalScreen({
           <>
             {" "}
             <bdi className="b09-count" dir="ltr">
-              {data.observed_at}
+              <time dateTime={data.observed_at}>{Number.isFinite(Date.parse(data.observed_at)) ? new Date(data.observed_at).toLocaleString(l, { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }) + " UTC" : data.observed_at}</time>
             </bdi>
           </>
         )}
@@ -523,10 +528,15 @@ function ApprovalScreen({
 }
 
 export default function Screen(props: Parameters<typeof ApprovalScreen>[0]) {
+ const params = useMemo(() => {
+   const next = new URLSearchParams(props.params);
+   if (props.view === "pending" && ![...next.keys()].some(key => key.startsWith("approval-"))) next.set("approval-origin", "live");
+   return next;
+ }, [props.params, props.view]);
  return (
   <>
    <InboxTabs l={props.locale} view={props.view} params={props.params} />
-   {props.view === "drafts" ? <DraftScreen locale={props.locale} onState={props.onState} onDirty={props.onDirty} /> : props.view === "results" ? <ResultScreen locale={props.locale} onState={props.onState} onDirty={props.onDirty} /> : <ApprovalScreen {...props} />}
+   {props.view === "drafts" ? <DraftScreen locale={props.locale} onState={props.onState} onDirty={props.onDirty} /> : props.view === "results" ? <ResultScreen locale={props.locale} onState={props.onState} onDirty={props.onDirty} /> : <ApprovalScreen {...props} params={params} />}
   </>
  );
 }

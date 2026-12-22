@@ -509,3 +509,44 @@ func settlementReceivable(t *testing.T, f world, workspace, document, entity, am
 	_, err := terms.Issue(workspace, receivables.Receivable{Document: document, Customer: "cu", Entity: entity, Currency: "USD", Contract: "k", Amount: amount, IssuedAt: at, Obligation: receivables.ObligationPayable}, "clerk")
 	f.must(err)
 }
+
+func TestReleasedChargeAcrossHomeAndCustomers(t *testing.T) {
+	period := func(amount string, blocked bool) (settlementRun, customerPeriodRows) {
+		original := []billRunFigure{{currency: "USD", basis: "billed", charge: "1048.63", cost: "1030.77", costable: true}}
+		adjusted := []billRunFigure{{currency: "USD", basis: "billed", charge: amount, cost: "1030.77", costable: true}}
+		money, margin, err := billRunFigures(adjusted)
+		if err != nil {
+			t.Fatal(err)
+		}
+		row := customerRunRow{row: billRunRowRead{Status: billRunApproved, adjustedFigures: adjusted, AdjustmentBlocked: blocked}, figures: original}
+		return settlementRun{found: true, summary: billRunSummaryRead{AdjustmentBlocked: blocked, Charge: []billRunMoney{{Currency: "USD", Amount: "1048.63"}}, Adjusted: money, Margin: margin}}, customerPeriodRows{exists: true, rows: map[string][]customerRunRow{"media": {row}}}
+	}
+	for _, v := range [][2]bool{{false, false}, {false, true}, {true, false}} {
+		now, c := period("1083.63", v[0])
+		prev, p := period("1058.63", v[1])
+		h, err := settlementMoneyOf("2027-01", now, prev)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := customerMoneyOf(c, p, "media")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v[0] {
+			if h.State != adjustmentUnavailable || len(h.Charge)+len(h.Margin) != 0 || r.chargeAbsent != adjustmentUnavailable || len(*r.charge)+len(*r.margin) != 0 {
+				t.Fatal("blocked totals visible")
+			}
+			continue
+		}
+		if h.Charge[0].Charge != "1083.63" || (*r.charge)[0].Amount != "1083.63" || (*r.margin)[0].Margin != "52.86" {
+			t.Fatalf("wrong net or margin %+v", h)
+		}
+		if v[1] {
+			if h.Charge[0].Change != "" || h.Charge[0].ChangeAbsent != adjustmentUnavailable || r.changeAbsent != adjustmentUnavailable {
+				t.Fatal("blocked comparison")
+			}
+		} else if h.Charge[0].Change != "25" || (*r.charge)[0].Change != "25" {
+			t.Fatalf("wrong delta %+v", h)
+		}
+	}
+}

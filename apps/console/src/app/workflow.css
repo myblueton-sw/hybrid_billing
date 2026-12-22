@@ -1,0 +1,136 @@
+#main .job-links {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:0 20px;
+  padding-block:4px;
+  font-size:13px;
+}
+#main .job-links a, #main #content .bill-start a {
+  display:inline-flex;
+  align-items:center;
+  min-block-size:36px;
+  font-weight:500;
+  text-decoration:none;
+}
+#main .job-links a:hover, #main #content .bill-start a:hover {text-decoration:underline}
+#main #content .mw-selected .bill-heading {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto auto;
+  align-items:center;
+  gap:12px 24px;
+  padding-block:16px;
+  overflow-wrap:anywhere;
+}
+#main #content .bill-heading h3 {margin:4px 0 0;font-size:19px;line-height:1.35}
+#main #content .bill-heading .bill-scope, #main #content .bill-start {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:6px 12px;
+  color:var(--text-muted);
+  font-size:14px;
+}
+#main #content .bill-heading .bill-amount {text-align:end;font-variant-numeric:tabular-nums}
+#main #content .bill-heading .bill-amount > span:first-child {font-size:13px;color:var(--text-muted)}
+#main #content .bill-heading .bill-amount .b08r-lines {font-size:26px;font-weight:600;line-height:1.3;margin:0}
+#main #content .bill-heading .bill-action {
+  min-block-size:40px;
+  padding:8px 18px;
+  border:0;
+  border-radius:6px;
+  background:#095eb0;
+  color:white;
+  font:inherit;
+  font-weight:600;
+  cursor:pointer;
+}
+#main #content .bill-heading .bill-action:hover {background:#064785}
+#main #content .bill-start {padding-block:8px 16px}
+#main #content .mw-selected .mw-steps {display:flex;flex-wrap:wrap;gap:0 16px;border-block-end:1px solid #dce2e8}
+#main #content .mw-selected .mw-steps button {
+  background:transparent;
+  color:var(--text-muted);
+  border:none;
+  padding:8px 2px;
+  min-height:42px;
+  font-size:14px;
+  font-weight:500;
+}
+#main #content .mw-selected .mw-steps button[aria-pressed=true] {
+  color:#172635;
+  text-decoration:none;
+  box-shadow:inset 0 -2px currentColor;
+  font-weight:700;
+}
+#main #content .supplier-diff {display:grid;grid-template-columns:minmax(12rem,20rem) 1fr;align-items:end;gap:8px 24px}
+#main #content .supplier-diff :is(strong,p) {grid-column:1/-1;overflow-wrap:anywhere;margin:0}
+#main #content .supplier-diff output {font-variant-numeric:tabular-nums;font-weight:600}
+#main #content .u01-home .u01-section,
+#main #content :is(.list-filters,.filter-toolbar,.live-toolbar) {
+  background:transparent;
+  border:0;
+  border-block-end:1px solid #dce2e8;
+  padding:12px 0;
+  border-radius:0;
+  box-shadow:none;
+}
+#main #content :is(.list-filters,.filter-toolbar,.live-toolbar) :is(input:not([type=checkbox],[type=radio]),select,button) {
+  border-radius:6px;
+  min-height:36px;
+  max-inline-size:100%;
+}
+#main #content .live-empty {margin-block:16px;font-size:14px;line-height:1.55}
+#main #content .b06-screen .b06-cost-summary {margin-inline:0;max-inline-size:100%;overflow-x:auto}
+#main #content .b06-screen .b06-cost-summary > div {margin-inline:0;max-inline-size:100%}
+#main :is(.job-links,.bill-heading,.mw-steps,.bill-start) :focus-visible {outline:2px solid #0963b7;outline-offset:2px}
+@media(max-width:767px) {
+  #main .job-links {gap:0 14px}
+  #main #content .mw-selected .bill-heading {grid-template-columns:minmax(0,1fr) auto;gap:10px}
+  #main #content .bill-heading > div:first-child {grid-column:1/-1}
+  #main #content .bill-heading .bill-amount {text-align:start}
+  #main #content .bill-heading .bill-amount .b08r-lines {font-size:20px}
+  #main #content .bill-heading .bill-action {padding-inline:10px;max-inline-size:10rem}
+  #main #content .mw-selected .mw-steps {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 6px}
+  #main #content .mw-selected .mw-steps button {white-space:normal;overflow-wrap:anywhere;font-size:13px;min-inline-size:0}
+  #main #content .supplier-diff {grid-template-columns:minmax(0,1fr)}
+  #main #content .supplier-diff input {width:100%;min-width:0}
+}
+#main #content .bill-heading .bill-amount {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  gap:4px 8px;
+}
+#main #content .month-controls > summary {cursor:pointer;color:var(--text-muted);font-size:13px;padding-block:10px}
+#main #content .bill-start .b08r-next {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px 16px;
+  background:transparent;
+  margin:0;
+  padding:4px 0;
+  border:0;
+}
+#main #content .bill-start .b08r-next h4 {position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+#main #content .bill-start {border-block-end:1px solid #dce2e8}
+@media(max-width:767px) {
+  #main #content .o04-search {display:flex;flex-wrap:wrap;inline-size:100%}
+  #main #content .o04-search .o04-field {flex:1 0 100%;inline-size:100%;max-inline-size:none}
+  #main #content .o04-search input[type=search] {width:100%;max-width:none}
+}
+#main #content [data-security-screen="M03"] :is(nav.authority-areas,.live-list.live-sections > section,.access-list-body),
+#main #content .cloud-rest {
+  border:0;
+  border-block-end:1px solid #dce2e8;
+  padding:12px 0;
+  background:transparent;
+  box-shadow:none;
+  border-radius:0;
+}
+#main #content .cloud-rest > summary, #main #content .b01-empty summary {cursor:pointer;padding-block:10px}
+@media(max-width:639px) {
+  #main #content [data-security-screen="M03"] .live-toolbar .live-tools {display:grid;grid-template-columns:1fr;width:100%}
+  #main #content [data-security-screen="M03"] .live-toolbar .live-tools button {justify-content:start;width:100%;text-align:start}
+}

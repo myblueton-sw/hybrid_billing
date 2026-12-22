@@ -122,6 +122,7 @@ export const c = {
   tax: (l: Locale) => t(l, "Tax", "세금", "الضريبة"),
   taxNot: (l: Locale) => t(l, "Not computed — set by the ERP at issuance", "계산하지 않음 — 발행 시 ERP가 정함", "غير محسوبة — يحدّدها ERP عند الإصدار"),
   seal: (l: Locale) => t(l, "Seal · request · candidate", "봉인 · 요청 · 후보", "الختم · الطلب · المرشّح"),
+  itemDetails: (l: Locale) => t(l, "Line details", "항목 상세", "تفاصيل البند"),
   lineCols: (l: Locale) => [t(l, "Line", "라인", "السطر"), t(l, "Kind", "종류", "النوع"), t(l, "Rule", "규칙", "القاعدة"), "SKU", t(l, "Service", "서비스", "الخدمة"), t(l, "Quantity · unit", "수량 · 단위", "الكمية · الوحدة"), t(l, "Amount", "금액", "المبلغ"), t(l, "Rated amount", "환산 전 금액", "المبلغ المحتسب"), t(l, "Converted", "환산 금액", "المبلغ المحوّل"), t(l, "Fee", "수수료", "الرسوم")],
   fx: (l: Locale) => t(l, "Conversion facts", "환산 정보", "حقائق التحويل"),
   billing: (l: Locale) => t(l, "Billing period, run and binding", "청구 기간, 실행, 연결 규칙", "فترة الفوترة والتشغيل والربط"),

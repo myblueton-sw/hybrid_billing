@@ -188,9 +188,9 @@ export const c = {
   moreFailed: w("More pools could not be loaded. Try again.", "풀을 더 불러오지 못했습니다. 다시 시도하세요.", "تعذّر تحميل المزيد من التجمّعات. حاول مجددًا."),
   emptyTitle: w("No shared cost pools yet", "아직 공유 원가 풀이 없습니다", "لا توجد تجمّعات تكلفة مشتركة بعد"),
   emptyText: w(
-    "No pool has been opened in this workspace. This is not a zero amount. Pools are opened through the shared pool API (shared_pool.open) until this screen can open them.",
-    "이 작업 공간에 열린 풀이 없습니다. 금액이 0이라는 뜻이 아닙니다. 이 화면에서 풀을 열 수 있을 때까지는 공유 원가 풀 API(shared_pool.open)로 엽니다.",
-    "لم يُفتح أي تجمّع في مساحة العمل هذه. هذا لا يعني مبلغًا صفريًا. تُفتح التجمّعات عبر واجهة تجمّعات التكلفة المشتركة (shared_pool.open) إلى أن تتيح هذه الشاشة ذلك.",
+    "This is not a zero amount. Ask the installation administrator to create a shared cost pool and supply the weights. Review the allocation here once calculated.",
+    "금액이 0이라는 뜻은 아닙니다. 설치 관리자에게 공유 원가 풀 생성과 가중치 등록을 요청하세요. 계산이 끝나면 여기서 배분 금액을 검토할 수 있습니다.",
+    "هذا لا يعني مبلغًا صفريًا. اطلب من مسؤول التثبيت إعداد تجمّع تكلفة مشترك والأوزان ثم راجع التوزيع هنا بعد الحساب.",
   ),
   chooseFor: (l: Locale, tab: string) => fill(pick(l, ["Choose a pool to see its {tab}.", "풀을 선택하면 다음 내용을 볼 수 있습니다: {tab}.", "اختر تجمّعًا لعرض {tab}."]), { tab }),
   loading: w("Loading shared cost pools…", "공유 원가 풀을 불러오는 중…", "جارٍ تحميل تجمّعات التكلفة المشتركة…"),

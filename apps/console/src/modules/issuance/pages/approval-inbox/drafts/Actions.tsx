@@ -9,7 +9,7 @@ import type { Recovery } from "./inspection";
 import type { DraftBinding } from "./use-drafts";
 import { Button } from "../../../../../shared/controls/Button";
 import { lc } from "../../../../../shared/list/list-copy";
-export function DraftActions({locale:l,binding,onDirty}:{locale:Locale;binding:DraftBinding;onDirty:(dirty:boolean)=>void}) {
+export function DraftActions({setup,locale:l,binding,onDirty}:{setup?:(terms:boolean)=>void;locale:Locale;binding:DraftBinding;onDirty:(dirty:boolean)=>void}) {
  const {state,store,session}=binding,draft=state.inspection.value,context=state.context.value;
  const [rationale,setRationale]=useState(""),[term,setTerm]=useState(""),[error,setError]=useState<string>(),[pages,setPages]=useState<string[]>([""]);
  const input=useId();
@@ -34,7 +34,12 @@ export function DraftActions({locale:l,binding,onDirty}:{locale:Locale;binding:D
  return <section className="b09-draft-actions"><h4>{t(l,"Review and approval","검토 및 승인","المراجعة والاعتماد")}</h4>
   <Button blocked={binding.unresolved||state.context.loading} onClick={()=>{if((rationale||term)&&!window.confirm(t(l,"Discard the unsaved action form and refresh the review?","저장하지 않은 입력을 버리고 검토를 새로 조회할까요?","هل تريد تجاهل البيانات غير المحفوظة وتحديث المراجعة؟")))return;setTerm("");setPages([""]);void store.open(draft.draft);}}>{t(l,"Refresh action eligibility","처리 가능 여부 새로 확인","تحديث أهلية الإجراء")}</Button>
   {draft.origin==="legacy"?<p>{t(l,"This legacy draft is available for inspection only.","이 기존 방식 초안은 조회만 가능합니다.","هذه المسودة القديمة متاحة للعرض فقط.")}</p>:<>
-   {!readyPrepare&&!readyApprove&&!allowedRecovery.length&&<p>{t(l,"No action is currently available to this account. Check the latest eligibility details or ask the responsible operator to verify the prerequisites.","현재 계정에서 진행할 수 있는 작업이 없습니다. 최신 처리 요건을 확인하거나 담당 운영자에게 확인을 요청하세요.","لا يتوفر إجراء لهذا الحساب حاليًا. تحقق من أحدث تفاصيل الأهلية أو اطلب من المشغّل المسؤول التحقق من المتطلبات.")}</p>}
+   {coherent&&context?.existing_draft===draft.draft&&context.current_eligibility==="eligible"&&context.configuration&&(context.readiness==="terms_missing"||context.readiness==="unavailable") ? <>
+    <p>{context.readiness==="terms_missing"
+      ? t(l,"Check the current payment terms, payment account, invoice recipient and document template.","현재 적용되는 납부 조건, 수취 계좌, 청구서 수신자와 문서 양식을 확인하세요.","تحقق من شروط الدفع السارية وحساب الدفع ومستلم الفاتورة وقالب المستند.")
+      : t(l,"Review is unavailable. Check the payment account, invoice recipient and document template, then refresh.","검토를 진행할 수 없습니다. 수취 계좌, 청구서 수신자, 문서 양식을 확인한 뒤 새로 조회하세요.","المراجعة غير متاحة. تحقق من حساب الدفع ومستلم الفاتورة وقالب المستند ثم حدّث الصفحة.")}</p>
+    <p>{setup ? <Button onClick={()=>setup(context.readiness==="terms_missing")}>{t(l,"Review issuance settings","발행 설정 확인","مراجعة إعدادات الإصدار")}</Button> : <a href={`#/contracts?${new URLSearchParams({lang:l,view:context.readiness==="terms_missing"?"payment-terms":"documents",buyer:draft.customer_id,on:draft.period+"-01"})}`}>{t(l,"Select the customer’s contract","고객 계약 선택","اختيار عقد العميل")}</a>}</p>
+   </> : !readyPrepare&&!readyApprove&&!allowedRecovery.length&&<p>{t(l,"No action is currently available to this account. Check the latest eligibility details or ask the responsible operator to verify the prerequisites.","현재 계정에서 진행할 수 있는 작업이 없습니다. 최신 처리 요건을 확인하거나 담당 운영자에게 확인을 요청하세요.","لا يتوفر إجراء لهذا الحساب حاليًا. تحقق من أحدث تفاصيل الأهلية أو اطلب من المشغّل المسؤول التحقق من المتطلبات.")}</p>}
    {context&&!coherent&&<p>{t(l,"The inspection and current eligibility use different revisions. Refresh the review before acting.","조회한 검토와 현재 처리 요건의 리비전이 다릅니다. 검토를 새로 조회한 뒤 진행하세요.","تستخدم المراجعة المعروضة والأهلية الحالية مراجعتين مختلفتين. حدّث المراجعة قبل المتابعة.")}</p>}
    {context&&<p className="b09-draft-readiness" role="status">{readyPrepare?t(l,"Ready to save a review","검토 저장 가능","جاهز لحفظ المراجعة"):readyApprove?t(l,"Ready for an approval attempt","승인 시도 가능","جاهز لمحاولة الاعتماد"):t(l,"Action prerequisites need attention","처리 요건 확인 필요","متطلبات الإجراء تحتاج إلى تحقق")}</p>}
    {context&&<details><summary>{t(l,"Eligibility details","처리 요건 상세","تفاصيل الأهلية")}</summary><dl><dt>{t(l,"Save review","검토 저장","حفظ المراجعة")}</dt><dd><bdi dir="ltr">{context.prepare_action}</bdi></dd><dt>{t(l,"Approve","승인","اعتماد")}</dt><dd><bdi dir="ltr">{context.approve_action}</bdi></dd></dl></details>}

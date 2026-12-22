@@ -144,7 +144,7 @@ export default function Screen({ locale: l, params, view, onState, onDirty }: {
   return (
     <section className="b03-screen" data-layout="containers" data-copy={l === "en" ? undefined : "draft"} data-b03-route={landing.kind} aria-label={c.listTitle(l)}>
       <div className="b03-head">
-        <p className="b03-rights">{c.rights(l)} <span className="b03-muted">{c.rightsSource(l)}</span></p>
+        <details><summary>{l==="ko"?"작업 범위와 권한":l==="ar"?"المهام والصلاحيات":"Tasks and permissions"}</summary><p className="b03-rights">{c.rights(l)} <span className="b03-muted">{c.rightsSource(l)}</span></p></details>
       </div>
       {landing.kind === "pool" ? (
         <DetailPage key={`${landing.id}|${landing.version}|${landing.run}`} l={l} api={api} reader={reader} id={landing.id} version={landing.version} run={landing.run} query={query} tab={tab} viewer={viewer} onReview={review} />

@@ -1,9 +1,11 @@
 ---
 name: qa
-description: Plan and report Hybrid Billing QA for a ticket: acceptance scenarios, regression selection, test cases and defect reports tied to the ticket's criteria, without claiming owner screen acceptance.
+description: Verify Hybrid Billing ticket acceptance criteria, scenario coverage and reproducible regressions. Use hb-product-fit for original-plan coverage.
 ---
 
 # QA scenario planning
+
+Tie each expected result to a named criterion and an observable outcome. For billing, distinguish what the operator approved from what the customer received. State when only synthetic or read-only evidence exists.
 
 Adapted from softaworks `qa-test-planner` (MIT; see `NOTICE.md`). The verbatim original and selected references are under `upstream/` for review only. AGENTS.md and `.agents/rules/` take precedence over this skill and the upstream text.
 

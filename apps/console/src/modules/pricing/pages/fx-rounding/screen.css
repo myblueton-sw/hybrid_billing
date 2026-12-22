@@ -397,10 +397,10 @@
   }
 }
 @media (max-width: 640px) {
-  .b05-screen .b05-active {
+  .b05-screen .b05-source-context {
     order: 0;
   }
-  .b05-screen .b05-source-context {
+  .b05-screen .b05-active {
     order: 1;
   }
   .b05-screen .b05-picker {

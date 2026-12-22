@@ -1,9 +1,13 @@
 ---
 name: ui-ux
-description: Review or plan Hybrid Billing service screens for interaction quality, accessibility and usability against the pinned web interface checklist, deferring to the repository's design rules and the ui-designer agent.
+description: Act as the enterprise UX specialist for Hybrid Billing interaction design, information hierarchy, accessibility and EN, KO and AR usability. Use hb-product-fit for requirements coverage.
 ---
 
 # Screen usability and interface review
+
+Identify which decision the reader must make. On a charge view check customer, service, period, amount and currency before technical evidence. Keep internal costs and margin off customer-facing surfaces.
+
+For a product review, follow the operator and the recipient separately. From Home identify the customer, task owner, deadline, blocker and permitted next step. Follow the action and check whether the destination preserves the period, currency, contract and selection. From a customer statement identify what was bought, how much was used, which rate applied and how to question a charge. A technical SKU can support investigation after the service is identifiable. Report unavailable actions separately from visual friction. Refer to original chapters 16, 48 and 108–111. Keep visual leadership with ui-designer.
 
 Adapted from Vercel Labs `web-design-guidelines` (MIT as stated in the upstream README; see `NOTICE.md`). No upstream text is vendored here, because the pinned upstream publishes no copyright or permission notice (see `NOTICE.md`). AGENTS.md and `.agents/rules/` take precedence over this skill and over the checklist.
 
@@ -12,7 +16,7 @@ Adapted from Vercel Labs `web-design-guidelines` (MIT as stated in the upstream 
 Read and apply, in this order:
 
 1. Owner instructions and AGENTS.md.
-2. `.agents/rules/service-screen-style.md`: full viewport width, no decorative colored borders or accent edge strips, neutral selection and visible focus, external professional reference evidence.
+2. Follow [External design skills](../../rules/service-screen-style.md#external-design-skills) for composition, forms, tables and critique. Apply the same rule's viewport, neutral state, visible focus and professional reference requirements. Use this internal skill to verify the user journey and product constraints.
 3. `.agents/rules/design-system.md`, `docs/design-system.md` and `docs/design-build-guide.md`: canonical SVGs and tokens, local IBM Plex fonts, zero radius, no shadows, gradients, blur or translucent overlays, logical direction with LTR IDs, dates and money.
 4. `.agents/rules/screen-review.md`: per-screen design units, stable item IDs, owner-only `Confirm screen review` and revision-bound FIX.
 5. `.agents/rules/product-terminology.md`, `docs/ui/design-system/terminology.md`, `.agents/rules/usability.md` and `.agents/rules/platform-independence.md`.

@@ -13,13 +13,13 @@ export type Candidate = {
 export type Item = { stage: string; state: string; waiverPending: boolean };
 export type Row = {
   contract: string; name: string; customer: string; profile: string; status: RowStatus; held: { stage: string; reason: string } | null; blockers: string[];
-  items: Item[]; candidates: Candidate[]; charge: Money[]; margin: Margin[];
+  items: Item[]; candidates: Candidate[]; adjusted?: Money[]; adjustmentBlocked?: boolean; charge: Money[]; margin: Margin[];
 };
 export type Close = { state: "pending" | "closed"; proposer: string; proposedAt: string; approver: string; approvedAt: string; digest: string; customers: number };
 export type Due = { stage: string; original: string; current: string };
 export type RunBlocker = { code: string; period: string };
 export type Run = {
-  period: string; cycle: string; status: RunStatus; customers: number; counts: Record<RowStatus, number>; charge: Money[]; margin: Margin[]; waived: Money[];
+  period: string; cycle: string; status: RunStatus; customers: number; counts: Record<RowStatus, number>; adjusted?: Money[]; adjustmentBlocked?: boolean; charge: Money[]; margin: Margin[]; waived: Money[];
   approvalsPending: number; blockers: RunBlocker[]; closeReady: boolean; closeRefusal: string; close: Close | null; dues: Due[];
 };
 export type RunPage = { runs: Run[]; next: string };
@@ -120,6 +120,8 @@ export function rowOf(v: unknown, where: string): Row {
       return { stage: shaped(it, "stage", idForm, `${where}.item`), state: shaped(it, "state", idForm, `${where}.item`), waiverPending: flag(it, "waiver_pending", `${where}.item`) };
     }),
     candidates: list(o.candidates, `${where}.candidates`).map((x, i) => candidateOf(x, `${where}.candidates[${i}]`)),
+    ...(o.charge_after_adjustments!==undefined ? {adjusted:list(o.charge_after_adjustments,where).map((x,i)=>moneyOf(x,where+".adjusted["+i+"]"))}:{}),
+    ...(o.adjustment_blocked!==undefined?{adjustmentBlocked:flag(o,"adjustment_blocked",where)}:{}),
     charge: list(o.charge, `${where}.charge`).map((x, i) => moneyOf(x, `${where}.charge[${i}]`)),
     margin: list(o.margin, `${where}.margin`).map((x, i) => marginOf(x, `${where}.margin[${i}]`)),
   };
@@ -143,6 +145,8 @@ export function runOf(v: unknown, where = "run"): Run {
   const run: Run = {
     period: shaped(o, "period", periodForm, where), cycle: shaped(o, "cycle", idForm, where), status: oneOf(o, "status", runStatuses, where), customers: count(o, "customers", where),
     counts: Object.fromEntries(rowStatuses.map((s) => [s, count(counts, s, `${where}.counts`)])) as Record<RowStatus, number>,
+    ...(o.charge_after_adjustments!==undefined ? {adjusted:list(o.charge_after_adjustments,where).map((x,i)=>moneyOf(x,where+".adjusted["+i+"]"))}:{}),
+    ...(o.adjustment_blocked!==undefined?{adjustmentBlocked:flag(o,"adjustment_blocked",where)}:{}),
     charge: list(o.charge, `${where}.charge`).map((x, i) => moneyOf(x, `${where}.charge[${i}]`)),
     margin: list(o.margin, `${where}.margin`).map((x, i) => marginOf(x, `${where}.margin[${i}]`)),
     waived: list(o.waived, `${where}.waived`).map((x, i) => moneyOf(x, `${where}.waived[${i}]`)),

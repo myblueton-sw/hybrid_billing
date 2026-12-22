@@ -378,3 +378,36 @@ func TestBillRunIssueRefusesReplacementOnAClosedRun(t *testing.T) {
 		t.Fatal("the journal path replaced a closed run's issue item")
 	}
 }
+
+func TestIssuedBillRunMatchesPortalAmounts(t *testing.T) {
+	w := submittedIssueWorld(t)
+	f, admin := w.f, w.f.as(AdminLogin)
+	w.j.grant(t, f, "issuance_draft_authority", draftauthority.Inspect, SampleAdmin)
+	w.approveDraft(t)
+	w.coverCharges(t)
+	w.completeApprove(t, admin)
+	digest := f.s.financialIssuance.drafts[w.draft].Digest
+	f.ok(t, "issue", issueRun(f, admin, w.cycle, issueFields(w.contract, w.draft, digest)), closing.ItemDone, "")
+	item := issueItem(t, f, w.cycle, w.contract)
+	id := item.History[len(item.History)-1].Evidence.Reference
+	p, err := f.s.financialIssuance.retainedDraft(SampleWorkspace, id)
+	if err != nil || !p.HasReview || p.Review.State != billRunIssuedReview || p.Draft.Digest != digest {
+		t.Fatal("wrong issued document")
+	}
+	source, err := draftOriginSource(p.Draft)
+	if err != nil {
+		t.Fatal(err)
+	}
+	basis := source.Basis
+	recipient := replayRecipient{customer: basis.Customer, contract: w.contract}
+	matches := func() bool {
+		return replayIssuedAmounts(p.Draft, id, recipient, basis.Net, basis.Tax, p.Draft.Draft.Currency)
+	}
+	if !matches() {
+		t.Fatal("issued amounts rejected by portal")
+	}
+	recipient.customer = "another-customer"
+	if matches() {
+		t.Fatal("issued amounts exposed to another customer")
+	}
+}

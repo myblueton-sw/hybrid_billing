@@ -443,7 +443,7 @@ export default function RetainedConnections(props: Props) {
         <div className="retained-connection-list-area">
           {supported && (
             <>
-              <div className="retained-connection-list-heading">
+              {!noneYet && <div className="retained-connection-list-heading">
                 <h2>
                   {text(
                     locale,
@@ -453,7 +453,7 @@ export default function RetainedConnections(props: Props) {
                   )}
                 </h2>
                 {counter}
-              </div>
+              </div>}
               {props.view === "capabilities" && data && (
                 <>
                   <dl className="retained-connection-capabilities">

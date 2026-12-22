@@ -1,0 +1,456 @@
+@media screen {
+  .service-shell .planning-main:has([data-workspace-page]) {
+    padding-inline: clamp(16px, 1.8vw, 28px);
+  }
+  .service-shell #main .page-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    margin-block: var(--space-16);
+    padding: 0;
+    border: 0;
+  }
+  .service-shell #main .page-header .crumb {
+    margin: 0;
+    font-size: var(--text-12);
+    color: var(--text-muted);
+  }
+  .service-shell #main .page-header h1 {
+    font-size: var(--text-28);
+    line-height: 36px;
+    font-weight: 600;
+    letter-spacing: -.02em;
+    margin: 0;
+  }
+  .service-shell #main .page-header-description {
+    max-inline-size: 72ch;
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-14);
+  }
+  .service-shell #content[data-workspace-page] {
+    min-inline-size: 0;
+    --work-gap: clamp(12px, 1.4vw, 24px);
+  }
+  .service-shell #content[data-workspace-page] :is(.filter-toolbar, .o04-scope, .o03-scope, .o01-scope, .m01-filters, .cx-filters, .replay-filters, .r01-scope, .i01-scope, .i03-scope) {
+    border: 0;
+    background: var(--surface-base);
+    padding: var(--space-12) 0;
+    gap: var(--space-12);
+    margin: 0;
+  }
+  .service-shell #content[data-workspace-page] :is(.filter-toolbar, .o04-scope, .o03-scope, .o01-scope, .m01-filters, .cx-filters, .r01-scope, .i01-scope) :is(label, dt, small, .o04-field > span) {
+    font-size: var(--text-12);
+    line-height: var(--text-12-lh);
+  }
+  .service-shell #content[data-workspace-page] :is(.data-table, .o03-table, .p02-table, .r01-table, .cx-table) {
+    font-variant-numeric: tabular-nums;
+    border-inline: 0;
+  }
+  .service-shell #content[data-workspace-page] :is(.data-table, .o03-table, .p02-table, .r01-table, .cx-table) thead th {
+    color: var(--text-muted);
+    background: var(--surface-muted);
+    font-size: 13px;
+    font-weight: 600;
+    padding-block: var(--space-8);
+    border-block: 1px solid var(--border-divider);
+  }
+  .service-shell #content[data-workspace-page] :is(.data-table, .o03-table, .p02-table, .r01-table, .cx-table) tbody > tr > :is(td, th) {
+    padding-block: 10px;
+    line-height: 20px;
+    border-block-end: 1px solid var(--border-divider);
+    vertical-align: middle;
+  }
+  .service-shell #content .o04-scope-end {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-8);
+    align-items: center;
+  }
+  .service-shell #content .o04-source,
+  .service-shell #content .o04-table-area > .o04-muted,
+  .service-shell #content .o03-live .o03-impact-note,
+  .service-shell #content .o01-filters-note,
+  .service-shell #content .b09-screen .b09-meta.attach-row {
+    color: var(--text-muted);
+    font-size: 13px;
+    line-height: 20px;
+    margin: 0;
+    padding: var(--space-4) 0;
+    background: var(--surface-base);
+    border: 0;
+  }
+  .service-shell #content .o03-list .o03-filter-fold {
+    margin-block: 0 var(--space-4);
+  }
+  .service-shell #content .o03-list .o03-filter-fold:not([open]) {
+    display: inline-block;
+    margin-inline-end: var(--space-16);
+  }
+  .service-shell #content .o03-list .live-counter {
+    display: inline-block;
+    font-size: 13px;
+    margin: 0;
+  }
+  .service-shell #content .o03-scope-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--work-gap);
+  }
+  .service-shell #content :is(.o04-table-area, .b09-inbox, .b08r-list, .i01-block, .b06-groups, .b07-list, .p02-clients, .cloud-hub, .retained-connections-screen, .r01-block) {
+    border-inline: 0;
+    padding-inline: 0;
+    padding-block-start: var(--space-12);
+    gap: var(--space-8);
+  }
+  .service-shell #content :is(.b01-empty, .b03-empty, .interim-panel, .b06-detail-placeholder) {
+    border: 0;
+    border-block-start: 1px solid var(--border-divider);
+    padding: var(--space-24) 0;
+    background: var(--surface-base);
+    display: grid;
+    justify-items: start;
+    gap: var(--space-8);
+  }
+  .service-shell #content :is(.b01-empty, .b03-empty, .interim-panel) p {
+    max-inline-size: 68ch;
+    margin: 0;
+  }
+  .service-shell #content :is(.pricing-rail, .b05-rail, .p01-effect, .p02-grants, .b07-totals, .b06-cost-summary) {
+    padding: var(--space-16);
+    background: var(--surface-muted);
+    border: 0;
+    min-inline-size: 0;
+  }
+  .service-shell #content :is(.pricing-editor, .b05-editor, .p01-plan, .p01-installed, .p02-section, .m01-filter-body) {
+    padding-inline: 0;
+    border-inline: 0;
+    gap: var(--space-12);
+  }
+  .service-shell #content :is(.cx-providers, .cx-accounts, .cx-scope, .focus-trend, .ik-live .pv-section, .replay-cost) {
+    padding: var(--space-16) 0;
+    border: 0;
+    border-block-start: 1px solid var(--border-divider);
+    gap: var(--space-12);
+  }
+  .service-shell #content :is(.r01-totals, .r01-months, .r01-detail) {
+    border: 0;
+    border-block-start: 1px solid var(--border-divider);
+    padding: var(--space-16) 0;
+    gap: var(--space-12);
+  }
+  .service-shell #content .r01-line {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    align-items: baseline;
+    gap: var(--work-gap);
+  }
+  .service-shell #content .r01-figure :is(dd, .amount-value) {
+    font-size: var(--text-24);
+    line-height: 32px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .service-shell #content .r01-months li {
+    min-block-size: 32px;
+    padding-block: var(--space-4);
+  }
+  @media (min-width: 1100px) {
+    .service-shell #content .b09-toolbar .filter-bar-actions {
+      align-self: center;
+      margin-inline-start: auto;
+    }
+    .service-shell #content .b09-inbox .b09-page-status {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-12);
+      margin: 0;
+    }
+    .service-shell #content .b09-toolbar > label:has(#b09-search) {
+      flex: 1 1 16rem;
+      max-inline-size: 32rem;
+    }
+    .service-shell #content .o04-scope .o04-search {
+      flex: 1 1 16rem;
+    }
+    .service-shell #content .o04-search .o04-field {
+      flex: 1;
+      min-inline-size: 0;
+    }
+  }
+  @media (max-width: 767px) {
+    .service-shell #main .page-header h1 {
+      font-size: var(--text-24);
+      line-height: 32px;
+    }
+    .service-shell #content[data-workspace-page] :is(.o04-scope-end, .filter-bar-actions, .i01-scope-end) {
+      inline-size: 100%;
+      margin: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-8);
+    }
+    .service-shell #content[data-workspace-page] :is(.o04-scope-end, .filter-bar-actions, .i01-scope-end) :is(button, .button) {
+      flex: 1 1 auto;
+      min-block-size: 44px;
+    }
+    .service-shell #content .r01-line {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .service-shell #content .r01-figure :is(dd, .amount-value) {
+      font-size: var(--text-16);
+      line-height: 24px;
+    }
+  }
+}
+.b09-filter-toggle {
+  display: none;
+}
+@media screen {
+  .service-shell #content .o04-scope .o04-search {
+    max-inline-size: 24rem;
+  }
+  .service-shell #content :is(.o04-screen, .o03-live, .r01-screen) {
+    gap: var(--space-8);
+  }
+  .service-shell #content .o04-table-area {
+    border-block-start: 0;
+    padding-block-start: 0;
+    gap: var(--space-4);
+  }
+  .service-shell #content .o03-scope-facts {
+    margin: 0;
+  }
+  .service-shell #content .o03-live .o03-impact-note {
+    max-inline-size: none;
+    padding-block: 0;
+  }
+  .service-shell #content .o03-on {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--space-8);
+  }
+  .service-shell #content .o03-on > :is(label, input) {
+    margin: 0;
+  }
+  .service-shell #content .o03-list-heading {
+    position: absolute;
+  }
+  .service-shell #content .o03-list .live-open {
+    text-decoration: none;
+    color: var(--text-link);
+  }
+  .service-shell #content .o03-list .live-open:hover {
+    text-decoration: underline;
+  }
+  .service-shell #content .o03-live .o03-list {
+    padding-block-start: 0;
+    border-block-start: 0;
+  }
+  .service-shell #content[data-workspace-page] .o03-table tbody tr td {
+    padding-block: var(--space-8);
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .service-shell #content .r01-figure .amount {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+  }
+  .service-shell #content .r01-figure .amount-figure {
+    order: -1;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+  }
+  .service-shell #content .r01-figure .amount-currency {
+    font-size: var(--text-12);
+    font-weight: 400;
+  }
+  .service-shell #content .r01-months ol {
+    display: block;
+    margin: 0;
+    padding: 0;
+  }
+  .service-shell #content .r01-months ol li {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr) minmax(0, 2fr);
+    gap: var(--space-8);
+    align-items: baseline;
+  }
+  @media (min-width: 1280px) {
+    .service-shell #content .r01-totals .r01-line:has(.r01-figure:nth-child(6)) {
+      grid-template-columns: .55fr 1.25fr 1.25fr 1.1fr .75fr 1.25fr;
+      gap: var(--space-12);
+    }
+    .service-shell #content .r01-figure :is(dd, .amount-value) {
+      font-size: clamp(18px, 1.5vw, 24px);
+    }
+    .service-shell #main:has([data-workspace-page]:is([data-workspace-page="O03"],[data-workspace-page="O04"])) .page-header {
+      margin-block: var(--space-8);
+      grid-template-columns: auto 1fr;
+      align-items: baseline;
+      column-gap: var(--space-16);
+    }
+    .service-shell #main:has(#content:is([data-workspace-page="O03"],[data-workspace-page="O04"])) .page-header-crumbs {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (max-width: 767px) {
+    .service-shell #content .r01-months ol li {
+      grid-template-columns: 5rem 1fr;
+    }
+    .service-shell #content .r01-months ol .r01-note {
+      grid-column: 2;
+    }
+    .service-shell .shell-header .button.account-menu-button .button-icon {
+      display: none;
+    }
+    .service-shell .shell-header .account-menu-button .account-menu-text {
+      max-inline-size: 10ch;
+      display: block;
+    }
+    .service-shell .account-menu-text > bdi:first-child {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .service-shell #content .b09-filter-toggle:not([hidden]) {
+      display: inline-flex;
+      min-block-size: 44px;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface-base);
+      border: 1px solid var(--border-container);
+      color: var(--text-body);
+      padding-inline: var(--space-12);
+    }
+    .service-shell #content .b09-toolbar[data-expanded="false"] {
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+    }
+    .service-shell #content .b09-toolbar[data-expanded="false"] :is([for="b09-kind"], .b09-live-only) {
+      display: none;
+    }
+    .service-shell #content .b09-toolbar .filter-bar-actions {
+      grid-column: 1 / -1;
+    }
+    .service-shell #content .ik-live .ik-tool-actions {
+      display: grid;
+      inline-size: 100%;
+      grid-template-columns: auto 1fr;
+      gap: var(--space-8);
+    }
+    .service-shell #content .ik-live .ik-tool-actions button[data-variant="primary"] {
+      grid-column: 1 / -1;
+      inline-size: 100%;
+    }
+    .service-shell #content .ik-received tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+    }
+    .service-shell #content .ik-received tbody tr td {
+      grid-column: 1 / -1;
+    }
+    .service-shell #content .ik-received tbody tr .pv-first {
+      grid-column: 1;
+      min-inline-size: 0;
+    }
+    .service-shell #content .ik-received tbody tr td:nth-child(4) {
+      grid-column: 2;
+      grid-row: 1;
+      display: block;
+      max-inline-size: 30vw;
+      border: 0;
+    }
+    .service-shell #content .ik-received tbody tr td:nth-child(4)::before {
+      display: none;
+    }
+  }
+}
+@media screen {
+  .operation-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-20);
+    margin-block: 0 var(--space-16);
+    border-block-end: 1px solid var(--border-divider);
+  }
+  .operation-links a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 36px;
+    color: var(--int);
+    font-weight: 600;
+    text-decoration: none;
+    text-underline-offset: 4px;
+  }
+  .operation-links a:hover, .operation-links a:focus-visible { text-decoration: underline; }
+  .service-shell .page-header-description { max-inline-size: 72ch; }
+  .b09-people { min-inline-size: min(11rem, 100%); }
+  .b09-people > span { display: flex; flex-wrap: wrap; gap: 0 var(--space-8); }
+  #content .b09-requests .dt-table col.b09-c-people { inline-size: 200px; }
+  #content .b09-requests .dt-table col.b09-c-change { inline-size: 120px; }
+  #content .b09-requests .dt-table col.b09-c-blockers { inline-size: 140px; }
+  #content .b09-people bdi { white-space: nowrap; max-inline-size: 100%; overflow: auto; }
+  .service-shell #content .retained-connections-screen { border: 0; padding: 0; }
+  .service-shell #content .retained-connection-context { border: 0; padding-inline: 0; }
+  .service-shell #content .retained-connection-scope > div { display: flex; flex-wrap: wrap; gap: 8px; }
+  .service-shell #content .retained-connection-list-area { border: 0; padding: 0; }
+  .service-shell #content .mw-next span { flex-basis: 100%; order: -1; }
+  .service-shell #content .mw-next button { margin-inline-start: 0; }
+  .service-shell #content .m01-list .live-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+  .service-shell #content .m01-list .live-tools { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-inline-start:auto; }
+  .service-shell #content .m01-list .m01-selbar { border:0; padding:0; gap:8px; background:transparent; }
+  .service-shell #content .m01-list .m01-listmeta { flex-basis:auto; }
+  .service-shell #content .m01-list .m01-selbar .m01-muted { margin:0; }
+  @media(min-width: 1100px) {
+    .service-shell #content .m01-live[data-open=false] .m01-filter-fields {grid-template-columns: minmax(220px,2fr) repeat(5,minmax(0,1fr)) auto; gap:10px}
+    .service-shell #content .m01-filter-fields > .m01-search {grid-column: auto}
+    .service-shell #content .m01-filter-fields > * {min-inline-size:0}
+  }
+  .service-shell .m01-list .live-heading { display: flex; gap: var(--space-8); align-items: baseline; flex-wrap: wrap; }
+  .service-shell .m01-list .live-heading :is(h2,p) { margin-block: 0; }
+  .service-shell .r01-figure dd .amount { display: flex; flex-direction: column; }
+  .service-shell .r01-figure dd .amount-basis { order: 1; }
+  .service-shell .r01-figure dd .amount-note { order: 2; }
+}
+@media screen and (min-width: 1024px) {
+  .service-shell #content .m01-list .m01-selbar .m01-select-loaded {display:none}
+}
+@media screen and (max-width: 760px) {
+  .service-shell #content .m01-list .live-toolbar {display:flex;flex-wrap:wrap;gap:8px;padding:0;margin-block-end:12px}
+  .service-shell #content .m01-list .live-heading {display:grid;grid-template-columns:minmax(0,1fr) auto;flex:1 0 100%;align-items:center;gap:4px 8px}
+  .service-shell #content .m01-list .live-heading .m01-count {grid-row:2;grid-column:1/-1}
+  .service-shell #content .m01-list .live-heading .m01-listmeta {grid-row:3;grid-column:1/-1}
+  .service-shell #content .m01-list .live-heading .live-create {grid-row:1;grid-column:2;margin-inline-start:auto;inline-size:auto}
+  .service-shell #content .m01-list .live-heading .m01-listmeta {flex-basis:100%;font-size:13px}
+  .service-shell #content .m01-list .live-toolbar .m01-selbar {flex:1 0 100%;order:2;inline-size:auto;margin:0}
+  .service-shell #content .m01-list .m01-selbar .m01-muted:not(:focus),
+  .service-shell #content .m01-list .m01-selbar:has(.m01-muted) .m01-match-open[aria-expanded=false],
+  .service-shell #content .m01-list .dt-density-label {display:none}
+  .service-shell #content[data-workspace-page] .i01-scope:has(.i01-scope-text) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: end;
+  }
+  .service-shell #content .i01-scope .i01-scope-text {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    overflow-wrap: anywhere;
+  }
+  .service-shell #content .i01-scope:has(.i01-scope-text) .i01-field {
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .service-shell #content[data-workspace-page] .i01-scope:has(.i01-scope-text) .i01-scope-end button {
+    min-block-size: 40px;
+    padding-inline: 16px;
+  }
+  .service-shell #content .m01-list .live-toolbar .live-tools {display:flex;flex-direction:row;inline-size:100%;flex:1 0 100%;align-items:center;justify-content:space-between;gap:8px;margin:0}
+  .service-shell #content .m01-list .live-tools :is(.dt-density,button) {inline-size:auto;flex:0 0 auto}
+}

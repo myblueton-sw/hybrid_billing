@@ -396,6 +396,14 @@ export default function Screen({
         }
       }}
     >
+      <div className="pricing-actions pricing-route">
+        <strong>{t(l,"Contract pricing","계약 요율","تسعير العقد")}</strong>
+        <a href={`#/contracts?lang=${l}`}>{t(l,"Set rates and discounts","요율 및 할인 설정","تحديد الأسعار والخصومات")}</a>
+        <a href={`#/rates?view=setup&record=policy&lang=${l}`}>{t(l,"Review and approve pricing policies","가격 정책 검토 및 승인","مراجعة سياسات التسعير واعتمادها")}</a>
+        <a href={`#/billing-runs?lang=${l}`}>{t(l,"Check calculated charges","계산 결과 확인","مراجعة الرسوم المحسوبة")}</a>
+      </div>
+      <details className="rate-simulation" open={view!=="rates" || !!row || !!current?.error || undefined}>
+      <summary>{t(l,"Simulate a price from usage","사용량으로 요금 미리 계산","محاكاة السعر حسب الاستخدام")}</summary>
       <form
         className="pricing-toolbar filter-toolbar"
         onSubmit={(e) => {
@@ -640,6 +648,7 @@ export default function Screen({
           )}
           {view === "rates" && (
             <div className="pricing-workspace pricing-rates">
+              {source && <>
               <RuleEditor
                 errors={validation}
                 locale={l}
@@ -722,6 +731,7 @@ export default function Screen({
                   </p>
                 )}
               </aside>
+              </>}
               <SourcePicker
                 locale={l}
                 data={current.data}
@@ -786,6 +796,7 @@ export default function Screen({
           )}
         </>
       )}
+      </details>
     </div>
   );
 }

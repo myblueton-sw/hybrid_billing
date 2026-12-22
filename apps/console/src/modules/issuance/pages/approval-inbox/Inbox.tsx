@@ -68,14 +68,17 @@ export default function Inbox({
   const own = bulkOn ? ownRows(d.records, actor) : [];
   const pickedHere = d.records.filter((r) => picking.picked.has(r.id)).length;
   const running = bulk.state.phase === "running";
+  const requestTitle = t(l, "Approval requests", "승인 요청", "طلبات الاعتماد");
+  const counts = d.total === null ? (
+    <><span>{t(l, "Total count unconfirmed", "전체 건수 미확인", "العدد الإجمالي غير مؤكد")}</span><span>{lc.onPage(l, d.records.length)}</span></>
+  ) : (
+    <span className="b09-count">
+      {t(l, `Showing ${d.records.length} of ${d.total}`, `${d.total}건 중 ${d.records.length}건 표시`, `عرض ${d.records.length} من أصل ${d.total}`)}
+    </span>
+  );
   const pageStatus = (
     <p className="b09-meta b09-page-status" role="status">
-      <span>
-        {d.total === null ? t(l, "Total count unconfirmed", "전체 건수 미확인", "العدد الإجمالي غير مؤكد") : (
-          <>{t(l, "Exact request count", "전체 건수", "العدد الدقيق للطلبات")}{" "}<bdi className="b09-count" dir="ltr">{d.total}</bdi></>
-        )}
-      </span>
-      <span>{t(l, "This page", "현재 페이지", "هذه الصفحة")}{" "}<bdi className="b09-count" dir="ltr">{d.records.length}</bdi></span>
+      {counts}
       <span>{t(l, "Read as", "조회 사용자", "القراءة بصفة")}{" "}<bdi dir="ltr">{d.actor.label}</bdi></span>
     </p>
   );
@@ -93,7 +96,7 @@ export default function Inbox({
       ) : (
         <div className={`b09-workspace ${selected ? "has-detail" : ""}`}>
           <section className="b09-inbox">
-            <h2>{t(l, "Approval requests", "승인 요청", "طلبات الاعتماد")}</h2>
+            <h2>{requestTitle}</h2>
             {pageStatus}
             {bulkOn && (
               <BulkBar l={l} count={pickedHere} leftOut={own.length} blocked={running || bulk.state.phase === "confirm"}
@@ -122,11 +125,14 @@ export default function Inbox({
           )}
         </div>
       )}
-      <div className="b09-pager">
-        <Button id="b09-first" blocked={d.cursor === null} onClick={() => page(null)} reasonId="b09-first-reason">{t(l, "First page", "처음으로", "الصفحة الأولى")}</Button>
-        {d.cursor === null && <span id="b09-first-reason" className="visually-hidden">{lc.atFirst(l)}</span>}
-        <Button id="b09-next" blocked={d.next_cursor === null} onClick={() => d.next_cursor !== null && page(d.next_cursor)} reasonId="b09-next-reason">{t(l, "Next page", "다음 페이지", "الصفحة التالية")}</Button>
-        {d.next_cursor === null && <span id="b09-next-reason" className="visually-hidden">{lc.noNext(l)}</span>}
+      <div className="b09-pager list-pager">
+        <div className="list-pager-size">{counts}</div>
+        <nav className="list-pager-nav" aria-label={lc.pages(l, requestTitle)}>
+          <Button id="b09-first" blocked={d.cursor === null} onClick={() => page(null)} reasonId="b09-first-reason">{t(l, "First page", "처음으로", "الصفحة الأولى")}</Button>
+          {d.cursor === null && <span id="b09-first-reason" className="visually-hidden">{lc.atFirst(l)}</span>}
+          <Button id="b09-next" blocked={d.next_cursor === null} onClick={() => d.next_cursor !== null && page(d.next_cursor)} reasonId="b09-next-reason">{t(l, "Next page", "다음 페이지", "الصفحة التالية")}</Button>
+          {d.next_cursor === null && <span id="b09-next-reason" className="visually-hidden">{lc.noNext(l)}</span>}
+        </nav>
       </div>
       <FullTable l={l} d={d} selected={selected} select={select} />
     </div>

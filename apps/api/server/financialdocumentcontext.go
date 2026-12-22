@@ -63,12 +63,26 @@ func (a *financialERP) documentContextLocked(ctx commands.Context) (map[string]s
 	if err != nil {
 		return nil, err
 	}
-	charges, _, err := documentCandidateShape(candidate, subject, connection)
+	charges, _, err := documentCandidateShape(a.server.replayERP(candidate), subject, connection)
 	if err != nil {
 		return nil, financialChargeEvidenceError(err)
 	}
+	proof, err := a.server.adjustmentForDocument(candidate)
+	if err != nil || restateAdjustment(proof, candidate, charges, connection.Connection.Scale) != nil {
+		return nil, commands.Fail(commands.EvidenceStale)
+	}
 	in := candidate.Envelope.Input
 	facts := map[string]any{"candidate": binding.Candidate, "candidate_digest": binding.CandidateDigest, "profile": "synthetic_individual_net_v1", "currency": subject.Currency, "total": subject.Amount, "customer": in.Customer, "period": in.Normalized.Binding.Period, "organization": in.Normalized.Document, "erp": map[string]any{"connection": connection.Connection.ID, "product": syntheticDocumentProduct, "tax_code": syntheticDocumentTax, "scale": connection.Connection.Scale}}
+	if proof != nil {
+		facts["rated_total"] = subject.Amount
+		facts["adjustment_id"] = proof.ID
+		facts["adjustment_subject"] = proof.Subject
+		adjusted, parseErr := parseBillRunAmount(proof.Total)
+		if parseErr != nil {
+			return nil, commands.Fail(commands.EvidenceStale)
+		}
+		facts["total"] = adjusted.String()
+	}
 	conversion, indexed := documentFXFacts(candidate)
 	if conversion != nil {
 		facts["fx"] = conversion

@@ -130,7 +130,7 @@ func issuanceSetupActualScreenBrowser(t *testing.T, output, lang string) {
 	if rules == nil || rules.State != "confirmed" || rules.Proposer != SampleAdmin || rules.Confirmer != SampleAdmin2 {
 		t.Fatal("rules were not proposed and confirmed by the two browser sessions")
 	}
-	if len(a.channels) != 1 || len(a.termIntents) != 1 || len(a.attestations) != 2 {
+	if len(a.channels) != 3 || len(a.termIntents) != 1 || len(a.attestations) != 6 {
 		t.Fatalf("unexpected records: channels %d terms %d statements %d", len(a.channels), len(a.termIntents), len(a.attestations))
 	}
 	for _, channel := range a.channels {
@@ -169,19 +169,19 @@ func issuanceSetupActualScreenBrowser(t *testing.T, output, lang string) {
 	f.ok(t, "unused statement", attestRun(f, f.as(Admin3Login), "attest_channel_registration", c, map[string]string{"attestation": "screen-unused-statement", "target": "screen-unused-channel", "statement": "Synthetic statement that no step will use."}), "recorded", "")
 	f.must(f.s.Bind(listener.Addr()))
 	browse("changes", map[string]string{"FIRST": AdminLogin, "SECOND": Admin2Login, "THIRD": Admin3Login, "REQUESTER": requester, "VERIFIER": verifier}, "--effective", f.s.clock().Add(2*time.Hour).UTC().Format("2006-01-02T15:04"))
-	if len(a.changes) != 3 || len(a.bindingIntents) != 1 || len(a.attestations) != 9 {
+	if len(a.changes) != 5 || len(a.bindingIntents) != 1 || len(a.attestations) != 17 {
 		t.Fatalf("unexpected records: changes %d bindings %d statements %d", len(a.changes), len(a.bindingIntents), len(a.attestations))
 	}
 	states := map[string]int{}
 	for _, change := range a.changes {
 		v := change.Module
-		if v.Requester != "screen-requester" || v.Verification.Verifier != "screen-verifier" || change.Spec.Field != protected.FieldPaymentAccount {
+		if v.Requester != "screen-requester" || v.Verification.Verifier != "screen-verifier" {
 			t.Fatalf("a change was not requested and verified by the browser sessions: %+v", v)
 		}
 		states[v.State]++
 	}
-	if states[protected.StateRejected] != 2 || states[protected.StateScheduled] != 1 {
-		t.Fatalf("expected two rejected and one approved change: %v", states)
+	if states[protected.StateRejected] != 2 || states[protected.StateScheduled] != 3 {
+		t.Fatalf("expected two rejected and three approved change: %v", states)
 	}
 	ended := map[string]int{}
 	for _, change := range a.changes {
@@ -206,6 +206,16 @@ func issuanceSetupActualScreenBrowser(t *testing.T, output, lang string) {
 			t.Fatal("applying the terms was not approved: " + binding.State)
 		}
 	}
+	f.advance(2 * time.Hour)
+	refs, err := a.configuredReferences(c, f.s.clock())
+	if err != nil || len(refs) != 3 {
+		t.Fatalf("protected settings not effective: %v", err)
+	}
+	choices, err := a.contextBindingChoices(c, f.s.clock())
+	if err != nil || len(choices) != 1 {
+		t.Fatalf("terms not effective: %v", err)
+	}
+
 }
 
 func activateScreenAdministrator(f world, id string) string {

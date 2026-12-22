@@ -88,7 +88,10 @@ func (a *financialERP) validateDocumentLocked(b financialDocumentBasis) (financi
 	if err != nil {
 		return financialDocumentRecord{}, err
 	}
-	if _, _, err = documentSubmission(b, c, binding.Subject, b.ID); err != nil {
+	if !a.server.adjustmentDocumentCurrent(b, c) {
+		return financialDocumentRecord{}, errCandidateConflict
+	}
+	if _, _, err = documentSubmission(b, a.server.replayERP(c), binding.Subject, b.ID); err != nil {
 		return financialDocumentRecord{}, err
 	}
 	if err = a.currentDocumentERP(b); err != nil {
@@ -175,7 +178,10 @@ func (a *financialERP) prepareLocked(workspace, id, digest, key, consumer string
 	if err != nil {
 		return fail(commands.EvidenceStale)
 	}
-	sub, total, err := documentSubmission(b, candidate, subject, key)
+	if !a.server.adjustmentDocumentCurrent(b, candidate) || a.server.pendingAdjustment(workspace, candidate.Envelope.Input.Normalized.Binding.Contract, candidate.Envelope.Input.Normalized.Binding.Period) {
+		return fail(commands.EvidenceStale)
+	}
+	sub, total, err := documentSubmission(b, a.server.replayERP(candidate), subject, key)
 	if err != nil {
 		return fail(commands.EvidenceStale)
 	}

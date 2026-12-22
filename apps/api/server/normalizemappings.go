@@ -19,7 +19,7 @@ var (
 )
 
 func syntheticMapping(key normalize.MappingKey) bool {
-	return (key.SourceVersion == syntheticCloud || key.SourceVersion == focusExport) && strings.HasPrefix(key.Provider, "sample-provider-")
+	return (key.SourceVersion == syntheticCloud || focusVersion(key.SourceVersion)) && strings.HasPrefix(key.Provider, "sample-provider-")
 }
 
 func syntheticCloudEntries(target normalize.Target) []normalize.Entry {

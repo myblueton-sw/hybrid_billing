@@ -1,4 +1,6 @@
-import { DataSource, dataSourceKind } from "./DataSource";
+import {CasePanel} from "../modules/customer-portal/pages/workspace/CasePanel";
+import { operationLinks } from "./operation-links";
+import { DataSource, dataSourceKind, useHeaderDisclosure } from "./DataSource";
 import { scopeSignature } from "../shared/scope-signature";
 import { previewLabel, previewScenarios } from "../shared/state-view/preview";
 import RemainingEntryShell from "./RemainingEntryShell";
@@ -7,8 +9,9 @@ import { liveScreens } from "./live-screens";
 import { producerContext } from "./review-context";
 import { screenTabText } from "./ScreenTabLabel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Locale, Mode } from "../shared/types";
-import { serviceQuery } from "./service-navigation";
+import type { Mode } from "../shared/types";
+import { localeOf, shellLocale } from "../service/helpers";
+import { billingContext, serviceQuery } from "./service-navigation";
 import ServiceNavigation from "./ServiceNavigation";
 import { parentFor, sectionLabelFor, relatedScreens, screenLabel } from "./service-ia";
 import { interimScreen, interimTab } from "./interim-panels";
@@ -68,6 +71,9 @@ import {
   reviewContext as inboxContext,
 } from "../modules/issuance/pages/approval-inbox/copy";
 import "../planning/planning.css";
+import "./workspaces.css";
+import "./task-layout.css";
+import "./workflow.css";
 import { guardUnload } from "../shared/unload-intent";
 import { clearPlaces, setPlaceFrame } from "../shared/list-place";
 import { PageChrome } from "../shared/page-chrome";
@@ -75,6 +81,8 @@ const personas = ["all", "OP", "AM", "PR", "BL", "AP", "CP", "AU", "CU", "IA"];
 export default function App() {
   const serviceSession = useService();
   const operating = useOperatingMode();
+  const workDisclosure = useHeaderDisclosure();
+  const helpDisclosure = useHeaderDisclosure();
   const [mobile, setMobile] = useState(() => window.innerWidth < 768);
   const [wide, setWide] = useState(() => window.innerWidth >= 1024);
   const [navOpen, setNavOpen] = useState(false);
@@ -98,12 +106,7 @@ export default function App() {
   }, []);
   const hash = useLocation(),
     params = new URLSearchParams(hash.split("?")[1]);
-  const l: Locale =
-    params.get("lang") === "en"
-      ? "en"
-      : params.get("lang") === "ar"
-        ? "ar"
-        : "ko";
+  const l = shellLocale(hash, localeOf(location.search));
   const developer = params.get("review") === "1";
   const mode: Mode =
     params.has("mode") && params.get("mode") !== "synthetic"
@@ -117,6 +120,19 @@ export default function App() {
     [view, setView] = useState({ key: "", state: "{}", items: [] as string[] });
   const [jobsOpen, setJobsOpen] = useState(false);
   const [demoServer, setDemoServer] = useState(false);
+  const activeSession = serviceSession?.session;
+  const [caseSession,setCaseSession] = useState<typeof activeSession>();
+  useEffect(()=>{
+    if (!activeSession || activeSession.role!=="administrator") return;
+    const controller=new AbortController();
+    fetch("/api/v1/portal/cases/access", {signal:controller.signal, cache:"no-store", credentials:"same-origin", redirect:"error",
+      headers:{"X-HB-Client":"console","X-CSRF-Token":activeSession.csrf}})
+      .then(async response=>response.ok && (await response.json()).operator===true)
+      .then(allowed=>{if (!controller.signal.aborted) setCaseSession(allowed ? activeSession : undefined);})
+      .catch(()=>{if(!controller.signal.aborted) setCaseSession(undefined);});
+    return ()=>controller.abort();
+  },[activeSession]);
+  const caseAccess = !!activeSession && (demoServer || activeSession===caseSession);
   const menuTrigger = useRef<HTMLButtonElement>(null),
     jobTrigger = useRef<HTMLButtonElement>(null),
     jobsReturn = useRef<HTMLElement | null>(null),
@@ -158,10 +174,11 @@ export default function App() {
     liveImports, liveReconcile, liveReconciliation, liveSourceData, liveEvidence, liveConnections, liveOnboarding, liveNormalized, liveRoles, liveCollectedSource, liveCredits, liveClaims, liveInbox, liveBilling, livePricing,
     liveOverview, liveIntake, receiptInspection, connectionInspection, remaining, liveReadWorkbench, liveService,
   } = live;
+  const caseQueue = caseAccess && serviceSession && screen?.id === "B11" && audience === "admin";
   const pageTitle = screen ? pageTitleOf(l, screen.id, operating.profile) : "";
   const screenKey = `${liveService}:${screen?.id ?? route.path}:${audience}:${scopeSignature(screen?.id ?? "", screen?.scopeKeys ?? [], params)}:${scope}:${route.objectId ?? ""}:${mode}:${scenario}:${persona}:${liveOverview || liveCollectedSource || liveReadWorkbench || liveSourceData || liveEvidence || liveOnboarding || connectionInspection ? params.toString() : ""}`;
   const tabs = screen?.id === "U02" ? [] : (screen?.tabs ?? []);
-  const requestedTab = params.get("view") ?? route.tab ?? route.step;
+  const requestedTab = params.get("view") ?? (!developer && screen?.id==="M03" ? "grants" : route.tab ?? route.step);
   const tab = tabs.some((t) => t.key === requestedTab)
     ? requestedTab!
     : (tabs[0]?.key ?? "");
@@ -311,6 +328,8 @@ export default function App() {
       <ServiceNavigation
         locale={l}
         entries={filtered}
+        caseQueue={caseAccess}
+        searching={!!search.trim()}
         active={screen?.id}
         query={serviceQuery(params, screen?.id ?? "")}
         onNavigate={navigate}
@@ -398,8 +417,8 @@ export default function App() {
     return () => document.removeEventListener("keydown", close);
   }, [drawerOpen]);
   const place = utilityPlace(nav, wide, mobile);
-  const hasTasks = allowed.some((s) => s.id === "U03");
-  const hasAssistant = context.assistant && allowed.some((s) => s.id === "A01");
+  const hasTasks = (developer || !interimScreen("U03")) && allowed.some((s) => s.id === "U03");
+  const hasAssistant = (developer || !interimScreen("A01")) && context.assistant && allowed.some((s) => s.id === "A01");
   const openJobs = () => {
     const menu = jobTrigger.current?.closest("details") ?? null;
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -418,7 +437,7 @@ export default function App() {
   const closeJobs = () => setJobsOpen(false);
   const tools = (
     <>
-      <details className="planning-work shell-disclosure">
+      <details ref={workDisclosure} className="planning-work shell-disclosure">
         <summary className="header-control">
           {local(l, ["내 작업", "My work", "أعمالي"])}
           <span className="shell-chevron" aria-hidden="true" />
@@ -441,7 +460,7 @@ export default function App() {
           )}
         </div>
       </details>
-      <details className="planning-help shell-disclosure">
+      <details ref={helpDisclosure} className="planning-help shell-disclosure">
         <summary className="header-control">
           {local(l, ["도움말", "Help", "المساعدة"])}
           <span className="shell-chevron" aria-hidden="true" />
@@ -510,12 +529,39 @@ export default function App() {
     screen && !chromeHidden && relatedScreens(screen.id).some((id) => allowed.some((s) => s.id === id))
       ? relatedScreens(screen.id)
           .flatMap((id) => {
-            const target = allowed.find((s) => s.id === id);
-            return target
-              ? [{ id, label: local(l, screenLabel(id, operating.profile)), href: planningUrl(target.path, serviceQuery(params, screen.id)), onGo: () => navigate(target.path) }]
-              : [];
+            const target = allowed.find((s) => s.id === id && (developer || !interimScreen(id)));
+            if (!target) return [];
+            const { suffix, changes } = billingContext(screen.id, id, params, route.objectId);
+            const path = target.path + suffix;
+            return [{ id, label: local(l, screenLabel(id, operating.profile)), href: planningUrl(path, serviceQuery(params, screen.id), changes), onGo: () => navigate(path, changes) }];
           })
       : [];
+  const workflow = screen && !developer && !chromeHidden && !chargePage && !customerPage && !!serviceSession && audience==="admin"
+    ? (screen.id==="B08" && tab==="charges" && params.has("bill-month") ? ["B08"] : operationLinks[screen.id] ?? []).flatMap(id=>{
+        const target=allowed.find(item=>item.id===id);
+        if (!target || interimScreen(id)) return [];
+        const query=serviceQuery(params,screen.id);
+        const period=query.get("period");
+        const {suffix,changes}=billingContext(screen.id,id,params,route.objectId);
+        const path=target.path+(suffix || (id==="B08" && period && /^\d{4}-(0[1-9]|1[0-2])$/.test(period) ? "/"+period : ""));
+        if (screen.id==="B08" && id==="I01" && route.objectId && /^\d{4}-(0[1-9]|1[0-2])$/.test(route.objectId)) changes.period=route.objectId;
+        const label=suffix ? local(l,["월별 청구로 돌아가기","Return to monthly billing","العودة للفوترة الشهرية"])+" · "+suffix.slice(1) : local(l,screenLabel(id,operating.profile));
+        return [{id,label,href:planningUrl(path,query,changes),onGo:()=>navigate(path,changes)}];
+      }) : [];
+  const destinations = [...workflow, ...relatedLinks.filter(link=>!workflow.some(action=>action.id===link.id))];
+  const hasExtra=destinations.length>0;
+  const quickLinks=workflow.length && screen?.id!=="I02" ? destinations.slice().sort((a,b)=>Number(b.id==="B08" && params.has("bill-month"))-Number(a.id==="B08" && params.has("bill-month"))) : [];
+  const fileHandoff = screen?.id === "I02" && relatedLinks.find((link) => link.id === "I03");
+
+  const relatedMenu = <RelatedWork key="related" l={l} links={destinations} />;
+  const fileLink = fileHandoff && <a key="file" className="file-handoff-link" href={fileHandoff.href}>{fileHandoff.label}</a>;
+  const shortcuts = <nav className="job-links" aria-label={local(l,["관련 업무","Related work","الأعمال ذات الصلة"])}>
+                {quickLinks.map(link=><a key={link.id} href={link.href} onClick={e=>{
+                  if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+                  e.preventDefault();
+                  link.onGo();
+                }}>{link.label}</a>)}
+              </nav>;
   const reviewTools = (
     <details className="planning-review-tools">
       <summary>
@@ -659,6 +705,21 @@ export default function App() {
     );
   }
 
+  const views = tabs.filter(t => developer || (screen && !interimTab(screen.id, t.key)));
+  const viewLabel = (t: typeof views[number], i: number) =>
+    (screen?.archetype.includes("wizard") ? `${i + 1}. ` : "") + (screen ? screenTabText(screen.id, l, t) : "");
+  const selectView = (key: string) => {
+    if (!screen) return;
+    if ((liveReadWorkbench || connectionInspection) && tab === key) return;
+    if (!liveReadWorkbench && !canLeave()) return;
+    if (liveReadWorkbench) setNavigationGuard(null);
+    if (!livePricing) setDirty(false);
+    const next = new URLSearchParams(params);
+    if (connectionInspection) {
+      for (const field of [...next.keys()]) if (field.startsWith("connection-")) next.delete(field);
+    }
+    location.hash = planningUrl(screen.path, next, { view: key });
+  };
   return (
     <ToastProvider l={l}>
     <div
@@ -745,7 +806,7 @@ export default function App() {
         )}
         homeHref={planningUrl(portal ? "/portal/overview" : "/home", params)}
         onHome={() => navigate(portal ? "/portal/overview" : "/home")}
-        environment={<DataSource l={l} source={dataSourceKind(!!serviceSession, demoServer)} detail={dataSourceDetailOf(l, screen?.id, environment)} />}
+        environment={<DataSource l={l} source={dataSourceKind(!!serviceSession, demoServer)} detail={dataSourceDetailOf(l, caseAccess && screen?.id==="B11" ? undefined : screen?.id, environment)} />}
         search={nav === "persistent" ? menuSearch : undefined}
         utilities={<div className="shell-utilities">{headerUtilities}</div>}
         account={account}
@@ -817,7 +878,7 @@ export default function App() {
             }}
           />
         )}
-        <main id="main" tabIndex={-1} className="planning-main">
+        <main data-page={developer ? undefined : screen?.id} id="main" tabIndex={-1} className="planning-main">
           {demoData}
           {route.tool ? (
             <>
@@ -890,8 +951,11 @@ export default function App() {
                 devId={developer ? screen.id : undefined}
                 tags={developer ? [{ label: local(l, ["검토 시안", "Review candidate", "معاينة للمراجعة"]), cue: "plain" }] : []}
                 title={pageTitle}
+                compact={!developer}
                 description={pageDescriptionOf(l, screen.id, operating.profile)}
-                actions={relatedLinks.length ? [<RelatedWork key="related" l={l} links={relatedLinks} />] : undefined}
+                actions={fileLink
+                  ? mobile ? [fileLink] : [fileLink, relatedMenu]
+                  : quickLinks.length && (!mobile || params.has("bill-month")) ? [shortcuts] : hasExtra ? [relatedMenu] : undefined}
                 review={developer && (
                   <ReviewPanel
                     screen={screen.id}
@@ -997,33 +1061,22 @@ export default function App() {
                   "عروض الشاشة",
                 ])}
               >
-                {tabs.map((t, i) => {
-                  const label = (screen.archetype.includes("wizard") ? `${i + 1}. ` : "") + screenTabText(screen.id, l, t);
+                {mobile && !developer && views.length > 2 && views.some(t => t.key === tab) ? (
+                  <label className="view-picker">
+                    <span>{local(l, ["화면 보기", "View", "العرض"])}</span>
+                    <select value={tab} onChange={e => selectView(e.target.value)}>
+                      {views.map((t,i) => <option key={t.key} value={t.key}>{viewLabel(t,i)}</option>)}
+                    </select>
+                  </label>
+                ) : views.map((t, i) => {
+                  const label = viewLabel(t, i);
                   return (
                   <button
                     key={t.key}
                     type="button"
                     data-label={label}
                     aria-current={tab === t.key ? "page" : undefined}
-                    onClick={() => {
-                      if (
-                        (liveReadWorkbench || connectionInspection) &&
-                        tab === t.key
-                      )
-                        return;
-                      if (liveReadWorkbench || canLeave()) {
-                        if (liveReadWorkbench) setNavigationGuard(null);
-                        if (!livePricing) setDirty(false);
-                        const next = new URLSearchParams(params);
-                        if (connectionInspection)
-                          for (const key of [...next.keys()])
-                            if (key.startsWith("connection-"))
-                              next.delete(key);
-                        location.hash = planningUrl(screen.path, next, {
-                          view: t.key,
-                        });
-                      }
-                    }}
+                    onClick={() => selectView(t.key)}
                   >
                     {label}
                     {interimTab(screen.id, t.key) && " "}
@@ -1061,7 +1114,7 @@ export default function App() {
                   </Button>
                 )}
               <div
-                id="content"
+                id="content" data-workspace-page={screen.id}
                 key={
                   liveReadWorkbench || remaining
                     ? screen.id + ":" + l
@@ -1069,10 +1122,11 @@ export default function App() {
                 }
               >
                 <PageChrome.Provider value={holdChrome}>
-                  <ScreenBody live={live} screen={screen} l={l} params={route.subjectId ? new URLSearchParams([...[...params].filter(([k]) => k !== "charge"), ["charge", route.subjectId]]) : params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
-                    objectId={route.objectId} cloud={route.cloud} serviceSession={serviceSession} onState={onState} setDirty={setDirty} canLeave={canLeave} />
+                  {caseQueue && serviceSession ? <CasePanel session={serviceSession.session} locale={l}/> : <ScreenBody live={live} screen={screen} l={l} params={route.subjectId ? new URLSearchParams([...[...params].filter(([k]) => k !== "charge"), ["charge", route.subjectId]]) : params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
+                    objectId={route.objectId} cloud={route.cloud} serviceSession={serviceSession} onState={onState} setDirty={setDirty} canLeave={canLeave} />}
                 </PageChrome.Provider>
               </div>
+              {mobile && fileHandoff && <div className="mobile-related">{relatedMenu}</div>}
               <p className="planning-legacy-map" hidden={!developer}>
                 {local(l, [
                   "기존 화면 연결",

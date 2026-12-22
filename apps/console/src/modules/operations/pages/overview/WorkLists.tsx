@@ -1,3 +1,4 @@
+import { useOperatingMode } from "../../../../service/context";
 import type { Locale } from "../../../../shared/types";
 import { Amount, Fill, when } from "../../../calculation/pages/billing-runs/RunParts";
 import { groupLabel } from "../../../history/pages/activity-history/copy";
@@ -51,7 +52,7 @@ export function ActionItem({ l, action, period, query }: { l: Locale; action: Ac
   if (line.kind === "none") {
     return (
       <li className="u01-action" data-state="ok" data-kind={action.kind} data-count="0">
-        <span className="u01-action-title">{link(actionNone(l, action.kind))}</span>
+        <span className="u01-action-title">{actionNone(l, action.kind)}</span>
       </li>
     );
   }
@@ -64,6 +65,7 @@ export function ActionItem({ l, action, period, query }: { l: Locale; action: Ac
 }
 
 export function ActionList({ l, actions, period, query, seeAll }: { l: Locale; actions: readonly Action[]; period: string; query: URLSearchParams; seeAll: string }) {
+  const {profile}=useOperatingMode();
   const { h } = useHomeCopy();
   const { counted, uncounted } = rankActions(actions);
   const item = (a: Action) => <ActionItem key={a.kind} l={l} action={a} period={period} query={query} />;
@@ -71,12 +73,12 @@ export function ActionList({ l, actions, period, query, seeAll }: { l: Locale; a
     <>
       {actions.length === 0 ? <p>{h.noActions(l)}</p> : counted.length > 0 && <ol className="u01-actions">{counted.map(item)}</ol>}
       {uncounted.length > 0 && (
-        <div className="u01-uncounted">
-          <h3>{h.notCounted(l)}</h3>
+        <details className="u01-uncounted">
+          <summary>{h.notCounted(l)}</summary>
           <ul className="u01-actions">{uncounted.map(item)}</ul>
-        </div>
+        </details>
       )}
-      <p><a href={seeAll}>{h.seeAll(l)}</a></p>
+      <p><a href={seeAll}>{profile!=="msp"?h.openRun(l,{period}):l==="ko"?"고객별 청구 현황 보기":l==="ar"?"عرض الفوترة حسب العميل":"View billing by customer"}</a></p>
     </>
   );
 }

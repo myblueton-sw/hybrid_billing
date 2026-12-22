@@ -3,6 +3,7 @@ package demoload
 import (
 	"encoding/json"
 	"fmt"
+	maputil "maps"
 	"net/http"
 	"strings"
 	"time"
@@ -14,7 +15,7 @@ const (
 )
 
 func (l *loader) customers() error {
-	for _, c := range demoCustomers {
+	for _, c := range l.targets() {
 		if c.Existing {
 			continue
 		}
@@ -86,7 +87,7 @@ func (l *loader) onboard() error {
 }
 
 func (l *loader) price() error {
-	for _, c := range demoCustomers {
+	for _, c := range l.targets() {
 		if err := l.priceCustomer(c); err != nil {
 			return err
 		}
@@ -145,12 +146,25 @@ func (l *loader) policy(id string, c DemoCustomer, f DatasetFile) (string, error
 	if c.Markup != "" {
 		rule["ID"], rule["Type"], rule["Rate"] = "markup", "markup", c.Markup
 	}
+	rules := []any{rule}
+	for _, line := range f.ReplayLines {
+		if line.Discount == "" {
+			continue
+		}
+		specific := maputil.Clone(rule)
+		specific["ID"], specific["Level"], specific["Key"] = "contract-discount", "sku", line.SKU
+		specific["Discounts"] = []any{map[string]string{"Percent": line.Discount, "Fixed": ""}}
+		rules = append(rules, specific)
+	}
+	if len(f.ReplayLines) > 0 && len(rules) != 2 {
+		return "", fmt.Errorf("expected one eligible replay SKU for %s", c.ID)
+	}
 	first := f.Period.Format(time.DateOnly)
 	spec, _ := json.Marshal(map[string]any{"Mode": "synthetic",
 		"Scope": map[string]string{"Workspace": "sample-workspace", "Customer": c.ID, "Entity": seller, "Contract": c.Contract, "BillingProfile": c.Profile},
 		"From":  first + "T00:00:00Z", "To": f.Period.AddDate(0, 3, 0).Format(time.DateOnly) + "T00:00:00Z",
 		"Policy": map[string]any{"ID": id, "Version": "1", "Currency": f.Currency, "CostBasis": "billed", "Quantum": "0.01", "Mode": "half_even", "Path": "resale",
-			"Eligible": []string{"csp_usage", "service_fee"}, "Rules": []any{rule}},
+			"Eligible": []string{"csp_usage", "service_fee"}, "Rules": rules},
 		"Profile": map[string]any{"ID": "focus-rating", "Revision": "1", "InputIntegerDigits": 20, "InputScale": 18, "ResultIntegerDigits": 26, "ResultScale": 18, "IntermediateDigits": 80},
 		"Limits":  map[string]any{"Rules": 20, "Tiers": 20, "Discounts": 20, "Lines": 1000, "Intermediate": 80}})
 	got, err := l.admin2.read("pricing_policy.prepare", id, map[string]string{"spec": string(spec)})

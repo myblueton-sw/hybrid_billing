@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/myblueton-sw/hybrid_billing/apps/api/demoload"
 	"github.com/myblueton-sw/hybrid_billing/modules/accesschange"
 	"github.com/myblueton-sw/hybrid_billing/modules/accesshistory"
 	"github.com/myblueton-sw/hybrid_billing/modules/appendjournal"
@@ -75,6 +76,11 @@ var (
 var DefaultOrigins = []string{"http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"}
 
 type Config struct {
+	PersistDemo       bool
+	PortalPublication string
+
+	ReplayPath      string
+	replay          *demoload.Replay
 	Origins         []string
 	Data            string
 	Seed            string
@@ -99,6 +105,7 @@ type Config struct {
 }
 
 type Server struct {
+	checkpoint                 *demoCheckpoint
 	draftAuthority             *serverGrantAuthority
 	protectedAuthority         *serverGrantAuthority
 	termAuthority              *serverGrantAuthority
@@ -140,6 +147,7 @@ type Server struct {
 	commands         *commands.Registry
 	policy           *authpolicy.Registry
 	domain           sync.RWMutex
+	loginChoices     map[string]loginChoice
 	counter          uint64
 	mutating         map[string]bool
 	sessions         *sessions
@@ -165,6 +173,7 @@ type Server struct {
 	closing          *closingHost
 	costPools        *costPoolHost
 	sharedPools      *sharedPoolHost
+	adjustments      *adjustmentHost
 	corrections      *correctionHost
 	exportFiles      *exportsHost
 	contracts        *contractStore
@@ -338,6 +347,19 @@ func cutScheme(origin string) (string, bool) {
 }
 
 func New(cfg Config) (*Server, error) {
+	if cfg.PortalPublication != "" && ((cfg.Seed == SeedSample && (!cfg.DemoGrants || cfg.ReplayPath == "" || cfg.PortalPublication != "@sample")) || (cfg.Seed != SeedSample && cfg.PortalPublication == "@sample")) {
+		return nil, ErrConfig
+	}
+	if cfg.ReplayPath != "" {
+		if cfg.Seed != SeedSample || !cfg.DemoGrants {
+			return nil, ErrConfig
+		}
+		replay, err := demoload.ReadReplay(cfg.ReplayPath)
+		if err != nil {
+			return nil, err
+		}
+		cfg.replay = replay
+	}
 	if cfg.License.Installation != "" && !validRequestID(cfg.License.Installation) || cfg.License.Installation == "" && cfg.License.Authority != nil {
 		return nil, ErrConfig
 	}
@@ -504,13 +526,13 @@ func New(cfg Config) (*Server, error) {
 					s.resultAuthority, err = newServerGrantAuthority(s, inputauthority.Limits{Lifetime: time.Hour, MaxGrantValidity: 24 * time.Hour, Capacity: 1000}, resultGrantAuthority)
 				}
 				if err == nil {
-					s.termAuthority, err = newServerGrantAuthority(s, inputauthority.Limits{Lifetime: time.Hour, MaxGrantValidity: 24 * time.Hour, Capacity: 1000}, termGrantAuthority)
+					s.termAuthority, err = newServerGrantAuthority(s, inputauthority.Limits{Lifetime: time.Hour, MaxGrantValidity: s.issuanceGrantDuration(), Capacity: 1000}, termGrantAuthority)
 				}
 				if err == nil {
-					s.protectedAuthority, err = newServerGrantAuthority(s, inputauthority.Limits{Lifetime: time.Hour, MaxGrantValidity: 24 * time.Hour, Capacity: 1000}, protectedGrantAuthority)
+					s.protectedAuthority, err = newServerGrantAuthority(s, inputauthority.Limits{Lifetime: time.Hour, MaxGrantValidity: s.issuanceGrantDuration(), Capacity: 1000}, protectedGrantAuthority)
 				}
 				if err == nil {
-					s.draftAuthority, err = newServerGrantAuthority(s, inputauthority.Limits{Lifetime: time.Hour, MaxGrantValidity: 24 * time.Hour, Capacity: 1000}, draftGrantAuthority)
+					s.draftAuthority, err = newServerGrantAuthority(s, inputauthority.Limits{Lifetime: time.Hour, MaxGrantValidity: s.issuanceGrantDuration(), Capacity: 1000}, draftGrantAuthority)
 				}
 				if err == nil {
 					s.inputReviews, err = newCandidateInputReviews(s.chargeProducer, serverInputReviewAuthority{s: s}, cfg.Access.reconcileLimits(), s.clock)

@@ -14,6 +14,9 @@ Read only the relevant `.agents/skills/<role>/SKILL.md`:
 
 | Need | Role skill |
 | --- | --- |
+| Original plan versus current product, service purpose, screen and workflow coverage | `hb-product-fit` |
+| Rating, subscription, invoices, corrections, ERP and billing platform comparisons | `hb-billing-platform` |
+| CMP, FinOps, provider onboarding, FOCUS and source reconciliation | `hb-cmp` |
 | Scope, acceptance criteria | `pm` |
 | Dependencies and order | `planner` |
 | Delegation brief | `order-brief` |
@@ -21,7 +24,8 @@ Read only the relevant `.agents/skills/<role>/SKILL.md`:
 | Actual change review | `review` |
 | Scenarios and acceptance checks | `qa` |
 | Data model, accuracy, migrations | `dba` |
-| Screens and flows | `ui-ux`; visual design leadership by the Claude CLI `ui-designer` role |
+| React implementation and rendered regressions | `hb-react-screens` and `hb-screen-regression` respectively |
+| Screen usability and interaction design | `ui-ux`; visual design leadership by the Claude CLI `ui-designer` role |
 | Root-cause analysis | `systematic-debugging` |
 | Invariants | `property-based-testing` |
 | Evidence-backed OKF documents | `tech-writer` |

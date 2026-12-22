@@ -154,7 +154,7 @@ export function needsActionOrder<R extends { id: string; name: string; next: Nex
 export type ListWidth = "wide" | "mid" | "narrow";
 
 export function listColumns(width: ListWidth, paneOpen: boolean, typed: boolean): string[] {
-  const all = ["name", ...(typed ? ["type"] : []), "status", "next", "charge", "accounts", "change"];
+  const all = ["name", ...(typed ? ["type"] : []), "status", "charge", "accounts", "change", "next"];
   return width === "mid" || paneOpen ? all.filter((k) => k !== "change") : all;
 }
 

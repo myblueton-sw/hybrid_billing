@@ -11,7 +11,7 @@ import { problemOf, type Problem } from "../../../calculation/pages/billing-runs
 import { sourceLabel } from "../../../operations/pages/overview/home-copy";
 import type { PeriodSource } from "../../../operations/pages/overview/summary-api";
 import { loadList, type ListPage, type ListRow, type Reader } from "./hub-api";
-import { detailHref, listColumns, listMinRem, listHref, listScope, mergeRows, needsActionOrder, periodOptions, showType, typeFilters, type ListWidth } from "./hub-model";
+import { addCustomerHref, detailHref, listColumns, listMinRem, listHref, listScope, mergeRows, needsActionOrder, periodOptions, showType, typeFilters, type ListWidth } from "./hub-model";
 import { typeLabel, useHubCopy } from "./hub-copy";
 import { AccountsCell, ChangeCell, ChargeCell, Ltr, NextLink, Status } from "./Parts";
 import { returnFocus, SummaryPane } from "./Detail";
@@ -47,6 +47,8 @@ export function ScopeBar({ l, query, page, periods, busy, onRefresh }: { l: Loca
         <Button type="submit">{t(l, "searchButton")}</Button>
         {scope.q && <Button variant="ghost" onClick={() => go(listHref(query, { q: null, row: null }))}>{t(l, "clearSearch")}</Button>}
       </form>
+      <details className="customer-types" open={!!scope.type || undefined}>
+        <summary>{t(l, "show")} · {scope.type ? scope.type === "all" ? t(l, "typeAll") : typeLabel(l, scope.type) : t(l, "typeDefault")}</summary>
       <label className="o04-field">
         <span>{t(l, "show")}</span>
         <select value={scope.type} onChange={(e) => go(listHref(query, { type: e.target.value, row: null }))}>
@@ -55,8 +57,10 @@ export function ScopeBar({ l, query, page, periods, busy, onRefresh }: { l: Loca
           ))}
         </select>
       </label>
+      </details>
       <div className="o04-scope-end">
         <Button onClick={onRefresh} busy={busy}>{t(l, "refresh")}</Button>
+        <a className="button o04-add" data-variant="primary" href={addCustomerHref(query)}>{t(l, "addCustomer")}</a>
       </div>
       {page && (
         <p className="o04-source">
@@ -65,6 +69,15 @@ export function ScopeBar({ l, query, page, periods, busy, onRefresh }: { l: Loca
       )}
     </div>
   );
+}
+
+function CustomerAction({l,row:r,query,period}:{l:Locale;row:ListRow;query:URLSearchParams;period:string}) {
+  if (!r.next && r.status==="approved") {
+    const scoped=new URLSearchParams(query);
+    scoped.set("period",period);
+    return <a href={detailHref(r.id,scoped)}>{l==="ko"?"청구 내역 검토":l==="ar"?"مراجعة الفوترة":"Review billing"}</a>;
+  }
+  return <NextLink l={l} next={r.next} customer={r.id} query={query} period={period}/>;
 }
 
 function Stacked({ l, rows, page, query, withheld }: { l: Locale; rows: ListRow[]; page: ListPage; query: URLSearchParams; withheld: boolean }) {
@@ -79,7 +92,7 @@ function Stacked({ l, rows, page, query, withheld }: { l: Locale; rows: ListRow[
             <Status l={l} status={r.status} />
             <ChargeCell l={l} row={r} withheld={withheld} quiet />
           </div>
-          <NextLink l={l} next={r.next} customer={r.id} query={query} period={page.period} />
+          <CustomerAction l={l} row={r} query={query} period={page.period}/>
         </li>
       ))}
     </ul>
@@ -100,7 +113,7 @@ export function ListTable({ l, page, rows, next, query, width, selected, more, o
     ) },
     type: { key: "type", header: t(l, "colType"), label: t(l, "colType"), col: "o04-c-type", cell: (r) => typeLabel(l, r.type) },
     status: { key: "status", header: t(l, "colStatus"), label: t(l, "colStatus"), col: "o04-c-status", cell: (r) => <Status l={l} status={r.status} /> },
-    next: { key: "next", header: t(l, "colNext"), label: t(l, "colNext"), col: "o04-c-next", cellClass: () => "o04-cell-next", cell: (r) => <NextLink l={l} next={r.next} customer={r.id} query={query} period={page.period} /> },
+    next: { key: "next", header: t(l, "colNext"), label: t(l, "colNext"), col: "o04-c-next", cellClass: () => "o04-cell-next", cell: (r) => <CustomerAction l={l} row={r} query={query} period={page.period}/> },
     charge: { key: "charge", header: t(l, "colCharge", { period: page.period }), label: t(l, "colCharge", { period: page.period }), kind: "amount", col: "o04-c-money", cellClass: () => "o04-cell-charge", cell: (r) => <ChargeCell l={l} row={r} withheld={withheld} quiet /> },
     accounts: { key: "accounts", header: t(l, "colAccounts"), label: t(l, "colAccounts"), col: "o04-c-accounts", cell: (r) => <AccountsCell l={l} row={r} /> },
     change: { key: "change", header: t(l, "colChange"), label: t(l, "colChange"), kind: "amount", col: "o04-c-change", cellClass: () => "o04-cell-wrap", cell: (r) => <ChangeCell l={l} row={r} /> },
@@ -109,14 +122,14 @@ export function ListTable({ l, page, rows, next, query, width, selected, more, o
   const columns = keys.map((k) => all[k]);
   return (
     <section className="o04-block o04-table-area" aria-labelledby="o04-table-title" style={{ "--o04-table-min": `${listMinRem(keys)}rem` } as CSSProperties}>
-      <h2 id="o04-table-title">{t(l, "tableLabel")}</h2>
-      <p className="o04-muted o04-text">{t(l, "sortedNote")} {t(l, "inquiriesNote")}</p>
+      <h2 className="visually-hidden" id="o04-table-title">{t(l, "tableLabel")}</h2>
       {rows.length === 0 ? <p>{scope.q ? t(l, "noMatch", { q: scope.q }) : t(l, "noRows")}</p> : width === "narrow" ? (
         <Stacked l={l} rows={ordered} page={page} query={query} withheld={withheld} />
       ) : (
         <DataTable id="o04-customers" l={l} label={t(l, "tableLabel")} columns={columns} rows={ordered} rowKey={(r) => r.id} isSelected={(r) => r.id === selected} className="o04-table" />
       )}
       {rows.length > 0 && <p className="o04-count" role="status">{next ? t(l, "shownOf", { n: rows.length, matched: page.matched }) : t(l, "shownEnd", { n: rows.length })}</p>}
+      <p className="o04-muted o04-text">{t(l, "sortedNote")} {rows.some(r => r.chargeAbsent === "not_calculated") && t(l, "unknownCharge")} {t(l, "inquiriesNote")}</p>
       {next && rows.length > 0 && <p className="o04-muted">{t(l, "sortedPartial", { n: rows.length })}</p>}
       {withheld && rows.length > 0 && <p className="o04-muted">{t(l, "withheldNote")}</p>}
       {page.scan.stopped && <p className="o04-muted">{t(l, "scanStopped", { n: page.scan.scanned })}</p>}

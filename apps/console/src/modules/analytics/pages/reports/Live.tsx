@@ -84,7 +84,11 @@ export default function ReportsLive({ locale: l, params, onState, onDirty }: { l
   }, [selected]);
   return (
     <section className="r01-screen" data-layout="containers" data-detail={selectedRow ? "open" : undefined} aria-label={c.t(l, "pageLabel")}>
-      <h2 className="r01-heading">{c.t(l, "heading")}</h2>
+      <h2 className="visually-hidden">{c.t(l, "heading")}</h2>
+      {scope && <p className="r01-basis">
+        {l==="ko"?"요율 계산 기준입니다. 승인된 조정은 월별 청구에서 확인하세요.":l==="ar"?"تستند الأرقام إلى التسعير. راجع التسويات المعتمدة في الفوترة الشهرية.":"Based on rated charges. Review approved adjustments in monthly billing."}{" "}
+        <a href={`#/billing-runs/${encodeURIComponent(scope.query.to)}?lang=${l}`}>{l==="ko"?"전체 고객":l==="ar"?"كل العملاء":"All customers"} · <bdi>{scope.query.to}</bdi></a>
+      </p>}
       <form className="r01-scope" aria-label={c.t(l, "scopeLabel")} onSubmit={(e) => e.preventDefault()}>
         <label>{c.t(l, "from")}
           <input type="month" value={scope?.query.from ?? ""} max={scope?.query.to} onChange={(e) => e.target.value && go(reportHref(params, { from: e.target.value }))} />
@@ -114,9 +118,9 @@ export default function ReportsLive({ locale: l, params, onState, onDirty }: { l
         </label>
       </form>
       {scope?.shortened && <p className="r01-meta" role="status">{c.t(l, "rangeTooLong", { to: scope.query.to })}</p>}
-      <p className="r01-notice">{c.t(l, "notice")}</p>
       <details className="r01-about">
         <summary>{c.t(l, "about")}</summary>
+        <p className="r01-notice">{c.t(l, "notice")}</p>
         <p>{c.t(l, "aboutCost")}</p>
         <p>{c.t(l, "aboutCharge")}</p>
         {report && <p className="r01-meta"><Ltr v={report.amountBasis} /> · <Ltr v={report.costRule} /> · {c.t(l, "asOf", { time: report.asOf })}</p>}
@@ -185,10 +189,10 @@ export function ReportView({ l, report, by, params, selected, onClose }: { l: Lo
               {!showMargin && <p className="r01-meta">{c.t(l, "marginHidden")}</p>}
               <MarginTable l={l} by={by} rows={named(report.rows)} showMargin={showMargin} caption={`${c.t(l, tabKeys[by])}: ${c.t(l, "marginHead")}`} />
             </section>
-            <section className="r01-block" aria-labelledby="r01-fx-title">
-              <h3 id="r01-fx-title">{c.t(l, "fxHead")}</h3>
+            <details className="r01-block report-fx" open={report.rows.some(row => row.figures.fx.length > 0) || undefined}>
+              <summary>{c.t(l, "fxHead")}</summary>
               <FxTable l={l} by={by} rows={named(report.rows)} caption={`${c.t(l, tabKeys[by])}: ${c.t(l, "fxHead")}`} />
-            </section>
+            </details>
           </>
         )}
       </div>

@@ -11,7 +11,7 @@ import { chargeHref } from "./explain-model";
 import { x } from "./explain-copy";
 
 type Ctx = { l: Locale; api: AdminClient; run: Run; lang: string; exact: boolean; onChanged: (message: string) => void; query?: URLSearchParams };
-export type Act = { l: Locale; api: AdminClient; cycle: string; lang: string; onChanged: (message: string) => void };
+export type Act = { period?:string; l: Locale; api: AdminClient; cycle: string; lang: string; onChanged: (message: string) => void };
 
 const withLang = (path: string, lang: string, extra: Record<string, string> = {}) => {
   const q = new URLSearchParams(extra);
@@ -22,7 +22,7 @@ const withLang = (path: string, lang: string, extra: Record<string, string> = {}
 
 function ActionView({ act, row, action }: { act: Act; row: Row; action: NextAction }): ReactNode {
   const { l, api, cycle, lang, onChanged } = act;
-  const charges = withLang("/billing-runs", lang, { view: "charges" });
+  const charges = withLang("/billing-runs", lang, { view: "charges", ...(act.period ? {"bill-month":act.period,"bill-contract":row.contract} : {}) });
   const pending = row.candidates.find((x) => x.approvalState === "pending" && x.approval)?.approval ?? "";
   switch (action.kind) {
     case "record_approval":

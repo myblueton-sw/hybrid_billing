@@ -48,7 +48,13 @@ func (a *financialERP) resultFields(v financialERPResultView) (map[string]string
 		}
 	}
 	for key, value := range map[string]any{"packet": v.Basis.Packet, "preparation": v.Basis.Preparation, "document": v.Basis.Document, "comparison": v.Basis.Comparison, "total": v.Basis.Total} {
-		raw, err := json.Marshal(value)
+		var raw []byte
+		var err error
+		if key == "document" {
+			raw, err = publicDocumentBytes(v.Basis.Document)
+		} else {
+			raw, err = json.Marshal(value)
+		}
 		if err != nil {
 			return nil, commands.Fail(commands.PrerequisiteFailed)
 		}

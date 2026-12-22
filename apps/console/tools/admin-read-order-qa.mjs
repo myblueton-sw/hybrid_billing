@@ -15,7 +15,7 @@ const evidence={outcome:'running',renders:[],errors:[]};page.on('pageerror',e=>e
 const lines=(await readFile(args.activation,'utf8')).trim().split('\n'),link=new URL(lines.find(l=>l.startsWith((args.user||'admin@example.invalid')+' ')).split(' ')[1]);
 try{
  await page.goto(base+'/activate?lang=en'+link.hash);await page.locator('#link-new').fill(password);await page.locator('#link-confirm').fill(password);await page.locator('form button[type=submit]').click();await page.locator('a.service-button-link').waitFor();
- await page.goto(base+'/?service=api&lang=en');await page.locator('#signin-workspace').fill('sample-workspace');await page.locator('#signin-email').fill(args.user||'admin@example.invalid');await page.locator('#signin-password').fill(password);await page.locator('form button[type=submit]').click();await page.locator('.service-session').waitFor();
+ await page.goto(base+'/?service=api&lang=en');await page.locator('#signin-email').fill(args.user||'admin@example.invalid');await page.locator('#signin-password').fill(password);await page.locator('form button[type=submit]').click();await page.locator('.service-session').waitFor();
 
  const screens=JSON.parse(await readFile(new URL('../src/modules/administration/screens.json',import.meta.url),'utf8'));
  const commands=[];page.on('request',r=>{if(r.method()==='POST'&&new URL(r.url()).pathname.includes('/commands/'))commands.push(new URL(r.url()).pathname);});
@@ -44,7 +44,7 @@ try{
   for(const code of [403,401]){
    await page.goto('about:blank');await page.route(routeMatch,route=>route.fulfill({status:code,contentType:'application/json',body:JSON.stringify({code:code===403?'permission_denied':'unauthenticated'})}));
    await page.goto(`${base}/?service=api&lang=en#${screen.path}?lang=en&view=${screen.tabs[0].key}`);
-   if(code===403)await page.locator('#'+prefix+'-denied').waitFor();else await page.locator('#signin-workspace').waitFor();
+   if(code===403)await page.locator('#'+prefix+'-denied').waitFor();else await page.locator('#signin-email').waitFor();
    assert.equal(await page.locator(status).count(),0);await page.unroute(routeMatch);
   }
   evidence.renders.push({id,backgroundSilent:true,latestSuccessWinsStaleFailure:true,latestFailureWinsStaleSuccess:true,deniedNoSuccessStatus:true,initialDeniedNoSuccessStatus:true,unauthenticatedNoSuccessStatus:true,p05RevokedVsDenied:id==='P05'});
@@ -63,7 +63,7 @@ try{
    await page.route(routeMatch,async route=>{if(captured){await route.fallback();return;}captured=true;const u=new URL(route.request().url()),response=await route.fetch({url:api+u.pathname+u.search});assert.equal(response.status(),200);entered();await hold;await route.fulfill({response});finished();});
    await page.locator('.'+prefix+'-reload').click();await started;
    await page.locator('.account-menu-button').click();await page.locator('.service-signout').click();await page.locator('#signin-email').waitFor();second=!second;
-   await page.locator('#signin-workspace').fill('sample-workspace');await page.locator('#signin-email').fill(second?'admin2@example.invalid':'admin@example.invalid');await page.locator('#signin-password').fill(password);await page.locator('form button[type=submit]').click();await page.locator('.service-session').waitFor();
+   await page.locator('#signin-email').fill(second?'admin2@example.invalid':'admin@example.invalid');await page.locator('#signin-password').fill(password);await page.locator('form button[type=submit]').click();await page.locator('.service-session').waitFor();
    const next=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/v1'+screen.path&&r.status()===200);await page.evaluate(hash=>location.hash=hash,screen.path+'?lang=en&view='+screen.tabs[0].key);await(await next).finished();await page.waitForFunction(p=>!document.querySelector('.'+p+'-live[aria-busy=true]'),prefix);
    const status='.'+prefix+'-read-status';assert.equal(await page.locator(status).innerText(),'');const facts=await page.locator('.'+prefix+'-scope-facts').innerText();assert.ok(facts.length>0);
    release();await done;await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,150)));

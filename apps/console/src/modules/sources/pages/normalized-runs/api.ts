@@ -153,7 +153,11 @@ export function normalizeReads(api: Pick<AdminClient, "read">) {
     run: (run: string) => get("runs/" + id(run), runDetailOf),
     rows: (run: string, after: number, limit: number) => get(`runs/${id(run)}/rows?after=${after}&limit=${limit}`, rowsPageOf),
     effective: (subject: Subject) => get("effective?" + subjectQuery(subject), effectiveOf),
-    adoptions: (provider: string, sourceVersion: string) => get(`adoptions?provider=${id(provider)}&source_version=${id(sourceVersion)}`, adoptionsOf),
+    adoptions: (provider: string, sourceVersion: string) => get(`adoptions?provider=${id(provider)}&source_version=${id(sourceVersion)}`, body => {
+      const selection = adoptionsOf(body);
+      if ((sourceVersion === "focus-1.5-usage") !== (selection.target === "focus-1.5-subset")) throw bad();
+      return selection;
+    }),
     roles: (connection: string, provider: string) => get(`source-roles?connection=${id(connection)}&provider=${id(provider)}`, sourceRolesOf),
   };
 }

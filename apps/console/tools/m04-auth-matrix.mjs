@@ -340,7 +340,6 @@ export async function authMatrix({
     await page.locator("#signin-password").waitFor();
     const origin = new URL(page.url()).origin;
     await page.goto(origin + "/?service=api&lang=en");
-    await page.locator("#signin-workspace").fill(workspace);
     await page.locator("#signin-email").fill(login);
     await page.locator("#signin-password").fill(password);
     await page.locator("form button[type=submit]").click();

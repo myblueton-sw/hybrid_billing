@@ -54,6 +54,7 @@ type customerSummary struct {
 	Run          *customerRunRead         `json:"run"`
 	Status       string                   `json:"status"`
 	Contracts    []customerContractStatus `json:"contracts"`
+	Adjusted     []billRunMoney           `json:"charge_after_adjustments,omitempty"`
 	Charge       *[]customerMoney         `json:"charge"`
 	Margin       *[]customerMargin        `json:"margin"`
 	Waived       *[]billRunMoney          `json:"waived"`
@@ -113,6 +114,7 @@ type customerChargeMonth struct {
 	Period    string          `json:"period"`
 	RunClosed bool            `json:"run_closed"`
 	Status    string          `json:"status"`
+	Adjusted  []billRunMoney  `json:"charge_after_adjustments,omitempty"`
 	Charge    []billRunMoney  `json:"charge"`
 	Margin    []billRunMargin `json:"margin"`
 	Waived    []billRunMoney  `json:"waived"`
@@ -306,12 +308,15 @@ func (s *Server) customerChargesOf(workspace string, contracts []*contractMeta, 
 			month.Absent = absentNotInRun
 		} else if totals, err := customerFiguresOf(rows); err != nil {
 			return out, err
+		} else if totals.blocked {
+			month.Absent, month.Waived, month.Partial = adjustmentUnavailable, totals.waived, totals.partial
 		} else if !totals.calculated {
 			month.Absent = absentNotCalculated
 		} else {
 			if totals.allWaived {
 				month.Absent = absentWaived
 			}
+			month.Adjusted = totals.adjusted
 			month.Charge, month.Margin, month.Waived = totals.money, totals.margins, totals.waived
 			if len(totals.partial) > 0 {
 				month.Partial = totals.partial
@@ -339,7 +344,7 @@ func (s *Server) customerDetail(workspace string, answer identity.Answer, id str
 	}
 	rights := s.customerRights(answer)
 	contracts := book.contracts[id]
-	body := customerDetailBody{Schema: 1, ReadOnly: true, Profile: s.workspaceProfile(workspace), Period: q.period, PeriodSource: q.source, AmountBasis: billRunAmountRule, CostRule: billRunCostRule,
+	body := customerDetailBody{Schema: 1, ReadOnly: true, Profile: s.workspaceProfile(workspace), Period: q.period, PeriodSource: q.source, AmountBasis: releasedChargeBasis, CostRule: billRunCostRule,
 		Customer: s.customerHeaderOf(workspace, book, party), Contracts: s.customerContractPanels(workspace, contracts, now),
 		AccountScan: customerScanRead{Scanned: book.accounts.scanned, Stopped: book.accounts.stopped, Budget: customerAccountScan},
 		Invoices:    customerState{State: customerUnavailable, Reason: customerIssuanceLater}, Inquiries: customerState{State: customerUnavailable, Reason: customerCasesPending}, Omitted: rights.omitted()}
@@ -386,7 +391,7 @@ func (s *Server) customerMoneySections(workspace, id, period string, contracts [
 	if err != nil {
 		return err
 	}
-	summary := &customerSummary{Status: customerStatusOf(current, current.rows[id]), Contracts: []customerContractStatus{}, Charge: figures.charge, Margin: figures.margin,
+	summary := &customerSummary{Status: customerStatusOf(current, current.rows[id]), Contracts: []customerContractStatus{}, Adjusted: figures.adjusted, Charge: figures.charge, Margin: figures.margin,
 		Waived: figures.waived, Partial: figures.partial, PrevPartial: figures.previousPartial, ChargeAbsent: figures.chargeAbsent, ChangeAbsent: figures.changeAbsent, NextAction: customerNextOf(current, id, standing, current.rows[id])}
 	if current.exists {
 		summary.Run = &customerRunRead{Cycle: current.cycle, Status: current.status}

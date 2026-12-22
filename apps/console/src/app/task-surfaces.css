@@ -1,0 +1,242 @@
+@media screen {
+  .service-shell #main[data-page] {
+    padding-block-start: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .service-shell #main[data-page] > .page-header {
+    margin-block: 0 8px;
+    gap: 2px;
+  }
+  .service-shell #main[data-page] .page-header-heading h1 {
+    font-size: 24px;
+    line-height: 32px;
+    font-weight: 600;
+  }
+  #main[data-page] .page-header-actions .job-links {padding: 0; gap: 4px 20px}
+  #main[data-page] .page-header .job-links a {font-size: 14px; font-weight: 600; min-block-size: 40px}
+  #main[data-page] .page-header .page-header-actions:has(.job-links) {min-inline-size: 0; flex-wrap: wrap}
+  #main[data-page] .planning-tabs, #main #content .mw-selected .mw-steps {
+    display: flex;
+    flex-flow: row nowrap;
+    gap: 20px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scroll-padding-inline: 10px;
+    margin-block: 0 8px;
+    padding: 0;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+  }
+  #main #content .mw-selected .mw-steps button, #main[data-page] .planning-tabs button {
+    flex: none;
+    white-space: nowrap;
+    min-inline-size: max-content;
+    min-block-size: 44px;
+    padding: 8px 2px;
+    font-size: 14px;
+    outline-offset: -3px;
+  }
+  #main #content .mw-selected .mw-steps button[aria-pressed=true] {font-weight: 600}
+  #main #content .b08r-month[data-detail=open] {gap: 0}
+  #main #content .mw-bar.bill-switch {
+    display: grid;
+    grid-template-columns: auto minmax(0,26rem) minmax(max-content,1fr);
+    gap: 8px 20px;
+    align-items: center;
+    padding-block: 4px 12px;
+    margin: 0;
+  }
+  #main #content .bill-switch > a {display: flex; gap: 6px; align-items: center; min-block-size: 40px; text-decoration: none}
+  #main #content .bill-switch > a:hover {text-decoration: underline}
+  #main #content .bill-switch > select {inline-size: 100%; min-block-size: 40px}
+  #main #content .bill-switch .month-controls {margin: 0; justify-self: end}
+  #main #content .bill-switch .month-controls[open] {grid-column: 1 / -1; justify-self: stretch}
+  #main #content .mw-selected {gap: 0}
+  #main #content .mw-selected .bill-heading {
+    padding-block: 16px;
+    border-block: var(--task-rule);
+    margin: 0;
+  }
+  #main #content .mw-selected .bill-heading h3 {font-size: 18px; line-height: 26px; font-weight: 600}
+  #main #content .bill-heading .bill-amount {display: grid; gap: 0; min-inline-size: 0}
+  #main #content .bill-heading .bill-amount .b08r-lines {font-size: 28px; line-height: 36px}
+  #main #content .bill-heading .bill-action {border-radius: 0; background: var(--fill-primary)}
+  #main #content .bill-heading .bill-action:hover {background: var(--fill-primary-hover)}
+  #main #content .mw-selected .service-statement h2 {font-size: 16px; font-weight: 600; color: var(--text-body); margin: 8px 0}
+  #main #content .mw-selected .statement-provider > summary,
+  #main #content .mw-selected .statement-fees {
+    padding: 8px 0;
+    min-block-size: 44px;
+    align-items: center;
+    border-block-end: var(--task-rule);
+    font-variant-numeric: tabular-nums;
+  }
+  #main #content .mw-selected .statement-provider > summary {font-weight: 600}
+  #main #content .mw-selected .statement-provider details > summary {padding-block: 8px; min-block-size: 40px}
+  #main #content .mw-selected .statement-fees {padding-inline-start: 26px; background: transparent}
+  #main #content .mw-selected .mw-edit {min-block-size: 44px}
+  #main #content .mw-selected .charge-review {margin-block-start: 16px}
+  #main #content .mw-selected .charge-review summary {color: var(--text-muted)}
+  #main #content .entry-count, #main #content .entry-reuse > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    align-items: baseline;
+    padding-block: 8px;
+  }
+  #main #content .entry-count span {font-size: 13px; color: var(--text-muted)}
+  #main #content .entry-reuse > div {align-items: end}
+  #main #content .entry-reuse label {display: grid; gap: 4px; min-inline-size: 0; max-inline-size: 100%}
+  #main #content .entry-reuse select {min-inline-size: 0; max-inline-size: min(32rem,100%); min-block-size: 40px}
+  #main #content .entry-reuse summary {cursor: pointer; color: var(--text-link); padding-block: 10px; font-weight: 600}
+  #main #content .b11-adjust .adjustment-start,
+  #main #content .b11-adjust .adj-inputs {
+    display: grid;
+    align-items: end;
+    gap: 12px 16px;
+    grid-template-columns: repeat(4,minmax(0,1fr));
+  }
+  #main #content .b11-adjust .adj-inputs > label:first-child {grid-column: 1/-1; max-inline-size: 42rem}
+  #main #content .b11-adjust .adjustment-start output {grid-column: 1/4; justify-self: end}
+  #main #content .b11-adjust .entry-next {grid-column: 4; justify-self: end}
+  #main #content .b11-adjust .adjustment-start .adjustment-note {grid-column: auto}
+  #main #content .b11-adjust .entry-field :is(input,select) {width: 100%; min-inline-size: 0}
+  #main #content .b11-adjust :is(.entry-field,.entry-amount,.entry-reuse) {overflow-wrap: anywhere}
+  #main #content .b11-adjust .entry-field small[role=alert] {color: var(--text-body)}
+  #main #content .b11-adjust .entry-reuse button:disabled {color: var(--text-muted); cursor: default}
+}
+@media screen {
+  #main #content[data-workspace-page] :is(.live-toolbar,.filter-toolbar,.list-filters,.m01-filters,.r02-filters,.pricing-toolbar,.pv-tools,.i01-scope,.i03-scope,.o04-scope,.o03-scope,.o01-scope,.r01-scope,.cloud-hub-head) {
+    padding-block: 8px 12px;
+    gap: 12px 16px;
+    margin-block: 0 8px;
+    border: 0;
+    border-block-end: var(--task-rule);
+    background: transparent;
+    box-shadow: none;
+  }
+  #main #content[data-workspace-page] :is(.filter-toolbar,.live-toolbar,.list-filters,.m01-filters,.r02-filters,.o04-scope,.pricing-toolbar,.pv-tools,.i01-scope,.i03-scope,.r01-scope,.live-panel,.b11-adjust) :is(input:not([type=checkbox],[type=radio],[type=hidden]),select,button.button,textarea) {
+    max-inline-size: 100%;
+    min-block-size: 40px;
+    border-radius: 0;
+    box-sizing: border-box;
+  }
+  #main #content[data-workspace-page] :is(.filter-toolbar,.list-filters,.i01-scope,.m01-filters,.r02-filters,.o04-scope,.live-toolbar) :is(label,.field-label,.service-field > span:first-child) {
+    font-size: 13px; line-height: 20px; font-weight: 600;
+  }
+  #main #content[data-workspace-page] :is(.live-note-rule,.pricing-source-note,.ik-source-note,.cloud-notice,.p04-statement,.p02-statement,.u01-scope-note,.b03-rights,.b01-rights):not([role=alert]) {
+    background: transparent;
+    padding: 6px 0;
+    margin-block: 4px;
+    color: var(--text-muted);
+    line-height: 1.5;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  #main #content :is(.b01-empty,.b03-empty,.live-empty,.r02-blank,.b08r-empty,.i01-empty,.planning-unavailable,.cloud-prose) {
+    max-inline-size: 70ch; margin-inline: 0; padding-inline: 0; line-height: 1.6;
+  }
+  #main #content :is(.pricing-pager,.b06-pager,.b07-pager,.cloud-paging,.live-pager,.o03-more,.b09-pager,.i01-pager,.o04-pager,.r02-pager) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: end;
+    align-items: center;
+    gap: 8px;
+    margin-block: 8px;
+    font-size: 13px;
+  }
+  #main #content :is(.pricing-pager,.b06-pager,.b07-pager,.cloud-paging,.live-pager,.b09-pager,.i01-pager,.o04-pager,.r02-pager) :is(button,a) {
+    min-block-size: 40px; padding-inline: 12px; display: inline-flex; align-items: center;
+    font-weight: 600; border: 0; border-radius: 0; background: var(--surface-muted);
+  }
+  #main #content :is(.live-panel,.pv-section,.pricing-context,.cloud-hub,.r01-strip,.b01-panel,.b03-panel,.b07-summary,.b06-cost-summary,.b09-inbox,.o03-panel,.p02-clients,.access-list-body) {
+    border-radius: 0; box-shadow: none; min-inline-size: 0;
+  }
+  #main #content .u01-home .u01-headline {gap: 8px 20px; margin-block: 0 8px}
+  #main #content .u01-home .u01-tile {padding-block: 12px; background: transparent; box-shadow: none}
+  #main #content .u01-home :is(.u01-action-title,.u01-value) {font-weight: 600}
+  #main #content .u01-home .u01-work {border-block-start: var(--task-rule); padding-block-start: 12px}
+  #main #content .u01-home .u01-action {gap: 8px 16px; padding-block: 12px}
+  #main #content .compact-records {list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0,1fr)}
+  #main #content .compact-records > li {padding-block: 12px; border-block-end: var(--task-rule); overflow-wrap: anywhere}
+  #main #content .compact-records > li > div {display: flex; align-items: baseline; justify-content: space-between; gap: 12px}
+  #main #content .compact-records :is(summary,.live-open,.r02-open) {cursor: pointer; min-block-size: 40px; padding-block: 8px; text-align: start}
+  #main #content .compact-records :is(.live-open,.r02-open) {display: inline-block; font-weight: 600; font-size: 15px}
+  #main #content .compact-records :is(summary,li > span) {color: var(--text-muted); font-size: 13px}
+  #main #content .compact-records dl {display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin: 4px 0}
+  #main #content .compact-records dd {margin: 0}
+  .recipient .recipient-body .recipient-summary {gap: 12px 24px; padding-block: 12px; align-items: baseline}
+  .recipient .recipient-body .recipient-summary strong {font-variant-numeric: tabular-nums; font-size: clamp(22px,2vw,30px); font-weight: 600}
+  .recipient .recipient-body .recipient-pending {margin: 0 0 12px; font-size: 14px; color: var(--text-muted)}
+  .recipient .recipient-body :is(th,td) {padding-block: 12px; font-variant-numeric: tabular-nums}
+  .recipient .recipient-body .recipient-group th {font-weight: 600; background: var(--surface-muted)}
+  .recipient .recipient-inquiries :is(textarea,select,input) {max-inline-size: 100%; border-radius: 0}
+  .service-signin .service-demo-accounts button {min-block-size: 44px; text-align: start}
+  .service-signin .service-demo-accounts summary {cursor: pointer; padding-block: 10px}
+}
+@media screen and (min-width: 768px) {
+  #main #content[data-workspace-page] :is(.data-table,.live-table table,.pv-table,.adj-rows) thead th {
+    background: var(--surface-muted); font-size: 13px; font-weight: 600; line-height: 18px;
+    padding-block: 10px; color: var(--text-muted); border-block-end: var(--task-rule);
+  }
+  #main #content[data-workspace-page] :is(.data-table,.live-table table,.pv-table,.adj-rows) tbody > tr > :is(td,th) {
+    padding-block: 11px; line-height: 20px; font-size: 14px; border-block-end: var(--task-rule);
+  }
+  #main #content[data-workspace-page] :is(.data-table,.live-table table,.pv-table,.adj-rows) tbody > tr:is(:hover,:focus-within):not(.dt-selected,.live-selected,[aria-selected=true]) > :is(td,th) {background-color: var(--surface-muted)}
+  #main #content[data-workspace-page] :is(.data-table,.live-table) :is(.dt-ltr,.cell-num,.b08r-amount) {font-variant-numeric: tabular-nums; text-align: end}
+}
+@media screen and (max-width: 1060px) {
+  #main #content .b11-adjust .adjustment-start,
+  #main #content .b11-adjust .adj-inputs {grid-template-columns: repeat(2,minmax(0,1fr))}
+  #main #content .b11-adjust .adjustment-start output {grid-column: 1; justify-self: start; text-align: start}
+  #main #content .b11-adjust .entry-next {grid-column: 2}
+}
+@media screen and (max-width: 767px) {
+  .service-shell #main[data-page] .page-header-heading h1 {font-size: 22px; line-height: 28px}
+  #main #content .mw-bar.bill-switch {grid-template-columns: auto 1fr; gap: 4px 12px}
+  #main #content .bill-switch > select {grid-column: 1/-1; grid-row: 2; min-inline-size: 0}
+  #main #content .bill-switch .month-controls {grid-column: 2; grid-row: 1; font-size: 13px}
+  #main #content .bill-switch .month-controls[open] {grid-row: 3; grid-column: 1/-1}
+  #main #content .mw-selected .bill-heading {padding-block: 12px; grid-template-columns: minmax(0,1fr) auto}
+  #main #content .bill-heading .bill-amount .b08r-lines {font-size: 22px; line-height: 30px}
+  #main #content .mw-selected .mw-steps {gap: 16px; scrollbar-width: thin}
+  #main #content .mw-selected .mw-steps button {font-size: 14px}
+  #main #content .o04-scope form.o04-search {display: grid; grid-template-columns: minmax(0,1fr) auto; inline-size: 100%; max-inline-size: none; margin: 0; padding-inline: 0}
+  #main #content .o04-scope .o04-search label.o04-field {grid-column: 1/-1; width: 100%; min-width: 0; max-width: none}
+  #main #content .o04-scope .o04-search label.o04-field input[type=search] {box-sizing: border-box; width: 100%; max-width: none; inline-size: 100%; margin: 0}
+  #main #content[data-workspace-page] :is(.live-toolbar,.list-filters,.filter-toolbar,.m01-filters,.o04-scope,.r02-filters,.i01-scope) :is(input:not([type=checkbox],[type=radio]),select,.button) {min-block-size: 44px}
+  #main[data-page] .planning-tabs:has(.view-picker) {overflow: visible}
+  #main[data-page] .view-picker select {min-block-size: 44px}
+}
+@media screen and (max-width: 580px) {
+  #main #content .b11-adjust .adjustment-start,
+  #main #content .b11-adjust .adj-inputs {grid-template-columns: minmax(0,1fr)}
+  #main #content .b11-adjust .adjustment-start output,
+  #main #content .b11-adjust .entry-next {grid-column: 1; justify-self: stretch}
+  #main #content .b11-adjust .entry-next {padding-inline: 16px; min-block-size: 44px}
+  #main #content .b11-adjust :is(.entry-reuse label, .entry-reuse select) {inline-size: 100%}
+}
+@media screen {
+  #main #content .mw-selected .statement-provider details > summary {padding-inline-end: 0}
+  #main #content .mw-selected .statement-subtotal {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding-block: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    border-block-end: var(--task-rule);
+  }
+  #main #content .statement-subtotal .b08r-lines {text-align: end; margin-inline-start: auto}
+  #main #content .b11-adjust .entry-value {box-sizing: border-box; height: 40px}
+}
+@media screen and (max-width: 767px) {
+  #main #content .o04-search .button:only-of-type {grid-column: 1/-1; width: 100%}
+}
+@container dt (max-width: 479px) {
+  #main #content .b08r-wide-table .dt-table > tbody > tr {grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); padding-inline: 0}
+  #main #content .b08r-wide-table .dt-table .cell-amount {text-align: end; overflow-wrap: anywhere}
+  #main #content .b08r-wide-table .dt-table .cell-amount :is(.dt-ltr,.b08r-cell-margin,.b08r-amount) {white-space: normal; max-inline-size: 100%}
+}

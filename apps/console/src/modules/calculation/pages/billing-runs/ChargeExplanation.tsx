@@ -10,10 +10,15 @@ import { appendLines } from "./explain-model";
 import { problemOf, type Problem } from "./runs-read";
 import { x } from "./explain-copy";
 import { c } from "./runs-copy";
+import { AccountCharges, ProductCharges } from "./AccountCharges";
 import { ExplainLayers, ExplainLines, ExplainTop, ExplainTotals, linesStep } from "./ExplainParts";
 import { ExplainBounds, ExplainEvidence, ExplainExcluded, ExplainFees, ExplainNotCharged } from "./ExplainMore";
+import { ChargeReview } from "./ChargeReview";
+import { ServiceCharges } from "./ServiceCharges";
+import { serviceCharges } from "./service-charges";
 import "./explain.css";
 
+type InlineAdjustment = {blocked?:boolean; expanded:boolean; toggle:()=>void; panel:React.ReactNode};
 type Phase = { kind: "loading" } | { kind: "loaded"; data: Explanation; items: Line[]; next: string } | { kind: "problem"; problem: Problem };
 
 function jump(id: string) {
@@ -37,8 +42,8 @@ function JumpLinks({ l, data }: { l: Locale; data: Explanation }) {
   );
 }
 
-export function ExplanationBody({ l, data, items, shown = linesStep, next, exact, lang, more, moreFailed, onMore, variant = "page" }: {
-  l: Locale; data: Explanation; items: readonly Line[]; shown?: number; next: string; exact: boolean; lang: string; more: boolean; moreFailed: boolean; onMore: () => void; variant?: "page" | "pane";
+export function ExplanationBody({ l, data, items, shown = linesStep, next, exact, lang, more, moreFailed, onMore, adjustment, variant = "page" }: {
+  l: Locale; data: Explanation; items: readonly Line[]; shown?: number; next: string; exact: boolean; lang: string; more: boolean; moreFailed: boolean; onMore: () => void; adjustment?:InlineAdjustment; variant?: "page" | "pane";
 }) {
   if (variant === "pane") {
     return (
@@ -50,29 +55,43 @@ export function ExplanationBody({ l, data, items, shown = linesStep, next, exact
       </div>
     );
   }
+  const providers = serviceCharges(data, items, next);
   return (
     <div className="b08x-body">
-      <ExplainTop l={l} data={data} exact={exact} />
       <ExplainBounds l={l} data={data} />
-      <JumpLinks l={l} data={data} />
-      <ExplainLayers l={l} data={data} />
-      {data.withheld || !data.lines ? (
-        <p className="b08x-withheld" role="note">{x(l, "withheld")}</p>
-      ) : (
+      {data.withheld || !data.lines ? <p className="b08x-withheld" role="note">{x(l, "withheld")}</p> :
         <>
-          <ExplainLines l={l} data={data} lines={data.lines} items={items} shown={shown} next={next} exact={exact} lang={lang} more={more} moreFailed={moreFailed} onMore={onMore} />
-          <ExplainExcluded l={l} data={data} />
-          <ExplainFees l={l} data={data} exact={exact} />
-        </>
-      )}
-      <ExplainNotCharged l={l} data={data} lang={lang} />
-      {!data.withheld && <ExplainEvidence l={l} data={data} />}
+          {providers && <ServiceCharges blocked={adjustment?.blocked} monthly={!!adjustment} l={l} data={data} providers={providers} exact={exact} />}
+        </>}
+      {!providers && !data.withheld && data.lines && <ProductCharges l={l} data={data} items={items.slice(0, shown)} exact={exact} hasMore={!!next || shown < items.length} more={more} moreFailed={moreFailed} onMore={onMore} />}
+      <ChargeReview adjustment={adjustment} exact={exact} key={JSON.stringify([data.period,data.top.contract,data.top.candidates.map(c => c.digest)])} l={l} data={data} />
+      {!data.withheld && data.lines ? (
+          <details className="statement-accounts">
+            <summary>{x(l, "accountAmounts")}</summary>
+            <AccountCharges l={l} data={data} exact={exact} />
+          </details>
+      ) : null}
+      <details className="b08x-calculation" open={data.withheld || !data.lines || (!adjustment && !data.top.candidates.length)}>
+        <summary>{x(l, "calculationDetails")}</summary>
+        <div className="b08x-body">
+          <ExplainTop l={l} data={data} exact={exact} />
+          {!data.withheld && data.lines && <ExplainLines l={l} data={data} lines={data.lines} items={items} shown={shown} next={next} exact={exact} lang={lang} more={more} moreFailed={moreFailed} onMore={onMore} />}
+          <JumpLinks l={l} data={data} />
+          <ExplainLayers l={l} data={data} />
+          {!data.withheld && data.lines && <>
+            <ExplainExcluded l={l} data={data} />
+            <ExplainFees l={l} data={data} exact={exact} />
+          </>}
+          <ExplainNotCharged l={l} data={data} lang={lang} />
+          {!data.withheld && <ExplainEvidence l={l} data={data} />}
+        </div>
+      </details>
     </div>
   );
 }
 
-export function ChargeExplanation({ l, reader, period, contract, exact, lang, onLoaded, variant = "page" }: {
-  l: Locale; reader: Reader; period: string; contract: string; exact: boolean; lang: string; onLoaded?: (data: Explanation | null) => void; variant?: "page" | "pane";
+export function ChargeExplanation({ l, reader, period, contract, exact, lang, onLoaded, adjustment, variant = "page" }: {
+  l: Locale; reader: Reader; period: string; contract: string; exact: boolean; lang: string; onLoaded?: (data: Explanation | null) => void; adjustment?:InlineAdjustment; variant?: "page" | "pane";
 }) {
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [shown, setShown] = useState(linesStep);
@@ -123,12 +142,17 @@ export function ChargeExplanation({ l, reader, period, contract, exact, lang, on
     loadExplanation(reader, period, contract, phase.next).then(
       (page) => {
         if (mine !== seq.current) return;
-        setPhase({ kind: "loaded", data: phase.data, items: appendLines(phase.items, page.lines?.items ?? []), next: page.lines?.next ?? "" });
+        const items=appendLines(phase.items,page.lines?.items??[]);
+        const next=page.lines?.next??"";
+        setPhase({ kind: "loaded", data: phase.data, items, next });
+        if(phase.data.lines && phase.data.top.candidates.length===1 && page.top.candidates.length===1 && phase.data.top.candidates[0].digest===page.top.candidates[0].digest && phase.data.top.candidates[0].id===page.top.candidates[0].id && page.period===period && page.top.contract===contract && page.top.customer===phase.data.top.customer)
+          loaded.current?.({...phase.data,lines:{...phase.data.lines,items,next}});
+        else loaded.current?.(null);
         setShown(shown + linesStep);
         setMore("idle");
       },
       () => { if (mine === seq.current) setMore("failed"); },
     );
   };
-  return <ExplanationBody l={l} data={phase.data} items={phase.items} shown={shown} next={phase.next} exact={exact} lang={lang} more={more === "busy"} moreFailed={more === "failed"} onMore={onMore} variant={variant} />;
+  return <ExplanationBody adjustment={adjustment} l={l} data={phase.data} items={phase.items} shown={shown} next={phase.next} exact={exact} lang={lang} more={more === "busy"} moreFailed={more === "failed"} onMore={onMore} variant={variant} />;
 }

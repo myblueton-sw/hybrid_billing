@@ -295,3 +295,14 @@ func TestTheBindingUsageAndOutcomeFieldsFillEveryLine(t *testing.T) {
 		}
 	}
 }
+
+func TestCommitmentPolicyRequiresBoundSource(t *testing.T) {
+	in := billingFixture()
+	in.Policy.Sellable = []string{"Used"}
+	for i := range in.Lines {
+		in.Lines[i].Outcome = "Used"
+	}
+	if _, err := rateCandidateInput(in, nil); !errors.Is(err, errCandidateInvalid) {
+		t.Fatalf("unverified source: %v", err)
+	}
+}

@@ -361,3 +361,32 @@
     gap: var(--space-4);
   }
 }
+.cloud-hub .cloud-conn-why,
+.cloud-hub .cloud-timing {
+  display: block;
+  margin-block-start: var(--space-4);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.cloud-hub .cloud-timing bdi {
+  white-space: nowrap;
+}
+@container (min-width: 1200px) {
+  .cloud-split:not([data-panel]) .cloud-table[data-delivery] thead th {
+    inline-size: 10%;
+  }
+  .cloud-split:not([data-panel]) .cloud-table[data-delivery] thead th:first-child {
+    inline-size: 16%;
+  }
+  .cloud-split:not([data-panel]) .cloud-table[data-delivery] thead th:nth-child(2) {
+    inline-size: 8%;
+  }
+  .cloud-split:not([data-panel]) .cloud-table[data-delivery] thead th:is(:nth-child(4), :nth-child(5)) {
+    inline-size: 21%;
+  }
+  .cloud-split:not([data-panel]) .cloud-table[data-delivery] thead th:nth-child(6) {
+    inline-size: 14%;
+  }
+}

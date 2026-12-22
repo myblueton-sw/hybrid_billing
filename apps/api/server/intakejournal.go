@@ -99,6 +99,9 @@ func (s *Server) openIntakeJournal() (bool, error) {
 	}
 	s.intakeJournal = journal
 	s.vmShares.add(vmIntakeUse(read.ops), 0)
+	if err := s.restoreDemoOriginals(); err != nil {
+		return false, err
+	}
 	return false, p.markUnavailable()
 }
 

@@ -296,6 +296,14 @@ func (s *Server) openSession(triple identity.Triple, workspace string, secure bo
 var errDeniedFull = errors.New("denied session set is full")
 
 func (s *Server) lookup(r *http.Request) (session, bool) {
+	found, ok := s.sessionFromCookie(r)
+	if !ok || found.workspace != s.bootWorkspace {
+		return session{}, false
+	}
+	return found, true
+}
+
+func (s *Server) sessionFromCookie(r *http.Request) (session, bool) {
 	c, err := r.Cookie(CookieName)
 	if err != nil {
 		return session{}, false

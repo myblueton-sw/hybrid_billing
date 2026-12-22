@@ -106,6 +106,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/organizations/view-group-drafts", s.listDrafts)
 	mux.HandleFunc("GET /api/v1/organizations/view-group-drafts/{id}/members", s.listDraftMembers)
 	mux.HandleFunc("GET /api/v1/contracts", s.listContracts)
+	mux.HandleFunc("GET /api/v1/portal/cases/access", s.portalCases)
+	mux.HandleFunc("GET /api/v1/portal/cases", s.portalCases)
+	mux.HandleFunc("POST /api/v1/portal/cases", s.portalCases)
+	mux.HandleFunc("GET /api/v1/portal/invoices", s.portalInvoices)
 	s.fxRoutes(mux)
 	s.formulaRoutes(mux)
 	mux.HandleFunc("GET /api/v1/input-reviews", s.readInputReviews)
@@ -122,6 +126,7 @@ func (s *Server) Handler() http.Handler {
 	s.exportRoutes(mux)
 	s.sharedPoolRoutes(mux)
 	s.correctionRoutes(mux)
+	s.adjustmentRoutes(mux)
 	s.billRunExplainRoutes(mux)
 	s.reportRoutes(mux)
 	s.customerRoutes(mux)
@@ -217,6 +222,10 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		request := s.requestID()
+		if s.checkpoint != nil && s.checkpoint.failed.Load() {
+			failCode(w, commands.DependencyUnavailable, request)
+			return
+		}
 		r.Header.Set("X-Request-Id", request)
 		defer func() {
 			if v := recover(); v != nil {
@@ -269,7 +278,7 @@ func (s *Server) current(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, CodeOrigin, request)
 		return
 	}
-	found, ok := s.lookup(r)
+	found, ok := s.sessionFromCookie(r)
 	if !ok {
 		failCode(w, commands.Unauthenticated, request)
 		return

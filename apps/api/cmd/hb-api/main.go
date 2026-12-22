@@ -35,6 +35,8 @@ func run(args []string, stop <-chan os.Signal) error {
 	data := fs.String("data", ".hb-api", "data directory")
 	licenseInstallation := fs.String("license-installation", "", "stable product installation identifier; initialization requires an authenticated administrator; no time authority is configured by this flag")
 	seed := fs.String("seed", server.SeedSample, "sample or none")
+	publication := fs.String("portal-publication", "", "trusted ERP customer release file outside the public web root")
+	replay := fs.String("focus-replay", "", "pinned FOCUS 1.0 summary for sample workspaces only")
 	var focus server.FocusSettings
 	fs.StringVar(&focus.Secrets, "focus-secrets-dir", "", "owner-only directory outside the repository and outside --data holding focus-read connection files; with focus-downloads-dir and focus-source-dir it turns on the FOCUS export reader job; a sample start with none of the three derives owner-only <data>-focus/secrets, downloads and source for the demo loader")
 	fs.StringVar(&focus.Downloads, "focus-downloads-dir", "", "owner-only directory outside the repository and outside --data that receives FOCUS export deliveries")
@@ -77,7 +79,7 @@ func run(args []string, stop <-chan os.Signal) error {
 	if err != nil {
 		return err
 	}
-	s, err := server.New(server.Config{Origins: list, Data: *data, Seed: *seed, Log: log, Readers: routes, Access: *access, Org: *org, Plugins: *licenses, ServiceCatalog: catalog, License: server.LicenseSettings{Installation: *licenseInstallation}, IntakeScanner: *scanner, Focus: focus, ReconcileSample: *seed == server.SeedSample, DemoGrants: *seed == server.SeedSample})
+	s, err := server.New(server.Config{PersistDemo: *seed == server.SeedSample, PortalPublication: *publication, ReplayPath: *replay, Origins: list, Data: *data, Seed: *seed, Log: log, Readers: routes, Access: *access, Org: *org, Plugins: *licenses, ServiceCatalog: catalog, License: server.LicenseSettings{Installation: *licenseInstallation}, IntakeScanner: *scanner, Focus: focus, ReconcileSample: *seed == server.SeedSample, DemoGrants: *seed == server.SeedSample})
 	if err != nil {
 		return err
 	}

@@ -116,6 +116,9 @@ func DemoCustomers() []DemoCustomer { return append([]DemoCustomer(nil), demoCus
 func DemoAccounts() []DemoAccount { return append([]DemoAccount(nil), demoAccounts...) }
 
 func providerOf(id string) DemoProvider {
+	if id == oracleProvider.ID {
+		return oracleProvider
+	}
 	for _, p := range demoProviders {
 		if p.ID == id {
 			return p

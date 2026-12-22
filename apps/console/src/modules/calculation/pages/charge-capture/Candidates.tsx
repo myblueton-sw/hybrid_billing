@@ -1,3 +1,4 @@
+import { listHref } from "../../../issuance/pages/invoices/model";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import { AdminError, type AdminClient } from "../../../../service/admin";
@@ -8,7 +9,7 @@ import { Detail, Facts, Table, useDetail, type Col, type Loaded } from "../../..
 import type { Candidate, CandidateDetail, Preview as PreviewData } from "./api";
 import { chargeReads } from "./api";
 import { c, fxLabel } from "./copy";
-import { bindingFacts, fxFacts, inboxHref, newId, previewHref, previewRefusal, readProblem } from "./model";
+import { costShortfall, serviceTotals, bindingFacts, fxFacts, inboxHref, newId, previewHref, previewRefusal, readProblem } from "./model";
 import { Button } from "../../../../shared/controls/Button";
 
 type Got<T> = { ok: true; value: T } | { ok: false; error: unknown };
@@ -80,12 +81,15 @@ function CandidateBody({ ctx, d, onPreview }: { ctx: Ctx; d: CandidateDetail; on
   const rows: [string, ReactNode][] = [[c.period(l), <Mono v={`${d.from} → ${d.to}`} />], [c.totals(l), <bdi dir="ltr">{`${d.total} ${d.currency}${d.converted ? ` · ${d.converted} ${d.target}` : ""}`}</bdi>],
     [c.digest(l), <Mono v={d.digest} />], [c.source(l), <Mono v={`${d.run || "—"} · ${d.review || "—"}`} />]];
   const bound = bindingFacts(d.binding);
+  const gap = costShortfall(d);
   rows.push([c.bindingFact(l), bound ? <Mono v={bound.ref} /> : c.bindingNone(l)]);
   if (bound) rows.push([c.bindingPeriod(l), <Mono v={bound.period} />]);
   return (
     <>
       <Facts rows={rows} />
       {d.held && <p className="live-note-rule">{c.heldRule(l)}</p>}
+      {gap && <p role="status" className="live-note-rule"><strong>{l === "ko" ? "청구액이 원가보다 낮습니다." : l === "ar" ? "الرسوم أقل من التكلفة." : "Charges are below cost."}</strong>{" "}
+        {l === "ko" ? "전체 입력 원가" : l === "ar" ? "إجمالي تكلفة المدخلات" : "Total input cost"} <bdi dir="ltr">{gap.cost} {d.currency}</bdi> · {l === "ko" ? "청구액과 원가 차이" : l === "ar" ? "الرسوم ناقص التكلفة" : "Charges less cost"} <bdi dir="ltr">{gap.difference} {d.currency}</bdi></p>}
       <Lines l={l} d={d} />
       <Request ctx={ctx} d={d} onPreview={onPreview} />
     </>
@@ -145,23 +149,40 @@ export function Preview({ l, api, request }: { l: Locale; api: AdminClient; requ
   if (state.status !== "ready") return <p className="live-meta" role="status">{c.loading(l)}</p>;
   if (!state.value.ok) return <ReadFailure l={l} id="cc-preview-denied" error={state.value.error} onRetry={retry} target={c.previewTitle(l)} request={request} />;
   const p: PreviewData = state.value.value;
+  const totals = serviceTotals(p);
   const pc = c.parties(l), lc = c.lineCols(l), kc = c.claimCols(l);
   const fx = fxFacts(p.fx);
   const fxLines = p.lines.some((x) => x.source || x.converted || x.fee);
   return (
     <div className="cc-preview">
       <div className="live-note-rule cc-not-issued" role="status"><p><strong>{c.notIssuedLabel(l)}</strong> {c.notIssued(l)}</p></div>
+      <div className="live-buttons">
+      <a href={`#/approvals?view=decisions&lang=${l}&approval-q=${encodeURIComponent(request)}`}>{l === "ko" ? "승인 내역과 문서 준비" : l === "ar" ? "الاعتماد وإعداد المستند" : "Approval and document preparation"}</a>
+      {p.parties.customer && p.period && <a href={listHref(new URLSearchParams({lang:l}), {customer:p.parties.customer, period:p.period})}>{l === "ko" ? "이 고객의 해당 월 청구서" : l === "ar" ? "فواتير العميل لهذا الشهر" : "Customer invoices for this month"}</a>}
+      </div>
       <Facts rows={[
-        [c.seal(l), <Mono v={`${p.seal} · ${p.request} · ${p.candidate}`} />], [c.period(l), <Mono v={`${p.period} · ${p.from} → ${p.to}`} />],
+        [c.period(l), <Mono v={p.billing ? `${p.period} · ${p.billing.from} → ${p.billing.to}` : p.period} />],
         ...(["issuer", "buyer", "customer", "contract", "profile"] as const).map((k, i): [string, ReactNode] => [pc[i], <Mono v={p.parties[k]} />]),
         [c.net(l), <bdi dir="ltr">{`${p.net} ${p.currency}`}</bdi>], [c.tax(l), p.tax === "not_computed" ? c.taxNot(l) : <Mono v={p.tax} />],
       ]} />
       <h4>{c.charges(l)}</h4>
-      <Table cols={(fxLines ? lc : lc.slice(0, 7)).map((label, i) => ({ label, num: i >= 5, col: i >= 6 ? "amount" : undefined }))}>{p.lines.map((x, i) => (
-        <tr key={x.line || `rule-${i}`}><th scope="row"><Mono v={x.line || "—"} /></th>{txt(lc[1], x.kind)}{txt(lc[2], x.rule)}{txt(lc[3], x.sku)}{txt(lc[4], x.service)}
+      {totals.length > 0 && <Table cols={[{label:lc[4]}, {label:lc[6], num:true, col:"amount"}]}>
+        {totals.map(([name, amount]) => <tr key={name}><th scope="row"><bdi>{name}</bdi></th>{num(lc[6], `${amount} ${p.currency}`)}</tr>)}
+      </Table>}
+      <details open={!totals.length}><summary>{c.itemDetails(l)} ({p.lines.length})</summary>
+      <Table cols={[4, 5, 6, ...(fxLines ? [7, 8, 9] : [])].map((i) => ({ label: lc[i], num: i >= 5, col: i >= 6 ? "amount" : undefined }))}>{p.lines.map((x, i) => (
+        <tr key={`${x.line}-${i}`}><th scope="row">
+          <bdi>{x.productName || x.service || x.kind || "—"}</bdi>
+          <details><summary>{c.itemDetails(l)}</summary>
+            <Facts rows={[[lc[3], <Mono v={x.sku || "—"} />], [lc[4], <Mono v={x.service || "—"} />], [lc[1], x.kind], [lc[2], <Mono v={x.rule} />], [lc[0], <Mono v={x.line || "—"} />]]} />
+          </details>
+        </th>
           {num(lc[5], x.quantity && `${x.quantity} ${x.unit}`)}{num(lc[6], `${x.amount} ${p.currency}`)}
           {fxLines && <>{num(lc[7], x.source && `${x.source} ${p.sourceCurrency}`)}{num(lc[8], x.converted && `${x.converted} ${p.currency}`)}{num(lc[9], x.fee && `${x.fee} ${p.currency}`)}</>}</tr>
       ))}</Table>
+      </details>
+      <details><summary>{c.seal(l)}</summary>
+      <Facts rows={[[c.seal(l), <Mono v={`${p.seal} · ${p.request} · ${p.candidate}`} />]]} />
       {fx.length > 0 && <><h4>{c.fx(l)}</h4><Facts rows={fx.map(([k, v]): [string, ReactNode] => [fxLabel(l, k) || k, <Mono v={v} />])} /></>}
       {p.billing && (
         <>
@@ -174,6 +195,7 @@ export function Preview({ l, api, request }: { l: Locale; api: AdminClient; requ
           )}
         </>
       )}
+      </details>
     </div>
   );
 }

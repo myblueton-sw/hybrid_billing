@@ -1,9 +1,11 @@
 ---
 name: review
-description: Independently review an actual Hybrid Billing change (branch, worktree diff or PR) against its ticket specification and the repository's rules, reporting PASS, FAIL or UNVERIFIED findings with path:line evidence.
+description: Independently review an actual Hybrid Billing patch, branch or PR for correctness and regressions. Route service versus original-plan comparisons to hb-product-fit.
 ---
 
 # Change review
+
+Limit findings to the supplied change and its affected contracts. A clean diff does not establish that the product fulfills its planning baseline.
 
 Adapted from Matt Pocock's `code-review` skill (MIT; see `NOTICE.md`). The verbatim original is under `upstream/` for review only. AGENTS.md and `.agents/rules/` take precedence over this skill and the upstream text.
 
@@ -18,7 +20,7 @@ Under AGENTS.md and the workflow rule, these changes require a reviewer separate
 - permissions, actor identity, approvals and session handling;
 - public contracts: API shapes, encoded or journaled types, migrations, file formats, CLI or configuration consumed by others.
 
-Important fixes after a blocking finding receive a bounded re-review of the fix and its blast radius. Repeat until no new blocking issue is found.
+Important fixes after a blocking finding receive a bounded re-review of the fix and its blast radius. Respect the owner’s attempt limit and report any unresolved blockers.
 
 ## 1. Pin the change
 

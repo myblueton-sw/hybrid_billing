@@ -76,6 +76,9 @@ func (s *Server) Start() error {
 	if err := checkData(s.cfg.Data); err != nil {
 		return err
 	}
+	if err := s.openDemoCheckpoint(); err != nil {
+		return err
+	}
 	s.deriveDemoFocusDirs()
 	if err := s.checkFocusDirs(); err != nil {
 		return err
@@ -91,7 +94,7 @@ func (s *Server) Start() error {
 	verifier := verifierOf(secret)
 	now := s.clock()
 	s.bootWorkspace, s.bootUser = s.Workspace(), EmptyAdmin
-	steps := []step{{"intake-journal", s.openIntakeJournal}, {"normalize-journal", s.openNormalizeJournal}, {"reconcile-journal", s.openReconcileJournal}, {"vmhistory-journal", s.openVMHistoryJournal}, {"energyuse-journal", s.openEnergyUseJournal}, {"fx-journal", s.openFXJournal}, {"formula-journal", s.openFormulaJournal}, {"pricing-journal", s.openPricingJournal}, {"claims-journal", s.openClaimsJournal}, {"closing-journal", s.openClosingJournal}, {"costpool-journal", s.openCostPoolJournal}, {"sharedpool-journal", s.openSharedPoolJournal}, {"corrections-journal", s.openCorrectionJournal}, {"exports-journal", s.openExportsJournal}, {"role-journal", s.openRoleJournal}, {"setup-journal", s.openSetupJournal}, {"focusconn-journal", s.openFocusConnJournal}, {"installation-workspace", func() (bool, error) {
+	steps := []step{{"intake-journal", s.openIntakeJournal}, {"normalize-journal", s.openNormalizeJournal}, {"reconcile-journal", s.openReconcileJournal}, {"vmhistory-journal", s.openVMHistoryJournal}, {"energyuse-journal", s.openEnergyUseJournal}, {"fx-journal", s.openFXJournal}, {"formula-journal", s.openFormulaJournal}, {"pricing-journal", s.openPricingJournal}, {"claims-journal", s.openClaimsJournal}, {"closing-journal", s.openClosingJournal}, {"costpool-journal", s.openCostPoolJournal}, {"sharedpool-journal", s.openSharedPoolJournal}, {"corrections-journal", s.openCorrectionJournal}, {"adjustments-journal", s.openAdjustmentJournal}, {"exports-journal", s.openExportsJournal}, {"role-journal", s.openRoleJournal}, {"setup-journal", s.openSetupJournal}, {"focusconn-journal", s.openFocusConnJournal}, {"installation-workspace", func() (bool, error) {
 		return true, s.admin.SetInstallationWorkspace(s.Workspace())
 	}}, {"organizations-workspace", func() (bool, error) {
 		return true, s.orgWorkspace()
@@ -130,6 +133,15 @@ func (s *Server) Start() error {
 			step{"retention", func() (bool, error) { return true, s.seedRetention(now) }},
 			step{"approval-requests", func() (bool, error) { return true, s.seedApprovals(now) }},
 			step{"release-evidence", func() (bool, error) { return true, s.seedEvidence(now) }},
+			step{"replay-reviewers", func() (bool, error) {
+				if !s.replayAccess() {
+					return false, nil
+				}
+				if err := s.seedAdmin(replayRequestUser, replayRequestLogin, "sample-invite-request", now); err != nil {
+					return false, err
+				}
+				return true, s.seedAdmin(replayVerifyUser, replayVerifyLogin, "sample-invite-verify", now)
+			}},
 			step{"demo-grants", func() (bool, error) { return false, s.seedDemoGrants(now) }},
 			step{"demo-passwords", func() (bool, error) { return false, s.seedDemoPasswords() }},
 			step{"password-links", func() (bool, error) {
@@ -166,6 +178,10 @@ func (s *Server) Start() error {
 			s.releaseCostPoolJournal()
 			s.releaseSharedPoolJournal()
 			s.releaseCorrectionJournal()
+			if s.adjustments != nil {
+				s.adjustments.journal.Close()
+				s.adjustments = nil
+			}
 			s.releaseExportsJournal()
 			return err
 		}
@@ -186,6 +202,9 @@ func (s *Server) Start() error {
 	}
 	s.log.Info("activation links written", "file", link)
 	if err := s.openLicense(); err != nil {
+		return err
+	}
+	if err := s.finishDemoStart(); err != nil {
 		return err
 	}
 	s.runWorker()
@@ -221,16 +240,29 @@ func (s *Server) seedAdmin(user, login, invitation string, now time.Time) error 
 }
 
 func (s *Server) seedMember(now time.Time) error {
+	members := replayRecipients[:1]
+	if s.replayAccess() && s.cfg.PortalPublication == "@sample" {
+		members = replayRecipients
+	}
+	for _, member := range members {
+		if err := s.seedPortalMember(member.user, member.login, now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Server) seedPortalMember(user, login string, now time.Time) error {
 	b := s.identity.Boundary()
 	admin := verifierOf(random(tokenBytes))
 	defer s.endProbe(admin)
 	return run(
 		func() error {
-			return s.identity.Installation().CreateUser(identity.Operator{Reference: "seed", Reason: "sample data"}, SampleMember, LoginTriple(MemberLogin), MemberLogin)
+			return s.identity.Installation().CreateUser(identity.Operator{Reference: "seed", Reason: "sample data"}, user, LoginTriple(login), login)
 		},
-		func() error { s.dir.add(SampleMember, MemberLogin, MemberLogin); return nil },
+		func() error { s.dir.add(user, login, login); return nil },
 		func() error { return b.OpenSession(AdminTriple(), admin, time.Minute, time.Minute) },
-		func() error { return s.inviteUser(admin, MemberLogin, SampleMember, identity.Member, now, time.Time{}) },
+		func() error { return s.inviteUser(admin, login, user, identity.Member, now, time.Time{}) },
 	)
 }
 
@@ -242,6 +274,9 @@ func (s *Server) seedLinks(now time.Time) ([]string, error) {
 			lines = append(lines, login+" "+s.cfg.Origins[0]+"/activate#"+token)
 			return err
 		}
+	}
+	if s.demoSignIn() && s.cfg.PortalPublication == "@sample" {
+		return lines, nil
 	}
 	logins := []string{MemberLogin}
 	if !s.demoSignIn() {

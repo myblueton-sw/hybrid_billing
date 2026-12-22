@@ -25,6 +25,7 @@ type financialDocumentLine struct {
 }
 
 type financialDocumentBasis struct {
+	Adjustment                                                                                       *adjustmentProof `json:"adjustment,omitempty"`
 	ID, Mode, Profile, Evidence, Workspace, Request, RequestDigest, Candidate, CandidateDigest, Path string
 	Document                                                                                         organizations.DocumentKey
 	Connection                                                                                       erpledger.ConnectionView
@@ -78,11 +79,14 @@ func documentSubmission(b financialDocumentBasis, c chargeCandidate, subject app
 	if b.Mode != "synthetic" || b.Profile != "synthetic_individual_net_v1" || b.Path != erpledger.PathDirect || b.Workspace != in.Workspace || b.Candidate != in.ID || b.CandidateDigest != c.Digest || b.Request != subject.ID || subject.Digests["result"] != c.Digest || b.Document != origin.Document || b.Document.WorkspaceID != b.Workspace || b.Document.Path != organizations.ExternalInvoice || b.Document.Currency != subject.Currency || conn.Currency != subject.Currency || conn.Entity != b.Document.IssuerLegalEntityID || conn.Scale < 0 || conn.Scale > 4 || b.Connection.At.IsZero() {
 		return bad()
 	}
-	if b.Survey.Survey.Connection != conn.ID || b.Survey.Survey.Customer != in.Customer || b.Survey.Survey.Period != origin.Binding.Period || b.Survey.Survey.Outcome != erpledger.SurveyComplete || b.Survey.At.IsZero() || len(in.Lines) != len(b.Lines) {
+	if b.Survey.Survey.Connection != conn.ID || b.Survey.Survey.Customer != in.Customer || b.Survey.Survey.Period != origin.Binding.Period || b.Survey.Survey.Outcome != erpledger.SurveyComplete || b.Survey.At.IsZero() {
 		return bad()
 	}
 	charges, sources, err := documentCandidateShape(c, subject, b.Connection)
-	if err != nil {
+	if err != nil || len(charges) != len(b.Lines) {
+		return bad()
+	}
+	if restateAdjustment(b.Adjustment, c, charges, conn.Scale) != nil {
 		return bad()
 	}
 	profile, err := decimal.NewProfile(candidateProfile())
@@ -96,6 +100,9 @@ func documentSubmission(b financialDocumentBasis, c chargeCandidate, subject app
 	unit := b.Lines[0].Unit
 	for _, line := range b.Lines {
 		charge, ok := charges[line.Line]
+		if line.Line == monthlyDocumentLine && (line.Product != syntheticDocumentProduct || !sameAmount(line.Quantity, "1")) {
+			return bad()
+		}
 		if !ok || seen[line.Line] || charge.Rule != line.Rule || charge.Kind != line.Kind || line.Unit != unit {
 			return bad()
 		}
@@ -120,7 +127,12 @@ func documentSubmission(b financialDocumentBasis, c chargeCandidate, subject app
 		seen[line.Line] = true
 		sub.Lines = append(sub.Lines, erpledger.Line{ID: "line-" + source, Source: "source-" + source, Product: line.Product, TaxCode: line.TaxCode, Quantity: line.Quantity, Net: charge.Amount, Tax: line.Tax})
 	}
-	if net.String() != subject.Amount || b.ExpectedNet != net.String() || b.ExpectedTax != tax.String() {
+	matches := net.String() == subject.Amount && b.ExpectedNet == net.String()
+	if b.Adjustment != nil {
+		_, parseErr := documentNumber(profile, b.ExpectedNet, conn.Scale, true)
+		matches = parseErr == nil && sameAmount(net.String(), b.Adjustment.Total) && sameAmount(net.String(), b.ExpectedNet)
+	}
+	if !matches || b.ExpectedTax != tax.String() {
 		return bad()
 	}
 	required := map[string]bool{"customer\x00" + in.Customer: true}
@@ -166,7 +178,17 @@ func documentCandidateShape(c chargeCandidate, subject approvals.Subject, connec
 	}
 	source, billed, ok := documentBilled(c, subject)
 	n := len(in.Lines)
-	if !ok || n < 1 || n > financialDocumentLimit || n != len(result.Charges) || n != len(origin.Rows) || len(result.Excluded) != 0 || result.Currency != source {
+	fee, monthly := monthlyCharge(c)
+	expected := n
+	if monthly {
+		expected++
+	}
+	for _, r := range in.Policy.Rules {
+		if r.Type == rating.MonthlyFee && !monthly {
+			return bad()
+		}
+	}
+	if !ok || n < 1 || expected > financialDocumentLimit || expected != len(result.Charges) || n != len(origin.Rows) || len(result.Excluded) != 0 || result.Currency != source {
 		return bad()
 	}
 	input := map[string]bool{}
@@ -175,7 +197,7 @@ func documentCandidateShape(c chargeCandidate, subject approvals.Subject, connec
 	sources := map[string]string{}
 	seen := map[string]bool{}
 	for _, line := range in.Lines {
-		if !validRequestID(line.ID) || input[line.ID] || line.Currency != source {
+		if line.ID == monthlyDocumentLine || !validRequestID(line.ID) || input[line.ID] || line.Currency != source {
 			return bad()
 		}
 		input[line.ID] = true
@@ -199,7 +221,18 @@ func documentCandidateShape(c chargeCandidate, subject approvals.Subject, connec
 		return bad()
 	}
 	total, _ := decimal.Parse(profile, "0")
+	if monthly {
+		input[monthlyDocumentLine] = true
+		sources[monthlyDocumentLine] = monthlySource(in.Workspace, origin.Contract.ContractID, origin.Binding.Period)
+		if seen[sources[monthlyDocumentLine]] {
+			return bad()
+		}
+	}
 	for _, charge := range billed {
+		if monthly && charge == fee {
+			charge.Line = monthlyDocumentLine
+			charge.Kind = rating.Rated
+		}
 		if charge.Kind != rating.Rated || !input[charge.Line] || charges[charge.Line].Line != "" {
 			return bad()
 		}
@@ -296,7 +329,19 @@ func issuanceDraftFromEvidence(kind issuance.Kind, mode, sourceProfile string, s
 				return fail()
 			}
 			if value.Sign() > 0 {
-				d.Lines = append(d.Lines, issuance.Line{Text: "Row " + row.ID + " / " + component.text, Amount: value.String(), Tax: component.tax})
+				label := "Row " + row.ID + " / " + component.text
+				if row.Line == "line-"+monthlySource(source.Workspace, source.Contract.ContractID, source.Period) {
+					label = "Monthly service fee"
+					if language == "ko" {
+						label = "월 고정 서비스 요금"
+					} else if language == "ar" {
+						label = "رسوم الخدمة الشهرية"
+					}
+					if component.tax {
+						label += " / tax"
+					}
+				}
+				d.Lines = append(d.Lines, issuance.Line{Text: label, Amount: value.String(), Tax: component.tax})
 			}
 		}
 	}

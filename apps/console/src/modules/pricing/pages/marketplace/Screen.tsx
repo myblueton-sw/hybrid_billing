@@ -398,6 +398,7 @@ export default function Screen({
               </p>
             )}
           </div>
+          {data.counts.candidate===0 && <p>{t(l,"No rows matched the Marketplace criteria. Purchases may still exist.","판별 기준에 맞는 행이 없습니다. 실제 구매 내역은 공급사 명세에서 확인하세요.","لم تطابق أي صفوف معايير السوق. راجع المشتريات في كشف المورّد.")}</p>}
           {view === "seller" ? (
             <Seller locale={l} count={data.counts.candidate} />
           ) : (

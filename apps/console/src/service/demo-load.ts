@@ -1,6 +1,7 @@
+import { parseReplay, type Replay } from "./focus-replay";
 export type DemoLoadState = "idle" | "running" | "done" | "failed";
 export type DemoLoadStep = { status: string; text: string };
-export type DemoLoadView = { state: DemoLoadState; steps: DemoLoadStep[] };
+export type DemoLoadView = { state: DemoLoadState; steps: DemoLoadStep[]; replay?: Replay };
 
 type Fetch = typeof fetch;
 
@@ -12,7 +13,7 @@ export const demoLoadPollMs = 1000;
 
 export function parseDemoLoad(value: unknown): DemoLoadView | null {
   if (!value || typeof value !== "object") return null;
-  const v = value as { state?: unknown; steps?: unknown };
+  const v = value as { state?: unknown; steps?: unknown; period?: unknown; replay?: unknown };
   if (typeof v.state !== "string" || !states.includes(v.state) || !Array.isArray(v.steps) || v.steps.length > demoLoadMaxSteps) return null;
   const steps: DemoLoadStep[] = [];
   for (const s of v.steps) {
@@ -21,7 +22,8 @@ export function parseDemoLoad(value: unknown): DemoLoadView | null {
     if (typeof status !== "string" || typeof text !== "string" || !text) return null;
     steps.push({ status, text });
   }
-  return { state: v.state as DemoLoadState, steps };
+  const replay = v.state === "done" ? parseReplay(v.period, v.replay) : undefined;
+  return { state: v.state as DemoLoadState, steps, ...(replay && { replay }) };
 }
 
 export type DemoLoadAnswer = { kind: "view"; view: DemoLoadView } | { kind: "absent" } | { kind: "failed" };

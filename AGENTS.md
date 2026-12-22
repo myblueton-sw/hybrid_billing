@@ -33,7 +33,7 @@ For new or revised service screens and user-facing copy, also follow `.agents/ru
 - After implementing any product addition, improvement, fix, change or removal, update the affected pages in [docs/wiki](docs/wiki/) in the same PR. The [wiki completion rule](.agents/rules/workflow.md#mandatory-wiki-update) applies to every contributor and agent. Do not merge or mark the work complete until the update and its verification pass.
 
 - All designs must support installation and operation without dependence on a particular OS. Follow `.agents/rules/platform-independence.md`; distinguish portability targets from tested combinations.
-- Visual design leadership for service screens uses the Claude CLI `ui-designer` role under `.agents/rules/service-screen-style.md`; root retains implementation and integration ownership.
+- For every service screen and subview, use Interface Design as the primary design skill, UX Inputs and Forms for entry, Data Table Design for tables and Impeccable for visual critique. Follow the [external design skill rules](.agents/rules/service-screen-style.md#external-design-skills). The Claude CLI `ui-designer` leads visual design. Root owns implementation and integration.
 - Service screens MUST use the available viewport width and documented external professional references; MUST NOT use decorative colored borders or accent edge strips. Apply `.agents/rules/service-screen-style.md` before implementation and during rendered verification.
 
 - Do not add explanatory source comments or use docstrings/JSDoc to bypass this rule. Preserve required machine directives, legal headers and externally consumed API documentation.
@@ -46,7 +46,7 @@ For new or revised service screens and user-facing copy, also follow `.agents/ru
 
 ## Skills and ownership
 
-Read only the relevant `.agents/skills/<name>/SKILL.md`: pm for scope, planner for dependencies, order-brief for delegation, architect for boundaries, review for actual change review, qa for scenarios, dba for data/accuracy, ui-ux for screens, systematic-debugging for root causes, property-based-testing for invariants and tech-writer for evidence-backed OKF documents.
+Read only the relevant `.agents/skills/<name>/SKILL.md`: hb-product-fit for original-plan versus service coverage, hb-billing-platform for pricing and settlement, hb-cmp for cloud cost integration, hb-react-screens for React implementation, hb-screen-regression for rendered regression checks, pm for scope, planner for dependencies, order-brief for delegation, architect for boundaries, review for actual change review, qa for scenarios, dba for data/accuracy, ui-ux for screens, systematic-debugging for root causes, property-based-testing for invariants and tech-writer for evidence-backed OKF documents.
 
 Root owns PM/planner responsibility and result integration. Use `.agents/rules/task-assignment.md` to choose the smallest necessary expert/reviewer set. Small tasks may be performed and checked directly; do not delegate just to fill role counts. Important independent reviews require a reviewer separate from the writer.
 

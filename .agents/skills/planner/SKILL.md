@@ -1,9 +1,11 @@
 ---
 name: planner
-description: Break a Hybrid Billing ticket or feature design into dependency-ordered steps where each step is one branch and one PR with its own acceptance criteria, verification and review class.
+description: Sequence approved Hybrid Billing work into dependent implementation steps with acceptance evidence and review scope.
 ---
 
 # Planning and step breakdown
+
+Start from the earliest unfulfilled business dependency identified by the owner or hb-product-fit. Preserve the agreed milestone boundary between pre-issuance review and live external operations.
 
 Adapted from Addy Osmani's `planning-and-task-breakdown` skill (MIT; see `NOTICE.md`). The verbatim original and its definition-of-done reference are under `upstream/` for review only. AGENTS.md and `.agents/rules/` take precedence over this skill and the upstream text.
 

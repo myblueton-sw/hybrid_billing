@@ -109,7 +109,7 @@
 }
 .cx-analysis {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--container-gap);
   align-items: start;
   margin-block-end: var(--container-gap);

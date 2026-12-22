@@ -80,6 +80,7 @@ const (
 	UnitPrice    Type = "unit_price"
 	Graduated    Type = "graduated"
 	Volume       Type = "volume"
+	MonthlyFee   Type = "monthly_fee"
 	Flat         Type = "flat"
 	Formula      Type = "formula"
 	BasisFee     Type = "basis_fee"

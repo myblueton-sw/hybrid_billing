@@ -1283,3 +1283,54 @@ HYB-534 (HYB-492 step S8.1a) builds I03 under the `handoff-and-delivery` entry a
 | document-replaced | Document replaced in the bill run (enterprise: Statement replaced in the chargeback run) | 청구 실행에서 문서 교체됨 | استُبدل المستند في تشغيل الفوترة | The file's source document is no longer the one recorded as issued. The file stays valid evidence of the document it was built from; it can no longer be confirmed. |
 | source-not-loaded | Source document not loaded on the server | 원본 문서가 서버에 로드되지 않음 | المستند المصدر غير محمّل على الخادم | The server no longer holds the document, so it cannot check it. The file stays valid evidence. |
 | data-digest | Data digest | 데이터 다이제스트 | بصمة البيانات | The SHA-256 over the file's rows; the confirmer checks it. Not a signature. |
+
+## S03 FOCUS 1.5 header comparison (HYB-538)
+
+The [structural profile](../../../packages/contracts/focus/NOTICE.md) derives these distinctions from the final v1.5 datasets and currency format. AI TW review covered KO, EN and AR. Native and practitioner review remain open.
+
+| KO | EN | AR candidate | Meaning and boundary |
+|---|---|---|---|
+| 열 비교 | Compare columns | مقارنة الأعمدة | Local name comparison only. Neither certification nor approval to bill. |
+| 적용 조건 | Operating conditions | شروط التشغيل | Explicitly confirmed or denied, otherwise unresolved. |
+| 공급사 전용 크레딧 등으로 가격 표시 | Consumption currency such as provider credits | عملة استهلاك مثل أرصدة المزوّد | Provider units of value, distinct from metered usage quantity. |
+| 미리 보기 규격 | Preview | معاينة | SkuPrice may change. No support or compliance claim follows. |
+
+## Sample mapping (HYB-538)
+
+| KO | EN | AR candidate | Meaning and boundary |
+|---|---|---|---|
+| 샘플 매핑 선언 | Declare sample mapping | إعلان ربط تجريبي | Register a revision for a sample provider. Use requires separate adoption. |
+| FOCUS 1.5 · Usage | FOCUS 1.5 · Usage | FOCUS 1.5 · Usage | Usage is the literal ChargeCategory value in the synthetic USD profile. No other category or provider capability is implied. |
+
+## S01 collection timing (HYB-538)
+
+| KO | EN | AR candidate | Meaning and boundary |
+|---|---|---|---|
+| 마지막 확인 | Last checked | آخر فحص | Connection.lastCheckedAt in UTC. A check does not guarantee a delivery. |
+| 대상 월 | Period | الفترة | Delivery.period on the latest counted export. Separate from the month of arrival. |
+| 리비전 | Revision | المراجعة | Delivery.revision on that export. Held and rejected revisions are indicated separately without implying sequence. |
+| {rows}행 | {rows} rows | عدد الصفوف {rows} | Row count on that delivery. No implication of invoice approval or completeness. |
+
+Source: apps/console/src/modules/onboarding/setup/connections.ts at aaf097d3. Native-language confirmation remains open.
+
+The list uses “Held revision” / “보류된 리비전 있음” / “مراجعة محتجَزة” and “Rejected revision” / “거부된 리비전 있음” / “مراجعة مرفوضة” for the corresponding held and refused outcomes. Neither state implies the revision belongs to the displayed delivery period.
+
+## B08 account charges (HYB-538)
+
+“Charges by account” / “계정별 청구 내역” / “الرسوم حسب الحساب” shows each matching calculation in its rating currency. “Services in the source data” / “원본에 기록된 서비스” / “الخدمات المسجلة في بيانات المصدر” can include credits and exclusions. This list does not allocate the account amount across products. “Line details” / “항목 상세” / “تفاصيل البند” in the preview contains technical identifiers including SKU. Independent terminology review passed for the source strings. Native-language confirmation remains open.
+
+## Service sign-in (HYB-538)
+
+“Cloud cost management and customer billing” / “클라우드 비용 관리와 고객별 청구” / “إدارة تكاليف السحابة وفوترة العملاء” identifies the product scope. It implies no account access or payment capability. Independent terminology review passed. Owner and native-language confirmation remain open.
+
+## Monthly close (HYB-538)
+
+“Approval due” / “승인 기한” / “موعد الاعتماد” refers to the approval stage only. It is not a month-end close deadline. Use customer / 고객 / عميل for MSP billing, department / 부서 / قسم for internal charges and group company / 계열사 / شركة من المجموعة for group billing. The operating profile sets the wording. Only granted rights determine who may propose or approve a close, and the approver must be a different person. Independent source review passed. Native-language confirmation remains open.
+
+## Product and service charges (HYB-538)
+
+“Product and service charges” / “제품·서비스별 청구 내역” / “رسوم المنتجات والخدمات” shows recorded charges for individual source lines, including credits where present. The same product can appear on several lines. A source line can be excluded or have no attached charge. Fees without a line stay separate. Quantities are shown as recorded, without inferring a unit. The bill run is a calculation. The invoice uses the document's own descriptions and amounts. Independent terminology review passed after replacing the usage-only description. Native-language confirmation remains open.
+
+## Service summary (HYB-538)
+
+“Calculated charge” / “계산된 청구 금액” / “الرسوم المحتسبة” is the bill run value, distinct from an issued invoice or an amount due. “Charges by service” / “서비스별 청구 금액” / “الرسوم حسب الخدمة” groups charged source lines by the recorded service name within a provider and currency. The service name comes from the normalized service_name field when available. A fee without a source line remains separate. “Submission and review” / “제출 및 검토 내역” / “التقديم والمراجعة” opens the document review metadata. Native-language approval remains pending.

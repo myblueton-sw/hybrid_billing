@@ -450,3 +450,143 @@
   flex-direction: column;
   gap: var(--space-8);
 }
+
+.i01-audit > summary {
+  cursor: pointer;
+  color: var(--text-link);
+  padding-block: 8px;
+}
+
+.i01-lines-table th[scope="row"] small {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--text-12);
+  font-weight: var(--weight-regular);
+}
+.service-shell #content .i01-lines-table th[scope="row"] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-weight: var(--weight-strong);
+}
+.i01-sums .i01-sum-list {
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: var(--space-8) var(--space-16);
+  font-variant-numeric: tabular-nums;
+}
+.i01-sum-list dd bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.i01-sum-total > * {
+  padding-block-start: var(--space-8);
+  border-block-start: 1px solid var(--border-divider);
+  font-size: var(--text-16);
+}
+@media (max-width: 767px) {
+  .service-shell #content .i01-lines-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    gap: var(--space-8);
+    padding-block: var(--space-12);
+    border-block-end: 1px solid var(--border-divider);
+  }
+  .service-shell #content .i01-lines-table tbody tr > :is(th, td) {
+    display: block;
+    padding: 0;
+    border: 0;
+    min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .i01-lines-table tbody th {
+    grid-column: 1 / -1;
+  }
+  .i01-lines-table td.cell-num bdi {
+    white-space: normal;
+  }
+}
+.i01-before ul {
+  margin: 0;
+  list-style: none;
+  padding: 0;
+}
+.i01-before li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, 18%) minmax(9rem, 22%) auto;
+  align-items: center;
+  gap: var(--space-16);
+  padding-block: var(--space-12);
+  border-block-end: 1px solid var(--border-divider);
+}
+.i01-before li > div {
+  display: grid;
+  gap: var(--space-4);
+  overflow-wrap: anywhere;
+}
+.i01-before li > div:last-of-type {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.i01-before li strong + bdi {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+@media (max-width: 900px) {
+  .i01-before li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-8);
+  }
+  .i01-before li > div:last-of-type {
+    text-align: start;
+  }
+}
+.i01-screen .i01-scope {
+  border-inline: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: var(--space-12) 0;
+  gap: var(--space-16);
+}
+.i01-scope label {
+  font-size: 13px;
+}
+.i01-scope .i01-field select {
+  min-block-size: 40px;
+  min-inline-size: 0;
+  inline-size: 100%;
+  font-size: 14px;
+}
+.i01-scope .i01-field {
+  inline-size: min(100%, 280px);
+}
+.i01-scope .i01-field:first-child {
+  inline-size: min(100%, 200px);
+}
+.i01-list-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-12);
+}
+.i01-reference summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.i01-reference bdi {
+  overflow-wrap: anywhere;
+}
+.i01-screen .i01-rights {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.54;
+}
+.i01-before li {
+  padding-block: var(--space-8);
+}
+@media (max-width: 600px) {
+  .i01-scope .i01-field, .i01-scope .i01-field:first-child {
+    inline-size: 100%;
+  }
+}

@@ -659,7 +659,7 @@ export default function Screen({
                 </ul>
               </div>
             )}
-            {view === "policies" && (
+            {view === "policies" && source && (
               <div className="b05-workspace">
                 <RuleEditor
                   locale={l}

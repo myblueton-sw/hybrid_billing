@@ -1,0 +1,351 @@
+#main[data-page] {
+  background: var(--surface-base);
+  min-block-size: calc(100dvh - 64px);
+  --task-gap: clamp(12px, 1.2vw, 20px);
+  --task-rule: 1px solid var(--border-container);
+}
+#main[data-page] .planning-tabs:has(.view-picker) {
+  padding: 0;
+  border: 0;
+  overflow: visible;
+}
+#main[data-page] .planning-tabs:has(.view-picker)::after {content: none}
+#main[data-page] .view-picker {
+  flex: 1 1 100%;
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+#main[data-page] .view-picker select {
+  appearance: auto;
+  min-width: 0;
+  width: 100%;
+  padding-inline: 10px;
+  height: 44px;
+  border: var(--task-rule);
+  color: var(--text-body);
+  background: var(--surface-base);
+  font: inherit;
+  font-weight: 600;
+}
+#main[data-page] #content :is(.live-toolbar,.filter-toolbar,.work-toolbar,.pricing-toolbar,.b09-toolbar,.o04-scope,.r02-filters,.src-toolbar,.m02-toolbar,.pv-toolbar) {
+  padding: 8px 0 12px;
+  background: transparent;
+  border: 0;
+  border-block-end: var(--task-rule);
+  gap: 10px 16px;
+  align-items: end;
+}
+#main[data-page] #content :is(.live-toolbar,.filter-toolbar,.work-toolbar,.o04-scope,.r02-filters,.m02-toolbar) :is(label,legend) {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+#main[data-page] #content :is(.live-toolbar,.filter-toolbar,.work-toolbar,.o04-scope,.r02-filters,.m02-toolbar) :is(input:not([type=checkbox],[type=radio]),select) {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 36px;
+  color: var(--text-body);
+  font-size: 14px;
+  font-weight: 400;
+}
+#main[data-page] #content :is(.live-empty,.pv-empty,.vm-empty,.fin-empty,.i01-empty,.b08r-empty) {
+  padding: 16px 0;
+  background: transparent;
+  border: 0;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+#main[data-page] #content :is(.live-table,.live-list,.live-block,.pv-table-wrap,.ops-block,.r01-block,.i03-block,.o04-block,.src-box,.fin-block,.vm-block,.p02-grants) {
+  box-shadow: none;
+  border-inline: 0;
+  border-block-end: 0;
+  padding-inline: 0;
+  min-inline-size: 0;
+}
+#main[data-page] #content :is(.live-list,.live-block,.ops-block,.r01-block,.fin-block,.i03-block,.o04-block,.src-box) > :is(h2,h3) {
+  font-size: 16px;
+  line-height: 24px;
+  margin-block: 4px 10px;
+}
+#main[data-page] #content :is(.live-facts,.ops-facts,.work-facts,.i03-facts,.fin-facts,.pv-facts) dt {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+#main[data-page] #content :is(.live-facts,.ops-facts,.work-facts,.i03-facts,.fin-facts,.pv-facts) dd {
+  margin-inline: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 768px) {
+  #main[data-page] #content :is(.live-table,.table-wrap,.fin-table-wrap,.dt,.i03-block,.cx-table-wrap,.adj-scroll,.vm-table,.b01-table-wrap,.b03-table-wrap,.r01-block) table :is(th,td) {
+    padding-block: 8px;
+    border-inline: 0;
+    vertical-align: middle;
+  }
+  #main[data-page] #content table thead th[scope=col] {
+    background: var(--surface-muted);
+    color: var(--text-muted);
+    font-size: 13px;
+    line-height: 20px;
+    white-space: normal;
+  }
+  #main[data-page] #content :is(.filter-toolbar,.live-toolbar,.work-toolbar,.o04-scope,.r02-filters) > label:has(select) {
+    max-inline-size: 18rem;
+  }
+}
+#main #content .mw-selected .mw-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  background: none;
+  padding: 0;
+  font-size: 14px;
+}
+#main #content .mw-selected .b08x-body {
+  gap: 0;
+  min-inline-size: 0;
+}
+#main #content .mw-selected .service-statement h2 {
+  margin-block: 10px 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+#main #content .mw-selected .statement-total {
+  padding-block: 6px 12px;
+  border-block-end: var(--task-rule);
+}
+#main #content .mw-selected .statement-fees {
+  padding: 8px 0;
+  line-height: 20px;
+  border-block-end: var(--task-rule);
+}
+#main #content .mw-selected .statement-provider > summary {
+  border: 0;
+  min-height: 40px;
+  padding-block: 6px;
+}
+#main #content .mw-selected .mw-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  width: fit-content;
+  margin: 4px 0;
+  padding: 0;
+  min-block-size: 40px;
+  color: var(--text-link);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+#main #content .mw-edit span {font-size: 20px}
+#main #content .mw-edit:hover {text-decoration: underline}
+#main #content .mw-selected #mw-adjustments {
+  border: 0;
+  padding: 0 0 12px;
+  scroll-margin-block: 100px 20px;
+}
+#main #content .mw-selected #mw-adjustments:focus {outline: none}
+#main #content .mw-selected .mw-context {
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  padding: 0 0 10px;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+#main #content .mw-selected .mw-safety {margin-inline-start: auto}
+#main #content .adjustment-start {
+  display: grid;
+  grid-template-columns: minmax(11rem,1.35fr) minmax(9rem,1fr) minmax(13rem,2fr) minmax(10rem,auto) auto;
+  align-items: end;
+  gap: 10px var(--task-gap);
+  padding-block: 8px;
+}
+#main #content .b11-adjust .entry-field {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+#main #content .b11-adjust .entry-field :is(input,select) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 40px;
+  border: 1px solid var(--text-muted);
+  padding-inline: 10px;
+  background: var(--surface-base);
+  color: var(--text-body);
+  font-size: 14px;
+  font-weight: 400;
+}
+#main #content .b11-adjust :is(.entry-field,.adj-inputs) select {appearance:auto}
+#main #content .entry-value small {white-space:nowrap;flex-shrink:0}
+#main #content .entry-value input {flex:1; inline-size:0}
+#main #content .b11-adjust .adj-description {overflow-wrap: anywhere; margin-block: 4px}
+#main #content .b11-adjust .adj-inputs {grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr))}
+#main #content .mw-selected .contract-settings a {display:inline-flex; align-items:center; min-block-size:40px; margin-inline-end:24px}
+#main #content .mw-selected .charge-checks > details[open] {padding-block-end:16px}
+#main #content .mw-selected .charge-checks > details[open] label {display:grid; gap:6px; max-inline-size:24rem}
+#main #content .mw-selected .charge-checks > details[open] output {display:block; margin-block:12px}
+#main #content .bs-screen .bs-propose:has(.bs-rate), #main #content .bs-rate {max-inline-size:none; inline-size:100%; box-sizing:border-box}
+#main #content .bs-rate-context {display:flex; flex-wrap:wrap; gap:6px}
+#main #content .bs-rate-context bdi {background:var(--surface-muted); padding:4px 8px; overflow-wrap:anywhere}
+#main #content .bs-rate small {font-size:13px; font-weight:400; color:var(--text-muted)}
+#main #content .bs-rate {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));
+  align-items:start;
+  gap:16px 24px;
+}
+#main #content .bs-rate label {min-inline-size:0}
+#main #content .bs-rate label:has([type=checkbox]) {align-self:start; padding-block:12px}
+#main #content .b06-screen :is(.b06-counts,.b06-boundary,.b06-cost-summary) {
+  background:transparent;
+  border:0;
+  border-block-end:var(--task-rule);
+  padding:12px 0;
+  margin:0;
+}
+#main #content .b06-screen .b06-counts dl {margin:0}
+#main #content .b06-screen .b06-counts dd {margin:4px 0 0; font-size:20px}
+#main #content .b06-screen .b06-boundary p {margin:4px 0; font-size:13px}
+#main #content .b06-screen .b06-toolbar select {min-height:40px}
+#main #content .b06-screen .b06-account-scope {border:0; padding:8px 0; background:transparent}
+#main #content .b06-screen .b06-account-list button {border:0; min-block-size:40px; padding-inline:8px}
+#main #content .adjustment-start :is(.entry-amount,legend,output) {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-size: 13px;
+  min-inline-size: 0;
+}
+#main #content .adjustment-start legend {margin-bottom: 4px}
+#main #content .entry-value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 10px;
+  border: 1px solid var(--text-muted);
+  font-size: 16px;
+}
+#main #content .entry-value:focus-within {outline: 2px solid var(--text-link); outline-offset: 2px}
+#main #content .entry-value input {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  padding: 0;
+  min-block-size: 38px;
+  background: transparent;
+  color: var(--text-body);
+  font: inherit;
+  text-align: right;
+  outline: none;
+}
+#main #content .adjustment-start output strong {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  color: var(--text-body);
+  font-size: 18px;
+}
+#main #content .entry-next {
+  background: var(--int);
+  color: white;
+  font: inherit;
+  font-weight: 600;
+  padding-inline: 18px;
+  border: 0;
+  min-height: 40px;
+  cursor: pointer;
+}
+#main #content .entry-next:disabled {background: var(--surface-muted); color: var(--text-muted); cursor: default}
+#main #content .adjustment-hint {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+#main #content .adjustment-hint button {
+  background: none;
+  padding: 0;
+  border: 0;
+  color: var(--text-link);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+#main #content .b11-adjust details.adj-main:not([hidden]) {display: block}
+#main #content .mw-selected :is(.charge-review,.charge-checks,.statement-accounts,.b08x-calculation) {
+  display: block;
+  background: transparent;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+#main #content .mw-selected :is(.charge-checks>details,.contract-settings,.statement-accounts,.b08x-calculation,.adj-main) > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 0;
+  min-height: 40px;
+  background: transparent;
+  border: 0;
+  border-block-start: var(--task-rule);
+  color: var(--text-body);
+  font-size: 14px;
+  font-weight: 500;
+}
+#main #content .mw-selected .charge-checks summary span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+#main #content .mw-selected .charge-checks > details {padding: 0; background: transparent; border: none}
+#main #content .b11-adjust :is(details.adj-main,.adj-list) {margin: 0; padding: 0; border: 0}
+#main #content .pricing-route {border: 0; padding: 4px 0 12px; gap: 8px 18px}
+#main #content .rate-simulation {border-block-start: 0}
+#main #content .adjustment-start output {text-align: end}
+@media (max-width: 1200px) {
+  #main #content .adjustment-start {grid-template-columns: minmax(0,1fr) minmax(0,1fr)}
+  #main #content .adjustment-start .adjustment-note {grid-column: 1/-1}
+  #main #content .entry-next {grid-column: 1/-1; justify-self: start}
+}
+@media (max-width: 767px) {
+  #main[data-page] #content :is(.b05-toolbar,.b06-toolbar,.b07-toolbar).filter-toolbar {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 10px;
+  }
+  #main[data-page] #content :is(.b05-toolbar,.b06-toolbar,.b07-toolbar) > * {min-inline-size: 0; max-inline-size: 100%}
+  #main[data-page] #content :is(.b05-toolbar,.b06-toolbar,.b07-toolbar) > :is(.filter-bar-actions,div:has(button)) {grid-column: 1/-1}
+  #main #content .mw-selected .mw-safety {margin-inline-start: 0}
+  #main #content .mw-selected .charge-checks summary {flex-wrap: wrap; gap: 4px 8px}
+  #main #content .adjustment-start {grid-template-columns: minmax(0,1fr)}
+  #main #content .b11-adjust .adjustment-start output {display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap}
+  #main #content .entry-next {inline-size: 100%; min-height: 44px}
+  #main #content .b11-adjust .entry-field :is(input,select) {min-block-size:44px}
+  #main #content .adjustment-hint button {min-height: 36px}
+  #main #content .entry-value input {min-height: 42px}
+}

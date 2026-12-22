@@ -18,8 +18,10 @@ const (
 	settlementFromNewest  = "newest_run"
 	settlementFromClock   = "server_clock"
 
-	settlementMoneyOK    = "ok"
-	settlementMoneyNoRun = "no_bill_run"
+	settlementMoneyOK     = "ok"
+	releasedChargeBasis   = "charge_after_adjustments"
+	adjustmentUnavailable = "adjustment_blocked"
+	settlementMoneyNoRun  = "no_bill_run"
 
 	settlementNoPrevious     = "no_previous_bill_run"
 	settlementNotInCurrent   = "not_in_current_period"
@@ -285,7 +287,7 @@ func settlementMargins(current, previous []billRunMargin, havePrevious bool) ([]
 }
 
 func settlementMoneyOf(period string, current, previous settlementRun) (settlementMoney, error) {
-	out := settlementMoney{State: settlementMoneyNoRun, AmountBasis: billRunAmountRule, CostRule: billRunCostRule, Charge: []settlementCharge{}, Margin: []settlementMargin{},
+	out := settlementMoney{State: settlementMoneyNoRun, AmountBasis: releasedChargeBasis, CostRule: billRunCostRule, Charge: []settlementCharge{}, Margin: []settlementMargin{},
 		Waived: []billRunMoney{}, PreviousPeriod: billRunPrior(period), PreviousState: settlementMoneyNoRun}
 	if previous.found {
 		out.PreviousState = settlementMoneyOK
@@ -296,11 +298,28 @@ func settlementMoneyOf(period string, current, previous settlementRun) (settleme
 	run := current.summary
 	out.State, out.Waived, out.Customers = settlementMoneyOK, run.Waived, run.Customers
 	out.CustomersNotCalculated, out.CustomersHeld, out.CustomersWaived = run.Counts[billRunNotCalculated], run.Counts[billRunHeld], run.Counts[billRunWaived]
+	if previous.summary.AdjustmentBlocked {
+		out.PreviousState = adjustmentUnavailable
+		previous.summary.Adjusted = nil
+		previous.summary.Margin = nil
+	}
+	if run.AdjustmentBlocked {
+		out.State = adjustmentUnavailable
+		return out, nil
+	}
 	var err error
-	if out.Charge, err = settlementCharges(run.Charge, previous.summary.Charge, previous.found); err != nil {
+	if out.Charge, err = settlementCharges(run.Adjusted, previous.summary.Adjusted, previous.found); err != nil {
 		return settlementMoney{}, err
 	}
 	out.Margin, err = settlementMargins(run.Margin, previous.summary.Margin, previous.found)
+	if out.PreviousState == adjustmentUnavailable {
+		for i := range out.Charge {
+			out.Charge[i].ChangeAbsent = adjustmentUnavailable
+		}
+		for i := range out.Margin {
+			out.Margin[i].ChangeAbsent = adjustmentUnavailable
+		}
+	}
 	return out, err
 }
 

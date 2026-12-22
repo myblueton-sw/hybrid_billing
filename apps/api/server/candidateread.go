@@ -201,7 +201,7 @@ func (s *Server) claimRuleScopes(workspace, contract, start, end string) map[str
 }
 
 func claimRuleLevel(rule rating.Rule) bool {
-	return rule.Type == rating.Flat || rule.Type == rating.BasisFee || rule.Minimum != "" || rule.Maximum != "" || len(rule.Discounts) > 0
+	return rule.Type == rating.MonthlyFee || rule.Type == rating.Flat || rule.Type == rating.BasisFee || rule.Minimum != "" || rule.Maximum != "" || len(rule.Discounts) > 0
 }
 
 func (s *Server) candidateClaimable(workspace string, v chargeCandidate) ([]candidateClaim, error) {

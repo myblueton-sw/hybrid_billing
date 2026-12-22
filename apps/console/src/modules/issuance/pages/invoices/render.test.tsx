@@ -27,12 +27,13 @@ const api = {} as AdminClient;
 test("the list shows the latest month's documents with review state, total, bill-run state and the charge link", () => {
   const html = within("msp", <ListTable l="en" docs={docs()} run={read()} query={new URLSearchParams("lang=en")} width="wide" />);
   const text = visible(html);
-  assert.match(text, /Invoices, 2026-11/);
+  assert.match(text, /Invoices, 2026-11 View issuance drafts/);
+  assert.match(html, /<details class="i01-reference"><summary>Document ID<\/summary>/);
   assert.match(text, /Customer Review state Total Bill run Source charge/);
-  assert.match(text, /North Holdings \(sample\) Document draft-north-01 Approved 16\.00 USD Not recorded Not recorded as issued yet Charge explanation sample-contract-01/);
-  assert.match(text, /South Trading \(sample\) Document draft-south-01 In review 1,234\.56 EUR Recorded as issued/);
+  assert.match(text, /North Holdings \(sample\) Document ID draft-north-01 Approved 16\.00 USD Not recorded Not recorded as issued yet Charge explanation sample-contract-01/);
+  assert.match(text, /South Trading \(sample\) Document ID draft-south-01 In review 1,234\.56 EUR Recorded as issued/);
   assert.match(html, /title="1234\.565 EUR"/);
-  assert.match(text, /sample-le-east Document draft-east-01 Waiting for review 50\.00 USD Unknown: no source contract Source charge not recorded on this document/);
+  assert.match(text, /sample-le-east Document ID draft-east-01 Waiting for review 50\.00 USD Unknown: no source contract Source charge not recorded on this document/);
   assert.match(html, /href="#\/billing-runs\/2026-11\/sample-contract-01\?lang=en"/);
   assert.match(html, /href="#\/invoices\/draft-north-01\?lang=en"/);
   assert.match(text, /3 shown; end of list/);
@@ -42,14 +43,14 @@ test("the list shows the latest month's documents with review state, total, bill
 
 test("the narrow list stacks each document and an empty workspace says documents are not zero", () => {
   const stacked = visible(within("msp", <ListTable l="en" docs={docs()} run={read()} query={new URLSearchParams("period=2026-10")} width="narrow" />));
-  assert.match(stacked, /Invoices, 2026-10 North Holdings \(sample\) Document draft-north-00 Approved 7\.50 USD/);
+  assert.match(stacked, /Invoices, 2026-10 View issuance drafts North Holdings \(sample\) Document ID draft-north-00 Approved 7\.50 USD/);
   const empty = visible(within("msp", <ListTable l="en" docs={{ rows: [], count: 0, snapshot: "s".repeat(64) }} run={null} query={new URLSearchParams()} width="wide" />));
   assert.match(empty, /No documents yet\..*This is not a zero amount\./);
 });
 
 test("the scope bar offers the month and a customer filter only when it can narrow the list", () => {
   const html = visible(within("msp", <ScopeBar l="en" query={new URLSearchParams()} docs={docs()} busy={false} onRefresh={noop} />));
-  assert.match(html, /Month Latest month with documents \(2026-11\) 2026-11 2026-10 Customer All customers \(3\)/);
+  assert.match(html, /Month Latest billing month \(2026-11\) 2026-11 2026-10 Customer All customers \(3\)/);
   const one = visible(within("msp", <ScopeBar l="en" query={new URLSearchParams("period=2026-10")} docs={docs()} busy={false} onRefresh={noop} />));
   assert.match(one, /Customer: North Holdings \(sample\)/);
   assert.doesNotMatch(one, /All customers/);
@@ -59,8 +60,8 @@ test("mode labels change the nouns, never the amounts or the actions", () => {
   const base = visible(within("msp", <ListTable l="en" docs={docs()} run={read()} query={new URLSearchParams()} width="wide" />));
   const enterprise = visible(within("single_enterprise", <ListTable l="en" docs={docs()} run={read()} query={new URLSearchParams()} width="wide" />));
   const group = visible(within("group", <ListTable l="en" docs={docs()} run={read()} query={new URLSearchParams()} width="wide" />));
-  assert.match(enterprise, /Chargeback statements, 2026-11 Department Review state Total Chargeback run Source charge/);
-  assert.match(group, /Invoices and internal statements, 2026-11 Group company Review state Total Bill run Source charge/);
+  assert.match(enterprise, /Chargeback statements, 2026-11 View issuance drafts Department Review state Total Chargeback run Source charge/);
+  assert.match(group, /Invoices and internal statements, 2026-11 View issuance drafts Group company Review state Total Bill run Source charge/);
   const amounts = (s: string) => s.match(/[\d,]+\.\d+ (USD|EUR)/g);
   assert.deepEqual(amounts(enterprise), amounts(base));
   assert.deepEqual(amounts(group), amounts(base));
@@ -76,13 +77,14 @@ test("the detail links the document to its charge, says lines are not traced yet
   const html = within("msp", <DocumentBody l="en" row={row} inspection={inspection()} link={link} query={new URLSearchParams("lang=en")} more="idle" onMore={noop} action={null} />);
   const text = visible(html);
   assert.match(text, /Document draft-north-01 · North Holdings \(sample\)/);
-  assert.match(text, /Total 16\.00 USD Review state Approved Submitted by/);
+  assert.match(text, /Total 16\.00 USD Review state Approved/);
+  assert.match(text, /Submission and review Submitted by/);
   assert.match(text, /Issue date 2026-11-16 Due date 2026-12-16 Payment term Net 30 days/);
   assert.match(text, /This document was drafted from the North Holdings \(sample\) charge for 2026-11\./);
   assert.match(html, /href="#\/billing-runs\/2026-11\/sample-contract-01\?lang=en"/);
   assert.match(text, /The document traces to the charge as a whole\. Its lines are not yet traced to individual charge lines\./);
-  assert.match(text, /Line Description Amount Tax line Charge line 1 Cloud usage, November 2026 15\.00 USD No — Not traced to a charge line yet 2 Synthetic tax 1\.00 USD Yes/);
-  assert.match(text, /Line sums Lines that are not tax 15\.00 USD Tax lines 1\.00 USD Document total 16\.00 USD/);
+  assert.match(text, /Product, service or item Type Amount Cloud usage, November 2026 Line 1 Charge 15\.00 USD Synthetic tax Line 2 Tax 1\.00 USD/);
+  assert.match(text, /Line sums Subtotal before tax 15\.00 USD Tax lines 1\.00 USD Document total 16\.00 USD/);
   assert.doesNotMatch(text, /do not add up/);
   assert.match(text, /Charge Compare the total of lines that are not tax with the charge in the charge explanation\.|Compare the total of lines that are not tax/);
   assert.match(text, /All 2 lines shown/);
@@ -111,4 +113,58 @@ test("record as issued is a primary action for an open item, the same action rep
   assert.match(norev, /The current revision could not be read/);
   const enterprise = visible(within("single_enterprise", <RecordIssued l="ko" api={api} row={row} inspection={inspection()} link={runLinkOf(read(), row.contract)} revision="r-1" query={new URLSearchParams()} onDone={noop} onReload={noop} />));
   assert.match(enterprise, /내부 비용 청구 실행에 발행됨으로 기록/);
+});
+
+test("customer invoice links never widen to other customers or months", () => {
+  for (const period of ["2026-11", "2025-01"]) {
+    const query = new URLSearchParams({customer:"missing",period});
+    const text = visible(within("msp", <ListTable l="en" docs={docs()} run={null} query={query} width="wide" />));
+    assert.doesNotMatch(text,/North Holdings|2026-10/);
+    assert.ok(text.includes(period));
+    const bar = visible(within("msp", <ScopeBar l="en" query={query} docs={docs()} busy={false} onRefresh={noop}/>));
+    assert.ok(bar.includes("missing"));
+  }
+});
+
+test("recorded handoffs use the approved row's customer and month, never stale URL filters", () => {
+  for (const l of ["en", "ko", "ar"] as const) {
+    const row = summaryRow();
+    const query = new URLSearchParams({ lang: l, period: "2025-01", customer: "other", token: "ignored" });
+    const render = (link: ReturnType<typeof runLinkOf>, doc = row) => within("msp",
+      <DocumentBody l={l} row={doc} inspection={inspection()} link={link} query={query} more="idle" onMore={noop} action={null} />);
+    const done = runLinkOf(loadedRun([runRow("sample-contract-01", "done", "done", "invoiced")]), row.contract);
+    assert.ok(render(done).includes(`href="#/handoffs?lang=${l}&amp;period=2026-11&amp;customer=sample-le-north"`));
+    assert.doesNotMatch(render(runLinkOf(read(), row.contract)), /#\/handoffs/);
+    assert.doesNotMatch(render(done, summaryRow({ review_state: "prepared" })), /#\/handoffs/);
+  }
+});
+
+test("charge review stays within customer scope and excludes contracts with a draft", async () => {
+  const { BeforeDraft } = await import("./BeforeDraft");
+  const charge = [{ amount: "42.51", currency: "USD" }];
+  const run = loadedRun([
+    { ...runRow("sample-contract-01", "open"), customer: "north", charge },
+    { ...runRow("media-contract", "open"), customer: "media", charge },
+    { ...runRow("retail-contract", "open"), customer: "retail", charge },
+  ]);
+  const render = (filter: string) => renderToStaticMarkup(<BeforeDraft l="en" docs={docs()} run={run}
+    names={new Map([["media", "Media Group"]])} query={new URLSearchParams(filter)} />);
+  assert.doesNotMatch(render(""), /sample-contract-01/);
+  const scoped = render("customer=media");
+  assert.match(scoped, /Media Group/);
+  assert.match(scoped, /42\.51 USD/);
+  assert.match(scoped, /billing-runs\/2026-11\?row=media-contract/);
+  assert.doesNotMatch(scoped, /retail-contract/);
+});
+
+test("a bill run without a first draft never falls back to an earlier document month", () => {
+  const runPeriods = ["2027-01", "2026-12"];
+  for (const filter of ["", "period=2027-01", "period=2026-12"]) {
+    const query = new URLSearchParams(filter);
+    const bar = visible(within("msp", <ScopeBar l="en" query={query} docs={docs()} runPeriods={runPeriods} busy={false} onRefresh={noop} />));
+    assert.match(bar, /2027-01 2026-12 2026-11 2026-10/);
+    const body = visible(within("msp", <ListTable l="en" docs={docs()} run={null} query={query} width="wide" runPeriods={runPeriods} />));
+    assert.ok(body.includes(query.get("period") || "2027-01"));
+    assert.doesNotMatch(body, /draft-north/);
+  }
 });

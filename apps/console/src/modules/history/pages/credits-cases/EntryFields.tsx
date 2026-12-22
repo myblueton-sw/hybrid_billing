@@ -58,3 +58,13 @@ export function EntryHint({l,type}: {l: Locale; type: EntryType}) {
   if (type === "credit") return <span>{t("이미 반영된 크레딧을 제외한 차감액을 입력하세요.", "Enter only the credit still due.", "أدخل الرصيد المتبقي فقط.")}</span>;
   return null;
 }
+
+export const invalidAlias = (v:string) => Array.from(v.trim()).length>48 || /[^\p{L}\p{M}\p{N}\p{P}\p{S} ]/u.test(v);
+
+export function EntryAlias({l,value,change}:{l:Locale;value:string;change:(v:string)=>void}) {
+  return <label className="entry-field entry-alias">
+    {l==="ko"?"운영자 별칭 (선택)":l==="ar"?"اسم داخلي (اختياري)":"Internal alias (optional)"}
+    <input value={value} dir="auto" aria-invalid={invalidAlias(value)} onChange={e=>change(e.target.value)}/>
+    {invalidAlias(value) && <small role="alert">{l==="ko"?"표시 가능한 문자 48자 이내로 입력하세요.":l==="ar"?"استخدم 48 حرفًا ظاهرًا كحد أقصى.":"Use up to 48 printable characters."}</small>}
+  </label>;
+}

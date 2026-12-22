@@ -38,6 +38,9 @@ export type Detail = Adjustment & {
     evidence: string[];
     active: boolean;
     description?: string;
+    alias?: string;
+    input_rate?: string;
+    input_basis?: "scope" | "percent";
     written_at: string;
     removed_by: string;
     removed_at: string;
@@ -100,6 +103,9 @@ export function detailOf(raw: Record<string, unknown>, selected: string, period:
       r.entries.every(
         (e) =>
           id(e.id) &&
+          (e.alias === undefined || typeof e.alias === "string") &&
+          ((e.input_basis === undefined && e.input_rate === undefined) ||
+           ((e.input_basis === "percent" || e.input_basis === "scope") && typeof e.input_rate==="string" && decimal(e.input_rate))) &&
           (e.description === undefined || typeof e.description === "string") &&
           id(e.author) &&
           id(e.line) &&

@@ -2,7 +2,7 @@ import { MonthlySetup } from "./MonthlySetup";
 import { MonthlyApproval } from "./MonthlyApproval";
 import type { Explanation } from "./explain-api";
 import Adjustments from "../../../history/pages/credits-cases/Adjustments";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useService } from "../../../../service/context";
 import type { Locale } from "../../../../shared/types";
 import { draftReadClient } from "../../../issuance/pages/approval-inbox/drafts/client";
@@ -62,6 +62,24 @@ export function BillingWorkspace({l,api,reader,names,viewer,query,exact,onDirty,
   const [explanation,setExplanation]=useState<Explanation|null>(null);
   const [expanded,setExpanded]=useState(false);
   const [tab,setTab]=useState(0);
+  const steps = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = steps.current;
+    const selected = nav?.querySelector('[aria-pressed="true"]');
+    if (!nav || !selected) return;
+    const reveal = () => {
+      const bounds = nav.getBoundingClientRect();
+      const active = selected.getBoundingClientRect();
+      if (active.left < bounds.left || active.right > bounds.right) {
+        nav.scrollLeft += active.left - bounds.left - (bounds.width - active.width) / 2;
+      }
+    };
+    reveal();
+    if (typeof ResizeObserver==="undefined") return;
+    const observer = new ResizeObserver(reveal);
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, [tab]);
   const [preview,setPreview]=useState(false);
   const [busy,setBusy]=useState(false);
   const [recordEditing,setRecordEditing]=useState(false);
@@ -118,7 +136,7 @@ export function BillingWorkspace({l,api,reader,names,viewer,query,exact,onDirty,
       setExpanded(false);
     }
   };
-  const adjustment={expanded,toggle:toggleEditor,panel:(
+  const adjustment={blocked:row.adjustmentBlocked,expanded,toggle:toggleEditor,panel:(
     <section id="mw-adjustments" tabIndex={-1} hidden={!expanded} aria-label={labels[4]}>
     {expanded && <>
       <div className="mw-context">
@@ -159,7 +177,7 @@ export function BillingWorkspace({l,api,reader,names,viewer,query,exact,onDirty,
       </a>
       <NextStep act={{l,api,period,cycle:run.cycle,lang,onChanged}} row={row} closed={run.status==="closed"}/>
     </div>}
-    <nav className="mw-steps" aria-label={t("청구 작업","Billing tasks","مهام الفوترة")}>
+    <nav ref={steps} className="mw-steps" aria-label={t("청구 작업","Billing tasks","مهام الفوترة")}>
       {[0,1,5,2,3,6].map(i=><button type="button" key={i} aria-pressed={tab===i||i===6&&tab===7}
         onClick={()=>switchTo(i)}>{i===0?t("요금 및 조정","Charges and adjustments","الرسوم والتسويات"):labels[i]}</button>)}
     </nav>

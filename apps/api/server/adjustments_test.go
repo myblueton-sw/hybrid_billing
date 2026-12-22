@@ -66,12 +66,13 @@ func TestAdjustmentHTTP(t *testing.T) {
 	fields["kind"] = "quantity"
 	wantReasons(t, "unpriced", call(maker, "add", fields), "no_unit_price")
 	fields["kind"] = "fixed"
+	fields["alias"] = "지원비"
 	got = call(maker, "add", fields)
 	f.ok(t, "add", got, "open", "")
 	history := s.adjustments.entry(SampleWorkspace, "draft")
 	detail, _ := s.adjustmentRow(SampleWorkspace, history, true)
 	added := detail["entries"].([]map[string]any)[0]
-	if added["id"] != fields["entry"] || added["description"] != history.records[len(history.records)-1].Rationale {
+	if added["alias"] != "지원비" || added["id"] != fields["entry"] || added["description"] != history.records[len(history.records)-1].Rationale {
 		t.Fatal("missing adjustment description")
 	}
 	if !sameAmount(field(got, "total"), "16") {
@@ -151,7 +152,7 @@ func TestAdjustmentReplayAndFault(t *testing.T) {
 	r.Draft = nil
 	r.Profile = ""
 	r.Op = "add"
-	r.Fields = map[string]string{"entry": "e", "line": "line", "kind": "fixed", "amount": "-1", "reason": "other", "evidence": "ref", "revision": "1"}
+	r.Fields = map[string]string{"entry": "discount-ri-e", "alias": "RI", "input_rate": "5", "input_basis": "percent", "line": "line", "kind": "fixed", "amount": "-1", "reason": "other", "evidence": "ref", "revision": "1"}
 	persist()
 	v := s.adjustments.entry("ws", "a").view
 	check := adjustmentCheck(v, 2, v.Digest)
@@ -163,7 +164,7 @@ func TestAdjustmentReplayAndFault(t *testing.T) {
 	r.Op = "remove"
 	r.Actor = "maker"
 	r.Check = nil
-	r.Fields = map[string]string{"revision": "2", "entry": "e"}
+	r.Fields = map[string]string{"revision": "2", "entry": "discount-ri-e"}
 	persist()
 	e := s.adjustments.entry("ws", "a")
 	if adjustmentState(e.view) != "open" || !e.involved("submitter") {
@@ -218,6 +219,18 @@ func TestAdjustmentAmountProperties(t *testing.T) {
 				cents = target
 				v.Entries = append(v.Entries, adjustments.EntryView{Entry: a, Active: true})
 			}
+		}
+	}
+}
+
+func TestAdjustmentMetadata(t *testing.T) {
+	for _, f := range []map[string]string{
+		{"alias": " "}, {"alias": strings.Repeat("가", 49)}, {"alias": "a\nb"}, {"input_rate": "10"}, {"input_basis": "percent"},
+		{"entry": "discount-ri-x", "kind": "fixed", "amount": "-1", "input_basis": "scope", "input_rate": "1"},
+		{"entry": "once-x", "kind": "fixed", "amount": "1", "input_basis": "scope", "input_rate": "1.23456"},
+	} {
+		if validEntryMetadata(f) {
+			t.Fatal("invalid metadata accepted")
 		}
 	}
 }

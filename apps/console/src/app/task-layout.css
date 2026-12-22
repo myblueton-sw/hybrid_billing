@@ -344,7 +344,7 @@
   #main #content .mw-selected .charge-checks summary {flex-wrap: wrap; gap: 4px 8px}
   #main #content .adjustment-start {grid-template-columns: minmax(0,1fr)}
   #main #content .b11-adjust .adjustment-start output {display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap}
-  #main #content .entry-next {position: sticky; inset-block-end: 8px; z-index: 1; inline-size: 100%; min-height: 44px}
+  #main #content .entry-next {inline-size: 100%; min-height: 44px}
   #main #content .b11-adjust .entry-field :is(input,select) {min-block-size:44px}
   #main #content .adjustment-hint button {min-height: 36px}
   #main #content .entry-value input {min-height: 42px}

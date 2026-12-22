@@ -1,3 +1,4 @@
+import { useNarrowList } from "../../../../shared/narrow-list";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { diagnosticCopy } from "../../../../service/diagnostic-copy";
 import type { Locale } from "../../../../shared/types";
@@ -375,6 +376,26 @@ function Rail({ l, rows, parties, selected, onSelect }: { l: Locale; rows: Contr
 function Table({ l, rows, parties, on, selected, onSelect }: {
   l: Locale; rows: ContractRow[]; parties: OrgParty[]; on: string; selected: string; onSelect: (id: string) => void;
 }) {
+  if (useNarrowList()) return <ul className="compact-records">
+    {rows.map(r=><li key={r.id} data-place={r.id} aria-current={r.id===selected || undefined}>
+      <div>
+        <button type="button" className="live-open" title={r.id} onClick={()=>onSelect(r.id)}><bdi>{r.name || r.id}</bdi></button>
+        <StatusBadge className="o03-tag">{k.state(l,r.state)}</StatusBadge>
+      </div>
+      <span>{k.colGaps(l)} · {r.open_gaps===null?k.unknown(l):r.open_gaps===0?k.none(l):r.open_gaps}</span>
+      <details>
+        <summary>{k.colBuyer(l)} · <bdi>{nameOf(r.buyer,parties)||k.notRecorded(l)}</bdi></summary>
+        <dl>
+          <dt>{k.colContract(l)}</dt><dd>{ltr(r.id)}</dd>
+          <dt>{k.colStateOnLabel(l)}</dt><dd>{day(l,on)}</dd>
+          <dt>{k.colPayer(l)}</dt><dd>{nameOf(r.payer,parties)||k.notRecorded(l)}</dd>
+          <dt>{k.colPath(l)}</dt><dd>{k.path(l,r.path)}</dd>
+          <dt>{k.colPeriod(l)}</dt><dd>{r.start?day(l,r.start):k.notRecorded(l)} – {r.end?day(l,r.end):k.noEnd(l)}</dd>
+          <dt>{k.colSettlement(l)}</dt><dd><Settlement l={l} value={r.settlement}/></dd>
+        </dl>
+      </details>
+    </li>)}
+  </ul>;
   return (
     <div className="live-table">
       <table className="o03-table">

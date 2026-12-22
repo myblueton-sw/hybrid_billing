@@ -28,6 +28,7 @@ import "./modules/operations/pages/overview/commercial.css";
 import "./shared/visual.css";
 import "./shared/workspace.css";
 import "./shared/workflows.css";
+import "./app/task-surfaces.css";
 import "./shared/print.css";
 installFocusKeeper(document);
 createRoot(document.getElementById("root")!).render(

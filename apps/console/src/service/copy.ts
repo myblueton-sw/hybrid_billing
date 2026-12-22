@@ -20,9 +20,9 @@ export const c = {
   notice: (l: Locale) =>
     t(
       l,
-      "Everything entered here, including accounts, passwords you set and the audit history of changes, is reset whenever the service restarts. Do not use real customer data or a password you use elsewhere.",
-      "서비스를 다시 시작할 때마다 계정, 직접 설정한 비밀번호, 변경 감사 이력을 포함해 여기에 입력한 모든 내용이 초기화됩니다. 실제 고객 데이터나 다른 곳에서 쓰는 비밀번호를 사용하지 마세요.",
-      "تُعاد تهيئة كل ما تُدخله هنا، بما في ذلك الحسابات وكلمات المرور التي تعيّنها وسجل تدقيق التغييرات، عند كل إعادة تشغيل للخدمة. لا تستخدم بيانات عملاء حقيقية أو كلمة مرور تستخدمها في مكان آخر.",
+      "Demo billing records may persist after restart. Do not use real customer data or a password you use elsewhere.",
+      "재시작 후에도 데모 청구 기록이 남을 수 있습니다. 실제 고객 데이터나 다른 곳에서 쓰는 비밀번호를 사용하지 마세요.",
+      "قد تبقى سجلات الفوترة التجريبية بعد إعادة التشغيل. لا تستخدم بيانات عملاء حقيقية أو كلمة مرور تستخدمها في مكان آخر.",
     ),
   noticeLead: (l: Locale) =>
     t(l, "Pre-launch service.", "출시 전 서비스입니다.", "خدمة ما قبل الإطلاق."),

@@ -555,6 +555,13 @@ export default function App() {
 
   const relatedMenu = <RelatedWork key="related" l={l} links={destinations} />;
   const fileLink = fileHandoff && <a key="file" className="file-handoff-link" href={fileHandoff.href}>{fileHandoff.label}</a>;
+  const shortcuts = <nav className="job-links" aria-label={local(l,["관련 업무","Related work","الأعمال ذات الصلة"])}>
+                {quickLinks.map(link=><a key={link.id} href={link.href} onClick={e=>{
+                  if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+                  e.preventDefault();
+                  link.onGo();
+                }}>{link.label}</a>)}
+              </nav>;
   const reviewTools = (
     <details className="planning-review-tools">
       <summary>
@@ -948,7 +955,7 @@ export default function App() {
                 description={pageDescriptionOf(l, screen.id, operating.profile)}
                 actions={fileLink
                   ? mobile ? [fileLink] : [fileLink, relatedMenu]
-                  : hasExtra && !quickLinks.length ? [relatedMenu] : undefined}
+                  : quickLinks.length && (!mobile || params.has("bill-month")) ? [shortcuts] : hasExtra ? [relatedMenu] : undefined}
                 review={developer && (
                   <ReviewPanel
                     screen={screen.id}
@@ -1106,13 +1113,6 @@ export default function App() {
                     )}
                   </Button>
                 )}
-              {!!quickLinks.length && <nav className="job-links" aria-label={local(l,["관련 업무","Related work","الأعمال ذات الصلة"])}>
-                {quickLinks.map(link=><a key={link.id} href={link.href} onClick={e=>{
-                  if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
-                  e.preventDefault();
-                  link.onGo();
-                }}>{link.label}</a>)}
-              </nav>}
               <div
                 id="content" data-workspace-page={screen.id}
                 key={

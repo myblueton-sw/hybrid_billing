@@ -228,18 +228,19 @@ export function MonthPage({ onDirty, tools, l, api, reader, period, params, quer
   const blocking = detail.rows.filter((r) => !rowReady(r)).map((r) => ({ contract: r.contract, title: rowTitle(r, names), href: select(r.contract), held: standingOf(r).kind === "held" }));
   return (
     <div className="b08r-month" data-detail={row ? "open" : "closed"}>
-      {row ? <details className="month-controls">
-        <summary>{t("청구월 변경 및 마감 정보","Change month and view closing details","تغيير الشهر وتفاصيل الإقفال")}</summary>
-        {head}
-        {notes}
-      </details> : head}
+      {!row && head}
       {message && <p className="b08r-notice" role="status">{message}</p>}
       {row ? <>
-        <div className="mw-bar">
-          <a href={monthOnly} onClick={()=>{ focusRow.current=selected; }}>{t("고객 목록","Customer list","قائمة العملاء")}</a>
+        <div className="mw-bar bill-switch">
+          <a href={monthOnly} onClick={()=>{ focusRow.current=selected; }}><span aria-hidden="true">{l==="ar"?"→":"←"}</span> {t("고객 목록","Customer list","قائمة العملاء")}</a>
           <select aria-label={c.colCustomer(l)} value={selected} onChange={e=>{ location.hash=select(e.target.value); }}>
             {detail.rows.map(r=><option key={r.contract} value={r.contract}>{rowTitle(r,names)} · {r.contract}</option>)}
           </select>
+          <details className="month-controls">
+            <summary>{t("청구월 변경 및 마감 정보","Change month and view closing details","تغيير الشهر وتفاصيل الإقفال")}</summary>
+            {head}
+            {notes}
+          </details>
         </div>
         <BillingWorkspace key={row.contract} {...{l,api,reader,names,viewer,query,exact,onDirty,row,run}} title={rowTitle(row,names)} onChanged={changed}/>
       </> : <>

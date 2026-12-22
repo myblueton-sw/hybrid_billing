@@ -40,11 +40,11 @@ func (s *Server) adjustmentRow(ws string, e *adjustmentHistory, detail bool) (ma
 		row["released_at"] = correctionTime(v.Outcome.Released)
 	}
 	history := []map[string]string{}
-	descriptions := map[string]string{}
+	additions := map[string]adjustmentRecord{}
 	for _, r := range e.records {
 		if detail {
 			if r.Op == "add" && r.Fields["entry"] != "" {
-				descriptions[r.Fields["entry"]] = r.Rationale
+				additions[r.Fields["entry"]] = r
 			}
 			history = append(history, map[string]string{"action": r.Op, "actor": r.Actor, "at": correctionTime(r.At), "reason": r.Rationale, "request": r.Fields["request"]})
 		}
@@ -112,8 +112,13 @@ func (s *Server) adjustmentRow(ws string, e *adjustmentHistory, detail bool) (ma
 		for _, item := range v.Entries {
 			a := item.Entry
 			entry := map[string]any{"id": a.ID, "kind": a.Kind, "line": a.Line, "amount": a.Amount, "target": a.Target, "reason": a.Reason, "finding": a.Finding, "evidence": a.Evidence, "from": a.From, "to": a.To, "active": item.Active, "author": item.Author.ID, "written_at": correctionTime(item.Written), "removed_by": item.RemovedBy.ID, "removed_at": correctionTime(item.Removed)}
-			if description, ok := descriptions[a.ID]; ok {
-				entry["description"] = description
+			if add, ok := additions[a.ID]; ok {
+				entry["description"] = add.Rationale
+				for _, key := range []string{"alias", "input_basis", "input_rate"} {
+					if value, ok := add.Fields[key]; ok {
+						entry[key] = value
+					}
+				}
 			}
 			entries = append(entries, entry)
 		}

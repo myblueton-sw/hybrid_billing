@@ -1,4 +1,4 @@
-import { editKind, entryLabels, entryTitle, rateOnly } from "./EntryFields";
+import { editKind, entryLabels, entryTitle } from "./EntryFields";
 import { AdjustmentStart, type EntryInput } from "./AdjustmentStart";
 import { ScopedEditor, type Proposed } from "./ScopedEditor";
 import { sumDecimals } from "../../../calculation/pages/claim-history/model";
@@ -30,7 +30,7 @@ function ChangeSummary({ edit, l }: { edit: Proposed; l: Locale }) {
   const large = !delta.startsWith("-") && !sumDecimals([delta, "-" + before]).startsWith("-");
   const amount = (value: string) => <Amount amount={value} currency={currency} exact />;
   return <div className="adj-summary">
-    <strong><bdi>{edit.description}</bdi></strong>
+    <strong>{edit.alias && <><bdi>{edit.alias}</bdi> · </>}<bdi>{edit.description}</bdi></strong>
     {edit.calculation && <bdi>{edit.calculation}</bdi>}
     <dl>
       <div><dt>{tr("beforeLine")}</dt><dd>{amount(before)}</dd></div>
@@ -213,11 +213,14 @@ export function AdjustmentView({
   const rev = { revision: String(d?.revision) };
   const independent = d?.history.some((h) => h.actor === user) || !user ? "independent" : "";
   const request = { subject: d?.subject ?? "", request: d?.request ?? "", request_digest: d?.request_digest ?? "" };
+  const history = {months:page.months,period:page.period,contract,customer:locked.customer,current:d};
+  const used = d?.entries.length ?? 0;
+  const remaining = Math.max(0,100-used);
   const add = (edit:Proposed) => {
-    if (!d || !scope || block || !writable || stale || !scope.rows.some(x=>x.id===edit.line)) return;
+    if (!remaining || !d || !scope || block || !writable || stale || !scope.rows.some(x=>x.id===edit.line)) return;
     const target=edit.kind==="target_total";
     begin({op:"add",label:edit.kind,target:d.id,reference:edit.description,edit,
-      fixed:{...rev,kind:target?"target_total":"fixed",entry:(edit.kind==="discount" ? "discount-"+edit.type : edit.kind)+"-"+unique(),line:edit.line,[target?"target":"amount"]:edit.amount},
+      fixed:{...rev,...(edit.alias?{alias:edit.alias}:{}),...(edit.method!=="fixed"?{input_basis:edit.method,input_rate:edit.input}:{}),kind:target?"target_total":"fixed",entry:(edit.kind==="discount" ? "discount-"+edit.type : edit.kind)+"-"+unique(),line:edit.line,[target?"target":"amount"]:edit.amount},
       fields:[{
           name: "reason",
           label: tr("reason"),
@@ -247,7 +250,7 @@ export function AdjustmentView({
         proposal={false}
         action={intent.edit?.label ?? tr(intent.label)}
         overview={intent.transfer?.input ? <p className="entry-review">
-          {entryLabels(l)[intent.transfer.type]} · {rateOnly(intent.transfer.type)
+          {intent.transfer.alias && <><bdi>{intent.transfer.alias}</bdi> · </>}{entryLabels(l)[intent.transfer.type]} · {intent.transfer.method!=="fixed"
             ? <bdi>{intent.transfer.input}%</bdi>
             : <Amount currency={intent.transfer.currency} amount={(editKind(intent.transfer.type) === "discount" ? "-" : "") + intent.transfer.input} exact={exact}/>}
 
@@ -290,12 +293,17 @@ export function AdjustmentView({
     );
   return (
     <>
+      {(canStart || (editable && writable && !stale && !block)) && <div className="entry-count" role="status">
+        <strong>{l==="ko"?"조정 항목":l==="ar"?"بنود التسوية":"Adjustment items"}</strong>
+        <bdi dir="ltr">{used} / 100</bdi>
+        <span>{l==="ko"?`삭제 포함 · ${remaining}개 추가 가능`:l==="ar"?`يشمل المحذوف · المتبقي ${remaining}`:`Includes removed items · ${remaining} remaining`}</span>
+      </div>}
       {!canStart && <div className="adj-tools">
         <Button blocked={unsaved} onClick={() => change(reset)}>{tr("refresh")}</Button>
       </div>}
       {d?.state==="released" && !d.resolution && <dl className="adj-breakdown">
         {d.entries.filter(e=>e.active).map(e=><div key={e.id}>
-          <dt>{entryTitle(l,e.id,e.kind)}</dt>
+          <dt>{e.alias && <><bdi>{e.alias}</bdi> · </>}{entryTitle(l,e.id,e.kind)}</dt>
           <dd>{money(d.currency,e.amount || e.target,e.kind==="fixed"?"adjustment":"total")}</dd>
         </div>)}
       </dl>}
@@ -316,7 +324,7 @@ export function AdjustmentView({
           )}
           {!d && !page.closed && !page.partial && block === "unknown" && <p role="alert">{tr("unknown")}</p>}
           {block==="waived" && <p>{tr("waived")}</p>}
-          {canStart && choice && <AdjustmentStart l={l} total={choice.c.converted || choice.c.total}
+          {canStart && choice && <AdjustmentStart history={{...history,currency:choice.c.convertedCurrency || choice.c.currency}} l={l} total={choice.c.converted || choice.c.total}
             currency={choice.c.convertedCurrency || choice.c.currency} onDirty={dirty => {setUnsaved(dirty); onDirty(dirty);}}
             onContinue={entry => {
               const id = unique();
@@ -363,8 +371,8 @@ export function AdjustmentView({
               {reason(choice ? "" : "choose", "choice")}
             </div>
           )}
-          {d && writable && editable && !stale && !block && (scope ?
-            <ScopedEditor initial={initial} key={d.id+"-"+d.revision} l={l} d={d} scope={scope} onReview={add} onDirty={(dirty) => {
+          {d && remaining>0 && writable && editable && !stale && !block && (scope ?
+            <ScopedEditor history={{...history,currency:d.currency}} initial={initial} key={d.id+"-"+d.revision} l={l} d={d} scope={scope} onReview={add} onDirty={(dirty) => {
               setUnsaved(dirty);
               onDirty(dirty);
             }}/> :
@@ -479,6 +487,7 @@ export function AdjustmentView({
                 {d.entries.map((e) => (
                   <div key={e.id}>
                     <div className={e.active ? "" : "adj-removed"}>
+                      {e.alias && <><strong><bdi>{e.alias}</bdi></strong> · </>}
                       <bdi title={e.line}>{service(e.line)}</bdi> · {entryTitle(l,e.id,e.kind)} · {tr(e.reason)}
                       {e.description && <div className="adj-description"><bdi>{e.description}</bdi></div>}
                       <div>{money(d.currency, e.amount || e.target, e.kind === "fixed" ? "adjustment" : "total")}</div>

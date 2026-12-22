@@ -40,8 +40,8 @@ export function StatementFees({ l, data, providers = [], exact }: {
   })}</>;
 }
 
-export function ServiceCharges({ l, data, providers, exact, monthly }: {
-  l: Locale; data: Explanation; providers: Provider[]; exact: boolean; monthly?: boolean;
+export function ServiceCharges({ l, data, providers, exact, monthly, blocked }: {
+  l: Locale; data: Explanation; providers: Provider[]; exact: boolean; monthly?: boolean; blocked?: boolean;
 }) {
   if (data.withheld || !data.lines) return null;
   const fees = data.lines.totals.unattached;
@@ -57,7 +57,7 @@ export function ServiceCharges({ l, data, providers, exact, monthly }: {
       <StatementFees l={l} data={data} providers={providers} exact={exact}/>
       </>}
       {providers.map((provider) => (
-        <details key={provider.key} className="statement-provider">
+        <details key={provider.key} className="statement-provider" open={monthly && providers.length === 1 && provider.services.length > 1 && provider.services.length <= 4}>
           <summary>
             <bdi>{provider.name || x(l, "notGiven")}</bdi>
             <Amount amount={provider.amount} currency={provider.currency} exact={exact} />
@@ -86,6 +86,10 @@ export function ServiceCharges({ l, data, providers, exact, monthly }: {
         </details>
       ))}
       {monthly && <StatementFees l={l} data={data} providers={providers} exact={exact}/>}
+      {monthly && !blocked && data.lines.totals.complete && data.top.charge.length>0 && <div className="statement-subtotal">
+        <span>{l==="ko"?"조정 전 계산액":l==="ar"?"الإجمالي قبل التسويات":"Total before adjustments"}</span>
+        <MoneyLines l={l} money={data.top.charge} exact={exact}/>
+      </div>}
     </section>
   );
 }

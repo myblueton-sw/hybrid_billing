@@ -1,3 +1,5 @@
+import { EntryAlias, invalidAlias } from "./EntryFields";
+import { PreviousEntries, type HistoryScope } from "./PreviousEntries";
 import { editKind, entryLabels, EntryHint, EntryNote, EntryTypeField, rateOnly, type EntryType } from "./EntryFields";
 import { rationaleProblem } from "../../../../shared/preservation/model";
 import { useState } from "react";
@@ -11,6 +13,7 @@ import { type EditKind, type postingScope, quoteEdit } from "./scoped-edit";
 
 type Scope = NonNullable<ReturnType<typeof postingScope>>;
 export type Proposed = {
+  alias:string; input:string; method:string;
   kind: EditKind;
   type: EntryType;
   note: string;
@@ -27,13 +30,14 @@ export function ScopedEditor({
   l,
   d,
   scope,
-  initial,
+  initial, history,
   onReview,
   onDirty,
 }: {
   l: Locale;
   d: Detail;
   scope: Scope;
+  history:HistoryScope;
   initial?: import("./AdjustmentStart").EntryInput;
   onReview: (v: Proposed) => void;
   onDirty: (v: boolean) => void;
@@ -46,12 +50,13 @@ export function ScopedEditor({
   );
   const [type, setType] = useState<EntryType>(initial?.type ?? "general");
   const [note, setNote] = useState(initial?.note ?? "");
+  const [alias,setAlias]=useState(initial?.alias ?? "");
   const kind = editKind(type);
-  const [method, setMethod] = useState(rateOnly(type) ? "percent" : "fixed");
+  const [method, setMethod] = useState<string>(initial?.method ?? (rateOnly(type) ? "percent" : "fixed"));
   const [input, setInput] = useState(initial?.input ?? "");
   const line = scope.rows.find((x) => x.id === selected);
   const bundle = scope.rows[0].bundle;
-  const basis = method === "scope" ? scope.subtotal : line?.current;
+  const basis = method === "scope" ? scope.rows.length>1 ? scope.subtotal : undefined : line?.current;
   const scale = currencyDigits(d.currency);
   const proposal =
     line && basis
@@ -72,7 +77,7 @@ export function ScopedEditor({
   const label = entryLabels(l)[type];
   const reset = () => {
     setInput("");
-    onDirty(!!note);
+    onDirty(!!note || !!alias);
   };
   const methodLabel =
     method === "scope"
@@ -80,6 +85,10 @@ export function ScopedEditor({
       : t("항목 순액 기준", "Line net", "صافي البند");
   return (
     <section className="adj-editor">
+      <PreviousEntries l={l} history={history} apply={v=>{
+        setSelected(scope.rows.length===1?scope.rows[0].id:"");
+        setAlias(v.alias);setNote(v.note);setType(v.type);setInput(v.input);setMethod(v.method);onDirty(true);
+      }}/>
       <header>
         <strong>
           <bdi>{scope.provider}</bdi>
@@ -105,7 +114,7 @@ export function ScopedEditor({
           <select
             value={selected}
             onChange={(e) => {
-              if (selected) { setNote(""); setInput(""); onDirty(false); }
+              if (selected) { setInput(""); onDirty(!!alias||!!note); }
               setSelected(e.target.value);
             }}
           >
@@ -128,8 +137,7 @@ export function ScopedEditor({
           setType(v);
           setMethod(rateOnly(v) ? "percent" : "fixed");
           setInput("");
-          setNote("");
-          onDirty(false);
+          onDirty(!!alias||!!note);
         }}/>
         <label>
           {method === "fixed" ? d.currency : "%"} · {label}
@@ -142,15 +150,16 @@ export function ScopedEditor({
             maxLength={35}
             onChange={(e) => {
               setInput(e.target.value);
-              onDirty(!!e.target.value || !!note);
+              onDirty(!!e.target.value || !!note || !!alias);
             }}
           />
         </label>
-        <EntryNote l={l} note={note} change={v=>{setNote(v);onDirty(!!v || !!input);}}/>
+        <EntryNote l={l} note={note} change={v=>{setNote(v);onDirty(!!v || !!input || !!alias);}}/>
+        <EntryAlias l={l} value={alias} change={v=>{setAlias(v);onDirty(!!v||!!input||!!note)}}/>
       </div>
       <EntryHint l={l} type={type}/>
       {(type === "general" || type === "once") && (
-        <details className="adj-percent" key={kind}>
+        <details className="adj-percent" open={method!=="fixed"} key={kind}>
           <summary>{method === "fixed" ? t("비율로 계산", "Calculate by percentage", "الحساب بالنسبة المئوية") : methodLabel + " %"}</summary>
         <label>
           {t("계산 방식", "Basis", "أساس الحساب")}
@@ -165,6 +174,7 @@ export function ScopedEditor({
             <option value="percent">
               {t("항목 순액", "Line net", "صافي البند")} %
             </option>
+            {method==="scope" && scope.rows.length===1 && <option disabled value="scope">{t("기준 재선택 필요","Choose a new basis","اختر أساسًا جديدًا")}</option>}
             {scope.rows.length > 1 && (
               <option value="scope">
                 {t("계정 순액", "Account net", "صافي الحساب")} %
@@ -224,11 +234,11 @@ export function ScopedEditor({
         </output>
         <Button
           variant="primary"
-          blocked={!proposal || !!rationaleProblem(note)}
+          blocked={!proposal || invalidAlias(alias) || !!rationaleProblem(note)}
           onClick={() => {
-            if (line && proposal && !rationaleProblem(note))
+            if (line && proposal && !invalidAlias(alias) && !rationaleProblem(note))
               onReview({
-                type, note: note.trim(), kind,
+                type, note: note.trim(), kind, alias:alias.trim(),input,method,
                 line: line.id,
                 amount:
                   kind === "target_total" ? proposal.after : proposal.delta,

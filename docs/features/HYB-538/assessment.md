@@ -4,7 +4,7 @@ title: Enterprise cloud billing and FOCUS 1.5 readiness
 description: MSP billing workflow, gaps against the ratified standard and screen-specific acceptance scenarios for Hybrid Billing.
 status: draft
 ticket: HYB-538
-updated: 2026-12-22
+updated: 2026-12-23
 sources:
   - resource: ../HYB-492/design.md
   - resource: ../../planning/v1.16/domain-contracts.md
@@ -961,3 +961,13 @@ Root implemented sample-only billing checkpoints for the API CLI. Reuse the same
 Independent architecture and storage review passed after correcting the intake and portal journal handling, concurrent writes during loading and premature load completion. Scoped Go tests passed for the codec, demo restart and corruption refusal, and retrieval of an issued, rendered document after a registry round trip. No full suite was run.
 
 The isolated 5198 console and 8848 API now use a persistent local directory. Original partial directories were preserved. The reconstruction used the existing FOCUS replay summary and the same local Media fixed-fee seed. The original in-memory decisions were lost. New synthetic approvals, nine ERP lines and the Media draft were recorded through the console. Chrome after restart showed four customers with a January 2027 charge total of USD 111,249.98. Media retained approval and a draft awaiting review. Its customer portal showed USD 1,073.63 before tax including the USD 25 fee and USD 85.22 discount. Portal and channel protection observations matched before and after restart. The latest observed portal channel protection runs until 2026-12-23 02:42 UTC. Final issuance, correction and reissue in this instance remain unverified.
+
+### Monthly billing and menu revision on 2026-12-23
+
+Root implemented the next HYB-538 revision from f758b844. Claude CLI ui-designer used the Retail desktop and phone renders, editor and menu contact sheets with the four design skills and the Google Billing and AWS Cost Explorer comparisons above. The layout brings contextual links beside the title, combines month and customer controls, and separates the calculated subtotal from supplier cost and proposed edits. Shared navigation, table density, filters and paging apply across menu families. Contract and audit lists use compact mobile summaries with disclosure. The customer search control matches the month selector. Demo copy no longer promises that all data resets.
+
+Adjustment drafts allow 100 additions including removed entries. The add command accepts an optional internal alias of up to 48 printable characters and paired manual rate and basis metadata. These fields persist in the operator journal and detail view. The posted amount, not the input metadata, remains authoritative. Reuse requires explicit selection from active draft entries or a verified earlier released adjustment for the same customer, contract and currency. Current line validation and the ordinary review and approval gates still apply. Evidence, findings, approvals and service identifiers are not copied. Historical RI or SP entries with no rate require fresh input.
+
+Independent financial review passed after correcting unsigned target and surcharge labels. Claude CLI rechecked the two blocking findings on closing subtotal and amount alignment and passed both. Korean Chrome checks covered 50 registered paths at 1440 and 390 pixels, 125 mobile view selections and 23 tab selections. These checks establish route and layout behavior only. The guest activation and recovery URLs lacked tokens. Unavailable functions and permission-dependent states were not exercised as completed business operations. The monthly adjustment editor was checked in Korean, English and Arabic. The mobile review button no longer overlaps the alias field. Owner acceptance and final terminology review remain pending.
+
+An isolated demo copy accepted a synthetic USD 5 additional charge with alias Helpdesk and reloaded its fields from the current draft. The 5198 instance retained the approved Media amount of USD 1,073.63. No earlier released month was available for a cross-month browser test. No protection setting, approval or issuance was changed. Scoped Go adjustment HTTP, replay and metadata tests passed. All 48 scoped console tests passed, with 22 affected cases passing after the revision. Console application entry type checking passed. Project-wide type checking remains blocked by the existing optional field union in apps/console/src/modules/issuance/pages/approval-inbox/drafts/server-fixture.test.ts at line 34.

@@ -4,7 +4,7 @@ title: Console menu and action reference
 description: Screen names, routes, related work, profile differences and unavailable actions.
 status: draft
 ticket: HYB-539
-updated: 2026-12-22
+updated: 2026-12-28
 ---
 
 # Console menu and action reference
@@ -26,6 +26,14 @@ The [session profile](../../apps/console/src/service/api.ts) determines the labe
 | B08 | 청구 실행 / Bill runs | 내부 비용 청구 실행 / Chargeback runs | 청구 실행 / Bill runs |
 | I01 | 청구서 / Invoices | 내부 비용 청구 명세서 / Chargeback statements | 청구서·내부 명세서 / Invoices and internal statements |
 | O04 | 고객 / Customers | 부서 / Departments | 계열사 / Group companies |
+
+## Compare costs in the demo portfolio
+
+On **Home**, select multiple providers, billing accounts or business services. MSP users can also select multiple customers. The [filters](../../apps/console/src/app/PortfolioFilters.tsx) update immediately. A row can match any selection in one field and must match every field in use. For example, selecting AWS and Google Cloud plus two customers limits the results to those providers for those customers.
+
+On **Home** or **Cost analysis**, use **Group by** when several fields have multiple selections. The [chart](../../apps/console/src/app/PortfolioColumns.tsx) assigns colors to the first five selections and combines additional selections under **Other**. Choose a legend entry to highlight its monthly costs. Choose it again to clear the highlight. The totals above the bars stay unchanged. The forecast bar shows a single estimate for the filtered scope.
+
+**Cost explorer** and **Showback** show the cost within the selection. **Monthly billing** distinguishes the entire month's status from the filtered results. **Invoices** shows charges after pricing and corrections, so its total can differ from supplier cost. Reset the filters to restore the full accessible scope.
 
 ## 홈 / Home
 

@@ -11,6 +11,8 @@ updated: 2026-12-29
 
 [HYB-538](https://linear.app/myblueton/issue/HYB-538), mac_mini, PR 960 at 991294e4. On 2026-12-29 the owner requested official documentation, comparison, implementation and independent verification for each of the 21 sources. The source roster and provider references are in [onboarding](focus-onboarding.md#7-field-review-and-demo-coverage), lines 51–97 and 147–177. No new provider authorization or live call. The prior [verification](collection-architecture.md#32-scheduled-connection-activation) used a common synthetic response.
 
+For the subsequent field-by-field comparison, see [response coverage](response-coverage.md) and the [key matrix](response-keys.csv).
+
 ## Plan and boundaries
 
 Root owns integration, direct APIs, approvals, time windows, amount projection and tests. The object and report/query implementers own their isolated branches of first_read_sources.py, delivery_stream.py, first_read.py and new tests. A separate reviewer checks finance, data integrity, authorization and interface changes before and after code. Claude Fable cross-checks provider contracts. Reuse installation and owner bound configuration, private credentials and the existing scheduler. No UI changes or new storage. Missing grants, unconfirmed downloads, conflicting manifests, partial pages and ambiguous amounts must never replace a verified delivery.

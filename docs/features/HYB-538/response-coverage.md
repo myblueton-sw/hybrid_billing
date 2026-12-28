@@ -13,6 +13,8 @@ updated: 2026-12-29
 
 **FAIL for uniform cost analysis.** The scheduled reader retains many more fields than its cost API exposes. A provider can send two services and have them appear together as one unspecified charge. No scheduled query can split the result by tag, resource, commitment, invoice, SKU or subaccount. This is independent of how many columns the demo generates.
 
+The [shared FOCUS data and query design](focus-query-design.md) addresses these findings and defines the conditions for implementation.
+
 ## Reading the [field matrix](response-keys.csv)
 
 The CSV has one row per exact key or identified nested path. Read across a row to compare providers and the scheduled and separate import paths. Read down a provider to see which documented fields its demo omits. Source keys retain case. Version membership is for Cost and Usage only. The 1.5 type, feature level and nullability come from the local [structure profile](../../../packages/contracts/focus/1.5.json). Conditions still apply. A key outside the 1.5 dataset can be a valid earlier field or extension.

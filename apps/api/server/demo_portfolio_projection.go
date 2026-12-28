@@ -141,6 +141,10 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 	}
 	wholeRows := map[string]portfolioMoney{}
 	sliced := q.Slice && (q.Customer != "" || q.Account != "" || q.Service != "" || q.Provider != "")
+	multiProvider := sliced && strings.Contains(q.Provider, "|")
+	multiAccount := sliced && strings.Contains(q.Account, "|")
+	multiService := sliced && strings.Contains(q.Service, "|")
+	multiCustomer := sliced && msp && strings.Contains(q.Customer, "|")
 	providerOK, accountOK, serviceOK, customerOK := portfolioSelection(q.Provider), portfolioSelection(q.Account), portfolioSelection(q.Service), portfolioSelection(q.Customer)
 	name := strings.ToLower(strings.TrimSpace(q.Customer))
 	searchName := name != "" && !strings.Contains(name, "|") && !(len(name) == 5 && name[0] == 'c' && customerNumber(strings.ToUpper(name)) > 0)
@@ -218,6 +222,18 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 				continue
 			}
 			v.Analysis.History[j].Cost += s.Cost[j]
+			if multiProvider {
+				v.Analysis.addSeries("provider", s.Provider, j, s.Cost[j])
+			}
+			if multiAccount {
+				v.Analysis.addSeries("account", s.Account, j, s.Cost[j])
+			}
+			if multiService {
+				v.Analysis.addSeries("service", assignment.Service, j, s.Cost[j])
+			}
+			if multiCustomer {
+				v.Analysis.addSeries("customer", owner, j, s.Cost[j])
+			}
 			if j == h {
 				for _, fact := range s.Facts[h] {
 					if role != "all" {

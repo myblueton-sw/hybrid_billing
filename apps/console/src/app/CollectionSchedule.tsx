@@ -4,29 +4,7 @@ import { Button } from "../shared/controls/Button";
 import type { Locale } from "../shared/types";
 import "./collection-schedule.css";
 
-const services: Record<string, string> = {
-  aws: "AWS",
-  azure: "Microsoft Azure",
-  gcp: "Google Cloud",
-  oci: "Oracle Cloud (OCI)",
-  cloudflare: "Cloudflare",
-  coreweave: "CoreWeave",
-  grafana: "Grafana Cloud",
-  ibm: "IBM Cloud",
-  magalu: "Magalu Cloud",
-  vercel: "Vercel",
-  atlas: "MongoDB Atlas",
-  pinecone: "Pinecone",
-  redis: "Redis Cloud",
-  alibaba: "Alibaba Cloud",
-  huawei: "Huawei Cloud",
-  nebius: "Nebius",
-  ovh: "OVHcloud",
-  stackit: "STACKIT",
-  tencent: "Tencent Cloud",
-  snowflake: "Snowflake",
-  databricks: "Databricks",
-};
+import { providerNames as services } from "./provider-names";
 const objectSources = new Set(
   "aws azure oci alibaba huawei nebius ovh stackit tencent".split(" "),
 );

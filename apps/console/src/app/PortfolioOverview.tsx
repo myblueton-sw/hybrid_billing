@@ -1,3 +1,4 @@
+import { PortfolioColumns } from "./PortfolioColumns";
 import { format, type Panel } from "./portfolio-model";
 import { PortfolioTable, Grid, num } from "./PortfolioTable";
 import "./portfolio-overview.css";
@@ -69,6 +70,7 @@ export function PortfolioOverview(p: Panel) {
 export function CostPlot({
   t,
   data: d,
+  params,
   view,
   screen,
   href,
@@ -81,7 +83,6 @@ export function CostPlot({
   const selected = forecast ? f : current;
   const points = forecast ? [...h, f] : compare ? h.slice(-2) : h;
   const base = forecast ? current : prior;
-  const ceiling = Math.max(...points.map((x) => x.Cost), 1);
   const growth = base ? changeText(selected.Cost, base.Cost) : "";
   const basis = h.slice(-3);
   const report = screen === "R01";
@@ -114,44 +115,7 @@ export function CostPlot({
           <span className="pf-caption">{absent}</span>
         )}
       </div>
-      <div
-        className="pf-columns"
-        role="list"
-        aria-label={displayNames(t)[view]}
-      >
-        {points.map((x) => {
-          const estimate = x === f;
-          return (
-            <div
-              key={x.Month}
-              className="pf-column"
-              data-point={x.Month}
-              data-estimate={estimate}
-              data-current={x === current}
-              role="listitem"
-            >
-              <div className="pf-height">
-                <div
-                  className="pf-column-fill"
-                  style={{ height: (x.Cost / ceiling) * 100 + "%" }}
-                >
-                  <span dir="ltr" className="pf-exact">
-                    {format(x.Cost)}
-                  </span>
-                  <span dir="ltr" className="pf-compact" title={format(x.Cost)}>
-                    {(x.Cost / 100).toLocaleString("en-US", {
-                      notation: "compact",
-                      maximumFractionDigits: 1,
-                    })}
-                  </span>
-                </div>
-              </div>
-              <bdi dir="ltr">{x.Month}</bdi>
-              {estimate && <small>{t("Forecast", "예측", "توقع")}</small>}
-            </div>
-          );
-        })}
-      </div>
+      <PortfolioColumns data={d} params={params} t={t} points={points} label={displayNames(t)[view]} />
       {report && forecast && (
         <>
           <p>

@@ -33,6 +33,7 @@ type portfolioAnalysis struct {
 	collect                         func(portfolioBasis, int, string, string, func(int) int)
 	raw                             *[]portfolioFact
 	History                         []portfolioPoint
+	Breakdown                       map[string]map[string][]int64 `json:",omitempty"`
 	Forecast                        portfolioPoint
 	PreviousForecast                *int64
 	AI, Unattributed                int64
@@ -40,6 +41,21 @@ type portfolioAnalysis struct {
 	Tags                            map[string]map[string]portfolioBucket
 	Usage                           map[string]portfolioUsage
 	GPU                             []portfolioGPU
+}
+
+func (a *portfolioAnalysis) addSeries(axis, key string, month int, cost int64) {
+	if a.Breakdown == nil {
+		a.Breakdown = make(map[string]map[string][]int64)
+	}
+	series := a.Breakdown[axis]
+	if series == nil {
+		series = make(map[string][]int64)
+		a.Breakdown[axis] = series
+	}
+	if series[key] == nil {
+		series[key] = make([]int64, len(a.History))
+	}
+	series[key][month] += cost
 }
 
 func newPortfolioAnalysis(month int) portfolioAnalysis {

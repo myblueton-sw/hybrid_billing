@@ -2,6 +2,12 @@ import { useId, useRef, useState } from "react";
 import type { Translator } from "./portfolio-model";
 import "./portfolio-multi.css";
 
+export function summarizeSelection(value: string, labels?: Map<string, string>) {
+  const ids = value.split("|");
+  const first = ids.slice(0, 5).map(k => labels?.get(k) ?? k).join(", ");
+  return ids.length > 5 ? first + " +" + (ids.length - 5) : first;
+}
+
 export function inScope(value: string, id: string) {
   return !value || value.toLowerCase().split("|").includes(id.toLowerCase());
 }

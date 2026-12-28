@@ -101,7 +101,8 @@ export function CostAnalysis(p: Panel) {
   );
 }
 
-function Changes({ data: d, t, params }: Panel) {
+function Changes(p: Panel) {
+  const { data: d, t, params } = p;
   const n = titles(t);
   if (d.Analysis.History.length < 2)
     return (
@@ -121,24 +122,28 @@ function Changes({ data: d, t, params }: Panel) {
   const change = Cost - Prior;
   return (
     <section className="pf-list">
-      <Lead
-        label={t(
-          "Change since last month",
-          "전월 대비 비용 증감",
-          "تغير التكلفة عن الشهر السابق",
-        )}
-        value={(change > 0 ? "+" : "") + format(change)}
-        hint={share(change, Prior)}
-      >
-        <div>
-          {d.Month}
-          <bdi dir="ltr">{format(Cost)} USD</bdi>
-        </div>
-        <div>
-          {d.Analysis.History.at(-2)!.Month}
-          <bdi dir="ltr">{format(Prior)} USD</bdi>
-        </div>
-      </Lead>
+      {!matched && d.Analysis.Breakdown ? (
+        <CostPlot {...p} view="changes" />
+      ) : (
+        <Lead
+          label={t(
+            "Change since last month",
+            "전월 대비 비용 증감",
+            "تغير التكلفة عن الشهر السابق",
+          )}
+          value={(change > 0 ? "+" : "") + format(change)}
+          hint={share(change, Prior)}
+        >
+          <div>
+            {d.Month}
+            <bdi dir="ltr">{format(Cost)} USD</bdi>
+          </div>
+          <div>
+            {d.Analysis.History.at(-2)!.Month}
+            <bdi dir="ltr">{format(Prior)} USD</bdi>
+          </div>
+        </Lead>
+      )}
       {!matched && (
         <>
           <h2>

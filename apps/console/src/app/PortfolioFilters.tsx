@@ -1,4 +1,4 @@
-import {PortfolioMulti,inScope} from "./PortfolioMulti";
+import { PortfolioMulti, inScope, summarizeSelection } from "./PortfolioMulti";
 import {
   LiveFilterForm,
   useFilterDraft,
@@ -85,10 +85,10 @@ export function PortfolioFilters({
   const states = Object.keys(d.States);
   if (f.state && !states.includes(f.state)) states.push(f.state);
   const active = [
-    applied.provider.split("|").map(k=>providers.get(k)??k).join(", "),
-    applied.account,
-    applied.business,
-    applied.customer,
+    summarizeSelection(applied.provider, providers),
+    summarizeSelection(applied.account),
+    summarizeSelection(applied.business),
+    summarizeSelection(applied.customer),
     applied.keyword,
     applied.q,
     names[applied.state] ?? applied.state,

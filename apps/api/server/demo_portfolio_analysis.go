@@ -26,6 +26,7 @@ type portfolioFact struct {
 	Tags                        map[string]string
 }
 type portfolioGPU struct {
+	Allocation string `json:",omitempty"`
 	portfolioUsage
 	ResourceId, Purpose string
 }
@@ -90,6 +91,9 @@ func portfolioAdd(m map[string]portfolioBucket, key string, cost int64) {
 	m[key] = b
 }
 func (a *portfolioAnalysis) record(f portfolioFact) {
+	a.recordMapped(f, false, "")
+}
+func (a *portfolioAnalysis) recordMapped(f portfolioFact, mapped bool, allocation string) {
 	if a.raw != nil {
 		*a.raw = append(*a.raw, f)
 		return
@@ -113,24 +117,27 @@ func (a *portfolioAnalysis) record(f portfolioFact) {
 	}
 	portfolioAdd(a.TagStatus, status, f.BilledCost)
 	purpose := f.Tags["purpose"]
+	gpu := strings.HasPrefix(f.SkuId, "gpu-") || f.ServiceName == "GPU Compute"
 	category := ""
 	switch {
-	case strings.HasPrefix(f.SkuId, "gpu-"):
-		a.GPU = append(a.GPU, portfolioGPU{f.portfolioUsage, f.ResourceId, purpose})
-		if purpose == "training" || purpose == "inference" {
-			category = purpose
-		} else {
-			category = "pending"
-		}
-	case f.ServiceCategory == "AI and Machine Learning":
-		category = "model"
-		if f.ServiceName == "Serverless AI" {
-			category = "serverless"
-		}
+	case gpu && (purpose == "training" || purpose == "inference"):
+		category = purpose
 	case purpose == "rag":
 		category = "support"
-	case f.ServiceName == "Vector Database" || f.SkuId == "Serverless-Read":
+	case f.ServiceCategory == "AI and Machine Learning":
+		category = "model"
+		if gpu {
+			category = "accelerator"
+		} else if f.ServiceName == "Serverless AI" {
+			category = "serverless"
+		}
+	case mapped:
+		category = "mapped"
+	case gpu || f.ServiceName == "Vector Database" || f.SkuId == "Serverless-Read" || f.ServiceName == "Vector Index":
 		category = "pending"
+	}
+	if gpu {
+		a.GPU = append(a.GPU, portfolioGPU{allocation, f.portfolioUsage, f.ResourceId, category})
 	}
 	if category == "" {
 		return

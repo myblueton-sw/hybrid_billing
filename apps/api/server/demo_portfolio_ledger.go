@@ -50,9 +50,10 @@ type frozenMonth struct {
 	Changes          map[string]ledgerCorrection `json:",omitempty"`
 }
 type ledgerState struct {
-	Practice       bool              `json:",omitempty"`
-	Policies       map[string]string `json:",omitempty"`
-	Rates          map[string]int    `json:",omitempty"`
+	Overrides      map[string]map[string]string `json:",omitempty"`
+	Practice       bool                         `json:",omitempty"`
+	Policies       map[string]string            `json:",omitempty"`
+	Rates          map[string]int               `json:",omitempty"`
 	Tenant, Source string
 	Revision       int
 	Collected      time.Time

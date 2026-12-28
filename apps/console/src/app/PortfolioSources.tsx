@@ -428,7 +428,7 @@ export function Sources(p: FlowProps) {
         <div className="pf-result">
           <span>{t("Billing accounts", "청구 계정", "حسابات الفوترة")} <strong>{new Set(filtered.map(r=>d.SourceAccounts?.[r.Account])).size + supplemental.length}</strong></span>
           {d.Policy && <>
-            {map && d.Phase !== "open" && <span>{t("Settled", "정산 확정", "تمت التسوية")} · {d.Policy === "equal" ? t("Equal per customer", "고객별 균등", "بالتساوي بين العملاء") : t("By usage", "사용량 비례", "حسب الاستهلاك")}</span>}
+            {map && d.Phase !== "open" && <span>{t("Settled", "정산 확정", "تمت التسوية")} · {t("Monthly default", "월 기본값", "الافتراضي الشهري")} · {d.Policy === "equal" ? t("Equal per customer", "고객별 균등", "بالتساوي بين العملاء") : t("By usage", "사용량 비례", "حسب الاستهلاك")}</span>}
             <span>{direct} <strong dir="ltr">{format(directCost)} USD</strong></span>
             <span>{shared} <strong dir="ltr">{format(costs - directCost)} USD</strong></span>
           </>}

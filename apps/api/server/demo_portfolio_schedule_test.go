@@ -132,6 +132,37 @@ func TestScheduledMSP(t *testing.T) {
 			break
 		}
 	}
+	scoped := ledgerCommand{Action: "pricing", Version: l.version(), Month: m, Customer: chosen.Owner, Contract: chosen.Contract, Service: chosen.Service, Rate: &zero, PolicyScope: "line", Policy: "usage"}
+	scopedPreview, err := l.previewPricing(scoped)
+	if err != nil || scopedPreview.Scope != "line" || scopedPreview.Method != "usage" || l.change(scoped, clock) != nil {
+		t.Fatal("override", err)
+	}
+	q := portfolioQuery{Profile: "msp", Month: m, Slice: true, Sources: true, Page: 1}
+	scopedView, err := l.view(q, SampleAdmin, portfolioMapping{})
+	if err != nil || scopedView.Summary.Charge != scopedPreview.After.Month {
+		t.Fatal("projected mismatch", err)
+	}
+	type count struct{ cents, qty, milli int64 }
+	pools := map[string]count{}
+	for _, row := range scopedView.Accounts {
+		evidence := scopedView.Evidence[row.Account]
+		parent := scopedView.SourceAccounts[row.Account]
+		sum := pools[parent]
+		sum.cents += row.Cost
+		sum.qty += row.Facts[0].ConsumedQuantity
+		sum.milli += evidence.Used + evidence.SharedUnits
+		pools[parent] = sum
+	}
+	for _, x := range input {
+		if x.Month == m && eligibleCycle(x.Provider) && pools[x.Account[5:]] != (count{x.Cents, x.Quantity, x.Quantity * 1000}) {
+			t.Fatal("lost amounts", x.Account)
+		}
+	}
+	scoped.Version = l.version()
+	scoped.Service = "unassigned"
+	if l.change(scoped, clock) == nil {
+		t.Fatal("unknown service")
+	}
 	command := func(action string) error {
 		return l.change(ledgerCommand{Month: portfolioPeriods[0], Action: action, Version: l.version()}, clock)
 	}
@@ -194,5 +225,45 @@ func TestMeterAttribution(t *testing.T) {
 	got, e := meterParts(1e12, []int64{9e14, 1e14})
 	if e != nil || got[0] != 9e11 || got[1] != 1e11 {
 		t.Fatal(got, e)
+	}
+}
+
+func TestScopedPolicyOrder(t *testing.T) {
+	a := customerAssignment{"C0001", "AI", "C0001-01"}
+	rules := map[string]string{"service/AI": "equal", "customer/C0001": "usage", "contract/C0001-01": "equal", "line/C0001-01/AI": "usage"}
+	for _, expected := range []struct{ scope, method, key string }{
+		{"line", "usage", "line/C0001-01/AI"},
+		{"contract", "equal", "contract/C0001-01"},
+		{"customer", "usage", "customer/C0001"},
+		{"service", "equal", "service/AI"},
+		{"month", "usage", ""},
+	} {
+		scope, method := resolvePolicy(a, "usage", rules)
+		if scope != expected.scope || method != expected.method {
+			t.Fatal(scope, method)
+		}
+		delete(rules, expected.key)
+	}
+}
+
+func TestMappedAI(t *testing.T) {
+	a := newPortfolioAnalysis(3)
+	fact := portfolioFact{portfolioUsage: portfolioUsage{ServiceName: "GPU Compute", BilledCost: 400, SkuId: "nebius-sku", ConsumedQuantity: 2, ConsumedUnit: "Hours"}}
+	a.recordMapped(fact, false, "one")
+	a.recordMapped(fact, true, "two")
+	fact.ServiceName = "Workers"
+	a.recordMapped(fact, true, "three")
+	fact.ServiceCategory = "AI and Machine Learning"
+	a.recordMapped(fact, true, "four")
+	if a.AI != 1200 || a.Categories["mapped"].Cost != 800 || a.Categories["model"].Cost != 400 || a.Unattributed != 400 || len(a.GPU) != 2 || a.GPU[1].Allocation != "two" || a.GPU[1].ResourceId != "" {
+		t.Fatal(a)
+	}
+
+	fact.ServiceName = "GPU Compute"
+	a.recordMapped(fact, false, "five")
+	fact.Tags = map[string]string{"purpose": "rag"}
+	a.recordMapped(fact, true, "six")
+	if a.AI != 2000 || a.Unattributed != 400 || a.Categories["accelerator"].Cost != 400 || a.Categories["support"].Cost != 400 || len(a.GPU) != 4 {
+		t.Fatal(a)
 	}
 }

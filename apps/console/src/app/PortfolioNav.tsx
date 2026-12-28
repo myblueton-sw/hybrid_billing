@@ -47,7 +47,7 @@ export function PortfolioNav({
   );
   const sections = [
     { id: "customers", title: t("Customers", "고객 관리", "إدارة العملاء"), pages: ["U04","O04","O03"] },
-    { id: "costs", title: t("Costs", "비용", "التكاليف"), pages: ["S03","S04","B03","R01"] },
+    { id: "costs", title: t("Costs", "비용", "التكاليف"), pages: ["S03","S04","B03"] },
     { id: "billing", title: t("Billing", "청구", "الفوترة"), pages: ["B08","I01"] },
   ];
   const link = (id: string) => (
@@ -65,7 +65,10 @@ export function PortfolioNav({
       aria-label={t("Main menu", "주 메뉴", "القائمة الرئيسية")}
     >
       <div className="service-business">
-        {items.filter(id => !grouped || id === "U01").map(id => (
+        {items.filter(id => id === "U01" || id === "R01" || !grouped).sort((a,b) => {
+          const order = (id: string) => id === "U01" ? 0 : id === "R01" ? 1 : 2;
+          return order(a) - order(b);
+        }).map(id => (
           <div key={id} data-section={icons[id]} className="service-direct">
             {link(id)}
           </div>

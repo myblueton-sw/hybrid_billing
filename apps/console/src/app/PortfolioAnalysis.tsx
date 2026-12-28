@@ -21,7 +21,9 @@ function titles(t: Panel["t"]): Record<string, string> {
     serverless: t("Serverless AI", "서버리스 AI", "ذكاء اصطناعي بلا خوادم"),
     training: t("GPU training", "GPU 학습", "تدريب GPU"),
     inference: t("GPU inference", "GPU 추론", "استدلال GPU"),
-    support: t("Vector DB for RAG", "RAG용 벡터 DB", "قاعدة متجهات للاسترجاع"),
+    support: t("RAG workloads", "RAG 워크로드", "أعباء التوليد المعزز بالاسترجاع"),
+    mapped: t("Allocated to AI workloads", "AI 업무 서비스 배분", "مخصص لأعباء الذكاء الاصطناعي"),
+    accelerator: t("AI GPU cost", "AI GPU 비용", "تكلفة GPU للذكاء الاصطناعي"),
     pending: t(
       "Unconfirmed AI use",
       "AI 용도 미확인",
@@ -230,7 +232,11 @@ function AI({ data: d, t, href }: Panel) {
           )}
         </summary>
         <p>
-          {t(
+          {d.Policy ? t(
+            "Supplier AI categories and purpose tags take priority. Other costs assigned to AI workloads are shown separately. GPU and vector services without confirmed AI use are excluded.",
+            "공급사 AI 분류와 용도 태그를 먼저 적용합니다. 나머지 중 AI 업무 서비스에 배분된 비용을 별도로 표시합니다. AI 용도가 확인되지 않은 GPU·벡터 서비스는 제외합니다.",
+            "لفئات الذكاء الاصطناعي لدى المزوّد ووسوم الغرض الأولوية. تُعرض التكاليف الأخرى المخصصة لأعباء الذكاء الاصطناعي منفصلة. تُستبعد تكاليف GPU وخدمات المتجهات غير مؤكدة الاستخدام.",
+          ) : t(
             "Based on ServiceCategory and explicit purpose tags. Synthetic SKUs, usage and rates. Model usage is already included.",
             "ServiceCategory와 용도 태그로 분류했습니다. SKU·사용량·요금은 데모 값이며 모델 사용료는 합계에 포함됩니다.",
             "يعتمد التصنيف على فئة الخدمة ووسم الغرض. الأسعار والاستهلاك تجريبية وتكلفة النماذج مشمولة.",
@@ -244,7 +250,8 @@ function AI({ data: d, t, href }: Panel) {
         t={t}
         title={n.ai}
         head={cols}
-        rows={["model", "serverless", "training", "inference", "support"]
+        rows={["model", "serverless", "training", "inference", "support", "accelerator", "mapped"]
+          .filter((k) => a.Categories[k])
           .sort(
             (x, y) =>
               (a.Categories[y]?.Cost ?? 0) - (a.Categories[x]?.Cost ?? 0),
@@ -261,12 +268,12 @@ function AI({ data: d, t, href }: Panel) {
             };
           })}
       />
-      <details className="pf-more">
+      <details className="pf-more" open={!!d.Policy}>
         <summary>
           {t(
-            "Services and model SKUs",
-            "서비스·모델 SKU별 비용",
-            "تكاليف الخدمات والنماذج",
+            "Costs by service and SKU",
+            "서비스·SKU별 비용",
+            "التكاليف حسب الخدمة ورمز الصنف",
           )}
         </summary>
         <Grid
@@ -333,10 +340,14 @@ function GPU({ data: d, t }: Panel) {
     "Purpose",
     "SkuId",
   ] as const;
+  const identifier = d.Policy
+    ? t("Allocation ID", "배분 ID", "معرّف التخصيص")
+    : t("Resource ID", "리소스 ID", "معرّف المورد");
+  const unit = d.Policy ? "h" : "GPU-h";
   const matches = all.filter(
     (x) =>
       fields.every((k) => !filters[k] || (x[k] || "pending") === filters[k]) &&
-      x.ResourceId.toLowerCase().includes(
+      (x.Allocation || x.ResourceId).toLowerCase().includes(
         (filters.id ?? "").trim().toLowerCase(),
       ),
   );
@@ -356,7 +367,7 @@ function GPU({ data: d, t }: Panel) {
       >
         <div>
           {t("Billed hours", "과금 시간", "الساعات المفوترة")}
-          <bdi dir="ltr">{matches.length ? count(hours) + " GPU-h" : "—"}</bdi>
+          <bdi dir="ltr">{matches.length ? count(hours) + " " + unit : "—"}</bdi>
         </div>
         <div>
           {t("Matching records", "조회 결과", "السجلات المطابقة")}
@@ -372,14 +383,18 @@ function GPU({ data: d, t }: Panel) {
           )}
         </summary>
         <p>
-          {t(
+          {d.Policy ? t(
+            "Supplier billed hours include unconfirmed use. They do not measure utilization or GPU count. The allocation ID identifies each share of the source cost.",
+            "공급사가 과금한 시간이며 용도 미확인분도 포함합니다. 실제 가동률이나 GPU 수를 뜻하지 않습니다. 배분 ID로 원가의 배분 내역을 구분합니다.",
+            "تشمل الساعات المفوترة الاستخدام غير المؤكد ولا تقيس نسبة التشغيل أو عدد وحدات GPU. يحدد معرّف التخصيص حصة التكلفة.",
+          ) : t(
             "Billed GPU hours, including unconfirmed use. A node can contain several GPUs. Pools aggregate resources. Utilization is unavailable.",
             "용도 미확인분도 포함한 과금 시간입니다. 노드는 여러 GPU를 포함할 수 있고 pool은 자원 묶음입니다. 실제 가동률은 제공되지 않습니다.",
             "ساعات GPU المفوترة تشمل الاستخدام غير المؤكد. قد تضم العقدة عدة وحدات وتمثل المجموعة موارد مجمعة. نسبة التشغيل غير متاحة.",
           )}
         </p>
         <small dir="ltr">
-          ResourceId · ServiceName · SkuId · ConsumedQuantity · BilledCost
+          {identifier} · ServiceName · SkuId · ConsumedQuantity · BilledCost
         </small>
       </details>
       <div className="pf-tools pf-filters pf-gpu-filters">
@@ -410,7 +425,7 @@ function GPU({ data: d, t }: Panel) {
           </label>
         ))}
         <label>
-          {t("Resource ID", "리소스 ID", "معرّف المورد")}
+          {identifier}
           <input
             type="search"
             value={filters.id ?? ""}
@@ -432,26 +447,30 @@ function GPU({ data: d, t }: Panel) {
         t={t}
         title={n.gpu}
         head={[
-          t("Resource ID", "리소스 ID", "معرّف المورد"),
+          identifier,
           t("Service", "서비스", "الخدمة"),
           purpose,
           "SKU",
-          "GPU-h",
-          "USD / GPU-h",
+          unit,
+          "USD / " + unit,
           "USD",
         ]}
         rows={matches.slice(20 * (page - 1), 20 * page).map((x) => ({
-          id: x.ResourceId,
+          id: x.Allocation || x.ResourceId,
           cells: [
-            x.ResourceId,
+            x.Allocation || x.ResourceId,
             <>
               {x.ServiceProviderName}
               <small>{x.ServiceName}</small>
             </>,
-            n[x.Purpose || "pending"],
+            n[x.Purpose || "pending"] ?? x.Purpose,
             x.SkuId,
             <bdi className="pf-num">{count(x.ConsumedQuantity)}</bdi>,
-            num(x.ConsumedQuantity ? x.BilledCost / x.ConsumedQuantity : null),
+            <bdi className="pf-num" dir="ltr">
+              {x.ConsumedQuantity
+                ? (x.BilledCost / x.ConsumedQuantity / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+                : "—"}
+            </bdi>,
             num(x.BilledCost),
           ],
         }))}

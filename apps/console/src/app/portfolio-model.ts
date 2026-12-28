@@ -61,11 +61,12 @@ export const clearScope = {
 };
 export type View = {
   Policy?: string;
+  Overrides?: Record<string, string>;
   ContractRates?: Record<string, number>;
   Evidence?: Record<string, {
     Linked: string; Tag: string; Product: string; Unit: string;
     Used: number; SharedUnits: number; Direct: number; Shared: number;
-    Rate: number; Manual: boolean;
+    Rate: number; Manual: boolean; Scope?: string; Method?: string;
   }>;
   SourceAccounts?: Record<string, string>;
   Locked?: boolean;
@@ -120,7 +121,7 @@ export type View = {
     Untagged: Buckets;
     Tags: Record<string, Buckets>;
     Usage: Record<string, Usage>;
-    GPU: (Usage & { ResourceId: string; Purpose: string })[];
+    GPU: (Usage & { Allocation?: string; ResourceId: string; Purpose: string })[];
   };
   Profile: Profile;
   Role: string;

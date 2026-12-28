@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
+	"math"
 	"math/bits"
 	"slices"
 	"strings"
@@ -23,6 +24,7 @@ type customerMeter struct {
 	Usage, Equal meterShare
 }
 type allocationEvidence struct {
+	Scope, Method                     string `json:",omitempty"`
 	Linked, Tag, Product, Unit        string
 	Used, SharedUnits, Direct, Shared int64
 	Rate                              int
@@ -32,7 +34,7 @@ type allocationEvidence struct {
 func meterParts(total int64, weights []int64) ([]int64, error) {
 	var sum int64
 	for _, w := range weights {
-		if w <= 0 || w > 1e15-sum {
+		if w <= 0 || w > math.MaxInt64-sum {
 			return nil, errSimulation
 		}
 		sum += w
@@ -132,27 +134,7 @@ func allocateMeters(v scheduledInput, rows []*sampleReceipt, readings []meterRea
 		return err
 	}
 	shares := func(w []int64) ([]meterShare, error) {
-		cents, e := meterParts(amounts[n], w)
-		if e != nil {
-			return nil, e
-		}
-		milli, e := meterParts(weights[n], w)
-		if e != nil {
-			return nil, e
-		}
-		all := slices.Clone(weights[:n])
-		for i := range all {
-			all[i] += milli[i]
-		}
-		qty, e := meterParts(v.Quantity, all)
-		if e != nil {
-			return nil, e
-		}
-		result := make([]meterShare, n)
-		for i := range result {
-			result[i] = meterShare{cents[i], milli[i], qty[i]}
-		}
-		return result, nil
+		return sharedParts(amounts[n], weights[n], v.Quantity, weights[:n], w)
 	}
 	usage, err := shares(weights[:n])
 	if err != nil {
@@ -194,7 +176,7 @@ func (l *sampleLedger) percent(month, contract string) int {
 	}
 	return l.export.Rates[contract]
 }
-func (l *sampleLedger) evaluate(src *sampleReceipt, h int, a customerAssignment) (*sampleReceipt, portfolioMoney, allocationEvidence) {
+func (l *sampleLedger) evaluate(src *sampleReceipt, h int, a customerAssignment, plan sharePlan) (*sampleReceipt, portfolioMoney, allocationEvidence) {
 	if src.Meters == nil {
 		return src, rateLine(src.Profile, src.Cost[h], a.Customer), allocationEvidence{}
 	}
@@ -208,6 +190,10 @@ func (l *sampleLedger) evaluate(src *sampleReceipt, h int, a customerAssignment)
 		if policy == "equal" {
 			share = meter.Equal
 		}
+		resolved, scoped := plan[j][src.Account]
+		if scoped {
+			share = resolved.meterShare
+		}
 		r.Cost[j] = meter.Direct + share.Cost
 		if j != h {
 			continue
@@ -217,8 +203,11 @@ func (l *sampleLedger) evaluate(src *sampleReceipt, h int, a customerAssignment)
 		r.Facts[j][0].ConsumedQuantity = share.Quantity
 		x := meter.Reading
 		_, manual := l.state.Assignments[month+"/"+r.Account]
-		evidence = allocationEvidence{x.Linked, x.Tag, x.Product, x.Unit, x.Used, share.Milli, meter.Direct, share.Cost, l.percent(month, a.Contract), manual}
+		evidence = allocationEvidence{resolved.Scope, resolved.Method, x.Linked, x.Tag, x.Product, x.Unit, x.Used, share.Milli, meter.Direct, share.Cost, l.percent(month, a.Contract), manual}
 		r.References[j] = cycleDigest([]any{src.References[j], a, policy, evidence})
+		if scoped {
+			r.References[j] = cycleDigest([]string{r.References[j], resolved.Revision})
+		}
 	}
 	margin := (r.Cost[h]*int64(evidence.Rate) + 50) / 100
 	return &r, portfolioMoney{Cost: r.Cost[h], Margin: margin, Charge: r.Cost[h] + margin}, evidence
@@ -227,7 +216,7 @@ func (l *sampleLedger) evaluate(src *sampleReceipt, h int, a customerAssignment)
 func (l *sampleLedger) validSettings() bool {
 	s := l.state
 	if l.export.Origin == "" {
-		return len(s.Policies) == 0 && len(s.Rates) == 0
+		return len(s.Policies) == 0 && len(s.Rates) == 0 && len(s.Overrides) == 0
 	}
 	if s.Tenant != SampleWorkspace+"/"+ledgerNames[0] {
 		return false
@@ -242,6 +231,9 @@ func (l *sampleLedger) validSettings() bool {
 		if _, ok := l.export.Rates[id]; !ok || !slices.Contains(portfolioPeriods, month) || n < 0 || n > 100 {
 			return false
 		}
+	}
+	if !l.validOverrides() {
+		return false
 	}
 	if len(s.Assignments) == 0 {
 		return true

@@ -28,7 +28,7 @@ function fieldsFor(l: Locale, kind: RunActionKind): FieldSpec[] {
   }
 }
 
-function RunPanel({ ctx, d, kind, onClose }: { ctx: CommandContext; d: LiveRun; kind: RunActionKind; onClose: () => void }) {
+function RunPanel({ ctx, d, kind, onClose, addedLine }: { addedLine?: string; ctx: CommandContext; d: LiveRun; kind: RunActionKind; onClose: () => void }) {
   const { l, api, reads } = ctx;
   const describe = useMemo(() => describeFor(ctx, kind, d.run), [ctx, kind, d.run]);
   const facts: [string, ReactNode][] = [
@@ -38,17 +38,18 @@ function RunPanel({ ctx, d, kind, onClose }: { ctx: CommandContext; d: LiveRun; 
   return (
     <CommandPanel l={l} api={api} command={commandId(kind)} target={runTarget(d.run)} expected={runRevision(reads, d.run)} proposal={false} refusalTitle={cc(l, "refusedTitle")}
       action={cc(l, kind)} describe={describe} fields={fieldsFor(l, kind)} facts={facts} note={<p>{cc(l, `${kind}Note`)}</p>}
+      initial={kind === "lineCheck" && addedLine ? { line: addedLine } : undefined}
       fixed={kind === "lineAdd" ? { currency: d.currency, item_type: "document_line" } : undefined}
-      onClose={onClose} onSignedOut={ctx.onSignOut} onDone={(out) => ctx.onDone(doneText(l, kind, out, d.run, d.currency), d.run, [d.run, out.fields.line ?? "", out.fields.verdict ?? ""])} />
+      onClose={onClose} onSignedOut={ctx.onSignOut} onDone={(out) => ctx.onDone(doneText(l, kind, out, d.run, d.currency), d.run, [d.run, out.fields.line ?? "", out.fields.verdict ?? ""], kind === "lineAdd" ? out.fields.line : undefined)} />
   );
 }
 
-export function RunActions({ ctx, d, rights }: { ctx: CommandContext; d: LiveRun; rights: Rights | null }) {
+export function RunActions({ ctx, d, rights, addedLine }: { addedLine?: string; ctx: CommandContext; d: LiveRun; rights: Rights | null }) {
   const { l } = ctx;
   const [opened, setOpened] = useState<RunActionKind | null>(null);
   return (
     <ActionsSection l={l} d={d} rights={rights} opened={opened} onToggle={(kind) => setOpened(opened === kind ? null : kind)}
-      panel={(kind) => <RunPanel ctx={ctx} d={d} kind={kind} onClose={() => { setOpened(null); ctx.onClosed(); }} />} />
+      panel={(kind) => <RunPanel addedLine={addedLine} ctx={ctx} d={d} kind={kind} onClose={() => { setOpened(null); ctx.onClosed(); }} />} />
   );
 }
 

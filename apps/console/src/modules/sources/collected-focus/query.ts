@@ -1,3 +1,4 @@
+import { operationsQuery } from "../../../shared/scope-query";
 export const queryKeys = [
   "period",
   "provider",
@@ -25,7 +26,8 @@ export function focusHref(
   params: URLSearchParams,
   snapshot?: string,
 ) {
-  const next = new URLSearchParams({ lang: params.get("lang") ?? "en" });
+  const next = operationsQuery(params);
+  next.set("lang", params.get("lang") ?? "en");
   for (const [k, v] of focusQuery(params))
     if (!["after", "account_after"].includes(k)) next.set(`focus-${k}`, v);
   if (snapshot) next.set("focus-snapshot", snapshot);
@@ -44,4 +46,22 @@ export function explorerHref(params: URLSearchParams) {
 }
 export function collectedRowsHref(params: URLSearchParams, snapshot?: string) {
   return withView(focusHref("/source-data", params, snapshot), "rows", { source: "collected" });
+}
+
+export function clearFocusFilters(params: URLSearchParams) {
+  const next = new URLSearchParams(params);
+  for (const key of queryKeys) {
+    if (key !== "basis") next.delete("focus-" + key);
+  }
+  return next;
+}
+
+
+export function uniqueBillingAccount(
+  accounts: readonly { id: string; provider: string; billing_account: string }[],
+  provider: string, billing: string, matches: number,
+) {
+  if (accounts.length !== matches || !provider || !billing) return "";
+  const exact = accounts.filter(a => a.provider === provider && a.billing_account === billing);
+  return exact.length === 1 ? exact[0].id : "";
 }

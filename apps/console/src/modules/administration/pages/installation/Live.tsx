@@ -21,7 +21,7 @@ import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
 import "../../console-stack.css";
 import "./live.css";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 type Props = {
@@ -154,12 +154,15 @@ export default function LiveInstallation({ locale: l, view: rawView, params, ses
             <dt>{k.site(l)}</dt>
             <dd>{configured && page ? <><Known l={l} value={page.site.id} /> <span className="live-quiet">{page.site.platform ? ltr(page.site.platform) : k.unknown(l)}</span></> : "—"}</dd>
           </div>
-          <div><dt>{k.revision(l)}</dt><dd>{page ? <Known l={l} value={page.revision} /> : "—"}</dd></div>
+          <div><dt className="visually-hidden">{k.revision(l)}</dt><dd><details className="audit-fold"><summary>{k.revision(l)}</summary>{page ? <Known l={l} value={page.revision} /> : "—"}</details></dd></div>
           <div><dt>{k.now(l)}</dt><dd>{now(l, page)}</dd></div>
         </dl>
-        <Button type="button" className="p01-reload" onClick={() => refresh()}>{k.reload(l)}</Button>
+        <RefreshButton type="button" className="p01-reload" onClick={() => refresh()}>{k.reload(l)}</RefreshButton>
       </div>
-      <p className="live-note-rule p01-statement"><strong>{k.statementLead(l)}</strong> {k.statement(l)}</p>
+      <details className="task-guide p01-statement">
+        <summary>{k.statementLead(l)}</summary>
+        <p>{k.statement(l)}</p>
+      </details>
       {notice && <div id="p01-notice" className="service-status" tabIndex={-1} role="status"><p>{notice}</p>{noticeDetail && <DiagnosticDetails l={l} detail={noticeDetail} />}</div>}
       {status === "error" && (
         <div className="live-error p01-failure" role="alert">

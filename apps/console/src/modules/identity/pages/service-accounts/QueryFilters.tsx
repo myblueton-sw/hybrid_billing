@@ -1,3 +1,4 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
 import { useEffect, useState, type FormEvent } from "react";
 import { AppliedFilters, type Chip } from "../../../../shared/list/ListParts";
 import { lc } from "../../../../shared/list/list-copy";
@@ -94,7 +95,6 @@ export function QueryFilters({
     const extra = Object.fromEntries(
       fields.map((key) => [prefix + key, draft[key] || null]),
     );
-    setOpen(false);
     onParams({ ...extra, [prefix + "after"]: null }, true);
   };
   const clear = () =>
@@ -126,7 +126,7 @@ export function QueryFilters({
         >
           {lc.toggle(l, chips.length)}
         </Button>
-        <form id={id + "-form"} className="list-filter-form" onSubmit={submit} noValidate>
+        <LiveFilterForm id={id + "-form"} className="list-filter-form" onSubmit={submit} noValidate>
           <div className="list-filter-grid">
             {fields.map((key) => (
               <div className="service-field" key={key}>
@@ -160,14 +160,11 @@ export function QueryFilters({
             ))}
           </div>
           <div className="live-buttons">
-            <Button type="submit">
-              {t(l, "apply")}
-            </Button>
-            <Button type="button" onClick={clear}>
+            <Button data-reset="" type="button" onClick={clear}>
               {t(l, "reset")}
             </Button>
           </div>
-        </form>
+        </LiveFilterForm>
       </section>
       <AppliedFilters
         l={l}

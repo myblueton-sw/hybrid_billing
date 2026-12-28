@@ -55,7 +55,7 @@ function Grants({ l, grants }: { l: Locale; grants: ClientGrant[] }) {
   );
 }
 
-export function ClientsView({ l, page }: Pick<Shared, "l" | "page">) {
+export function ClientsView({ l, page, context = "" }: Pick<Shared, "l" | "page"> & { context?: string }) {
   const c = page.clients;
   const clients = c.clients;
   if (c.state !== "configured") return <p className="live-empty">{c.state === "not_permitted" ? k.clientsDenied(l) : c.state === "not_configured" ? k.clientsUnconfigured(l) : k.unknown(l)}</p>;
@@ -94,10 +94,13 @@ export function ClientsView({ l, page }: Pick<Shared, "l" | "page">) {
         <section key={x.id || i} className="p02-section p02-grants" aria-labelledby={"p02-grants-title-" + i}>
           <h3 id={"p02-grants-title-" + i}>{k.grantsTitle(l)}</h3>
           <p className="live-meta">{k.colClient(l)} <Known l={l} value={x.id} /></p>
-          {x.id === "console" && <p><a href={`#/access?view=grants&area=result&client=console&lang=${l}`}>{t(l,"Manage ERP result permissions","ERP 결과 권한 관리","إدارة صلاحيات نتائج ERP")}</a></p>}
+          {x.id === "console" && <p><a href={`#/access?view=grants&area=result&client=console&lang=${l}${context}`}>{t(l,"Manage ERP result permissions","ERP 결과 권한 관리","إدارة صلاحيات نتائج ERP")}</a></p>}
+          <details className="grant-list">
+          <summary>{k.colGrants(l)} · <Num l={l} n={x.grants === null ? null : x.grants.length} /></summary>
           <ListOr l={l} items={x.grants} empty={k.noGrants(l)}>
             {(grants) => <Grants l={l} grants={grants} />}
           </ListOr>
+          </details>
         </section>
       ))}
       <section className="p02-section p02-service-users" aria-labelledby="p02-service-users-title">
@@ -129,7 +132,7 @@ export function ClientsView({ l, page }: Pick<Shared, "l" | "page">) {
           </div>
         )}
         {c.manage_on === "M04" ? (
-          <p className="p02-manage"><a href={"#/service-accounts?lang=" + l}>{k.manageOn(l)}</a></p>
+          <p className="p02-manage"><a href={"#/service-accounts?lang=" + l + context}>{k.manageOn(l)}</a></p>
         ) : (
           <p className="p02-manage">{k.manageOnUnknown(l)} {k.unknown(l)}{c.manage_on && <> ({ltr(c.manage_on)})</>}</p>
         )}

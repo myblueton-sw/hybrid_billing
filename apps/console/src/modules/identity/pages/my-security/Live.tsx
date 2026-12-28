@@ -17,7 +17,7 @@ import LiveSessions from "./LiveSessions";
 import { useScopedRead, type ScopedValue } from "./scoped-read";
 import "../users/live.css";
 import "../../screen-ui/console-stack.css";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 
 type Mode = { kind: "list" } | { kind: "password" };
 
@@ -211,7 +211,7 @@ export default function LiveMySecurity({ locale: l, view, session, onSignOut, on
   if (view === "notifications") return <Unavailable title={m.notifTitle(l)} body={m.notifBody(l)} action={{ label:m.goSessions(l),go:() => onView("sessions") }} />;
   const say = (text: string) => { if (guard.token.active) setNotice(text); };
   const announcer = <p role="status" aria-live="polite" className="visually-hidden">{notice}</p>;
-  const toolbar = (id: string,title: string,meta: ReactNode,tools?: ReactNode) => <div className="live-toolbar"><div className="live-heading"><h2 id={id} tabIndex={-1}>{title}</h2>{meta}{page && <p className="live-meta">{w.loadedAt(l,when(l,page.now))}</p>}</div><div className="live-tools">{tools}<Button type="button" onClick={load}>{w.reload(l)}</Button></div></div>;
+  const toolbar = (id: string,title: string,meta: ReactNode,tools?: ReactNode) => <div className="live-toolbar"><div className="live-heading"><h2 id={id} tabIndex={-1}>{title}</h2>{meta}{page && <p className="live-meta">{w.loadedAt(l,when(l,page.now))}</p>}</div><div className="live-tools">{tools}<RefreshButton type="button" onClick={load}>{w.reload(l)}</RefreshButton></div></div>;
   const loadState = <>{status === "loading" && !page && <p role="status">{m.loading(l)}</p>}{status === "error" && <section className="live-error" role="alert"><h2>{m.loadFailed(l)}</h2><p>{m.loadRetry(l)}</p>{page && <p className="m05-kept">{diagnosticCopy.kept(l)}</p>}<Button type="button" onClick={load}>{c.tryAgain(l)}</Button></section>}</>;
   const prelaunch = (text: string) => <div className="live-note-rule"><p><strong>{m.prelaunch(l)}</strong> {text}</p></div>;
   if (view === "account") {

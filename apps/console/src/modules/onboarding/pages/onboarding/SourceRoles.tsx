@@ -1,3 +1,4 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
 import { useState, type FormEvent, type ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import type { Session } from "../../../../service/api";
@@ -42,7 +43,7 @@ export default function SourceRoles({ locale: l, params, session, onSignOut }: P
         <section className="ik-subject nz-intro" aria-labelledby="sr-title">
         <div className="live-toolbar"><h2 id="sr-title" tabIndex={-1}>{nc.roles(l)}</h2></div>
         <p className="pv-note">{nc.rolesLead(l)}</p>
-        <form className="list-filters nz-subject-form" noValidate onSubmit={submit} aria-labelledby="sr-key">
+        <LiveFilterForm className="list-filters nz-subject-form" noValidate onSubmit={submit} aria-labelledby="sr-key">
           <h3 id="sr-key">{nc.chooseConnection(l)}</h3>
           {error && <p className="service-field-error" role="alert">{pc.field.invalid(l)}</p>}
           <div className="list-filter-grid">
@@ -53,8 +54,7 @@ export default function SourceRoles({ locale: l, params, session, onSignOut }: P
               </div>
             ))}
           </div>
-          <div className="live-buttons"><Button type="submit">{nc.show(l)}</Button></div>
-        </form>
+        </LiveFilterForm>
         </section>
         {notice && <div id="nz-notice" className="service-status" tabIndex={-1} role="status"><p>{notice}</p></div>}
         {key && <RolesView ctx={ctx} k={key} key={key.connection + "|" + key.provider + "|" + ctx.generation} />}

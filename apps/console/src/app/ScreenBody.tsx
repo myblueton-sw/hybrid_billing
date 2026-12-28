@@ -198,6 +198,8 @@ export default function ScreenBody({ live, screen, l, params, tab, audience, mod
       objectId={objectId}
       onState={onState}
     />
+  ) : live.cloudOnboarding && serviceSession ? (
+    <CloudConnections l={l} route={{ kind: "new" }} params={params} onState={onState} existing={() => null} />
   ) : liveOnboarding ? (
     <Onboarding
       locale={l}

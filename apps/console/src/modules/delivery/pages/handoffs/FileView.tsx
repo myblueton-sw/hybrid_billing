@@ -44,8 +44,8 @@ export function FileFacts({ ctx, d, onDone }: { ctx: Context; d: ExportDetail; o
             {files.map(({ role, file }) => (
               <tr key={role}>
                 <th scope="row"><span className="i03-lines"><span>{roleLabel(l, role)}</span><span className="i03-id"><Ltr v={file!.name} /></span></span></th>
-                <td className="i03-num"><Ltr v={file!.bytes} /></td>
-                <td><Digest v={file!.sha256} /></td>
+                <td data-label={t(l, "colSize")} className="i03-num"><Ltr v={file!.bytes} /></td>
+                <td data-label="SHA-256"><Digest v={file!.sha256} /></td>
               </tr>
             ))}
           </tbody>

@@ -106,13 +106,21 @@ function reasonText(l: Locale, row: RowOutcome): string {
 
 export function BulkProgress({ l, bulk, refresh }: { l: Locale; bulk: BulkBinding; refresh: () => void }) {
   const s = bulk.state;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (s.phase !== "done") return;
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === document.body) heading.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [s.phase]);
   if (s.phase !== "running" && s.phase !== "done") return null;
   const t = tally(s.update.rows);
   const status = s.update.stage === "identity" ? ix(l, "identity") : s.phase === "done" ? ix(l, "finished", { approved: t.approved, failed: t.failed, unknown: t.unknown, notSent: t.notSent }) : ix(l, "progress", { done: Math.min(t.done + 1, s.ready.length), n: s.ready.length });
   const byId = new Map(s.ready.map((r) => [r.id, r]));
   return (
     <section className="b09-bulk" aria-labelledby="b09-bulk-progress-head" aria-busy={s.phase === "running"}>
-      <h2 id="b09-bulk-progress-head">{ix(l, "progressHead")}</h2>
+      <h2 id="b09-bulk-progress-head" ref={heading} tabIndex={-1}>{ix(l, "progressHead")}</h2>
       <p className="b09-bulk-status" role="status" aria-live="polite">{status}</p>
       <h3>{ix(l, "resultsHead")}</h3>
       <ol className="b09-bulk-results" aria-live="polite">

@@ -218,3 +218,28 @@ func TestAFailedVMHistoryWriteStopsTheRegistryAndKeepsReads(t *testing.T) {
 		t.Fatalf("reads after a failed write:\n%s\n---\n%s", want, got)
 	}
 }
+
+func TestDemoVMInventoryIsScopedAndIdempotent(t *testing.T) {
+	for _, demo := range []bool{false, true} {
+		f := setupDemo(t, SeedSample, demo)
+		f.must(f.s.Start())
+		size := f.s.vmHistory.journal.Size()
+		f.must(f.s.seedVMHistory(f.s.clock()))
+		if f.s.vmHistory.journal.Size() != size {
+			t.Fatal("duplicate inventory")
+		}
+		rows, err := f.s.vmHistory.registry.Sources(SampleWorkspace)
+		if err != nil || (!demo && len(rows) != 0) || (demo && (len(rows) != 1 || rows[0].Assets != 6 || rows[0].Placements != 5 || rows[0].Counters != 2 || rows[0].Statements != 0)) {
+			t.Fatalf("demo=%t: %+v %v", demo, rows, err)
+		}
+	}
+}
+
+func TestDemoVMRespectsConfiguredCounterGap(t *testing.T) {
+	f := setupDemo(t, SeedSample, true)
+	f.s.cfg.Access.VMMaxGapSeconds = 300
+	f.must(f.s.Start())
+	if f.s.vmHistoryCapacityRead().HeldReadings != 24 {
+		t.Fatal("missing measurements")
+	}
+}

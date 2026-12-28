@@ -153,6 +153,31 @@ func (p *normalizedCharges) captureBillingLocked(policies *pricingpolicy.Registr
 	if err != nil {
 		return chargeCandidate{}, err
 	}
+	for _, rule := range input.Policy.Rules {
+		if rule.Type != rating.MonthlyFee {
+			continue
+		}
+		n := input.Normalized
+		seller := false
+		for _, component := range n.Contract.Components {
+			if component.Kind == organizations.SellerService && component.SellerBillable {
+				seller = true
+			}
+		}
+		versions, err := p.lifecycles.Policies(scope.Workspace, b.Contract, n.Lifecycle.Sequence)
+		day, dayErr := contracts.NewDay(from.Year(), int(from.Month()), from.Day())
+		cycle, ok := contracts.PolicyOn(versions, day)
+		if err != nil || dayErr != nil || !ok || cycle.Cycle != "monthly" || use == nil || !seller || n.Contract.Path != organizations.Resale || n.BillingProfile.Currency != input.Policy.Currency || approved.Proposal.Spec.From.Day() != 1 || approved.Proposal.Spec.To.Day() != 1 {
+			return chargeCandidate{}, errCandidateInvalid
+		}
+		live, err := p.candidates.live(scope.Workspace, b.Contract, "", b.From, b.To, []string{candidateID}, nil, policies)
+		if err != nil {
+			return chargeCandidate{}, err
+		}
+		if live {
+			return chargeCandidate{}, errCandidateLive
+		}
+	}
 	if use != nil {
 		billingMembers(&input, use, approved, last)
 		switch {

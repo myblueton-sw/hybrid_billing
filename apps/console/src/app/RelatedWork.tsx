@@ -40,6 +40,7 @@ export function RelatedWork({ l, links }: { l: Locale; links: RelatedLink[] }) {
             key={link.id}
             href={link.href}
             onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
               e.preventDefault();
               root.current?.removeAttribute("open");
               link.onGo();

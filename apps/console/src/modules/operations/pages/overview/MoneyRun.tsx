@@ -86,12 +86,12 @@ function marginTiles({ h, changeAbsent }: HomeCopy, l: Locale, row: MarginRow, p
 export function MoneyBody({ l, money, period }: { l: Locale; money: Money; period: string }) {
   const copy = useHomeCopy();
   const { h, changeAbsent } = copy;
+  if (money.state === "adjustment_blocked") return <p className="u01-unknown-line">{h.blockedCharge(l)}</p>;
   if (money.state === "no_bill_run") return <p className="u01-unknown-line">{h.noRun(l, { period })}</p>;
   const previous = money.previousPeriod;
   const currencies = [...new Set([...money.charge.map((r) => r.currency), ...money.margin.map((r) => r.currency)])].sort();
   return (
     <>
-      <p className="u01-muted">{h.basisNote(l)}</p>
       {currencies.length === 0 ? (
         <p className="u01-unknown-line">{h.noCharge(l)}</p>
       ) : (
@@ -102,8 +102,7 @@ export function MoneyBody({ l, money, period }: { l: Locale; money: Money; perio
           const shared = reasons.every((r) => r && r === reasons[0]) ? reasons[0] : "";
           return (
             <section key={currency} className="u01-currency" aria-label={h.currencyGroup(l, { currency })}>
-              <h3><bdi dir="ltr">{currency}</bdi></h3>
-              {shared && <p className="u01-muted">{changeAbsent(l, shared, { period: previous, currency })}</p>}
+              <h3 className={currencies.length === 1 ? "visually-hidden" : undefined}><bdi dir="ltr">{currency}</bdi></h3>
               <dl className="u01-tiles">
                 <Tile
                   label={h.charge(l)}
@@ -114,10 +113,12 @@ export function MoneyBody({ l, money, period }: { l: Locale; money: Money; perio
                   <Tile label={h.margin(l)} value={<span className="u01-unknown">{h.notAvailable(l)}</span>} />
                 )}
               </dl>
+              {shared && <p className="u01-muted">{changeAbsent(l, shared, { period: previous, currency })}</p>}
             </section>
           );
         })
       )}
+      <div className="u01-context">
       <ul className="u01-counts">
         <li>{h.customers(l, { n: money.customers })}</li>
         {money.notCalculated > 0 && <li><strong>{h.notCalculated(l, { n: money.notCalculated })}</strong></li>}
@@ -125,6 +126,8 @@ export function MoneyBody({ l, money, period }: { l: Locale; money: Money; perio
         {money.waivedCount > 0 && <li>{h.waived(l, { n: money.waivedCount })}</li>}
         {money.notCalculated === 0 && money.customers > 0 && <li>{h.allCalculated(l)}</li>}
       </ul>
+      <details className="home-basis"><summary>{l==="ko"?"금액 산정 기준":l==="ar"?"أساس الحساب":"Calculation basis"}</summary><p className="u01-muted">{h.basisNote(l)}</p></details>
+      </div>
       {money.notCalculated > 0 && <p className="u01-muted">{h.notCalculatedNote(l)}</p>}
       {money.waived.length > 0 && (
         <p className="u01-muted">
@@ -175,8 +178,10 @@ export function BillRunBody({ l, run, monthLink, closingLink }: { l: Locale; run
           {run.blockers.map((b, i) => <li key={b.code + i}>{blockerText(l, b.code).replace("{period}", "\u2066" + b.period.replace("-", "\u2011") + "\u2069")}</li>)}
         </ul>
       )}
-      {previousLine(copy, l, run)}
-      <p><a href={monthLink}>{h.openRun(l, { period: run.period })}</a></p>
+      <div className="u01-run-footer">
+        {previousLine(copy, l, run)}
+        <a className="button" data-variant="primary" href={monthLink}>{h.openRun(l, { period: run.period })}</a>
+      </div>
     </>
   );
 }

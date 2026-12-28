@@ -63,6 +63,7 @@ type billRunCandidate struct {
 }
 
 type billRunCustomer struct {
+	Adjustment *adjustmentProof   `json:"adjustment,omitempty"`
 	Contract   string             `json:"contract"`
 	State      string             `json:"state"`
 	Candidates []billRunCandidate `json:"candidates,omitempty"`

@@ -1,3 +1,4 @@
+import { operationsQuery } from "../../../../shared/scope-query";
 import type { Close, Margin, Money, Row, RowStatus, Run, RunStatus } from "./runs-api";
 import { validPeriod } from "./runs-api";
 
@@ -200,7 +201,7 @@ export function monthHref(period: string, query: URLSearchParams, changes: Recor
 }
 
 export function carriedQuery(params: URLSearchParams): URLSearchParams {
-  const next = new URLSearchParams();
+  const next = operationsQuery(params);
   for (const k of ["lang", "service", "review"]) {
     const v = params.get(k);
     if (v !== null) next.set(k, v);

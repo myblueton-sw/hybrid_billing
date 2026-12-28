@@ -1,11 +1,10 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState } from "react";
 import type { Locale } from "../../../../shared/types";
 import type { Session } from "../../../../service/api";
 import type { AdminClient } from "../../../../service/admin";
 import { useAdminClient } from "../../../../service/context";
 import { NoticeReset, useNotice } from "../../../../shared/preservation/CommandPanel";
-import { pc } from "../../../../shared/preservation/copy";
-import { subjectOf, validSubject } from "../imports-service/model";
+import { subjectOf } from "../imports-service/model";
 import { normalizeReads, type NormalizeReads, type Subject } from "./api";
 import { nc } from "./copy";
 import { normalizeSectionOf } from "./model";
@@ -22,7 +21,7 @@ import "../../../../shared/list/list-pattern.css";
 import "../../../../shared/preservation/preservation.css";
 import "../imports-service/intake.css";
 import "./normalize.css";
-import { Button } from "../../../../shared/controls/Button";
+import { SubjectForm } from "../imports-service/SubjectForm";
 import CostExplorer from "../cost-explorer/Screen";
 import { explorerTabKey } from "../cost-explorer/copy";
 
@@ -58,14 +57,14 @@ function Normalization({ locale: l, view, params, session, onSignOut, onCollecte
     <NoticeReset.Provider value={clearNotice}>
       <div className="remaining-security pv-live ik-live nz-live" data-layout="containers" data-section={section} dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
         <PageDenialFrame l={l} target={screenLocal(l, screenTitles.S04)} wholePage>
-        <section className="ik-subject nz-intro" aria-labelledby="nz-title">
-          <div className="live-toolbar"><h2 id="nz-title" tabIndex={-1}>{nc.title(l)}</h2></div>
+        <section className="nz-intro" aria-labelledby="nz-title">
+          <h2 id="nz-title" tabIndex={-1}>{nc.title(l)}</h2>
           <p className="pv-note">{nc.separate(l)} <a className="ik-link" href={collectedHref()} onClick={(e) => { e.preventDefault(); onCollected(); }}>{nc.collected(l)}</a></p>
           <DataNote className="pv-note">{nc.memory(l)}</DataNote>
-          <SubjectForm l={l} subject={subject} onChange={setSubject} />
+          {(section === "rows" || section === "usage") && <SubjectForm prefix="nz" l={l} subject={subject} onChange={setSubject} />}
         </section>
         {notice && <div id="nz-notice" className="service-status" tabIndex={-1} role="status"><p>{notice}</p></div>}
-        {section === "rows" && <Runs ctx={ctx} />}
+        {section === "rows" && <Runs key={JSON.stringify(subject)} ctx={ctx} />}
         {section === "fields" && <Mappings ctx={ctx} />}
         {section === "usage" && <Counted ctx={ctx} />}
         {section === "history" && <History ctx={ctx} />}
@@ -81,36 +80,3 @@ function collectedHref(): string {
   q.set("source", "collected");
   return "#" + path + "?" + q.toString();
 }
-
-function SubjectForm({ l, subject, onChange }: { l: Locale; subject: Subject | null; onChange: (s: Subject | null) => void }) {
-  const [draft, setDraft] = useState<Subject>(subject ?? { provider: "", scope: "", period: "" });
-  const [error, setError] = useState(false);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const s = { provider: draft.provider.trim(), scope: draft.scope.trim(), period: draft.period.trim() };
-    if (!validSubject(s)) { setError(true); return; }
-    setError(false);
-    onChange(s);
-  };
-  const labels: Record<keyof Subject, string> = { provider: nc.provider(l), scope: nc.scope(l), period: nc.period(l) };
-  return (
-    <form className="list-filters nz-subject-form" noValidate onSubmit={submit} aria-labelledby="nz-subject-title">
-      <h3 id="nz-subject-title">{nc.subject(l)}</h3>
-      {error && <p className="service-field-error" role="alert">{pc.field.invalid(l)}</p>}
-      <div className="list-filter-grid">
-        {(["provider", "scope", "period"] as const).map((name) => (
-          <div className="service-field" key={name}>
-            <label htmlFor={"nz-subject-" + name}>{labels[name]}</label>
-            <input id={"nz-subject-" + name} dir="ltr" autoComplete="off" spellCheck={false} value={draft[name]} aria-invalid={error || undefined}
-              onChange={(e) => setDraft({ ...draft, [name]: e.target.value })} />
-          </div>
-        ))}
-      </div>
-      <div className="live-buttons">
-        <Button type="submit">{nc.show(l)}</Button>
-        {subject && <Button onClick={() => { setError(false); setDraft({ provider: "", scope: "", period: "" }); onChange(null); }}>{nc.allSubjects(l)}</Button>}
-      </div>
-    </form>
-  );
-}
-

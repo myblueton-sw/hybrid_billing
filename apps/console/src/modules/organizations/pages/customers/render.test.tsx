@@ -150,3 +150,20 @@ test("a refused form shows linked field errors and an alert with its next action
     assert.ok(plain(signin).includes(k.signIn(l)) && plain(signin).includes(k.adding(l)) && signin.includes('aria-busy="true"'), l);
   }
 });
+
+test("customer setup initially exposes only the first form and retains the other panels", () => {
+  for (const l of locales) {
+    const html = render(l);
+    for (const step of [1, 2, 3]) {
+      const id = `cust-step-${step}-panel`;
+      assert.match(html, new RegExp(`aria-controls="${id}" aria-pressed="${step === 1}"`));
+      const panel = html.match(new RegExp(`<section id="${id}"[^>]*>`))?.[0];
+      assert.ok(panel);
+      assert.equal(panel.includes("hidden"), step !== 1);
+    }
+    assert.ok(html.indexOf('id="cust-party"') < html.indexOf('class="cust-list"'));
+    const busy = render(l, { shared: { ...shared(l), busy: "party" } });
+    assert.equal(busy.match(/aria-describedby="cust-pending"/g)?.length, 3);
+    assert.ok(busy.includes('id="cust-pending"'));
+  }
+});

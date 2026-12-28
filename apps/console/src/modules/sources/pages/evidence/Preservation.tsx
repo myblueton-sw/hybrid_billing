@@ -93,7 +93,7 @@ function BundleLine({ l, b, current, onSelect }: { l: Locale; b: BundleRow; curr
   return (
     <tr aria-current={current || undefined} className={current ? "live-selected" : undefined}>
       <td className="pv-first">
-        <Button className="pv-open" aria-label={pc.openBundle(l, b.bundle_id)} onClick={() => onSelect(b.bundle_id)}><Mono v={b.bundle_id} /></Button>
+        <Button className="pv-open" aria-label={pc.openBundle(l, [b.customer,b.period,b.bundle_id.slice(-8)].join(" · "))} onClick={() => onSelect(b.bundle_id)}>{l==="ko"?"증빙 보기":l==="ar"?"عرض الأدلة":"View evidence"} · <bdi dir="ltr">{b.bundle_id.slice(-8)}</bdi></Button>
         {current && <StatusBadge className="list-tag-badge">{pc.selected(l)}</StatusBadge>}
         <span className="pv-sub">{pc.bundleState(l, b.state)}{b.current ? " · " + pc.factCurrent(l) : ""}</span>
       </td>

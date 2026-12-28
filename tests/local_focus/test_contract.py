@@ -103,6 +103,18 @@ def test_registry_rejects_invalid_contract_before_io(tmp_path,broken):
     with pytest.raises(Rejected):load_registry(tmp_path)
 
 
+def test_bundled_registry_loads_billing_profiles():
+    assert set(load_registry()) == {'1.2', '1.3'}
+
+
+@pytest.mark.parametrize('name', ['1.5.json', '1.5-usage.json'])
+def test_custom_registry_validates_every_json_file(tmp_path, name):
+    (tmp_path/'1.3.json').write_bytes((REGISTRY/'1.3.json').read_bytes())
+    (tmp_path/name).write_text('{}')
+    with pytest.raises(Rejected, match='registry_shape'):
+        load_registry(tmp_path)
+
+
 def test_registry_extension_without_version_branch(tmp_path):
     entry=json.loads((REGISTRY/'1.3.json').read_text())
     entry['version']='9.9'

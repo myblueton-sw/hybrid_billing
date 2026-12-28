@@ -159,3 +159,11 @@ test("shell CSS takes z-index from the scale and uses SVG icons instead of Unico
   assert.equal(/\[aria-current\][^{]*\{[^}]*border-inline-start/.test(shell), false);
   assert.equal(/\[aria-current\][^{]*\{[^}]*box-shadow/.test(shell), false);
 });
+
+test("dark header interactions stay separate from light drawers and flyouts", () => {
+  const css = shellCss[0][1];
+  assert.doesNotMatch(css, /^\.shell-utilities \.header-control:hover/m);
+  assert.match(css, /\.planning-sidebar \.shell-utilities \.header-control[^{}]+\{\s*background: var\(--surface-active\)/);
+  assert.match(css, /\.shell-header \.button\.header-control \{[^}]*--button-hover-bg: var\(--topbar-hover\);[^}]*--button-hover-fg: var\(--topbar-text\);/);
+  assert.match(css, /\.shell-header :is\(\.header-options,[^{}]+:focus-visible \{[^}]*solid var\(--focus-ring\)/);
+});

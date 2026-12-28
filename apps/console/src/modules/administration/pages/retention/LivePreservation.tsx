@@ -232,7 +232,7 @@ function BlockedLine({ ctx, b }: { ctx: Ctx; b: BundleRow }) {
   const reasons = blockReasons(b, got.read.state === "ready" ? got.read.data : null);
   return (
     <tr>
-      <td className="pv-first"><a href={`#/evidence?lang=${l}&view=evidence&bundle=${encodeURIComponent(b.bundle_id)}`} aria-label={pc.openInS05(l, b.bundle_id)}><Mono v={b.bundle_id} /></a></td>
+      <td className="pv-first"><a href={`#/evidence?lang=${l}&view=evidence&bundle=${encodeURIComponent(b.bundle_id)}`} aria-label={pc.openInS05(l, [b.customer,b.period,b.bundle_id.slice(-8)].join(" · "))}>{l==="ko"?"증빙 보기":l==="ar"?"عرض الأدلة":"View evidence"} · <bdi dir="ltr">{b.bundle_id.slice(-8)}</bdi></a></td>
       <td data-label={pc.colCustomer(l)}><Mono v={b.customer} /><span className="pv-sub"><Mono v={b.period} /></span></td>
       <td data-label={pc.colRetained(l)}><Stamp l={l} at={b.retained_until} /></td>
       <td data-label={pc.colBlocked(l)}>

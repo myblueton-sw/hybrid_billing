@@ -1,4 +1,17 @@
-import { DataSource, dataSourceKind } from "./DataSource";
+import { operationsSuffix } from "../shared/scope-query";
+import {Portfolio} from "./Portfolio";
+import {PortfolioNav} from "./PortfolioNav";
+import {portfolioProfile,periods,menus,labels as portfolioLabels,tr as portfolioText} from "./portfolio-model";
+import { CollectionSchedule } from "./CollectionSchedule";
+import {FocusCycle, cyclePaths} from "./FocusCycle";
+import {DemoFocus} from "./DemoFocus";
+import {DemoPanel} from "./showback/Panel";
+import { useOwnerBook,businessPage,invoiceTitle } from "./owner-book";
+import { LiveCostNotice } from "../modules/onboarding/setup/Recipe";
+import {CasePanel} from "../modules/customer-portal/pages/workspace/CasePanel";
+import { operationLinks } from "./operation-links";
+import { OwnerWorkspace } from "./OwnerWorkspace";
+import { DataSource, dataSourceKind, useHeaderDisclosure } from "./DataSource";
 import { scopeSignature } from "../shared/scope-signature";
 import { previewLabel, previewScenarios } from "../shared/state-view/preview";
 import RemainingEntryShell from "./RemainingEntryShell";
@@ -7,8 +20,9 @@ import { liveScreens } from "./live-screens";
 import { producerContext } from "./review-context";
 import { screenTabText } from "./ScreenTabLabel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Locale, Mode } from "../shared/types";
-import { serviceQuery } from "./service-navigation";
+import type { Mode } from "../shared/types";
+import { localeOf, shellLocale } from "../service/helpers";
+import { billingContext, serviceQuery } from "./service-navigation";
 import ServiceNavigation from "./ServiceNavigation";
 import { parentFor, sectionLabelFor, relatedScreens, screenLabel } from "./service-ia";
 import { interimScreen, interimTab } from "./interim-panels";
@@ -68,6 +82,9 @@ import {
   reviewContext as inboxContext,
 } from "../modules/issuance/pages/approval-inbox/copy";
 import "../planning/planning.css";
+import "./workspaces.css";
+import "./task-layout.css";
+import "./workflow.css";
 import { guardUnload } from "../shared/unload-intent";
 import { clearPlaces, setPlaceFrame } from "../shared/list-place";
 import { PageChrome } from "../shared/page-chrome";
@@ -75,6 +92,8 @@ const personas = ["all", "OP", "AM", "PR", "BL", "AP", "CP", "AU", "CU", "IA"];
 export default function App() {
   const serviceSession = useService();
   const operating = useOperatingMode();
+  const workDisclosure = useHeaderDisclosure();
+  const helpDisclosure = useHeaderDisclosure();
   const [mobile, setMobile] = useState(() => window.innerWidth < 768);
   const [wide, setWide] = useState(() => window.innerWidth >= 1024);
   const [navOpen, setNavOpen] = useState(false);
@@ -98,13 +117,10 @@ export default function App() {
   }, []);
   const hash = useLocation(),
     params = new URLSearchParams(hash.split("?")[1]);
-  const l: Locale =
-    params.get("lang") === "en"
-      ? "en"
-      : params.get("lang") === "ar"
-        ? "ar"
-        : "ko";
-  const developer = params.get("review") === "1";
+  const l = shellLocale(hash, localeOf(location.search));
+  const privateAdmin = !!serviceSession?.ownerCosts;
+  const ownerBook=useOwnerBook(privateAdmin?serviceSession?.session.csrf:undefined);
+  const developer = !privateAdmin && params.get("review") === "1";
   const mode: Mode =
     params.has("mode") && params.get("mode") !== "synthetic"
       ? "unconnected"
@@ -117,11 +133,24 @@ export default function App() {
     [view, setView] = useState({ key: "", state: "{}", items: [] as string[] });
   const [jobsOpen, setJobsOpen] = useState(false);
   const [demoServer, setDemoServer] = useState(false);
+  const activeSession = serviceSession?.session;
+  const [caseSession,setCaseSession] = useState<typeof activeSession>();
+  useEffect(()=>{
+    if (privateAdmin || !activeSession || activeSession.role!=="administrator") return;
+    const controller=new AbortController();
+    fetch("/api/v1/portal/cases/access", {signal:controller.signal, cache:"no-store", credentials:"same-origin", redirect:"error",
+      headers:{"X-HB-Client":"console","X-CSRF-Token":activeSession.csrf}})
+      .then(async response=>response.ok && (await response.json()).operator===true)
+      .then(allowed=>{if (!controller.signal.aborted) setCaseSession(allowed ? activeSession : undefined);})
+      .catch(()=>{if(!controller.signal.aborted) setCaseSession(undefined);});
+    return ()=>controller.abort();
+  },[activeSession, privateAdmin]);
+  const caseAccess = !privateAdmin && !!activeSession && (demoServer || activeSession===caseSession);
   const menuTrigger = useRef<HTMLButtonElement>(null),
     jobTrigger = useRef<HTMLButtonElement>(null),
     jobsReturn = useRef<HTMLElement | null>(null),
     tabList = useRef<HTMLElement>(null);
-  const audience: Audience = developer
+  const audience: Audience = privateAdmin ? "admin" : developer
     ? audiencePreview
     : presentationAudience(hash);
   const persona = developer ? personaPreview : "all";
@@ -150,18 +179,32 @@ export default function App() {
   );
   const route = resolveRoute(hash || "#/home", context),
     screen = route.screen;
-  const customerPage = screen?.id === "O04" && !!route.objectId;
-  const chargePage = screen?.id === "B08" && /^\d{4}-(0[1-9]|1[0-2])$/.test(route.objectId ?? "") && (!!route.subjectId || /^[A-Za-z0-9._:-]{1,128}$/.test(params.get("charge") ?? ""));
+  const customerPage = !privateAdmin && screen?.id === "O04" && !!route.objectId;
+  const chargePage = !privateAdmin && screen?.id === "B08" && /^\d{4}-(0[1-9]|1[0-2])$/.test(route.objectId ?? "") && (!!route.subjectId || /^[A-Za-z0-9._:-]{1,128}$/.test(params.get("charge") ?? ""));
   const scope = params.get("scope") === "sample-b" ? "sample-b" : "sample-a";
   const live = liveScreens(screen, audience, params, !!serviceSession, route);
   const {
     liveImports, liveReconcile, liveReconciliation, liveSourceData, liveEvidence, liveConnections, liveOnboarding, liveNormalized, liveRoles, liveCollectedSource, liveCredits, liveClaims, liveInbox, liveBilling, livePricing,
     liveOverview, liveIntake, receiptInspection, connectionInspection, remaining, liveReadWorkbench, liveService,
   } = live;
-  const pageTitle = screen ? pageTitleOf(l, screen.id, operating.profile) : "";
-  const screenKey = `${liveService}:${screen?.id ?? route.path}:${audience}:${scopeSignature(screen?.id ?? "", screen?.scopeKeys ?? [], params)}:${scope}:${route.objectId ?? ""}:${mode}:${scenario}:${persona}:${liveOverview || liveCollectedSource || liveReadWorkbench || liveSourceData || liveEvidence || liveOnboarding || connectionInspection ? params.toString() : ""}`;
-  const tabs = screen?.id === "U02" ? [] : (screen?.tabs ?? []);
-  const requestedTab = params.get("view") ?? route.tab ?? route.step;
+  const caseQueue = caseAccess && serviceSession && screen?.id === "B11" && audience === "admin";
+  const navigationId = !developer && route.cloud && route.cloud.kind !== "detail" ? "S02" : screen?.id;
+  const business=privateAdmin && businessPage(navigationId??"",params);
+  const demoFocusAccess = !privateAdmin && demoServer && serviceSession?.session.role==="administrator" && audience==="admin" && !developer;
+  const profile=portfolioProfile(activeSession?.user??"",params);
+  const returnMonth=periods.find(month=>month===params.get("returnMonth"));
+  const toolsContext = demoFocusAccess ? operationsSuffix(params) : "";
+  const backToOverview = <a className="df-shortcut" href={"#/home?lang="+l+"&portfolio="+profile+(returnMonth?"&cycle-month="+returnMonth:"")}>{local(l,["운영 홈으로","Operations home","الرئيسية"])}</a>;
+  const directoryMode=demoFocusAccess && !!screen && !route.objectId && !route.cloud && !route.tab && !route.step && !params.get("view") && !["practice","exercise","schedule","collected","setup","bill-month","demoFocus","showback"].some(k=>params.has(k)) && Object.values(menus).some(list=>list.includes(screen.id));
+  const cycle = !directoryMode && demoFocusAccess && !!screen && Object.hasOwn(cyclePaths,screen.id) && !route.objectId && !route.cloud && !route.tab && !route.step && !params.get("view") && !params.has("practice") && !params.has("schedule") && !params.has("collected") && !params.has("setup") && !params.has("bill-month");
+  const focusDemo = demoFocusAccess && (live.cloudOnboarding && params.get("setup")!=="manual" || screen?.id==="S04" && params.get("demoFocus")==="1");
+  const sbDemo=screen?.id==="B03"&&!privateAdmin&&audience==="admin"&&(!serviceSession&&mode==="synthetic"||demoServer);
+  const sbOpen=sbDemo&&params.get("showback")==="1";
+  const pageTitle = directoryMode && screen ? portfolioLabels(profile,portfolioText(l))[screen.id] : (privateAdmin||sbOpen)&&navigationId==="B03"?local(l,["서비스별 비용","Showback","تكاليف الخدمات"]):privateAdmin && navigationId==="S02"?local(l,["계정 추가","Add account","إضافة حساب"]):privateAdmin && navigationId==="I01"?invoiceTitle(l,business):navigationId ? pageTitleOf(l, navigationId, operating.profile) : "";
+  const portfolioKey = JSON.stringify([l,profile,screen?.id,...["cycle-month","area","unit","analysis","group"].map(k=>params.get(k))]);
+  const screenKey = directoryMode ? portfolioKey : `${liveService}:${screen?.id ?? route.path}:${audience}:${scopeSignature(screen?.id ?? "", screen?.scopeKeys ?? [], params)}:${scope}:${route.objectId ?? ""}:${mode}:${scenario}:${persona}:${liveOverview || liveCollectedSource || liveReadWorkbench || liveSourceData || liveEvidence || liveOnboarding || connectionInspection ? params.toString() : ""}`;
+  const tabs = directoryMode || cycle || screen?.id === "U02" || privateAdmin || sbOpen ? [] : (screen?.tabs ?? []);
+  const requestedTab = params.get("view") ?? (!developer && screen?.id==="M03" ? "grants" : route.tab ?? route.step);
   const tab = tabs.some((t) => t.key === requestedTab)
     ? requestedTab!
     : (tabs[0]?.key ?? "");
@@ -196,6 +239,7 @@ export default function App() {
     setSearch("");
     setNavOpen(false);
     const q = serviceQuery(params, screen?.id ?? "");
+    if(directoryMode) {q.set("portfolio",profile);if(params.get("area"))q.set("area",params.get("area")!);}
     location.hash = planningUrl(path, q, changes);
   }
   function changeScope(changes: Record<string, string>) {
@@ -233,11 +277,11 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = l;
     document.documentElement.dir = l === "ar" ? "rtl" : "ltr";
-    document.title = `${screen ? local(l, screenLabel(screen.id, operating.profile)) : "Hybrid Billing"} · Hybrid Billing`;
-  }, [l, screen?.id, operating.profile]);
+    document.title = `${pageTitle || "Hybrid Billing"} · Hybrid Billing`;
+  }, [pageTitle]);
   useEffect(() => {
     if (!livePricing) setDirty(false);
-    document.getElementById("main")?.focus({ preventScroll: true });
+    if (!document.activeElement?.closest("form[data-live-filter]")) document.getElementById("main")?.focus({ preventScroll: true });
   }, [screenKey]);
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -279,7 +323,7 @@ export default function App() {
   }, [dirty, l, screenKey]);
   const allowed = planningScreens.filter((s) => visibleTo(s, context));
   const filtered = allowed.filter((s) =>
-    `${local(l, screenLabel(s.id, operating.profile))} ${s.id}`
+    `${privateAdmin && s.id==="I01"?invoiceTitle(l,business):privateAdmin && s.id==="S02"?local(l,["계정 추가 사용자 초대 AWS Azure GCP OCI FOCUS","Add account invite user AWS Azure GCP OCI FOCUS","إضافة حساب دعوة مستخدم AWS"]):""} ${local(l, screenLabel(s.id, operating.profile))} ${s.id}`
       .toLowerCase()
       .includes(search.toLowerCase()),
   );
@@ -306,12 +350,15 @@ export default function App() {
       />
     </label>
   );
-  const sidebar = (
+  const sidebar = directoryMode && screen ? <PortfolioNav l={l} profile={profile} screen={screen.id} params={params} search={search} admin={activeSession?.user==="sample-admin"} close={()=>{setSearch("");setNavOpen(false)}}/> : (
     <>
       <ServiceNavigation
         locale={l}
         entries={filtered}
-        active={screen?.id}
+        business={business}
+        caseQueue={caseAccess}
+        searching={!!search.trim()}
+        active={navigationId}
         query={serviceQuery(params, screen?.id ?? "")}
         onNavigate={navigate}
         developer={developer}
@@ -320,6 +367,7 @@ export default function App() {
     </>
   );
   const portal = audience === "customer";
+
   const environment: string =
     connectionInspection
       ? local(l, [
@@ -398,8 +446,8 @@ export default function App() {
     return () => document.removeEventListener("keydown", close);
   }, [drawerOpen]);
   const place = utilityPlace(nav, wide, mobile);
-  const hasTasks = allowed.some((s) => s.id === "U03");
-  const hasAssistant = context.assistant && allowed.some((s) => s.id === "A01");
+  const hasTasks = (developer || !interimScreen("U03")) && allowed.some((s) => s.id === "U03");
+  const hasAssistant = (developer || !interimScreen("A01")) && context.assistant && allowed.some((s) => s.id === "A01");
   const openJobs = () => {
     const menu = jobTrigger.current?.closest("details") ?? null;
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -416,9 +464,9 @@ export default function App() {
     setJobsOpen(true);
   };
   const closeJobs = () => setJobsOpen(false);
-  const tools = (
+  const tools = !privateAdmin && (
     <>
-      <details className="planning-work shell-disclosure">
+      <details ref={workDisclosure} className="planning-work shell-disclosure">
         <summary className="header-control">
           {local(l, ["내 작업", "My work", "أعمالي"])}
           <span className="shell-chevron" aria-hidden="true" />
@@ -441,7 +489,7 @@ export default function App() {
           )}
         </div>
       </details>
-      <details className="planning-help shell-disclosure">
+      <details ref={helpDisclosure} className="planning-help shell-disclosure">
         <summary className="header-control">
           {local(l, ["도움말", "Help", "المساعدة"])}
           <span className="shell-chevron" aria-hidden="true" />
@@ -494,11 +542,11 @@ export default function App() {
   const account = (
     <AccountMenu
       l={l}
-      session={serviceSession?.session}
-      environment={environment}
-      preview={<PreviewLabel l={l} />}
+      session={privateAdmin ? undefined : serviceSession?.session}
+      environment={privateAdmin ? local(l, ["개인 관리자","Private administrator","المسؤول الخاص"]) : environment}
+      preview={privateAdmin ? undefined : <PreviewLabel l={l} />}
       onSignOut={serviceSession?.signOut}
-      actions={accountActionKeys({ developer, toolsInAccount: place.tools === "account", tasks: hasTasks, assistant: hasAssistant }).map((key) => ({
+      actions={privateAdmin ? [] : accountActionKeys({ developer, toolsInAccount: place.tools === "account", tasks: hasTasks, assistant: hasAssistant }).map((key) => ({
         key,
         label: accountLabels[key][0],
         onSelect: accountLabels[key][1],
@@ -510,12 +558,39 @@ export default function App() {
     screen && !chromeHidden && relatedScreens(screen.id).some((id) => allowed.some((s) => s.id === id))
       ? relatedScreens(screen.id)
           .flatMap((id) => {
-            const target = allowed.find((s) => s.id === id);
-            return target
-              ? [{ id, label: local(l, screenLabel(id, operating.profile)), href: planningUrl(target.path, serviceQuery(params, screen.id)), onGo: () => navigate(target.path) }]
-              : [];
+            const target = allowed.find((s) => s.id === id && (developer || !interimScreen(id)));
+            if (!target) return [];
+            const { suffix, changes } = billingContext(screen.id, id, params, route.objectId);
+            const path = target.path + suffix;
+            return [{ id, label: local(l, screenLabel(id, operating.profile)), href: planningUrl(path, serviceQuery(params, screen.id), changes), onGo: () => navigate(path, changes) }];
           })
       : [];
+  const workflow = screen && !developer && !chromeHidden && !chargePage && !customerPage && !!serviceSession && audience==="admin"
+    ? (screen.id==="B08" && tab==="charges" && params.has("bill-month") ? ["B08"] : operationLinks[screen.id] ?? []).flatMap(id=>{
+        const target=allowed.find(item=>item.id===id);
+        if (!target || interimScreen(id)) return [];
+        const query=serviceQuery(params,screen.id);
+        const period=query.get("period");
+        const {suffix,changes}=billingContext(screen.id,id,params,route.objectId);
+        const path=target.path+(suffix || (id==="B08" && period && /^\d{4}-(0[1-9]|1[0-2])$/.test(period) ? "/"+period : ""));
+        if (screen.id==="B08" && id==="I01" && route.objectId && /^\d{4}-(0[1-9]|1[0-2])$/.test(route.objectId)) changes.period=route.objectId;
+        const label=suffix ? local(l,["월별 청구로 돌아가기","Return to monthly billing","العودة للفوترة الشهرية"])+" · "+suffix.slice(1) : local(l,screenLabel(id,operating.profile));
+        return [{id,label,href:planningUrl(path,query,changes),onGo:()=>navigate(path,changes)}];
+      }) : [];
+  const destinations = [...workflow, ...relatedLinks.filter(link=>!workflow.some(action=>action.id===link.id))];
+  const hasExtra=destinations.length>0;
+  const quickLinks=workflow.length && screen?.id!=="I02" ? destinations.slice().sort((a,b)=>Number(b.id==="B08" && params.has("bill-month"))-Number(a.id==="B08" && params.has("bill-month"))) : [];
+  const fileHandoff = screen?.id === "I02" && relatedLinks.find((link) => link.id === "I03");
+
+  const relatedMenu = <RelatedWork key="related" l={l} links={destinations} />;
+  const fileLink = fileHandoff && <a key="file" className="file-handoff-link" href={fileHandoff.href}>{fileHandoff.label}</a>;
+  const shortcuts = <nav className="job-links" aria-label={local(l,["관련 업무","Related work","الأعمال ذات الصلة"])}>
+                {quickLinks.map(link=><a key={link.id} href={link.href} onClick={e=>{
+                  if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+                  e.preventDefault();
+                  link.onGo();
+                }}>{link.label}</a>)}
+              </nav>;
   const reviewTools = (
     <details className="planning-review-tools">
       <summary>
@@ -659,6 +734,21 @@ export default function App() {
     );
   }
 
+  const views = tabs.filter(t => developer || (screen && !interimTab(screen.id, t.key)));
+  const viewLabel = (t: typeof views[number], i: number) =>
+    (screen?.archetype.includes("wizard") ? `${i + 1}. ` : "") + (screen ? screenTabText(screen.id, l, t) : "");
+  const selectView = (key: string) => {
+    if (!screen) return;
+    if ((liveReadWorkbench || connectionInspection) && tab === key) return;
+    if (!liveReadWorkbench && !canLeave()) return;
+    if (liveReadWorkbench) setNavigationGuard(null);
+    if (!livePricing) setDirty(false);
+    const next = new URLSearchParams(params);
+    if (connectionInspection) {
+      for (const field of [...next.keys()]) if (field.startsWith("connection-")) next.delete(field);
+    }
+    location.hash = planningUrl(screen.path, next, { view: key });
+  };
   return (
     <ToastProvider l={l}>
     <div
@@ -674,7 +764,7 @@ export default function App() {
       >
         {local(l, ["본문 바로가기", "Skip to content", "انتقل إلى المحتوى"])}
       </a>
-      <div className="planning-preview" hidden={!developer}>
+      {developer && <div className="planning-preview">
         <span>
           {liveOverview ||
           liveCollectedSource ||
@@ -737,7 +827,7 @@ export default function App() {
             ])}
           </Button>
         )}
-      </div>
+      </div>}
       <ServiceHeader
         logo={logo}
         toggle={nav === "toggle" && (
@@ -745,7 +835,7 @@ export default function App() {
         )}
         homeHref={planningUrl(portal ? "/portal/overview" : "/home", params)}
         onHome={() => navigate(portal ? "/portal/overview" : "/home")}
-        environment={<DataSource l={l} source={dataSourceKind(!!serviceSession, demoServer)} detail={dataSourceDetailOf(l, screen?.id, environment)} />}
+        environment={privateAdmin ? null : <DataSource l={l} source={dataSourceKind(!!serviceSession, demoServer)} detail={dataSourceDetailOf(l, caseAccess && screen?.id==="B11" ? undefined : screen?.id, environment)} />}
         search={nav === "persistent" ? menuSearch : undefined}
         utilities={<div className="shell-utilities">{headerUtilities}</div>}
         account={account}
@@ -817,9 +907,10 @@ export default function App() {
             }}
           />
         )}
-        <main id="main" tabIndex={-1} className="planning-main">
-          {demoData}
-          {route.tool ? (
+        <main data-operations={demoFocusAccess && params.get("practice")==="1" || undefined} data-page={developer ? undefined : screen?.id} id="main" tabIndex={-1} className="planning-main">
+          {!privateAdmin && (directoryMode || cycle || focusDemo ? <div hidden>{demoData}</div> : demoData)}
+          {demoFocusAccess && !directoryMode && !cycle && backToOverview}
+          {directoryMode && screen && activeSession ? <Portfolio key={activeSession.csrf+portfolioKey} profile={profile} admin={activeSession.user==="sample-admin"} params={params} csrf={activeSession.csrf} l={l} screen={screen.id}/> : !privateAdmin && route.tool ? (
             <>
               <PageHeader
                 l={l}
@@ -880,7 +971,7 @@ export default function App() {
             </>
           ) : screen ? (
             <>
-              {!chargePage && !customerPage && <PageHeader
+              {!chargePage && !customerPage && !cycle && <PageHeader
                 l={l}
                 crumbs={[
                   { label: local(l, sectionLabelFor(screen.id, operating.profile) ?? menuNames[screen.menu]) },
@@ -890,8 +981,14 @@ export default function App() {
                 devId={developer ? screen.id : undefined}
                 tags={developer ? [{ label: local(l, ["검토 시안", "Review candidate", "معاينة للمراجعة"]), cue: "plain" }] : []}
                 title={pageTitle}
-                description={pageDescriptionOf(l, screen.id, operating.profile)}
-                actions={relatedLinks.length ? [<RelatedWork key="related" l={l} links={relatedLinks} />] : undefined}
+                compact={!developer}
+                description={cycle || privateAdmin ? undefined : pageDescriptionOf(l, screen.id, operating.profile)}
+                actions={cycle ? undefined : privateAdmin ? [<div className="owner-switch" key="owner-switch">
+                  <button type="button" aria-pressed={!business} onClick={()=>{if(business)navigate("/home");}}>{local(l,["개인 비용","Personal costs","تكاليفي"])}</button>
+                  <button type="button" aria-pressed={business} onClick={()=>{if(!business)navigate("/customers");}}>{local(l,["고객 청구","Client billing","فوترة العملاء"])}</button>
+                </div>] : fileLink
+                  ? mobile ? [fileLink] : [fileLink, relatedMenu]
+                  : quickLinks.length && (params.has("bill-month") || (!mobile && quickLinks.length<=2)) ? [shortcuts] : hasExtra ? [relatedMenu] : undefined}
                 review={developer && (
                   <ReviewPanel
                     screen={screen.id}
@@ -952,7 +1049,7 @@ export default function App() {
                   />
                 )}
               />}
-              {!["U01", "U02"].includes(screen.id) && !liveCollectedSource && !liveService && (
+              {!cycle && !privateAdmin && !["U01", "U02"].includes(screen.id) && !liveCollectedSource && !liveService && (
                 <ScopeBar
                   l={l}
                   period={params.get("period") ?? "2026-10"}
@@ -997,33 +1094,22 @@ export default function App() {
                   "عروض الشاشة",
                 ])}
               >
-                {tabs.map((t, i) => {
-                  const label = (screen.archetype.includes("wizard") ? `${i + 1}. ` : "") + screenTabText(screen.id, l, t);
+                {mobile && !developer && views.length > 2 && views.some(t => t.key === tab) ? (
+                  <label className="view-picker">
+                    <span>{local(l, ["화면 보기", "View", "العرض"])}</span>
+                    <select value={tab} onChange={e => selectView(e.target.value)}>
+                      {views.map((t,i) => <option key={t.key} value={t.key}>{viewLabel(t,i)}</option>)}
+                    </select>
+                  </label>
+                ) : views.map((t, i) => {
+                  const label = viewLabel(t, i);
                   return (
                   <button
                     key={t.key}
                     type="button"
                     data-label={label}
                     aria-current={tab === t.key ? "page" : undefined}
-                    onClick={() => {
-                      if (
-                        (liveReadWorkbench || connectionInspection) &&
-                        tab === t.key
-                      )
-                        return;
-                      if (liveReadWorkbench || canLeave()) {
-                        if (liveReadWorkbench) setNavigationGuard(null);
-                        if (!livePricing) setDirty(false);
-                        const next = new URLSearchParams(params);
-                        if (connectionInspection)
-                          for (const key of [...next.keys()])
-                            if (key.startsWith("connection-"))
-                              next.delete(key);
-                        location.hash = planningUrl(screen.path, next, {
-                          view: t.key,
-                        });
-                      }
-                    }}
+                    onClick={() => selectView(t.key)}
                   >
                     {label}
                     {interimTab(screen.id, t.key) && " "}
@@ -1060,20 +1146,29 @@ export default function App() {
                     )}
                   </Button>
                 )}
+              {!cycle && !privateAdmin && demoServer && !developer && audience === "admin" && ["U02", "B08", "B09", "I01"].includes(screen.id) && <LiveCostNotice l={l} />}
               <div
-                id="content"
+                id="content" data-workspace-page={screen.id}
                 key={
                   liveReadWorkbench || remaining
                     ? screen.id + ":" + l
                     : screenKey + ":" + tab + (liveService ? ":" + l : "")
                 }
               >
+                {cycle&&<div className="fc-heading"><h1>{pageTitle}</h1>{backToOverview}</div>}
+                {!cycle&&sbDemo&&<a href={"#/allocations?lang="+l+toolsContext+(sbOpen?"":"&showback=1")}>{sbOpen?local(l,["배분 정책으로 돌아가기","Allocation policies","سياسات التوزيع"]):local(l,["서비스별 비용 · Showback","Service costs · Showback","تكاليف الخدمات · Showback"])}</a>}
                 <PageChrome.Provider value={holdChrome}>
-                  <ScreenBody live={live} screen={screen} l={l} params={route.subjectId ? new URLSearchParams([...[...params].filter(([k]) => k !== "charge"), ["charge", route.subjectId]]) : params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
-                    objectId={route.objectId} cloud={route.cloud} serviceSession={serviceSession} onState={onState} setDirty={setDirty} canLeave={canLeave} />
+                  {!cycle && demoFocusAccess && !focusDemo && ["S01","S02","S03","S04"].includes(screen.id) && !route.objectId && !route.cloud &&
+                    <a className="df-shortcut" href={(screen.id==="S04"?"#/source-data?demoFocus=1&":"#/onboarding?exercise=1&")+"lang="+l+toolsContext}>
+                      {screen.id==="S04"?local(l,["FOCUS 데모 비용 보기","View FOCUS demo costs","عرض تكاليف FOCUS التجريبية"]):local(l,["FOCUS 데모 연결 및 수집 내역","FOCUS demo connections and deliveries","اتصالات FOCUS التجريبية والدفعات"])}
+                    </a>}
+                  {!cycle && screen.id==="S02" && serviceSession && (focusDemo||privateAdmin) && !route.cloud && !route.objectId && <a className="df-shortcut" href={"#/onboarding?lang="+l+toolsContext+(params.get("schedule")==="1"?"":"&schedule=1")}>{params.get("schedule")==="1"?local(l,["서비스 설정으로 돌아가기","Back to service setup","العودة إلى إعداد الخدمة"]):local(l,["자동 수집 관리","Manage automatic collection","إدارة الجمع التلقائي"])}</a>}
+                  {cycle && serviceSession ? <FocusCycle key={serviceSession.session.csrf + screen.id + params.get("cycle-month")} l={l} csrf={serviceSession.session.csrf} screen={screen.id} params={params} onState={onState}/> : screen.id==="S02" && serviceSession && (focusDemo||privateAdmin) && !route.cloud && !route.objectId && params.get("schedule")==="1" ? <CollectionSchedule key={serviceSession.session.csrf} l={l} csrf={serviceSession.session.csrf} demo={!privateAdmin} onState={onState}/> : focusDemo && serviceSession ? <DemoFocus toolsContext={toolsContext} key={serviceSession.session.csrf+screen.id+params.get("collected")} collected={params.get("collected")==="1"} l={l} costs={screen.id==="S04"} csrf={serviceSession.session.csrf} onState={onState}/> : sbOpen?<DemoPanel l={l}/>:privateAdmin && serviceSession ? <OwnerWorkspace ledger={ownerBook} id={screen.id} hash={hash} l={l} csrf={serviceSession.session.csrf} onState={onState}/> : caseQueue && serviceSession ? <CasePanel demoQueue={demoServer} session={serviceSession.session} locale={l}/> : <ScreenBody live={live} screen={screen} l={l} params={route.subjectId ? new URLSearchParams([...[...params].filter(([k]) => k !== "charge"), ["charge", route.subjectId]]) : params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
+                    objectId={route.objectId} cloud={route.cloud} serviceSession={serviceSession} onState={onState} setDirty={setDirty} canLeave={canLeave} />}
                 </PageChrome.Provider>
               </div>
-              <p className="planning-legacy-map" hidden={!developer}>
+              {!privateAdmin && mobile && fileHandoff && <div className="mobile-related">{relatedMenu}</div>}
+              {developer && <p className="planning-legacy-map">
                 {local(l, [
                   "기존 화면 연결",
                   "Legacy screen mapping",
@@ -1084,12 +1179,12 @@ export default function App() {
                   .filter(([id]) => screen.reactBodies.includes(id))
                   .map(([id]) => id)
                   .join(", ") || "—"}
-              </p>
+              </p>}
             </>
           ) : (
             <section className="planning-panel planning-unavailable" role="status">
               <h1>
-                {local(l, [
+                {privateAdmin ? local(l, ["열 수 없는 화면입니다.", "View unavailable", "العرض غير متاح"]) : local(l, [
                   "현재 예제 범위에서 열 수 있는 화면 없음",
                   "No screen available in this preview scope",
                   "لا توجد شاشة متاحة في نطاق المعاينة",

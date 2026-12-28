@@ -41,6 +41,7 @@ export default function RuleEditor({
           "مدخلات مراجعة السياسة",
         )}
       </h2>
+      {!source && <p>{t(l, "Select a source row to enter a rate.", "원천 행을 선택하면 요율을 입력할 수 있습니다.", "اختر صفًا من المصدر لإدخال السعر.")}</p>}
       <div className="pricing-fields">
         {fields.map(([key, en, ko, ar]) => (
           <label

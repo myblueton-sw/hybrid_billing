@@ -399,7 +399,7 @@ function Versions({ l, page }: Shared) {
                     <td className="p02-first"><Known l={l} value={v.plugin} /></td>
                     <td data-label={k.colVersion(l)}>
                       <Known l={l} value={v.version} />
-                      <span className="live-sub p02-wrap p02-digest">{k.digest(l)} <Known l={l} value={v.digest} /></span>
+                      <details className="audit-fold"><summary>{k.digest(l)}</summary><Known l={l} value={v.digest} /></details>
                     </td>
                     <td data-label={k.colCapabilities(l)}><Capabilities l={l} v={v} /></td>
                     <td data-label={k.colEgress(l)}>

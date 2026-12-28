@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"github.com/myblueton-sw/hybrid_billing/modules/focusread"
 	"strings"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
@@ -15,11 +16,11 @@ const (
 
 var (
 	errMappingDenied  = errors.New("the actor may not declare or adopt this mapping")
-	errMappingBlocked = errors.New("only synthetic mappings may be declared")
+	errMappingBlocked = errors.New("provider or mapping is not available in this installation")
 )
 
 func syntheticMapping(key normalize.MappingKey) bool {
-	return (key.SourceVersion == syntheticCloud || key.SourceVersion == focusExport) && strings.HasPrefix(key.Provider, "sample-provider-")
+	return (key.SourceVersion == syntheticCloud || focusVersion(key.SourceVersion)) && strings.HasPrefix(key.Provider, "sample-provider-")
 }
 
 func syntheticCloudEntries(target normalize.Target) []normalize.Entry {
@@ -36,7 +37,12 @@ func (s *Server) declareMapping(user string, key normalize.MappingKey, expected 
 	if !s.holdsRight(user, gate.DeclareMappings, s.clock()) {
 		return 0, errMappingDenied
 	}
-	if !s.chargeProducer.declarable(key) {
+	if key.Provider == focusread.ProviderAWS {
+		if s.cfg.Seed != SeedNone || key.SourceVersion != focusExport || key.Target != focusTarget || len(ignored) != 0 {
+			return 0, errMappingBlocked
+		}
+		entries = s.chargeProducer.declaredEntries(focusExport)
+	} else if !s.chargeProducer.declarable(key) {
 		return 0, errMappingBlocked
 	}
 	return s.chargeProducer.normal.DeclareMappingIgnoring(key, expected, entries, ignored)

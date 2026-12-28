@@ -1,3 +1,4 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { AppliedFilters, type Chip } from "../../../../shared/list/ListParts";
 import { lc } from "../../../../shared/list/list-copy";
@@ -87,7 +88,7 @@ function Section({ l, group, list, filter, selected, reduced, onOpen, onSignOut,
       {page && (rows.length === 0
         ? <p className="live-empty">{filtered(filter) ? (open ? tl.noOpenMatch(l) : tl.noClosedMatch(l)) : (open ? ty.noOpen(l) : ty.noClosed(l))}</p>
         : <ChangeRows l={l} rows={rows} title={title} selected={selected} reduced={reduced} onOpen={onOpen} />)}
-      <Paging l={l} label={title} list={list} size={size} />
+      {(!whole || rows.length > 0) && <Paging l={l} label={title} list={list} size={size} />}
     </section>
   );
 }
@@ -119,7 +120,7 @@ function Filters({ l, applied, onApply }: { l: Locale; applied: ListFilter; onAp
   const [draft, setDraft] = useState(applied);
   const [open, setOpen] = useState(false);
   useEffect(() => setDraft(applied), [applied]);
-  const submit = (event: FormEvent) => { event.preventDefault(); setOpen(false); onApply({ q: draft.q.trim(), state: draft.state }); };
+  const submit = (event: FormEvent) => { event.preventDefault(); onApply({ q: draft.q.trim(), state: draft.state }); };
   const reset = () => { setDraft(noFilter); onApply(noFilter); };
   return (
     <section className="m02-filters list-filters" data-open={open ? "true" : "false"} aria-labelledby="m02-filters-title">
@@ -127,7 +128,7 @@ function Filters({ l, applied, onApply }: { l: Locale; applied: ListFilter; onAp
       <Button type="button" className="list-filters-toggle" aria-expanded={open} aria-controls="m02-filter-form" onClick={() => setOpen(!open)}>
         {lc.toggle(l, chipsOf(l, applied).length)}
       </Button>
-      <form id="m02-filter-form" className="list-filter-form" onSubmit={submit} noValidate>
+      <LiveFilterForm id="m02-filter-form" className="list-filter-form" onSubmit={submit} noValidate>
         <div className="list-filter-grid">
           <div className="service-field">
             <label htmlFor="m02-filter-q">{tl.searchLabel(l)}</label>
@@ -144,10 +145,9 @@ function Filters({ l, applied, onApply }: { l: Locale; applied: ListFilter; onAp
           </div>
         </div>
         <div className="live-buttons m02-filter-buttons">
-          <Button type="submit">{qcopy(l, "apply")}</Button>
-          <Button type="button" onClick={reset}>{qcopy(l, "reset")}</Button>
+          <Button data-reset="" type="button" onClick={reset}>{qcopy(l, "reset")}</Button>
         </div>
-      </form>
+      </LiveFilterForm>
     </section>
   );
 }

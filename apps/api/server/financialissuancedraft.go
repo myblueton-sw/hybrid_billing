@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"github.com/myblueton-sw/hybrid_billing/modules/approvals"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/draftauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/issuance"
@@ -79,6 +80,13 @@ func (a *financialIssuance) draftModule(p financialDraftRecord) (issuance.DraftV
 	if err != nil {
 		return issuance.DraftView{}, false, err
 	}
+	if v.Number != "" && p.Application != nil && selfSetup(p.Application.Configuration.Spec) {
+		snap, e := a.selfSnapshot(p)
+		if e != nil || snap.Number != v.Number || snap.Approver != v.Approver || snap.Submitter != v.Submitter || snap.Revision != v.Revision || !reflect.DeepEqual(snap.References, v.References) {
+			return issuance.DraftView{}, false, commands.Fail(commands.EvidenceStale)
+		}
+		v.Number = ""
+	}
 	return v, true, nil
 }
 func (a *financialIssuance) submitDraft(workspace, actor string, spec financialDraftSpec) (financialDraftRecord, error) {
@@ -103,7 +111,12 @@ func (a *financialIssuance) submitDraftTracked(workspace, actor string, spec fin
 	if err != nil {
 		return financialDraftRecord{}, err
 	}
-	final, _, err := a.server.financialFinalRecord(workspace, source.Basis.FinalRequest)
+	var final approvals.RequestView
+	if source.Basis.Schema == selfSchema {
+		final, _, err = a.server.financialChargeRecord(workspace, source.Basis.FinalRequest)
+	} else {
+		final, _, err = a.server.financialFinalRecord(workspace, source.Basis.FinalRequest)
+	}
 	if err != nil {
 		return financialDraftRecord{}, err
 	}

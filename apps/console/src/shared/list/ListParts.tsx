@@ -16,7 +16,7 @@ export function ListSummary({ l, count, exact, reference, summaryRef, countInHea
     <>
       <div className="list-summary" tabIndex={-1} ref={summaryRef} data-count={count} data-certainty={exact ? "exact" : "lower_bound"}>
         {!countInHeading && <p>{line}</p>}
-        <p>{lc.reference(l)}: {reference}</p>
+        <details className="list-reference"><summary>{l==="ko"?"조회 정보":l==="ar"?"تفاصيل الاستعلام":"Query details"}</summary><p>{lc.reference(l)}: {reference}</p></details>
         {extra && <p>{extra}</p>}
         <p className="visually-hidden" role="status" aria-live="polite">{line}</p>
       </div>

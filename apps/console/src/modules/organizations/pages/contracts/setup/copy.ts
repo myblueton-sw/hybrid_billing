@@ -8,7 +8,7 @@ const words = {
  confirmerAttempt: ["Confirmation attempted by", "확인 시도자", "مَن حاول التأكيد"],
  scope: ["Setup scope", "설정 기준", "نطاق الإعداد"],
  history: ["Recorded issuance settings", "발행 설정 이력", "إعدادات الإصدار المسجلة"],
- sample: ["Synthetic ERP sample", "합성 ERP 샘플", "نموذج ERP اصطناعي"],
+ sample: ["Invoice settings", "청구서 발행 기준", "إعدادات الفاتورة"],
  sampleNote: ["Sample installation only. Viewing settings does not issue a document.", "샘플 설치용 설정입니다. 조회만으로 문서가 발행되지는 않습니다.", "إعدادات خاصة بالتثبيت التجريبي. عرض الإعدادات لا يصدر مستندًا."],
  selectedDate: ["Selected State-on date", "선택한 상태 조회 기준일", "تاريخ الحالة المحدد"],
  readAt: ["Read at", "조회 시각", "وقت القراءة"],

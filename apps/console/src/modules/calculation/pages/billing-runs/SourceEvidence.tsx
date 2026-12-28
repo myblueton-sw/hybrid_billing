@@ -1,3 +1,4 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
 import { useEffect, useRef, useState } from "react";
 import { Denied, SignedOut, isDenied, signedOutTitleId } from "../../../../shared/state-view/SignedOut";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
@@ -127,7 +128,7 @@ export default function SourceEvidence({
   useEffect(() => {
     if (data && focusStatus.current) {
       focusStatus.current = false;
-      status.current?.focus();
+      if(!document.activeElement?.closest("form[data-live-filter]")) status.current?.focus();
     }
   }, [data]);
   const phase = current?.error ? "error" : data ? "loaded" : "loading",
@@ -222,7 +223,7 @@ export default function SourceEvidence({
         }
       }}
     >
-      <form
+      <LiveFilterForm textOnly
         className="b08-toolbar filter-toolbar"
         onSubmit={(e) => {
           e.preventDefault();
@@ -283,7 +284,6 @@ export default function SourceEvidence({
           </small>
         </label>
         <div className="filter-bar-actions">
-          <Button type="submit">{t(l, "Search", "검색", "بحث")}</Button>
           <Button blocked={current?.error === "unauthenticated"} reasonId={signedOutTitleId} data-blocked={current?.error === "unauthenticated" ? "signed-out" : undefined}
             type="button"
             onClick={current?.error === "unauthenticated" ? undefined : () => fresh(new URLSearchParams(params))}
@@ -291,7 +291,7 @@ export default function SourceEvidence({
             {t(l, "New query", "새 조회", "استعلام جديد")}
           </Button>
         </div>
-      </form>
+      </LiveFilterForm>
       {current?.error === "unauthenticated" ? (
         <SignedOut l={l} />
       ) : isDenied(current?.error) ? (

@@ -1,3 +1,4 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
 import SlowReadHint from "../../../../shared/SlowReadHint";
@@ -332,7 +333,7 @@ export default function Imports(p: Props) {
         ])}
       </p>
       {q && p.view !== "extraction" && !unsupported && (
-        <form
+        <LiveFilterForm
           role="search"
           className="receipt-search"
           onSubmit={(e) => {
@@ -340,11 +341,10 @@ export default function Imports(p: Props) {
             const next = search.trim().toLowerCase();
             if (!identifier(next)) {
               setInvalid(true);
-              input.current?.focus();
               return;
             }
             setInvalid(false);
-            focusStatus.current = true;
+            focusStatus.current = false;
             setSelection(null);
             if (next === q.q && q.after === 0) reload();
             else location.hash = href(p.params, q, { q: next, after: 0 });
@@ -369,7 +369,6 @@ export default function Imports(p: Props) {
             />
           </label>
           <div className="receipt-actions">
-            <Button type="submit">{t(l, words.apply)}</Button>
             {q.q && (
               <Button
                 onClick={() => {
@@ -394,7 +393,7 @@ export default function Imports(p: Props) {
               {t(l, words.invalid)}
             </p>
           )}
-        </form>
+        </LiveFilterForm>
       )}
       <p
         className="receipt-result-status"

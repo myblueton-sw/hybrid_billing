@@ -19,6 +19,8 @@ const recent = { kind: "loaded" as const, entries: pageOf(historyBody).entries }
 test("the home page shows the month's money per currency with basis, change and exact value, and never a zero for unknown", () => {
   const html = renderToStaticMarkup(<HomeBody l="en" summary={summaryOf(summaryBody())} query={query} recent={recent} narrow={false} />);
   const text = visible(html);
+  assert.ok(html.indexOf('data-u01-section="money"') < html.indexOf('data-u01-section="actions"'));
+  assert.match(html, /<details class="u01-uncounted"><summary>/);
   assert.match(text, /Settlement for 2027-01/);
   assert.match(text, /As of 2027-01-20 09:00 UTC/);
   assert.match(text, /Cost \(billed cost\)/);
@@ -55,7 +57,7 @@ test("actions are ranked as served, link to their filtered targets, say who can 
   assert.match(text, /Close deadline in 5 days Due 2027-01-25 00:00 UTC Who can act: closing operators, close approvers/);
   assert.doesNotMatch(text, /Not available yet/);
   assert.doesNotMatch(text, /Reconciliations to confirm|reconciliations to confirm/);
-  assert.match(html, /href="#\/billing-findings\?lang=en">See all actions needed/);
+  assert.match(html, /href="#\/billing-runs\/[^"]+">View billing by customer/);
   const order = [...html.matchAll(/data-kind="([a-z_]+)"/g)].map((m) => m[1]);
   assert.deepEqual(order, ["approvals_waiting", "customers_not_calculated", "close_deadline", "accounts_with_data_no_charge", "inquiries_open"]);
 });
@@ -100,7 +102,7 @@ test("one shared change reason is stated once per currency", () => {
 
 test("on a narrow screen actions come first, then money, then bill run", () => {
   assert.deepEqual(sectionOrder(true, true), ["actions", "money", "bill-run", "due-dates", "changes"]);
-  assert.deepEqual(sectionOrder(false, false), ["money", "bill-run", "actions", "changes"]);
+  assert.deepEqual(sectionOrder(false, false), ["money", "actions", "bill-run", "changes"]);
   const html = renderToStaticMarkup(<HomeBody l="en" summary={summaryOf(summaryBody())} query={query} recent={recent} narrow />);
   const at = (s: string) => html.indexOf(`data-u01-section="${s}"`);
   assert.ok(at("actions") < at("money") && at("money") < at("bill-run"));

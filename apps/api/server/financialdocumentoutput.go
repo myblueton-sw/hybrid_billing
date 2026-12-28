@@ -32,7 +32,7 @@ func documentReceipt(v financialDocumentView) map[string]string {
 }
 
 func (a *financialERP) documentFields(v financialDocumentView) (map[string]string, error) {
-	raw, err := documentBytes(v.Basis)
+	raw, err := publicDocumentBytes(v.Basis)
 	if err != nil {
 		return nil, commands.Fail(commands.PrerequisiteFailed)
 	}
@@ -94,4 +94,34 @@ func (a *financialERP) inspectPreparationLocked(workspace, key, actor string) (m
 		}
 	}
 	return a.preparationFields(key, owner, observation, digest)
+}
+
+func publicDocumentBytes(b financialDocumentBasis) ([]byte, error) {
+	raw, err := documentBytes(b)
+	p := b.Adjustment
+	if p == nil || err != nil {
+		return raw, err
+	}
+	if p.Run != b.Candidate || p.Digest != b.CandidateDigest || p.Currency != b.Document.Currency || len(p.Lines) != len(b.Lines) {
+		return nil, errCandidateInvalid
+	}
+	byID := map[string]adjustmentLineProof{}
+	for _, line := range p.Lines {
+		byID[line.Line] = line
+	}
+	rows := make([][10]string, 0, len(b.Lines))
+	for _, l := range b.Lines {
+		pair, ok := byID[l.Line]
+		if !ok || l.Kind != "rated" {
+			return nil, errCandidateInvalid
+		}
+		delete(byID, l.Line)
+		rows = append(rows, [10]string{l.Line, l.Rule, l.Product, l.Quantity, l.Unit, l.TaxCode, l.Tax, l.Evidence, pair.Source, pair.Adjusted})
+	}
+	type compact struct{ ID, Subject, Total, Difference string }
+	return json.Marshal(struct {
+		financialDocumentBasis
+		Adjustment compact `json:"adjustment"`
+		Lines      [][10]string
+	}{b, compact{p.ID, p.Subject, p.Total, p.Difference}, rows})
 }

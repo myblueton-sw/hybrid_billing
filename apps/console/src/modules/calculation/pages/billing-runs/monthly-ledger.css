@@ -1,0 +1,202 @@
+#main #content .monthly-ledger {
+  --ledger-columns:minmax(0,1fr) minmax(8rem,10rem) minmax(10rem,11rem);
+  container-type:inline-size;
+}
+#main #content .monthly-ledger .ledger-scope {
+  color:var(--text-muted);
+  font-size:var(--text-13);
+  overflow-wrap:anywhere;
+  margin-block:var(--space-4) var(--space-12);
+}
+#main #content .monthly-ledger .ledger-head,
+#main #content .monthly-ledger .statement-provider summary {
+  display:grid;
+  grid-template-columns:16px var(--ledger-columns);
+  column-gap:var(--space-12);
+  align-items:center;
+  min-block-size:48px;
+  padding:var(--space-8) 0;
+}
+#main #content .monthly-ledger .ledger-head {
+  font-size:var(--text-13);
+  color:var(--text-muted);
+  min-block-size:36px;
+  border-block-end:1px solid var(--border-container);
+}
+#main #content .monthly-ledger .ledger-head span:first-child,
+#main #content .monthly-ledger .statement-provider summary > bdi:first-child {grid-column:2}
+#main #content .monthly-ledger .ledger-head span:not(:first-child),
+#main #content .monthly-ledger .statement-provider .ledger-rate {text-align:end}
+#main #content .monthly-ledger .statement-provider .ledger-rate {
+  font-variant-numeric:tabular-nums;
+  font-weight:var(--weight-regular);
+  color:var(--text-muted);
+  justify-self:end;
+}
+#main #content .monthly-ledger .statement-provider > summary {font-size:var(--text-16);font-weight:var(--weight-strong)}
+#main #content .monthly-ledger .statement-provider details > summary {padding-inline-start:var(--space-32);font-size:var(--text-14)}
+#main #content .monthly-ledger .statement-fees {padding-inline:var(--space-24) 0}
+#main #content .mw-selected .ledger-more {
+  border-block-start:1px solid var(--border-container);
+  padding-block:var(--space-4);
+}
+#main #content .mw-selected .ledger-more > summary {min-block-size:44px;display:flex;align-items:center;gap:var(--space-12);cursor:pointer}
+#main #content #ledger-action {padding-block:var(--space-12)}
+#main #content #ledger-action > button {min-block-size:40px;color:var(--text-on-primary,white);background:var(--text-link)}
+#main #content #ledger-action > button:hover {background:var(--fill-primary-hover)}
+#main #content #mw-adjustments .adjustment-start > label {max-inline-size:15rem}
+#main #content #mw-adjustments .adjustment-start > .adjustment-note {max-inline-size:30rem}
+#main #content #mw-adjustments .adjustment-start :is(select,.entry-value,input:not(.entry-value input)) {min-block-size:40px}
+#main #content #mw-adjustments .adjustment-start output {justify-content:flex-start}
+#main #content #mw-adjustments .adjustment-start output strong {margin-inline-start:auto}
+@container (max-width: 620px) {
+  #main #content .monthly-ledger .ledger-head,
+  #main #content .monthly-ledger .statement-provider summary {grid-template-columns:16px minmax(0,1fr) auto;gap:var(--space-4) var(--space-8)}
+  #main #content .monthly-ledger .ledger-head {display:none}
+  #main #content .monthly-ledger .statement-provider summary > .ledger-rate {grid-column:3;grid-row:1}
+  #main #content .monthly-ledger .statement-provider summary > .b08r-amount {grid-row:2}
+  #main #content .monthly-ledger .statement-provider summary > .b08r-amount {grid-column:2/-1;justify-self:start}
+  #main #content .monthly-ledger .statement-provider details > summary {padding-inline-start:var(--space-12)}
+}
+@media (max-width:640px) {
+  #main #content #mw-adjustments .adjustment-start > label {max-inline-size:100%;flex-basis:100%}
+  #main #content #mw-adjustments .adjustment-start :is(select,.entry-value,input:not(.entry-value input),button),
+  #main #content #ledger-action > button {min-block-size:44px}
+}
+#main #content .mw-selected .rate-edit {display:inline}
+#main #content .mw-selected .rate-edit > button {margin-inline-end:var(--space-20)}
+#main #content .mw-selected .monthly-rate {padding-block:var(--space-12);border-block:1px solid var(--border-container)}
+#main #content .mw-selected .monthly-rate > label {
+  display:grid;align-items:center;grid-template-columns:minmax(0,22rem) minmax(4rem,7rem) 9rem 1rem;
+  gap:var(--space-12);padding-block:var(--space-8);overflow-wrap:anywhere;
+  font-size:var(--text-14);font-weight:var(--weight-regular);font-variant-numeric:tabular-nums;
+}
+#main #content .mw-selected .monthly-rate > label select {grid-column:3}
+#main #content .mw-selected .monthly-rate > label input {text-align:end}
+#main #content .mw-selected .monthly-rate > label :is(input,select) {min-inline-size:0;inline-size:100%;min-block-size:40px}
+#main #content .mw-selected .monthly-rate > label > bdi {color:var(--text-muted);justify-self:end;overflow-wrap:anywhere}
+#main #content .mw-selected .monthly-rate .bill-action {background:var(--text-link);color:white;min-block-size:40px}
+#main #content .mw-selected .monthly-rate .bill-action:disabled {background:var(--surface-muted);color:var(--text-muted)}
+#main #content .mw-selected .bill-estimate :is(.statement-fees,.statement-fees *,h4),
+#main #content .mw-selected .monthly-ledger .statement-provider details summary :is(bdi,.b08r-amount),
+#main #content .mw-selected .monthly-ledger .statement-fees,
+#main #content .mw-selected .monthly-ledger .statement-fees .b08r-amount {
+  font-size:var(--text-14);font-weight:var(--weight-regular);line-height:1.5;font-variant-numeric:tabular-nums;
+}
+#main #content .mw-selected .bill-estimate .statement-fees {padding:var(--space-8) 0;background:transparent}
+#main #content .mw-selected .ledger-more .bill-estimate h3,
+#main #content .mw-selected .monthly-rate > p {font-size:var(--text-13);font-weight:var(--weight-regular);margin:0;color:var(--text-muted)}
+#main #content .mw-selected .ledger-more .bill-estimate,
+#main #content .mw-selected .supplier-match {padding-block:0 var(--space-12)}
+#main #content .mw-selected .supplier-match p {margin-block:0 var(--space-8);max-inline-size:none}
+#main #content .mw-selected .supplier-match label {font-weight:var(--weight-regular);font-size:var(--text-14)}
+#main #content .mw-selected .supplier-match a {line-height:40px}
+#main #content .mw-selected .supplier-review > a {display:block;text-align:end}
+#main #content .mw-selected .bill-estimate .statement-subtotal {border-block-end:0}
+@media(max-width:640px){
+  #main #content .mw-selected .monthly-rate > label {grid-template-columns:minmax(0,1fr) 8rem 1rem;gap:var(--space-8)}
+  #main #content .mw-selected .monthly-rate > label span {grid-column:1/-1}
+  #main #content .mw-selected .monthly-rate > label > bdi {justify-self:start}
+  #main #content .mw-selected .monthly-rate > label select {grid-column:2/-1}
+  #main #content .mw-selected .monthly-rate > label :is(input,select) {min-block-size:44px}
+}
+@media screen {
+  #main #content .mw-selected .monthly-ledger .statement-provider details > summary,
+  #main #content .mw-selected .monthly-ledger .statement-fees:not(.statement-subtotal) :is(strong,bdi,span) {
+    font-size:var(--text-14);font-weight:var(--weight-regular)
+  }
+  #main #content .mw-selected .supplier-match .ledger-actions:first-of-type {
+    display:flex;flex-wrap:wrap;justify-content:start;
+    gap:var(--space-12) var(--space-16);align-items:end;padding-block:var(--space-8)
+  }
+  #main #content .mw-selected .supplier-match .ledger-actions label {
+    display:grid;gap:var(--space-4);font-size:var(--text-13);font-weight:var(--weight-strong);order:0
+  }
+  #main #content .mw-selected .supplier-match .ledger-actions input[inputmode=decimal] {text-align:end;inline-size:min(100%,240px);block-size:40px;font-size:var(--text-14);font-weight:var(--weight-regular)}
+  #main #content .mw-selected .supplier-match .ledger-actions a {display:inline-flex;align-items:center;gap:var(--space-8);line-height:1.5;min-block-size:40px;order:0}
+  #main #content .mw-selected .supplier-match p:not([role]) {font-size:var(--text-13);line-height:1.5;color:var(--n-text-secondary);max-inline-size:72ch}
+  #main #content .mw-selected .supplier-match .ledger-actions[aria-live] {align-items:baseline;justify-content:start;gap:var(--space-8) var(--space-24)}
+}
+#main #content .mw-selected .mw-invoice {
+  border-block-start:1px solid var(--border-container);
+  padding-block:var(--space-4);
+  min-inline-size:0;
+}
+#main #content #mw-invoice-toggle {
+  display:flex;
+  gap:var(--space-12);
+  align-items:center;
+  min-block-size:44px;
+  padding-inline:0;
+  font-size:var(--text-14);
+}
+#main #content .mw-invoice :is(.i01-screen,.bill-estimate) {
+  max-inline-size:960px;
+  margin-inline:auto;
+  padding-block:var(--space-12);
+  overflow-wrap:anywhere;
+}
+#main #content .mw-invoice .i01-record > button {
+  display:block;
+  margin-inline-start:auto;
+  min-block-size:40px;
+}
+.monthly-ledger .rate-key {display:none}
+@container (max-width:620px) {
+  .monthly-ledger .rate-key {display:block;font-size:var(--text-13);font-weight:var(--weight-regular)}
+  #main #content .monthly-ledger .statement-provider summary > .ledger-rate {grid-row:1 / span 2;align-self:center;max-inline-size:8rem}
+  #main #content .monthly-ledger .statement-provider summary > .b08r-amount {grid-column:2;font-weight:var(--weight-strong)}
+}
+
+#main #content .mw-selected .ledger-controls {
+  display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-8) var(--space-16);
+  padding-block:var(--space-16);font-size:var(--text-14)
+}
+#main #content .mw-selected .ledger-controls .mw-edit {margin:0;min-block-size:40px}
+#main #content .ledger-controls #ledger-action {margin-inline-start:auto;padding:0}
+#main #content .ledger-controls #ledger-action:not(:has(> button:only-child)),
+#main #content .ledger-controls .rate-edit:has(.monthly-rate) {flex-basis:100%;min-inline-size:0}
+#main #content .mw-selected .ledger-controls + #mw-adjustments[hidden] {display:none}
+#main #content .mw-selected .ledger-reason {
+  display:block;margin-block-start:var(--space-4);font-weight:var(--weight-regular);color:var(--text-muted)
+}
+#main #content .ledger-documents {font-size:var(--text-14);padding-block:var(--space-12)}
+#main #content .ledger-documents ul {list-style:none;margin:0;padding:0}
+#main #content .ledger-documents li {
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;
+  gap:var(--space-8) var(--space-16);border-block-start:1px solid var(--border-container);
+  overflow-wrap:anywhere;padding-block:var(--space-8)
+}
+#main #content .ledger-documents li a {display:flex;min-block-size:44px;align-items:center;justify-content:center;min-inline-size:44px}
+@container (max-width:620px) {
+  #main #content .mw-selected .ledger-controls .mw-edit {min-block-size:44px}
+  #main #content .ledger-controls #ledger-action,
+  #main #content .ledger-controls #ledger-action > button {inline-size:100%}
+  #main #content .ledger-documents li {grid-template-columns:minmax(0,1fr) auto}
+}
+#main #content #mw-adjustments .entry-value:has(input:enabled) {
+  display:flex;align-items:center;gap:var(--space-8);padding-inline:var(--space-12);
+  border:1px solid var(--border-input);background:var(--surface-base);color:var(--text-muted)
+}
+#main #content #mw-adjustments .entry-value input:enabled {
+  min-inline-size:0;flex:1;padding:0;border:0;background:transparent;color:var(--text-body);text-align:end
+}
+#main #content #mw-adjustments .entry-value:focus-within {outline:2px solid var(--focus-ring);outline-offset:2px}
+#main #content .mw-selected #mw-invoice-toggle,
+#main #content .mw-selected :is(.supplier-review,.statement-accounts,.b08x-calculation) > summary {
+  color:var(--text-link);font-size:var(--text-14);font-weight:var(--weight-strong);
+  min-block-size:44px;display:flex;align-items:center;gap:var(--space-12);margin:0
+}
+#main #content #mw-adjustments .adjustment-ledger .adj-money {
+  display:inline-flex;align-items:baseline;white-space:nowrap;flex:none;margin-inline-start:auto
+}
+#main #content #mw-adjustments .adjustment-ledger .adj-money .b08r-amount {display:inline-flex;gap:var(--space-4)}
+@media (max-width:640px) {
+  #main #content #mw-adjustments .adjustment-ledger > div:not(:last-child) {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-8)
+  }
+  #main #content #mw-adjustments .adjustment-ledger > div:not(:last-child) > strong {grid-column:1;grid-row:1}
+  #main #content #mw-adjustments .adjustment-ledger > div:not(:last-child) > .adj-money {grid-column:2;grid-row:1}
+  #main #content #mw-adjustments .adjustment-ledger > div:not(:last-child) > span:not(.adj-money) {grid-column:1;overflow-wrap:anywhere}
+  #main #content #mw-adjustments .adjustment-ledger > div:not(:last-child) > button {grid-column:2;justify-self:end}
+}

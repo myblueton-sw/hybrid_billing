@@ -43,6 +43,7 @@ export function liveScreens(screen: PlanningScreen | null | undefined, audience:
     signedIn &&
     !liveOnboarding &&
     (params.get("view") ?? route.tab ?? route.step) === "permissions";
+  const cloudOnboarding = screen?.id === "S02" && audience === "admin" && signedIn && !liveOnboarding && !liveRoles && params.get("service") !== "preview";
   const liveCollectedSource =
     screen?.id === "S04" &&
     audience === "admin" &&
@@ -105,11 +106,12 @@ export function liveScreens(screen: PlanningScreen | null | undefined, audience:
     liveEvidence ||
     livePreservation ||
     liveNormalized ||
+    cloudOnboarding ||
     liveRoles ||
     liveConnections ||
     connectionInspection ||
     liveOnboarding;
-  return { liveImports, liveInputReview, liveReconcile, liveMeters, liveReconciliation, liveSourceData, liveEvidence, livePreservation, liveConnections, liveOnboarding, liveNormalized, liveRoles, liveCollectedSource, liveCredits, liveClaims, liveInbox, liveBilling, liveCustomers, liveInvoices, liveReports, liveHandoffs, liveMarketplace, liveCommitments, liveFx, liveRates, liveAllocation, livePricing, liveOverview, liveIntake, receiptInspection, connectionInspection, remaining, liveReadWorkbench, liveService };
+  return { cloudOnboarding, liveImports, liveInputReview, liveReconcile, liveMeters, liveReconciliation, liveSourceData, liveEvidence, livePreservation, liveConnections, liveOnboarding, liveNormalized, liveRoles, liveCollectedSource, liveCredits, liveClaims, liveInbox, liveBilling, liveCustomers, liveInvoices, liveReports, liveHandoffs, liveMarketplace, liveCommitments, liveFx, liveRates, liveAllocation, livePricing, liveOverview, liveIntake, receiptInspection, connectionInspection, remaining, liveReadWorkbench, liveService };
 }
 
 export type LiveScreens = ReturnType<typeof liveScreens>;

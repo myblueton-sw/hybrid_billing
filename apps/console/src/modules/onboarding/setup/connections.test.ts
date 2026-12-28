@@ -29,7 +29,7 @@ test("the Go API's connection list passes the console parser", () => {
   assert.equal(c.setup, "setup-1");
   assert.equal(c.status, "receiving_data");
   assert.equal(c.readerConfigured, true);
-  assert.deepEqual(c.latest, { at: "2026-11-16T09:00:15Z", period: "2026-11", revision: 1, rows: 3, late: false });
+  assert.deepEqual(c.latest, { at: "2026-11-16T09:00:15Z", period: "2026-11", revision: 1, files: 1, rows: 3, late: false });
   assert.deepEqual(c.lastCheck, { at: "2026-11-16T09:00:15Z", state: "complete", outcome: "registered", reason: "" });
   assert.equal(connStateOf(c), "receiving");
   assert.equal(JSON.stringify(c).includes("cred-"), false);

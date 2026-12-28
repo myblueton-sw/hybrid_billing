@@ -47,7 +47,7 @@ function Detail({ ctx, b }: { ctx: Context; b: BundleDetail }) {
         <div><dt>{pc.factGapRule(l)}</dt><dd>{pc.gapRule(l, b.open_gap_rule)}</dd></div>
         <div><dt>{pc.colCustomer(l)}</dt><dd><Pair a={b.customer} b={b.period} /></dd></div>
         <div className="pv-span"><dt>{pc.factTarget(l)}</dt><dd><Mono v={b.target} /></dd></div>
-        <div className="pv-span"><dt>{pc.factDigest(l)}</dt><dd><Mono v={b.digest} /></dd></div>
+        <div className="pv-span"><dt>{pc.factDigest(l)}</dt><dd><details className="audit-fold"><summary>{l==="ko"?"감사 상세":l==="ar"?"تفاصيل التدقيق":"Audit details"}</summary><Mono v={b.digest} /></details></dd></div>
         {b.supersedes && <div><dt>{pc.factSupersedes(l)}</dt><dd><Mono v={b.supersedes} /></dd></div>}
         {b.superseded_by && <div><dt>{pc.factSupersededBy(l)}</dt><dd><Mono v={b.superseded_by} /></dd></div>}
         {(b.correction || b.superseded_reason) && <div><dt>{pc.factCorrection(l)}</dt><dd><Mono v={b.superseded_reason || b.correction} /></dd></div>}

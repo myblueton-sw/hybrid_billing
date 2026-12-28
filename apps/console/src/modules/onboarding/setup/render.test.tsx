@@ -85,7 +85,7 @@ test("hub rows show states, the D2b scope and masked account when present and de
   ];
   const html = renderToStaticMarkup(<HubView l="en" data={{ status: "ready", rows, next: null, more: "idle" }} params={params} selected="setup-2" onMore={noop} onRetry={noop} />);
   const text = plain(html);
-  for (const s of ["Choosing setup options", "AWS steps listed", "Not supported", "Retired", "Nothing to do yet: access checks are not available"]) assert.ok(text.includes(s), s);
+  for (const s of ["Choosing setup options", "AWS steps listed", "Not supported", "Retired", "Access verification unavailable"]) assert.ok(text.includes(s), s);
   assert.ok(text.includes("Open the setup to see its scope") && text.includes("This account only") && text.includes("Not chosen yet"));
   assert.ok(html.includes("••9012") && !/\d{12}/.test(html));
   assert.ok(html.includes('aria-current="true"') && html.includes('id="cloud-row-setup-2"') && html.includes('href="#/connections/cloud/setup-2?lang=en"'));
@@ -170,12 +170,14 @@ test("the account step has a numeric LTR mono field with help and no stored raw 
   assert.ok(plain(html).includes("12 digits. Open the account menu at the top right of the AWS console; the number is next to Account"));
 });
 
-test("the who step builds the hand-off link and the D4 note", () => {
-  const html = wizard(detail({ "aws.payer": "direct" }));
-  assert.ok(html.includes("https://billing.example.test/?service=api#/connections/cloud/setup-1/setup?step=who"));
-  assert.ok(plain(html).includes("I'll do them") && plain(html).includes("Copy setup link for a colleague"));
-  assert.ok(plain(html).includes("They need the Administrator role and Workspace administration task access to continue"));
-  assert.ok(html.includes('href="#/users"') && html.includes('href="#/access"'));
+test("the who step offers direct setup and keeps handoff details private until requested", () => {
+  for (const l of locales) {
+    const html = wizard(detail({ "aws.payer": "direct" }), null, l);
+    assert.ok(plain(html).includes(t(l, "who.me")) && plain(html).includes(t(l, "who.request")), l);
+    assert.ok(html.includes('aria-expanded="false"') && html.includes('aria-controls="cloud-handoff"'), l);
+    assert.ok(!html.includes("https://billing.example.test") && !plain(html).includes(t(l, "who.note")), l);
+    assert.ok(!html.includes('href="#/users"') && !html.includes('href="#/access"'), l);
+  }
 });
 
 test("the recipe states what is not available and never simulates access", () => {
@@ -183,9 +185,9 @@ test("the recipe states what is not available and never simulates access", () =>
     const html = wizard(detail(listed, { values: { aws_account_id: "123456789012" } }), null, l);
     const text = plain(html);
     assert.ok(text.includes(t(l, "recipe.stackNone")) && text.includes(t(l, "access.none")) && text.includes(t(l, "recipe.cantRead")), l);
-    assert.ok(html.includes('href="https://console.aws.amazon.com/costmanagement/" target="_blank" rel="noopener noreferrer"'), l);
+    assert.ok(html.includes('href="https://console.aws.amazon.com/costmanagement/home#/bcm-data-exports" target="_blank" rel="noopener noreferrer"'), l);
     assert.ok(text.includes(t(l, "link.newWindow")) && text.includes(t(l, "guide.notSeeing")), l);
-    assert.ok(!/Check now|Last checked|Access confirmed|cloudformation/i.test(html), l);
+    assert.ok(!/Check now|Last checked|Access confirmed|href="[^"]*cloudformation/i.test(html), l);
     if (l !== "en") assert.ok(text.includes(t(l, "guide.english")), l);
   }
   const en = plain(wizard(detail(listed, { values: { aws_account_id: "123456789012" } })));
@@ -206,6 +208,7 @@ test("not-supported, conflict and cannot-show steps render their exits", () => {
 
 test("the start step refuses a 12-digit run in the name inline", () => {
   const ok = renderToStaticMarkup(<StartView l="en" params={params} saving={idle} live="" onStart={noop} />);
+  assert.ok(ok.includes('class="cloud-fold cloud-name-editor">') && plain(ok).includes(t("en", "stack.info")));
   assert.ok(ok.includes('value="AWS"') && !ok.includes("cloud-label-error") && plain(ok).includes("Cloud AWS"));
   for (const l of locales) {
     const bad = renderToStaticMarkup(<StartView l={l} params={params} saving={idle} live="" onStart={noop} initial="Prod 123456789012" />);

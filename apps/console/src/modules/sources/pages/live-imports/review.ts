@@ -17,6 +17,10 @@ export function receptionScope(profile: Profile) {
     profile.max_bytes,
   ]);
 }
+export function validRevision(value: string) {
+  return /^[1-9][0-9]{0,18}$/.test(value) && BigInt(value) < 2n ** 63n;
+}
+
 export function validIntent(
   file: File,
   version: string,
@@ -27,7 +31,6 @@ export function validIntent(
     file.size > 0 &&
     file.size <= profile.max_bytes &&
     profile.versions.includes(version) &&
-    /^[1-9][0-9]{0,18}$/.test(revision) &&
-    BigInt(revision) < 2n ** 63n
+    validRevision(revision)
   );
 }

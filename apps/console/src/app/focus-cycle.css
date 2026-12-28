@@ -1,0 +1,353 @@
+.fc-cycle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-20);
+  min-inline-size: 0;
+  color: var(--text-body);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.fc-cycle :is(h2, p) {
+  margin: 0;
+}
+.fc-cycle h2 {
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+}
+.fc-cycle :is(p, small, footer) {
+  color: var(--text-muted);
+  font-size: var(--text-13);
+  font-weight: var(--weight-regular);
+}
+.fc-cycle small {
+  display: block;
+}
+.fc-cycle p {
+  margin-block-start: var(--space-4);
+  max-inline-size: 84ch;
+}
+.fc-cycle :is(a, summary) {
+  color: var(--text-link);
+  cursor: pointer;
+  font-weight: var(--weight-strong);
+}
+.fc-row,
+.fc-actions,
+.fc-notes,
+.fc-controls nav,
+.fc-controls label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-12);
+  align-items: center;
+}
+.fc-row {
+  justify-content: space-between;
+}
+.fc-controls {
+  padding-block-end: var(--space-12);
+  border-block-end: 1px solid var(--border-divider);
+}
+.fc-controls nav {
+  gap: var(--space-4);
+}
+.fc-controls nav a,
+.fc-next {
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+}
+.fc-controls nav a {
+  color: var(--text-muted);
+  font-weight: var(--weight-regular);
+}
+.fc-controls nav a[aria-current],
+.fc-cycle .fc-next,
+.fc-controls nav a:hover {
+  background: var(--surface-muted);
+  color: var(--text-link);
+  font-weight: var(--weight-strong);
+}
+.fc-cycle a:hover {
+  text-decoration: underline;
+}
+.fc-actions label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  max-inline-size: 100%;
+}
+.fc-cycle select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: var(--control-h);
+  padding-inline: var(--space-8);
+  font: inherit;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-base);
+  color: var(--text-body);
+}
+.fc-ledger,
+.fc-stats,
+.fc-ranking > div {
+  display: grid;
+  align-items: center;
+  gap: var(--space-16);
+}
+.fc-ledger {
+  grid-template-columns: 1fr 1.5fr 1fr 1.3fr minmax(9rem, auto);
+  padding: var(--space-16) 0;
+  border-block-end: 1px solid var(--border-divider);
+}
+.fc-ledger > div:not(:first-child) {
+  text-align: end;
+}
+.fc-ledger > :last-child {
+  text-align: center;
+}
+.fc-ledger strong,
+.fc-stats strong {
+  font-size: var(--text-20);
+  line-height: var(--text-20-lh);
+}
+.fc-ledger > div:first-child strong {
+  font-size: var(--text-16);
+}
+.fc-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--surface-muted);
+  padding: var(--space-16);
+  border-radius: var(--radius-sm);
+}
+.fc-stats small,
+.fc-ledger div small {
+  margin-block-end: var(--space-4);
+}
+.fc-notes {
+  color: var(--text-muted);
+  font-size: var(--text-13);
+}
+.fc-ranking > div {
+  grid-template-columns: minmax(8rem, 1fr) 2fr minmax(8rem, auto);
+  padding-block: var(--space-4);
+}
+.fc-ranking meter {
+  inline-size: 100%;
+  block-size: var(--space-16);
+}
+.fc-ranking meter::-webkit-meter-optimum-value {
+  background: var(--text-link);
+}
+.fc-ranking bdi:last-child {
+  text-align: end;
+}
+.fc-scroll {
+  overflow: auto;
+}
+.fc-cycle .fc-scroll table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+.fc-scroll :is(th, td) {
+  padding: var(--space-12);
+  text-align: start;
+  border-block-end: 1px solid var(--border-divider);
+  font-size: var(--text-14);
+  vertical-align: middle;
+  background: var(--surface-base);
+}
+.fc-scroll :is(thead th, tfoot td, tfoot th) {
+  font-weight: var(--weight-strong);
+  background: var(--surface-muted);
+}
+.fc-scroll :is(td, th):nth-child(n + 3) {
+  text-align: end;
+  white-space: nowrap;
+}
+.fc-scroll summary {
+  list-style-position: outside;
+  margin-inline-start: var(--space-16);
+}
+.fc-scroll summary small {
+  margin-block-start: var(--space-4);
+}
+.fc-scroll details > small {
+  max-inline-size: 27ch;
+}
+.fc-cycle footer {
+  border-block-start: 1px solid var(--border-divider);
+  padding-block-start: var(--space-12);
+}
+
+#main #content .fc-cycle .fc-actions label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-8);
+}
+#main #content .fc-cycle .fc-controls label select {
+  margin: 0;
+}
+#main #content .fc-cycle .fc-scroll summary small {
+  display: block;
+}
+#main
+  #content
+  .fc-cycle:is([data-cycle="B08"], [data-cycle="I01"])
+  .fc-scroll
+  :is(td, th):not(:first-child) {
+  text-align: end;
+}
+.fc-cycle[data-cycle="U01"] {
+  padding: var(--space-20);
+  background: var(--surface-base);
+  border: 1px solid var(--border-divider);
+  border-radius: var(--radius-md);
+}
+.fc-cycle .fc-ledger {
+  padding-inline: var(--space-12);
+}
+.fc-ledger[aria-current] {
+  background: var(--surface-muted);
+}
+.fc-selection {
+  color: var(--text-muted);
+}
+.fc-key-action .fc-next {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--control-h);
+  box-sizing: border-box;
+  background: var(--text-link);
+  color: var(--text-on-primary);
+}
+.fc-disclaimer {
+  display: block;
+  margin-block-start: var(--space-8);
+}
+.fc-cycle .fc-controls nav a[aria-current] {
+  color: var(--text-link);
+  text-decoration: underline;
+  text-underline-offset: var(--space-4);
+}
+@media screen and (max-width: 52rem) {
+  #main #content .fc-cycle .fc-scroll :is(table, tbody, tfoot) {
+    display: block;
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  #main #content .fc-cycle .fc-scroll thead {
+    position: absolute;
+    block-size: 1px;
+    inline-size: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  #main #content .fc-cycle .fc-scroll tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    border-block-start: 1px solid var(--border-divider);
+    padding-block: var(--space-8);
+  }
+  #main #content .fc-cycle .fc-scroll tr :is(td, th) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-inline-size: 0;
+    height: auto;
+    border: none;
+    padding: var(--space-4) var(--space-8);
+    white-space: normal;
+  }
+  #main #content .fc-cycle .fc-scroll tr td:empty {
+    display: none;
+  }
+  .fc-cycle .fc-scroll td::before {
+    content: attr(data-label);
+    color: var(--text-muted);
+  }
+  .fc-cycle .fc-scroll details {
+    max-inline-size: 100%;
+  }
+  .fc-cycle[data-cycle="U01"] {
+    padding: var(--space-12);
+  }
+}
+@media (max-width: 64rem) {
+  .fc-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fc-ledger {
+    grid-template-columns: 1fr 1fr;
+  }
+  .fc-ledger > div:not(:first-child) {
+    text-align: start;
+  }
+  .fc-ledger > :last-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 42rem) {
+  .fc-controls nav {
+    flex-wrap: nowrap;
+    overflow: auto;
+    max-inline-size: 100%;
+  }
+  .fc-controls nav a {
+    white-space: nowrap;
+  }
+  .fc-cycle {
+    gap: var(--space-16);
+  }
+  .fc-stats {
+    padding: var(--space-12);
+    gap: var(--space-12);
+  }
+  .fc-ledger strong,
+  .fc-stats strong {
+    font-size: var(--text-16);
+  }
+  .fc-ranking > div {
+    grid-template-columns: 1fr auto;
+    gap: var(--space-4);
+  }
+  .fc-ranking meter {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .fc-scroll :is(th, td) {
+    font-size: var(--text-13);
+    padding: var(--space-8);
+  }
+  .fc-scroll th:first-child {
+    min-inline-size: 11rem;
+  }
+  .fc-scroll select {
+    min-inline-size: 8rem;
+  }
+}
+@media print {
+  body:has([data-cycle="I01"])
+    :is(
+      .fc-controls,
+      .fc-months,
+      .fc-cycle button,
+      .fc-cycle footer,
+      .fc-notes,
+      nav,
+      aside,
+      header
+    ) {
+    display: none;
+  }
+  body:has([data-cycle="I01"]) :is(.fc-scroll, main, #content) {
+    overflow: visible;
+    max-block-size: none;
+  }
+  .fc-scroll tr {
+    break-inside: avoid;
+  }
+}

@@ -21,7 +21,7 @@ async function actor(login) {
   await page.goto(`${base}/activate?lang=${locale}${link.hash}`);
   await page.locator("#link-new").fill(password); await page.locator("#link-confirm").fill(password); await page.locator("form button[type=submit]").click(); await page.locator("a.service-button-link").waitFor();
   await page.goto(`${base}/?service=api&lang=${locale}`);
-  await page.locator("#signin-workspace").fill("sample-workspace"); await page.locator("#signin-email").fill(login); await page.locator("#signin-password").fill(password); await page.locator("form button[type=submit]").click(); await page.locator(".service-session").waitFor();
+  await page.locator("#signin-email").fill(login); await page.locator("#signin-password").fill(password); await page.locator("form button[type=submit]").click(); await page.locator(".service-session").waitFor();
   return page;
 }
 async function readPath(page, path) {

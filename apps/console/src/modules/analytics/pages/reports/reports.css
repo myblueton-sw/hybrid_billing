@@ -245,3 +245,24 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+.r01-figure dd .amount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  white-space: normal;
+}
+.r01-figure .amount :is(.amount-basis, .amount-note) {
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-weight: var(--weight-regular);
+}
+.r01-figure .amount .amount-basis {
+  color: var(--text-muted);
+  font-size: var(--text-12);
+  line-height: var(--text-12-lh);
+}
+.r01-adjustments h3 { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-16); font-size:var(--text-16)}
+.r01-adjustments dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:var(--space-12); margin:var(--space-12) 0 }
+.r01-adjustments dd { margin:var(--space-4) 0 0; font-size:var(--text-18); font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
+.r01-adjustments dl > :last-child { font-weight:var(--weight-bold)}

@@ -55,3 +55,15 @@
 .b09-doc-op { display:inline-block; inline-size:1.5ch; font-family:var(--font-mono); }
 .b09-doc-calc-total { border-block-start:1px solid var(--border-container); padding-block-start:var(--space-8); font-weight:var(--weight-strong); }
 .b09-doc-fx-run { margin-block-start:var(--space-16); }
+
+#main #content .b09-documents :is(.b09-doc-list li,.b09-doc-detail,.b09-doc-history-grid section,.b09-doc-actions) {
+  min-inline-size:0;overflow-wrap:anywhere
+}
+#main #content .b09-documents :is(.b09-doc-detail,.b09-doc-list li,.b09-doc-history-grid) {border-color:var(--border-divider)}
+#main #content .b09-documents :is(.b09-doc-list,.b09-doc-detail,.b09-doc-actions) button {
+  max-inline-size:100%;min-block-size:44px;min-inline-size:0;flex-wrap:wrap;
+  white-space:normal;overflow-wrap:anywhere;border-color:var(--border-input)
+}
+#main #content .b09-documents :is(button,.b09-doc-detail) bdi {min-inline-size:0;white-space:normal;overflow-wrap:anywhere}
+#main #content .b09-documents .b09-doc-detail > :is(h4,h5) {font-size:var(--text-16);overflow-wrap:anywhere}
+#main #content .b09-documents .b09-doc-detail > details > summary {min-block-size:44px;align-content:center;color:var(--text-link)}

@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/allocation"
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
@@ -130,7 +131,7 @@ func (c *Compiled) base(held *rule, members []*entry, w *work) (*big.Int, error)
 	if held.spec.Type == BasisFee {
 		return c.basisFee(held, members, w)
 	}
-	if held.spec.Type == Flat {
+	if held.spec.Type == Flat || held.spec.Type == MonthlyFee {
 		amount, err := c.amount(held.amount)
 		if err != nil {
 			return nil, err
@@ -387,6 +388,12 @@ func (c *Compiled) RateIn(period Period, lines []Line) (Result, error) {
 	if c == nil || !c.profile.Valid() || (period != Period{} && !period.valid()) || (period == Period{} && (len(c.aliases) > 0 || c.windows)) {
 		return Result{}, ErrInvalid
 	}
+	if c.monthly {
+		start, err := time.Parse(time.DateOnly, period.From)
+		if err != nil || start.Day() != 1 || start.AddDate(0, 1, 0).Format(time.DateOnly) != period.To {
+			return Result{}, ErrInvalid
+		}
+	}
 	if len(lines) > c.limits.Lines {
 		return Result{}, ErrLimit
 	}
@@ -394,7 +401,9 @@ func (c *Compiled) RateIn(period Period, lines []Line) (Result, error) {
 	seen := map[string]bool{}
 	for _, line := range lines {
 		made, formed := c.read(line)
-		if formed && line.Outcome != "" && (!outcomes[line.Outcome] || len(c.sellable) == 0) {
+		if c.sellable["Used"] {
+			formed = formed && line.Class == CSPUsage && (line.Outcome == "Used" || line.Outcome == "Unused")
+		} else if formed && line.Outcome != "" && (!outcomes[line.Outcome] || len(c.sellable) == 0) {
 			formed = false
 		}
 		if !formed || seen[line.ID] {
@@ -449,7 +458,7 @@ func (c *Compiled) RateIn(period Period, lines []Line) (Result, error) {
 	}
 	for _, held := range c.rules {
 		group := members[held]
-		if len(group) == 0 {
+		if len(group) == 0 && held.spec.Type != MonthlyFee {
 			continue
 		}
 		if held.bound != nil {

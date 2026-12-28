@@ -1,3 +1,4 @@
+import { operationsQuery } from "../../../../shared/scope-query";
 import type { AccountCounts, ListPage, NextAction } from "./hub-api";
 import { validId, validPeriod } from "./hub-api";
 
@@ -17,7 +18,7 @@ export function landingOf(view: string | null): Landing {
 }
 
 export function carried(query: URLSearchParams): URLSearchParams {
-  const next = new URLSearchParams();
+  const next = operationsQuery(query);
   for (const k of ["lang", "service", "review"]) {
     const v = query.get(k);
     if (v !== null) next.set(k, v);
@@ -154,7 +155,7 @@ export function needsActionOrder<R extends { id: string; name: string; next: Nex
 export type ListWidth = "wide" | "mid" | "narrow";
 
 export function listColumns(width: ListWidth, paneOpen: boolean, typed: boolean): string[] {
-  const all = ["name", ...(typed ? ["type"] : []), "status", "next", "charge", "accounts", "change"];
+  const all = ["name", ...(typed ? ["type"] : []), "status", "charge", "accounts", "change", "next"];
   return width === "mid" || paneOpen ? all.filter((k) => k !== "change") : all;
 }
 

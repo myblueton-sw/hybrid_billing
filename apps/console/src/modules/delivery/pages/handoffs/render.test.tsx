@@ -26,7 +26,7 @@ const ctx = (l: L, user = "sample-admin") => ({ l, api: {} as AdminClient, csrf:
 test("ready documents offer Generate file and the files table shows state, document state and actions", () => {
   const list = exportList();
   const ready = visible(within("msp", <ReadyTable ctx={ctx("en")} list={list} period="2026-11" onDone={noop} />));
-  assert.match(ready, /Ready to hand off, 2026-11/);
+  assert.match(ready, /Documents for handoff · 2026-11/);
   assert.match(ready, /Customer Document Total Generate/);
   assert.match(ready, /sample-le-south issue-draft-02 .*EUR 1234\.56 Generate file/);
   assert.doesNotMatch(ready, /The file is built from the issued document/);

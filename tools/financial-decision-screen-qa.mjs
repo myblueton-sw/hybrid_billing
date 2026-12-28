@@ -52,9 +52,26 @@ async function capture(state,lang,width,selector='[data-b09-decision]'){
  }
  const element=visible(selector).first();await element.scrollIntoViewIfNeeded();await element.screenshot({path:`${args.output}/${state}-${lang}-${width}.png`});
  const check=await element.evaluate(root=>{
-  const allowed=new Set();const probe=document.createElement('span');root.append(probe);
-  for(const token of ['--border-section','--border-row','--border-control']){probe.style.borderColor=`var(${token})`;allowed.add(getComputedStyle(probe).borderTopColor);}probe.remove();
-  const unexpected=[];for(const e of [root,...root.querySelectorAll('*')]){const c=getComputedStyle(e);for(const side of ['Top','Right','Bottom','Left'])if(parseFloat(c[`border${side}Width`])>0&&!allowed.has(c[`border${side}Color`]))unexpected.push(e.tagName);}
+  const unexpected=[];
+  for(const node of [root,...root.querySelectorAll('*')]){
+   if(!node.getClientRects().length)continue;
+   const style=getComputedStyle(node);
+   const tokens=['--border-section','--border-row','--border-control'];
+   if(node.matches('button.button[data-variant="secondary"]')){
+    tokens.push('--border-input');
+    if(node.matches(':hover'))tokens.push('--n-border-control-hover');
+    if(node.matches('[aria-disabled="true"]'))tokens.push('--n-fill-disabled');
+   }
+   const probe=document.createElement('span');
+   root.append(probe);
+   const allowed=tokens.map(token=>{probe.style.borderColor='var('+token+')';return getComputedStyle(probe).borderTopColor;});
+   probe.remove();
+   for(const side of ['Top','Right','Bottom','Left']){
+    const color=style['border'+side+'Color'];
+    if(parseFloat(style['border'+side+'Width'])>0&&!allowed.includes(color))unexpected.push([node.tagName,color]);
+   }
+  }
+  const unexpectedBorders=unexpected.length;
   return{overflow:document.documentElement.scrollWidth>innerWidth,direction:getComputedStyle(root).direction,unexpected};
  });
  if(state==='checked'||state==='confirm-reject')await page.screenshot({path:`${args.output}/page-${state}-${lang}-${width}.png`,fullPage:true});

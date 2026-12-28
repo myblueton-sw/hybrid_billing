@@ -1,3 +1,4 @@
+import { FilePicker } from "../../../../shared/controls/FilePicker";
 import { useEffect, useRef, useState } from "react";
 import type { Locale } from "../../../../shared/types";
 import { publicKeyFile, trustId, utcEpoch } from "../../../../service/license-trust";
@@ -20,7 +21,7 @@ export default function TrustPropose({l,create,keyId='',disabled,submit}:{l:Loca
   setProblem(null);setConfirmed(false);await submit(create?'licenses.propose_key':kind==='retire_key'?'licenses.propose_retirement':'licenses.propose_compromise',data,reason.trim());
  }}>
   {create&&<h3>{tk(l,'newKey')}</h3>}<TrustError l={l} problem={problem}/>
-  {create?<><div className="service-field"><label htmlFor="p07-key-file">{tk(l,'file')}</label><p id="p07-key-file-help">{tk(l,'fileHelp')}</p><input id="p07-key-file" type="file" accept=".json,application/json" disabled={disabled} aria-describedby="p07-key-file-help" onChange={async e=>{
+  {create?<><div className="service-field"><label htmlFor="p07-key-file">{tk(l,'file')}</label><p id="p07-key-file-help">{tk(l,'fileHelp')}</p><FilePicker locale={l} id="p07-key-file"  accept=".json,application/json" disabled={disabled} aria-describedby="p07-key-file-help" onChange={async e=>{
    const file=e.target.files?.[0],n=++seq.current;setFields(null);setConfirmed(false);setProblem(null);setReading(!!file);if(!file)return;
    try{if(file.size>4000)throw Error();const value=publicKeyFile(await file.text());const bytes=Uint8Array.from(value.public_key.match(/../g)!,v=>parseInt(v,16));const digest=await crypto.subtle.digest('SHA-256',bytes);const hash=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');if(alive.current&&n===seq.current){setFields(value);setFingerprint(hash);}}catch{if(alive.current&&n===seq.current)error('p07-key-file',tk(l,'invalidFile'));}finally{if(alive.current&&n===seq.current)setReading(false);}
   }}/></div>{fields&&<><p role="status">{tk(l,'loaded')}</p><dl className="p07-facts">{([['keyId',fields.key_id],['issuer',fields.issuer],['fingerprint',fingerprint],['not_before',utc(Number(fields.not_before))],['not_after',utc(Number(fields.not_after))],['accept_until',utc(Number(fields.accept_until))]] as const).map(([label,value])=><div key={label}><dt>{tk(l,label)}</dt><dd><bdi dir="ltr">{value}</bdi></dd></div>)}</dl></>}</>:<>

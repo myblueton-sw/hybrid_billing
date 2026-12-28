@@ -86,6 +86,9 @@ func (s *Server) Close() error {
 	s.workers.Wait()
 	var errs []error
 	s.domain.Lock()
+	if s.checkpoint != nil {
+		errs = append(errs, s.checkpoint.log.Close())
+	}
 	if s.license != nil {
 		errs = append(errs, s.license.Close())
 	}
@@ -131,6 +134,9 @@ func (s *Server) Close() error {
 	}
 	if s.sharedPools != nil {
 		errs = append(errs, s.sharedPools.journal.Close())
+	}
+	if s.adjustments != nil {
+		errs = append(errs, s.adjustments.journal.Close())
 	}
 	if s.corrections != nil {
 		errs = append(errs, s.corrections.journal.Close())

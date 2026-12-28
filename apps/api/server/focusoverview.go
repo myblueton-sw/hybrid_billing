@@ -14,6 +14,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/myblueton-sw/hybrid_billing/modules/focusread"
+	"github.com/myblueton-sw/hybrid_billing/modules/identity"
 	"github.com/myblueton-sw/hybrid_billing/modules/normalize"
 )
 
@@ -87,8 +89,8 @@ type focusFact struct {
 }
 
 type focusRun struct {
-	id, provider, scope, period string
-	manifest                    uint64
+	id, provider, scope, period, version string
+	manifest                             uint64
 }
 
 type focusCollected struct {
@@ -99,7 +101,20 @@ type focusCollected struct {
 }
 
 func (s *Server) readFocusOverview(scope readerScope, target *url.URL) (map[string]any, error) {
-	return s.focusOverview(scope.workspace, target)
+	if s.cfg.AWSCostAccount == "" {
+		return s.focusOverview(scope.workspace, target)
+	}
+	if s.cfg.Seed != SeedNone || scope.workspace != s.bootWorkspace || scope.user != s.bootUser || scope.role != string(identity.Administrator) {
+		return nil, focusRefusal{http.StatusForbidden, "permission_denied"}
+	}
+	if target.RawQuery != "" {
+		return nil, focusRefusal{http.StatusBadRequest, focusRequestBad}
+	}
+	summary, e := focusread.ReadConsole(s.cfg.Data, scope.workspace, s.cfg.AWSCostAccount, time.Now())
+	if e != nil {
+		return nil, focusRefusal{http.StatusServiceUnavailable, "aws_collection_pending"}
+	}
+	return map[string]any{"classification": "verified-aws-month", "financial_authority": false, "aws_costs": summary}, nil
 }
 
 func (s *Server) focusOverview(workspace string, target *url.URL) (map[string]any, error) {
@@ -200,6 +215,7 @@ func (p *normalizedCharges) focusRows(workspace string) (focusCollected, error) 
 	if err != nil {
 		return focusCollected{}, err
 	}
+	versions := map[string]bool{}
 	out := focusCollected{versions: []string{}, facts: []*focusFact{}}
 	digest := sha256.New()
 	digest.Write([]byte(pyCanonical([]any{"hb-api-focus-overview", 1, workspace}) + "\n"))
@@ -209,7 +225,7 @@ func (p *normalizedCharges) focusRows(workspace string) (focusCollected, error) 
 			return focusCollected{}, err
 		}
 		mapping := view.Spec.Mapping
-		if view.State != normalize.Closed || mapping.SourceVersion != focusExport || mapping.Target != p.focus.target.ID {
+		if view.State != normalize.Closed || !focusVersion(mapping.SourceVersion) || mapping.Target != p.targetFor(mapping.SourceVersion).ID {
 			continue
 		}
 		effective, err := p.normal.Effective(workspace, normalize.CountKey{Provider: mapping.Provider, Scope: view.Spec.Input.Scope, Period: view.Spec.Input.Period, Target: mapping.Target})
@@ -219,7 +235,12 @@ func (p *normalizedCharges) focusRows(workspace string) (focusCollected, error) 
 		if effective.Run != id || effective.Standing != normalize.Counted {
 			continue
 		}
-		run := focusRun{id: id, provider: mapping.Provider, scope: view.Spec.Input.Scope, period: view.Spec.Input.Period, manifest: view.Spec.Input.Manifest}
+		version := p.targetFor(mapping.SourceVersion).Subset.Version
+		versions[version] = true
+		if mapping.SourceVersion == focusUsage15 {
+			digest.Write([]byte(usage15Mapping()))
+		}
+		run := focusRun{version: version, id: id, provider: mapping.Provider, scope: view.Spec.Input.Scope, period: view.Spec.Input.Period, manifest: view.Spec.Input.Manifest}
 		out.runs = append(out.runs, run)
 		digest.Write([]byte(pyCanonical([]any{"run", run.id, run.provider, run.scope, run.period, strconv.FormatUint(run.manifest, 10)}) + "\n"))
 		read := 0
@@ -248,9 +269,7 @@ func (p *normalizedCharges) focusRows(workspace string) (focusCollected, error) 
 			return focusCollected{}, errFocusSource
 		}
 	}
-	if len(out.runs) > 0 && p.focus.target.Subset != nil {
-		out.versions = []string{p.focus.target.Subset.Version}
-	}
+	out.versions = sortedKeys(versions)
 	out.snapshot = hex.EncodeToString(digest.Sum(nil))
 	return out, nil
 }

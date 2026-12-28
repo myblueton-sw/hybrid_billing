@@ -8,7 +8,7 @@ import { qcopy } from "../service-accounts/query-copy";
 import { cursorTrail } from "../service-accounts/query-model";
 import { readFailure } from "./Permissions";
 import { sizeRefused } from "../../../../service/query-settings";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 
 type Listed = { next: string; reference_at: string; rows: unknown[]; count: { value: string; certainty: string }; query: { limit: number } };
 type Read<P> = { state: "loading" } | { state: "error"; error: unknown } | { state: "ready"; page: P };
@@ -82,7 +82,7 @@ export function ListFailure<P>({ l, title, list, onSignOut, onRefresh }: { l: Lo
       <div className="live-buttons">
         {error instanceof AdminError && error.failure === "unauthenticated"
           ? <Button type="button" onClick={onSignOut}>{w.signInAgain(l)}</Button>
-          : <Button type="button" onClick={sizeRefused(error) ? onRefresh : list.reload}>{w.reload(l)}</Button>}
+          : <RefreshButton type="button" onClick={sizeRefused(error) ? onRefresh : list.reload}>{w.reload(l)}</RefreshButton>}
         {!list.first && !sizeRefused(error) && <Button type="button" onClick={list.toFirst}>{qcopy(l, "first")}</Button>}
       </div>
     </section>

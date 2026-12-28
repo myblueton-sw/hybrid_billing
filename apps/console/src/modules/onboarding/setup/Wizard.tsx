@@ -29,9 +29,11 @@ import { AccountField, ChangeLine, DetectedLine, OptionList, StepListItem, WhoSt
 import type { Saving } from "./use-setup";
 import { connStateOf, type Connection } from "./connections";
 import { ConnectionStatus, type CheckAction } from "./Connection";
+import { Icon } from "../../../shared/controls/Icon";
 import { Button } from "../../../shared/controls/Button";
 
 export type WizardActions = {
+  onRegister?: () => void;
   onAnswer: (question: string, option: string) => void;
   onAccount: (digits: string) => void;
   onMine: () => void;
@@ -279,6 +281,8 @@ export function WizardView({ l, detail, params, requested, whoDone, origin, savi
   const previous = previousEntry(entries, entry);
   const hub = cloudHref(params, hubPath);
   const link = handoffLink(origin, detail.id, entries.find((e) => e.status === "current")?.key ?? entry.key);
+  const scope = detail.evaluation?.path.find((step) => step.question === "aws.scope")?.answer;
+  const reviewing = entry.kind === "recipe" && !!actions.onRegister && !connection && !detail.valuesMasked && !!detail.values[accountValue];
   const firstTotal = useRef(total);
   useEffect(() => {
     if (typeof document !== "undefined") document.getElementById("cloud-step-title")?.focus({ preventScroll: false });
@@ -289,11 +293,11 @@ export function WizardView({ l, detail, params, requested, whoDone, origin, savi
       say(t(l, "wiz.count", { total }));
     }
   }, [total]);
-  const status = saving.busy ? t(l, "wiz.saving") : entry.kind === "recipe" ? t(l, "recipe.bar") : t(l, "wiz.stepOf", { n, total });
+  const status = saving.busy ? t(l, "wiz.saving") : entry.kind === "recipe" ? t(l, "recipe.bar") : "";
   const bar = (continueNode: ReactNode) => (
     <div className="cloud-bar">
       {previous ? <a href={cloudHref(params, wizardRoute(detail.id), { step: previous.key })}>{t(l, "wiz.previous")}</a> : <span />}
-      <span className="cloud-bar-status">{status}</span>
+      {status && <span className="cloud-bar-status">{status}</span>}
       {continueNode}
     </div>
   );
@@ -309,7 +313,7 @@ export function WizardView({ l, detail, params, requested, whoDone, origin, savi
     case "who":
       body = (
         <>
-          <WhoStep l={l} link={link} onMine={actions.onMine} say={say} write={write} />
+          <WhoStep l={l} link={link} onMine={actions.onMine} write={write} />
           {bar(null)}
         </>
       );
@@ -317,16 +321,32 @@ export function WizardView({ l, detail, params, requested, whoDone, origin, savi
     case "recipe":
       body = (
         <>
-          <Recipe l={l} outcome={(detail.evaluation?.next as { outcome: string }).outcome} account={detail.values[accountValue] ?? ""} masked={detail.valuesMasked} say={say} write={write} />
+          {reviewing && (
+            <section className="cloud-register">
+              <h3>{t(l, "register.review")}</h3>
+              <dl className="cloud-facts">
+                <div><dt>{t(l, "col.name")}</dt><dd><bdi>{detail.label}</bdi></dd></div>
+                <div><dt>{t(l, "detail.account")}</dt><dd><bdi dir="ltr">{detail.values[accountValue]}</bdi></dd></div>
+                <div><dt>{t(l, "col.scope")}</dt><dd>{scope ? optionLabel(l, detail.cloud, "aws.scope", scope) : t(l, "scope.none")}</dd></div>
+                <div><dt>{t(l, "step.export")}</dt><dd dir="ltr">FOCUS 1.2 · CSV.gz</dd></div>
+              </dl>
+              <p className="cloud-note">{t(l, "start.boundary")}</p>
+              <Button variant="primary" busy={saving.busy} blocked={!scope} onClick={actions.onRegister}>{t(l, "register.submit")}</Button>
+            </section>
+          )}
+          <details className="cloud-fold" open={!actions.onRegister && !connection || undefined}>
+            <summary>{t(l, "register.guide")}<Icon name="chevron-down" /></summary>
+            <Recipe received={!!connection?.latest} l={l} outcome={(detail.evaluation?.next as { outcome: string }).outcome} account={detail.values[accountValue] ?? ""} masked={detail.valuesMasked} say={say} write={write} />
+          </details>
           {connection && check ? (
             <ConnectionStatus l={l} connection={connection} canCheck={!detail.valuesMasked} check={check(connection.id)} title={connStateOf(connection) === "waitingAccess" ? "step.access" : "conn.title"} note={pollNote} />
-          ) : (
+          ) : !actions.onRegister && (
             <section className="cloud-guide">
               <h3>{t(l, "step.access")}</h3>
               <p>{t(l, "access.none")}</p>
             </section>
           )}
-          {bar(<a href={hub}>{t(l, "hub.back")}</a>)}
+          {!reviewing && bar(<a href={hub}>{t(l, "hub.back")}</a>)}
         </>
       );
       break;
@@ -349,8 +369,8 @@ export function WizardView({ l, detail, params, requested, whoDone, origin, savi
   return (
     <div className="cloud-wizard" data-step={entry.key}>
       <HidePageChrome />
-      <p className="cloud-back">
-        <a href={hub}>{t(l, "hub.back")}</a>
+      <p className="cloud-back cloud-detail-back">
+        <a href={hub}><Icon name="chevron-down" />{t(l, "hub.back")}</a>
       </p>
       <header className="cloud-wiz-head">
         <p className="cloud-wiz-label">
@@ -363,9 +383,12 @@ export function WizardView({ l, detail, params, requested, whoDone, origin, savi
           <StepList l={l} detail={detail} entries={entries} params={params} accessLive={!!connection} />
         </nav>
         <section className="cloud-wiz-main" aria-labelledby="cloud-step-title" aria-busy={saving.busy || undefined}>
-          <p className="cloud-step-of">{t(l, "wiz.stepOf", { n, total })}</p>
+          <div className="cloud-progress">
+            <p className="cloud-step-of">{t(l, "wiz.stepOf", { n, total })}</p>
+            <progress aria-hidden="true" max={total} value={n} />
+          </div>
           <h2 id="cloud-step-title" tabIndex={-1}>
-            {titleOf(l, detail.cloud, entry)}
+            {reviewing ? t(l, "register.submit") : titleOf(l, detail.cloud, entry)}
           </h2>
           <details className="cloud-steps-more">
             <summary>{t(l, "wiz.allSteps")}</summary>

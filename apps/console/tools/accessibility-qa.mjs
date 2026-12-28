@@ -71,7 +71,7 @@ try {
   await memberPage.goto(`${base}/activate?lang=en${memberLink.hash}`);
   await memberPage.locator("#link-new").fill(password); await memberPage.locator("#link-confirm").fill(password); await memberPage.locator("form button[type=submit]").click(); await memberPage.locator("a.service-button-link").waitFor();
   await memberPage.goto(`${base}/?service=api&lang=en`);
-  await memberPage.locator("#signin-workspace").fill("sample-workspace"); await memberPage.locator("#signin-email").fill("member@example.invalid"); await memberPage.locator("#signin-password").fill(password); await memberPage.locator("form button[type=submit]").click(); await memberPage.locator(".service-session").waitFor();
+  await memberPage.locator("#signin-email").fill("member@example.invalid"); await memberPage.locator("#signin-password").fill(password); await memberPage.locator("form button[type=submit]").click(); await memberPage.locator(".service-session").waitFor();
   await memberContext.close();
   evidence.checks.push("fixture setup: seeded member password set and sign-in accepted pending membership; not keyboard evidence");
   const activation = new URL(lines.find((line) => line.startsWith("admin@example.invalid ")).split(" ")[1]);
@@ -94,7 +94,7 @@ try {
     await page.goto(`${base}/?service=api&lang=${lang}`); await page.locator("#signin-email").waitFor(); await capture("L01", lang, width, "live-signin");
   }
   await page.setViewportSize({ width: 1440, height: 1000 }); await page.goto(`${base}/?service=api&lang=en`);
-  await tabTo("#signin-workspace"); await page.keyboard.type("sample-workspace"); await tabTo("#signin-email"); await page.keyboard.type("admin@example.invalid"); await tabTo("#signin-password"); await page.keyboard.type(password); await tabTo("form button[type=submit]"); await page.keyboard.press("Enter"); await page.locator(".service-session").waitFor();
+  await tabTo("#signin-email"); await page.keyboard.type("admin@example.invalid"); await tabTo("#signin-password"); await page.keyboard.type(password); await tabTo("form button[type=submit]"); await page.keyboard.press("Enter"); await page.locator(".service-session").waitFor();
   evidence.checks.push("keyboard sign-in completed");
   const screens = (await Promise.all(["identity", "organizations", "administration"].map(async (name) => JSON.parse(await readFile(new URL(`../src/modules/${name}/screens.json`, import.meta.url), "utf8"))))).flat().filter((s) => /^[MOP]/.test(s.id));
   if (!args.journeys) for (const lang of ["en", "ko", "ar"]) for (const width of [1440, 640, 320]) for (const screen of screens) {

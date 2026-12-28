@@ -94,7 +94,7 @@ const text = {
   linesWait: ["Load every line of the document first; the credit form needs all lines.", "먼저 문서의 모든 항목을 불러오세요. 크레딧 양식에는 모든 항목이 필요합니다.", "حمّل كل بنود المستند أولًا؛ يحتاج نموذج القيد الدائن إلى كل البنود."],
   reasonField: ["Reason", "사유", "السبب"],
   evidenceField: ["Evidence reference", "근거 참조", "مرجع الدليل"],
-  evidenceHint: ["A case or ticket ID that explains the correction, for example case-2026-118.", "정정 근거가 되는 케이스 또는 티켓 ID입니다. 예: case-2026-118", "معرّف الحالة أو التذكرة الذي يشرح التصحيح، مثل case-2026-118."],
+  evidenceHint: ["For a customer dispute, paste the correction reference from Inquiries and corrections. Otherwise enter a ticket ID.", "고객 정정 요청은 ‘문의 및 정정’에서 복사한 정정 근거를 붙여 넣으세요. 그 외에는 티켓 ID를 입력하세요.", "لطلب تصحيح من العميل، الصق مرجع التصحيح من الاستفسارات والتصحيحات. وإلا فأدخل معرّف التذكرة."],
   reissueHelp: [
     "A reissue credits everything left on this document and links a replacement document, which becomes the current document. The replacement may be higher than the original. It must already be approved through issuance, for the same contract, month and currency, and not used elsewhere: so a reissue passes two separate four-eyes approvals.",
     "재발행은 이 문서에 남은 금액을 모두 크레딧하고 대체 문서를 연결하며, 대체 문서가 현재 문서가 됩니다. 대체 문서는 원본보다 금액이 커도 됩니다. 같은 계약·월·통화로 발행 승인까지 끝났고 다른 곳에 쓰이지 않은 문서여야 하므로, 재발행은 서로 다른 두 번의 2인 승인을 거칩니다.",

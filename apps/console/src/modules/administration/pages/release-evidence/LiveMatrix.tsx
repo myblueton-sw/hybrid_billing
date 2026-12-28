@@ -145,13 +145,13 @@ function PathBody({ p, reduced, ...shared }: Shared & { p: PathRow; reduced: boo
           <span className="p05-line p05-head">{title}</span>
           <span className="p05-line p05-small"><span className="p05-muted"><PathStateText l={l} p={p} /></span>{link && <> · {link}</>}</span>
         </td>
-        <td data-label={k.colRequirementIds(l)}><RequirementLabels l={l} p={p} /></td>
-        <td data-label={k.colDesign(l)}><CountText l={l} c={p.columns.design} /></td>
-        <td data-label={k.colImplementation(l)}><CountText l={l} c={p.columns.implementation} /></td>
-        <td className="p05-test-cell" data-label={k.colTest(l)}><TestCell l={l} p={p} candidate={c} /></td>
-        <td data-label={k.colCustomerProof(l)}><ProofCell l={l} p={p} candidate={c} /></td>
-        <td className="p05-last" data-label={k.colLastObserved(l)}><LastObserved l={l} p={p} candidate={c} /></td>
-        <td data-label={k.colBlockers(l)}><BlockerCount l={l} list={p.blockers} candidate={c} /></td>
+        <td data-label={k.colRequirementIds(l)}><span className="p05-result"><RequirementLabels l={l} p={p} /></span></td>
+        <td data-label={k.colDesign(l)}><span className="p05-result"><CountText l={l} c={p.columns.design} /></span></td>
+        <td data-label={k.colImplementation(l)}><span className="p05-result"><CountText l={l} c={p.columns.implementation} /></span></td>
+        <td className="p05-test-cell" data-label={k.colTest(l)}><span className="p05-result"><TestCell l={l} p={p} candidate={c} /></span></td>
+        <td data-label={k.colCustomerProof(l)}><span className="p05-result"><ProofCell l={l} p={p} candidate={c} /></span></td>
+        <td className="p05-last" data-label={k.colLastObserved(l)}><span className="p05-result"><LastObserved l={l} p={p} candidate={c} /></span></td>
+        <td data-label={k.colBlockers(l)}><span className="p05-result"><BlockerCount l={l} list={p.blockers} candidate={c} /></span></td>
       </tr>
     </tbody>
   );
@@ -248,7 +248,10 @@ export function MatrixView(shared: Shared & { pathsList?: ProfilesList }) {
       <div className="p05-split" data-open={reduced ? "true" : "false"}>
         <div className="p05-list">
           <h2 id="p05-view-title" className="p05-view-title" tabIndex={-1}>{k.viewTitle(l, "matrix")}</h2>
-          <p className="p05-lead">{k.matrixLead(l)}</p>
+          <details className="task-guide">
+            <summary>{l==="ko"?"지원 조합과 검증 기준":l==="ar"?"مجموعات الدعم ومعايير التحقق":"Support combinations and verification criteria"}</summary>
+            <p className="p05-lead">{k.matrixLead(l)}</p>
+          </details>
           {blocked && <p className="p05-lead"><strong>{k.blockedLead(l)}</strong> {k.blockedRest(l)}</p>}
           <p className="p05-note p05-intake">{(list.rows ?? []).every((p) => p.customer_proof_intake === "not_connected") ? k.intakeFull(l) : <Unexpected l={l} code="intake" />}</p>
           {!open && <p className="p05-hint">{k.hintMatrix(l)}</p>}

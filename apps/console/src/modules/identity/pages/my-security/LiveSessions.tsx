@@ -1,3 +1,4 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { Locale } from "../../../../shared/types";
 import { AdminError, type AdminClient, type SelfPage } from "../../../../service/admin";
@@ -20,7 +21,7 @@ import { lc } from "../../../../shared/list/list-copy";
 import { qcopy } from "../service-accounts/query-copy";
 import "./session-query.css";
 import "../../../../shared/list/list-pattern.css";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 
 export function SessionTimeHint({ l }: { l: Locale }) {
   return <p id="mysec-time-hint" className="live-meta">{sq.timeHint(l)} {sq.example(l)} <bdi dir="ltr">2026-11-20T09:00:00+09:00</bdi></p>;
@@ -112,7 +113,6 @@ function ScopedSessions({ l,api,self,params,onParams,onRefresh,onSignOut,onSigne
     const candidate = new URLSearchParams();
     for (const [key,value] of Object.entries(sessionLink(draft))) if (value !== null) candidate.set(key,value);
     if (parseSessionLink(candidate).bad) { setFormError(true);return; }
-    setFiltersOpen(false);
     navigate({ ...draft,limit:navigation.filters.limit });
     if (JSON.stringify(draft) === filterKey && !navigation.after) setRefresh(value => value+1);
   };
@@ -131,7 +131,7 @@ function ScopedSessions({ l,api,self,params,onParams,onRefresh,onSignOut,onSigne
     <div className="live-list live-sections">
       <section aria-labelledby="mysec-sessions-title">
         <div className="live-toolbar"><div><h2 id="mysec-sessions-title" ref={title} tabIndex={-1}>{m.sessionsTitle(l)}</h2><p className="live-meta">{m.workspace(l)}: <bdi dir="ltr">{self.workspace}</bdi></p></div>
-          <div className="live-tools"><Button type="button" className="mysec-end-others" blocked={locked} onClick={() => open()}>{e.entry(l)}</Button><Button type="button" onClick={() => { setRefresh(value => value+1);onRefresh(); }}>{w.reload(l)}</Button></div></div>
+          <div className="live-tools"><Button type="button" className="mysec-end-others" blocked={locked} onClick={() => open()}>{e.entry(l)}</Button><RefreshButton type="button" onClick={() => { setRefresh(value => value+1);onRefresh(); }}>{w.reload(l)}</RefreshButton></div></div>
         <p>{sq.fullScope(l)}</p><IntentRecovery l={l} api={api} store={store} />
         {notice && <p role="status">{notice}</p>}
         <div className="mysec-current"><h3>{m.thisSession(l)}</h3><bdi dir="ltr" className="live-mono">{current.handle}</bdi><p><time dateTime={current.signed_in}>{whenSeconds(l,current.signed_in)}</time>{" · "+sessionStateLabel(l,current.state)}</p><ExclusionTag l={l} reference={current.not_included_operation} onOperation={viewOperation} /><Button type="button" onClick={onSignOut}>{m.signOut(l)}</Button></div>
@@ -139,15 +139,15 @@ function ScopedSessions({ l,api,self,params,onParams,onRefresh,onSignOut,onSigne
           <h3 id="mysec-filters-title" className="list-filters-title" tabIndex={-1}>{sq.filters(l)}</h3>
           <Button type="button" className="list-filters-toggle" aria-expanded={filtersOpen} aria-controls="mysec-filter-form" onClick={() => setFiltersOpen(!filtersOpen)}>{lc.toggle(l,chips.length)}</Button>
           {(formError || navigation.bad) && <p id="mysec-filter-error" className="live-error" role="alert">{sq.invalid(l)}</p>}
-          <form id="mysec-filter-form" className="list-filter-form" onSubmit={apply} noValidate>
+          <LiveFilterForm id="mysec-filter-form" className="list-filter-form" onSubmit={apply} noValidate>
             <div className="list-filter-grid">
               <div className="service-field"><label htmlFor="mysec-f-session">{m.colSession(l)}</label><select id="mysec-f-session" className="live-select" value={draft.session} onChange={event => setDraft(value => ({ ...value,session:event.target.value as SessionFilters["session"] }))}><option value="all">{sq.all(l)}</option><option value="current">{sq.current(l)}</option><option value="other">{sq.other(l)}</option></select></div>
               <div className="service-field"><label htmlFor="mysec-f-q">{sq.search(l)}</label><input id="mysec-f-q" type="search" value={draft.q} onChange={event => setDraft(value => ({ ...value,q:event.target.value }))} /></div>
               <div className="service-field"><label htmlFor="mysec-f-since">{sq.since(l)}</label><input id="mysec-f-since" type="text" dir="ltr" value={draft.since} aria-describedby={formError || navigation.bad ? "mysec-time-hint mysec-filter-error" : "mysec-time-hint"} aria-invalid={formError || navigation.bad || undefined} onChange={event => setDraft(value => ({ ...value,since:event.target.value }))} /></div>
               <div className="service-field"><label htmlFor="mysec-f-until">{sq.until(l)}</label><input id="mysec-f-until" type="text" dir="ltr" value={draft.until} aria-describedby={formError || navigation.bad ? "mysec-time-hint mysec-filter-error" : "mysec-time-hint"} aria-invalid={formError || navigation.bad || undefined} onChange={event => setDraft(value => ({ ...value,until:event.target.value }))} /></div>
             </div><SessionTimeHint l={l} />
-            <div className="live-buttons"><Button type="submit" variant="primary" blocked={busy}>{sq.apply(l)}</Button><Button type="button" onClick={reset}>{qcopy(l,"reset")}</Button></div>
-          </form>
+            <div className="live-buttons"><Button data-reset="" type="button" onClick={reset}>{qcopy(l,"reset")}</Button></div>
+          </LiveFilterForm>
         </section>
         <AppliedFilters l={l} id="mysec-applied" chips={chips} onRemove={key => navigate({ ...activeFilters,[key]:key === "session" ? "all" : "" })} onClear={reset} fallback={filterFocus} />
         {busy && <p role="status">{m.loading(l)}</p>}

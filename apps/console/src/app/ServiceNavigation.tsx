@@ -1,3 +1,5 @@
+import { invoiceTitle } from "./owner-book";
+import { useService } from "../service/context";
 import { useEffect, useState } from "react";
 import type { Locale } from "../shared/types";
 import type { PlanningScreen } from "../planning/registry";
@@ -24,37 +26,56 @@ export function entryUnavailable(id: string): boolean {
 }
 export default function ServiceNavigation({
   locale,
+  business=false,
   entries,
   active,
+  caseQueue = false,
+  searching = false,
   query,
   onNavigate,
   developer,
   mode = { profile: "msp", known: true },
 }: {
   locale: Locale;
+  business?:boolean;
   entries: PlanningScreen[];
   active?: string;
+  caseQueue?: boolean;
+  searching?: boolean;
   query: URLSearchParams;
   onNavigate: (path: string, changes?: Record<string, string>) => void;
   developer: boolean;
   mode?: OperatingMode;
 }) {
+  const privateAdmin = useService()?.ownerCosts;
   const profile = mode.profile;
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   useEffect(() => {
     const group = sectionFor(active ?? "");
-    if (group)
-      setExpanded((old) =>
-        old[group.key] ? old : { ...old, [group.key]: true },
-      );
-  }, [active]);
+    if (!developer) setExpanded(group ? { [group.key]: true } : {});
+  }, [active, developer]);
   const current = active ? parentFor(active) : undefined;
-  const allowed = new Set(entries.map((s) => s.id));
+  const allowed = new Set(entries.filter(s=>developer || (caseQueue && s.id==="B11") || !interimScreen(s.id)).map((s) => s.id));
   const currentShown = serviceSections.some((g) =>
     navigationScreenIds(g, allowed, profile).includes(current ?? ""),
   )
     ? current
     : active;
+  if(privateAdmin) {
+    const menu=business?["O04","O03","I01","S02"]:["U01","I01","S04","B03","S01","S02","S03","R01"];
+    return <nav className="service-navigation" aria-label={local(locale,["서비스 메뉴","Service navigation","تنقل الخدمة"])}>
+      <div className="service-business">{menu.map(id=>{
+        const entry=entries.find(s=>s.id===id);
+        if(!entry)return null;
+        const changes={billing:business?"business":""};
+        return <div key={id} className="service-direct" data-owner-item={id} data-section={id==="S03"?"data":id==="I01"?"billing":sectionFor(id)?.key}>
+          <a href={planningUrl(entry.path,query,changes)} aria-current={active===id?"page":undefined} onClick={e=>{e.preventDefault();onNavigate(entry.path,changes);}}>
+            <span>{id==="B03"?local(locale,["서비스별 비용","Showback","تكاليف الخدمات"]):id==="I01"?invoiceTitle(locale,business):id==="S02"?local(locale,["계정 추가","Add account","إضافة حساب"]):local(locale,screenLabel(id,profile))}</span>
+          </a>
+        </div>;
+      })}</div>
+    </nav>;
+  }
   const render = (s: PlanningScreen) => (
     <a
       key={s.id}
@@ -66,8 +87,8 @@ export default function ServiceNavigation({
       }}
     >
       <span>{local(locale, screenLabel(s.id, profile))}</span>
-      {entryUnavailable(s.id) && " "}
-      {entryUnavailable(s.id) && <NotYetAvailable l={locale} />}
+      {!(caseQueue && s.id==="B11") && entryUnavailable(s.id) && " "}
+      {!(caseQueue && s.id==="B11") && entryUnavailable(s.id) && <NotYetAvailable l={locale} />}
       {developer && <small>{s.id}</small>}
     </a>
   );
@@ -88,15 +109,16 @@ export default function ServiceNavigation({
         key={group.key}
         data-section={group.key}
         open={
-          expanded[group.key] ??
-          (developer || pages.some((s) => s.id === currentShown))
+          searching || (expanded[group.key] ??
+          (developer || (!Object.keys(expanded).length && pages.some((s) => s.id === currentShown))))
         }
       >
         <summary
           onClick={(e) => {
             e.preventDefault();
             const node = e.currentTarget.parentElement as HTMLDetailsElement;
-            setExpanded((old) => ({ ...old, [group.key]: !node.open }));
+            const open = !node.open;
+            setExpanded((old) => ({ ...(developer ? old : {}), [group.key]: open }));
           }}
         >
           {local(locale, inMode(group.label, profile))}
@@ -119,7 +141,8 @@ export default function ServiceNavigation({
           {shellCopy.profileUnset(locale)}
         </p>
       )}
-      <div className="service-business">{serviceSections.map(section)}</div>
+      <div className="service-business">{serviceSections.filter(g=>g.key!=="administration").map(section)}</div>
+      <div className="service-administration">{serviceSections.filter(g=>g.key==="administration").map(section)}</div>
     </nav>
   );
 }

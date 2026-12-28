@@ -102,6 +102,9 @@ func exportDraftLines(rows []financialERPResultRow) []issuance.Line {
 
 func (s *Server) exportSourceOf(workspace string, p financialDraftObservation, source financialIssuanceSourceView) (exportSource, error) {
 	stale := func() (exportSource, error) { return exportSource{}, refuse(commands.EvidenceStale) }
+	if source.Basis.Schema == selfSchema && s.issuanceDemo() {
+		return s.demoSelfExport(workspace, p, source)
+	}
 	if s.documentERP == nil {
 		return stale()
 	}
@@ -156,5 +159,39 @@ func exportContent(p financialDraftObservation, source financialIssuanceSourceVi
 	id := exportIdentity(d.ID, p.Draft.Digest, p.Review.Digest)
 	rec := exportRequestRecord{ID: id, Kind: exports.KindSettlement, TimeZone: exportsZone, Connection: result.Packet.Connection, Submission: d.ID, Approval: p.Review.Digest,
 		Customer: b.Customer, Period: b.Period, Currency: d.Currency, Scale: d.Scale, Lines: lines}
+	return exportSource{request: exportRequestOf(rec), record: rec, review: p.Review.Digest, total: d.Total, digest: p.Draft.Digest, period: b.Period, contract: b.Contract.ContractID}, nil
+}
+
+func (s *Server) demoSelfExport(ws string, p financialDraftObservation, source financialIssuanceSourceView) (exportSource, error) {
+	stale := func() (exportSource, error) { return exportSource{}, refuse(commands.EvidenceStale) }
+	a, b, d := p.Draft.Application, source.Basis, p.Draft.Draft
+	if ws != SampleWorkspace || b.Workspace != ws || p.Draft.Workspace != ws || a == nil || !selfSetup(a.Configuration.Spec) || !p.HasReview || p.Review.State != billRunIssuedReview || !validPlanHash(p.Review.Digest) || !reflect.DeepEqual(a.Source, source) || b.Schema != selfSchema || b.Profile != selfProfile || b.Tax != "0.00" || len(b.Rows) == 0 || len(b.Rows) > exportsLines {
+		return stale()
+	}
+	snapshot, err := s.financialIssuance.selfSnapshot(p.Draft)
+	if err != nil || !reflect.DeepEqual(snapshot.Draft, d) {
+		return stale()
+	}
+	rebuilt, err := issuanceDraftFromApplication(*a, d.ID, d.Language)
+	if err != nil || !reflect.DeepEqual(rebuilt, d) {
+		return stale()
+	}
+	id := exportIdentity(d.ID, p.Draft.Digest, p.Review.Digest)
+	rec := exportRequestRecord{ID: id, Kind: exports.KindSettlement, TimeZone: exportsZone, Connection: "synthetic-self-issuance", Submission: d.ID, Approval: p.Review.Digest, Customer: b.Customer, Period: b.Period, Currency: d.Currency, Scale: d.Scale}
+	seen := map[string]bool{}
+	for _, row := range b.Rows {
+		if seen[row.Line] || !exportText(row.Line) || row.Tax != "0" || !exportDigits(row.Net, d.Scale) {
+			return stale()
+		}
+		seen[row.Line] = true
+		quantity, ok := exportCanonical(row.Quantity)
+		if !ok || !exportDigits(quantity, d.Scale) {
+			return exportSource{}, refuse(commands.UnsupportedCapability)
+		}
+		rec.Lines = append(rec.Lines, exportLineRecord{Row: row.ID, Source: row.Line, Product: syntheticDocumentProduct, TaxCode: a.Configuration.Spec.Tax, Quantity: quantity, Net: row.Net, Tax: row.Tax})
+	}
+	if !exportRecordTotal(exportRecord{DocumentTotal: d.Total, Request: &rec}) || !sameAmount(b.Net, d.Total) {
+		return stale()
+	}
 	return exportSource{request: exportRequestOf(rec), record: rec, review: p.Review.Digest, total: d.Total, digest: p.Draft.Digest, period: b.Period, contract: b.Contract.ContractID}, nil
 }

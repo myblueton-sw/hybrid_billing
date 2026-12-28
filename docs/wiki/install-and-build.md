@@ -89,6 +89,14 @@ Open the console in [English](http://127.0.0.1:8831/?service=api&lang=en#/home?l
 
 ## 6. Check the result
 
+The first demo administrator opens the MSP portfolio. Choose **February 2026** and open the **Customer**, **Provider**, **Billing account** and **Business service** filters. Check several values in a filter to include any of them. The other filters narrow that selection. Type in an open filter to find a value and check the box to include it. **Reset** clears the selection. The chart compares monthly costs across the four sample months.
+
+In the original Mirae dataset, choose customers C0013 and C0016, providers AWS and Google Cloud, and accounts C0013-aws and C0016-gcp. The two costs total USD 1,065.70. Follow the selection to allocation and monthly settlement to compare supplier costs with customer charges. Closing a month covers all customers in that month.
+
+**All operations tools** opens the operational screens. In **Meters and asset history** at `#/meters`, open the demo assets and select `vm-checkout` for a host move or `host-east` for energy readings. The synthetic measurements are for review only. They do not approve usage or create a charge. For the invoice workflow on a local sample installation, add `-demo-issuance` to the API startup command in step 3. Use a demo invoice to record an inquiry and open **Inquiries and corrections** to filter by topic or status.
+
+The following views use the separate sample bill run loaded in step 4.
+
 | Open | What to look for |
 | --- | --- |
 | **Home** | The open month, customer charges, costs, margin and approvals awaiting review |

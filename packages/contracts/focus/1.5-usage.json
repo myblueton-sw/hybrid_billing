@@ -1,0 +1,233 @@
+{
+  "version": "1.5",
+  "revision": 1,
+  "profile": "synthetic-local-v1",
+  "sources": [
+    "https://github.com/FinOps-Open-Cost-and-Usage-Spec/FOCUS_Spec/tree/09d09ab07fbbb098eea09452222154c5d14eb407/specification/datasets/cost_and_usage/columns"
+  ],
+  "fields": [
+    {
+      "source": "BilledCost",
+      "name": "billed_cost",
+      "type": "decimal",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      },
+      "aggregate": "sum",
+      "nonnegative": true
+    },
+    {
+      "source": "BillingAccountId",
+      "name": "billing_account_id",
+      "type": "string",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      }
+    },
+    {
+      "source": "BillingAccountName",
+      "name": "billing_account_name",
+      "type": "string",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      }
+    },
+    {
+      "source": "BillingCurrency",
+      "name": "billing_currency",
+      "type": "string",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      }
+    },
+    {
+      "source": "BillingPeriodEnd",
+      "name": "billing_period_end",
+      "type": "timestamp",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      }
+    },
+    {
+      "source": "BillingPeriodStart",
+      "name": "billing_period_start",
+      "type": "timestamp",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      }
+    },
+    {
+      "source": "ChargeCategory",
+      "name": "charge_category",
+      "type": "string",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      },
+      "enum": [
+        "Usage"
+      ]
+    },
+    {
+      "source": "ChargeClass",
+      "name": "charge_class",
+      "type": "string",
+      "header": true,
+      "null_when": {
+        "always": true
+      }
+    },
+    {
+      "source": "ChargeDescription",
+      "name": "charge_description",
+      "type": "string",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      }
+    },
+    {
+      "source": "ChargePeriodEnd",
+      "name": "charge_period_end",
+      "type": "timestamp",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      }
+    },
+    {
+      "source": "ChargePeriodStart",
+      "name": "charge_period_start",
+      "type": "timestamp",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      }
+    },
+    {
+      "source": "ConsumedQuantity",
+      "name": "consumed_quantity",
+      "type": "decimal",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      },
+      "aggregate": "none",
+      "nonnegative": true
+    },
+    {
+      "source": "ConsumedUnit",
+      "name": "consumed_unit",
+      "type": "string",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      }
+    },
+    {
+      "source": "ContractedCost",
+      "name": "contracted_cost",
+      "type": "decimal",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      },
+      "aggregate": "sum",
+      "nonnegative": true
+    },
+    {
+      "source": "EffectiveCost",
+      "name": "effective_cost",
+      "type": "decimal",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      },
+      "aggregate": "sum",
+      "nonnegative": true
+    },
+    {
+      "source": "HostProviderName",
+      "name": "host_provider_name",
+      "type": "string",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      }
+    },
+    {
+      "source": "InvoiceIssuerName",
+      "name": "invoice_issuer_name",
+      "type": "string",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      }
+    },
+    {
+      "source": "ListCost",
+      "name": "list_cost",
+      "type": "decimal",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      },
+      "aggregate": "sum",
+      "nonnegative": true
+    },
+    {
+      "source": "PricingQuantity",
+      "name": "pricing_quantity",
+      "type": "decimal",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      },
+      "aggregate": "none",
+      "nonnegative": true
+    },
+    {
+      "source": "PricingUnit",
+      "name": "pricing_unit",
+      "type": "string",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      }
+    },
+    {
+      "source": "ServiceCategory",
+      "name": "service_category",
+      "type": "string",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      }
+    },
+    {
+      "source": "ServiceName",
+      "name": "service_name",
+      "type": "string",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      }
+    },
+    {
+      "source": "ServiceProviderName",
+      "name": "service_provider_name",
+      "type": "string",
+      "header": true,
+      "nonnull_when": {
+        "always": true
+      }
+    }
+  ],
+  "checks": []
+}

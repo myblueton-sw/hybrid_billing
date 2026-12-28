@@ -200,11 +200,8 @@ func focusMarketplace(workspace string, q focusSelection, row string, source foc
 	}
 	mapping := focusEvidenceMapping(marketplaceProfile, marketplaceFields)
 	deliveries := []any{}
-	if len(source.runs) > 0 && len(source.versions) != 1 {
-		return nil, errFocusSource
-	}
 	for _, run := range source.runs {
-		deliveries = append(deliveries, []any{workspace, focusBatch(run.id), source.versions[0]})
+		deliveries = append(deliveries, []any{workspace, focusBatch(run.id), run.version})
 	}
 	snapshot := pyDigest(map[string]any{"profile": marketplaceProfile, "mapping": mapping, "source": source.snapshot, "company": nil, "delivery_versions": deliveries,
 		"selection": focusEvidenceIdentity(q)})

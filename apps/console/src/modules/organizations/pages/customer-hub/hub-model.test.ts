@@ -121,7 +121,24 @@ test("rows that need action come first in action order, then by name, and column
   const row = (id: string, name: string, code: string | null) => ({ id, name, next: code ? { code, kind: "contract", id: "c", period: "2027-01" } : null });
   const ordered = needsActionOrder([row("a", "Zed", null), row("b", "Beta", "decide_approval"), row("c", "Alpha", "decide_approval"), row("d", "Delta", "release_hold"), row("e", "Echo", "start_contract")]);
   assert.deepEqual(ordered.map((r) => r.id), ["d", "c", "b", "e", "a"]);
-  assert.deepEqual(listColumns("wide", false, false), ["name", "status", "next", "charge", "accounts", "change"]);
-  assert.deepEqual(listColumns("mid", false, true), ["name", "type", "status", "next", "charge", "accounts"]);
-  assert.deepEqual(listColumns("wide", true, false), ["name", "status", "next", "charge", "accounts"]);
+  assert.deepEqual(listColumns("wide", false, false), ["name", "status", "charge", "accounts", "change", "next"]);
+  assert.deepEqual(listColumns("mid", false, true), ["name", "type", "status", "charge", "accounts", "next"]);
+  assert.deepEqual(listColumns("wide", true, false), ["name", "status", "charge", "accounts", "next"]);
+});
+
+test("operations search, detail and reset keep only validated return context", () => {
+  const query = new URLSearchParams("lang=ko&practice=1&portfolio=msp&returnMonth=2026-02&after=old&row=other");
+  const search = listHref(query, { q: "Demo Retail", row: null });
+  const params = new URLSearchParams(search.split("?")[1]);
+  assert.equal(params.get("q"), "Demo Retail");
+  assert.equal(params.has("row"), false);
+  assert.equal(params.has("after"), false);
+  for (const url of [search, detailHref("retail", params, "accounts"), listHref(params, { q: null })]) {
+    const next = new URLSearchParams(url.split("?")[1]);
+    assert.equal(next.get("practice"), "1");
+    assert.equal(next.get("portfolio"), "msp");
+    assert.equal(next.get("returnMonth"), "2026-02");
+  }
+  assert.equal(listHref(new URLSearchParams("practice=1&portfolio=other&returnMonth=2026-13")), "#/customers?practice=1");
+  assert.equal(listHref(new URLSearchParams("portfolio=msp&returnMonth=2026-02")), "#/customers");
 });

@@ -133,8 +133,8 @@ func TestDuplicatesAreNoOpsAndRevisionsSupersede(t *testing.T) {
 	}
 	w.publishExport(t, focusObjects(t, focusPeriod, focusExecTwo, 3, body))
 	w.drainAt(15 * time.Second)
-	if view := w.focusView(t, "conn-1"); view.Seq != seq || len(w.connectionArtifacts()) != 1 {
-		t.Fatalf("the same bytes under a new execution were recorded: %d", view.Seq)
+	if view := w.focusView(t, "conn-1"); view.Seq != seq+1 || view.Observation.Outcome != focusconn.Duplicate || len(w.connectionArtifacts()) != 1 {
+		t.Fatalf("expected only a duplicate watermark: %d", view.Seq)
 	}
 	changed := focusCSV(t, strings.Replace(strings.Split(string(gunzip(t, body)), "\n")[1], "SyntheticCompute", "SyntheticStorage", 1)+"\n")
 	w.publishExport(t, focusObjects(t, focusPeriod, "20261118T000000Z-exec-0003", 4, changed))
@@ -280,5 +280,65 @@ func TestTheServerRefusesTheS3TransportUntilEgressApproval(t *testing.T) {
 	}
 	if (FocusSettings{Secrets: w.secrets, Downloads: w.downloads}).configured() {
 		t.Error("the job would run without a source directory")
+	}
+}
+
+func TestFocusPartsRecoveryAndNewerDuplicateSurviveRestart(t *testing.T) {
+	demo := setupDemo(t, SeedSample, true)
+	demo.s.cfg.PersistDemo = true
+	demo = demo.demoReady()
+	t.Cleanup(func() { demo.s.Close() })
+	dirs := demo.s.cfg.Focus
+	w := focusWorld{world: demo, secrets: dirs.Secrets, downloads: dirs.Downloads, source: dirs.Source}
+	expect(t, "register", w.registerFocus(t, w.as(AdminLogin), connAccount, "standalone", "account"), 200, "")
+	w.initConnection(t, "conn-1")
+	w.adoptFocusMapping(t)
+	pack := func(data []byte, level int) []byte {
+		var buf bytes.Buffer
+		z, err := gzip.NewWriterLevel(&buf, level)
+		w.must(err)
+		_, err = z.Write(data)
+		w.must(err)
+		w.must(z.Close())
+		return buf.Bytes()
+	}
+	raw := gunzip(t, focusCSV(t, ""))
+	lines := bytes.Split(raw, []byte("\n"))
+	part := func(price string, level int) []byte {
+		return pack(bytes.ReplaceAll(bytes.Join(lines[:2], []byte("\n")), []byte("0.300001"), []byte(price)), level)
+	}
+	read := func(execution string, files ...[]byte) focusconn.Check {
+		w.publishExport(t, focusObjects(t, focusPeriod, execution, 2, files...))
+		w.drainAt(15 * time.Second)
+		return w.lastCheck(t)
+	}
+	a, b := part("100", 0), part("30", 0)
+	if c := read(focusExecOne, a, part("100", 1)); c.Outcome != focusconn.Held || len(w.connectionArtifacts()) != 0 {
+		t.Fatalf("recompressed part %+v", c)
+	}
+	if c := read(focusExecTwo, a, []byte("damaged")); c.State != focusconn.Partial || len(w.connectionArtifacts()) != 0 {
+		t.Fatalf("damaged %+v", c)
+	}
+	first := read(focusExecTwo, a, b)
+	if first.Outcome != focusconn.Registered || first.Files[0].Artifact != first.Files[1].Artifact || first.AssembledSHA256 == "" || len(w.connectionArtifacts()) != 1 {
+		t.Fatalf("retry %+v", first)
+	}
+	if c := read("20261119T000000Z-exec-0003", a, b); c.Outcome != focusconn.Duplicate {
+		t.Fatalf("duplicate %+v", c)
+	}
+	w = focusWorld{world: w.restart(nil), secrets: w.secrets, downloads: w.downloads, source: w.source, logs: w.logs}
+	if c := read("20261118T000000Z-exec-0004", a, part("50", 0)); c.Outcome != focusconn.Superseded || len(w.connectionArtifacts()) != 1 {
+		t.Fatalf("stale %+v", c)
+	}
+	if c := read("20261120T000000Z-exec-0005", a, part("20", 0)); c.Outcome != focusconn.Registered || len(w.connectionArtifacts()) != 2 {
+		t.Fatalf("correction %+v", c)
+	}
+	at := intake.Subject{WorkspaceID: SampleWorkspace, Provider: focusConnSampleSource, Scope: connAccount, Period: focusPeriod}
+	published, err := w.s.chargeProducer.intake.Publish(at, 0)
+	w.must(err)
+	manifest, err := w.s.chargeProducer.intake.Manifest(at, published.Number)
+	w.must(err)
+	if manifest.Records != 2 || manifest.Sums["USD"] != "120" {
+		t.Fatalf("latest %+v", manifest.Sums)
 	}
 }

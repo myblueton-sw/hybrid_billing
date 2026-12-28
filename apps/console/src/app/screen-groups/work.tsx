@@ -69,7 +69,7 @@ export default function WorkRemaining(p: Props) {
     );
   if (service && p.screenId === "S03" && p.params.get("source") !== "receipts")
     return (
-      <div className="work-domain remaining-security" data-screen-id="S03" data-source-state="live" dir={p.locale === "ar" ? "rtl" : "ltr"} lang={p.locale} key={`S03:${p.locale}`}>
+      <div className="work-domain remaining-security" data-screen-id="S03" data-source-state="live" dir={p.locale === "ar" ? "rtl" : "ltr"} lang={p.locale} key={JSON.stringify(["S03", p.locale, service.session.workspace, service.session.user, service.session.role])}>
         <IntakeService locale={p.locale} view={p.view} params={p.params} session={service.session} onSignOut={service.signOut} onReceipts={() => toParams({ source: "receipts" })} />
       </div>
     );

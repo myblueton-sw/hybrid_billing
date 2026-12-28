@@ -26,6 +26,8 @@ export default function BillingSetup({ locale: l, params, onState, onSignOut }: 
   const workspace = session?.workspace ?? "";
   const reads = useMemo(() => pricingReads(api), [api]);
   const [kind, setKind] = useState<Kind>(kindOf(params.get("record")));
+  const selectedKind = kindOf(params.get("record"));
+  useEffect(() => setKind(selectedKind), [selectedKind]);
   const [denied, setDenied] = useState(false);
   const [turn, setTurn] = useState(0);
   const [notice, setNotice, clearNotice] = useNotice();
@@ -39,6 +41,8 @@ export default function BillingSetup({ locale: l, params, onState, onSignOut }: 
     const [path, query = ""] = location.hash.replace(/^#/, "").split("?");
     const q = new URLSearchParams(query);
     q.set("record", k);
+    q.delete("contract");
+    q.delete("binding");
     location.hash = path + "?" + q.toString();
   };
   return (
@@ -51,7 +55,7 @@ export default function BillingSetup({ locale: l, params, onState, onSignOut }: 
               <ol className="bs-steps">{kinds.map((k) => <li key={k}><Button type="button" aria-current={k === kind ? "page" : undefined} onClick={() => go(k)}>{b.kinds(l, k)}</Button></li>)}</ol>
             </nav>
             <div className="service-status" role="status" aria-live="polite">{notice && <p>{notice}</p>}</div>
-            <KindView key={kind} ctx={ctx} kind={kind} turn={turn} onChanged={() => setTurn((n) => n + 1)} onSaid={setNotice} />
+            <KindView key={[kind,params.get("contract"),params.get("binding")].join("|")} binding={kind === "binding" && /^[A-Za-z0-9._:-]{1,128}$/.test(params.get("binding") ?? "") ? params.get("binding") ?? "" : ""} contract={kind === "policy" && /^[A-Za-z0-9._:-]{1,128}$/.test(params.get("contract") ?? "") ? params.get("contract") ?? "" : ""} ctx={ctx} kind={kind} turn={turn} onChanged={() => setTurn((n) => n + 1)} onSaid={setNotice} />
           </div>
         )}
       </div>

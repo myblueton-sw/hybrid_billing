@@ -108,6 +108,9 @@ func (s *S3) credentials(ctx context.Context) (Credentials, error) {
 	if s.session.AccessKeyID != "" && s.now().Add(time.Minute).Before(s.expires) {
 		return s.session, nil
 	}
+	if s.RoleARN == "" && s.session.AccessKeyID != "" {
+		return Credentials{}, ErrDenied
+	}
 	cred, expires, err := s.assumeRole(ctx)
 	if err != nil {
 		return Credentials{}, err
@@ -217,4 +220,15 @@ func guardAddress(_, address string, _ syscall.RawConn) error {
 		return errors.New("destination address refused")
 	}
 	return nil
+}
+
+func NewSessionStore(bucket, region string, session Credentials, expires time.Time) (Store, error) {
+	if CheckBucket(bucket) != nil || CheckRegion(region) != nil || session.AccessKeyID == "" || session.SecretAccessKey == "" || session.SessionToken == "" || !expires.After(time.Now().Add(time.Minute)) {
+		return nil, ErrDenied
+	}
+	client, err := NewClient("")
+	if err != nil {
+		return nil, err
+	}
+	return &S3{Client: client, Bucket: bucket, Region: region, session: session, expires: expires}, nil
 }

@@ -10,9 +10,9 @@ import (
 const (
 	settlementPeriodRule = "period=YYYY-MM at most once; any other parameter, a repeat, an empty or malformed period is 422 invalid_request. Without period the read uses the oldest bill-run period whose close is not recorded as closed (" + settlementFromOpenRun +
 		"), else the newest bill-run period (" + settlementFromNewest + "), else the server clock's UTC month (" + settlementFromClock + "); period_source names which. A period without a bill run answers 200 with bill_run.status " + billRunNoRun + " and money.state " + settlementMoneyNoRun
-	settlementMoneyText = "money repeats the bill-run read for the period (x-money of /bill-runs/{period}): charge per currency and margin per currency and cost_basis from the same run totals, waived reported separately, held rows kept. " +
+	settlementMoneyText = "money uses charge_after_adjustments for both periods. adjustment_blocked in state, previous_state or change_absent_reason suppresses affected totals and comparisons. Otherwise money repeats the adjusted bill-run read for the period (x-money of /bill-runs/{period}): charge per currency and margin per currency and cost_basis from the same run totals, waived reported separately, held rows kept. " +
 		"Each charge row adds previous_charge from the previous period's run and change = charge - previous_charge with change_percent = change / previous_charge x 100 rounded half-even to 2 decimals; " +
-		"change_absent_reason is " + settlementNoPrevious + ", " + settlementNotInCurrent + " or " + settlementNotInPrevious + " exactly when change is absent; " +
+		"change_absent_reason is " + settlementNoPrevious + ", " + settlementNotInCurrent + " or " + settlementNotInPrevious + " when change is absent without a blocked adjustment; " +
 		"change_percent_absent_reason is " + settlementPreviousZero + " when change is present but previous_charge is zero, so change_percent is absent. " +
 		"Each margin row carries current and previous (the bill-run margin objects or null) and charge_change, cost_change and margin_change; margin changes are absent with " + settlementMarginNotBoth + " when either side has no margin. " +
 		"customers, customers_not_calculated, customers_held and customers_waived are the run's counts next to the money; a customer that is not calculated contributes no charge and is never shown as a zero amount. " +
@@ -52,7 +52,7 @@ func settlementReadPaths() map[string]any {
 		"x-bill-run":    settlementRunText,
 		"x-actions":     settlementActionsText,
 		"x-due-dates":   settlementDuesText,
-		"x-amount-rule": strings.Join([]string{billRunAmountRule, billRunCostRule}, ", "),
+		"x-amount-rule": strings.Join([]string{releasedChargeBasis, billRunCostRule}, ", "),
 		"x-cost-rule":   billRunCostText,
 		"x-bounds":      "two bill-run summaries (the period and the previous period) under the bill-run read's bounds; the default period scans the workspace's cycles once",
 		"responses":     responses}}}

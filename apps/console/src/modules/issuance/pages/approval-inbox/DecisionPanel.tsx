@@ -1,3 +1,4 @@
+import { previewHref } from "../../../calculation/pages/charge-capture/model";
 import { useEffect, useRef } from "react";
 import type { Locale } from "../../../../shared/types";
 import type { ApprovalRecord } from "./contract";
@@ -18,6 +19,10 @@ export function DecisionResult({ locale: l, entry, retry, refresh, refreshFailed
   <p><bdi dir="ltr">{s.target}</bdi> · {dc(l,s.action)}</p>
   <p className="b09-meta">{basisLabel(l,s.amount_basis)}</p>
   <Money locale={l} value={s.amount} currency={s.currency} label={basisLabel(l,s.amount_basis)} />
+  {entry.phase === "recorded" && entry.receipt?.state === "approved" && <div className="b09-actions">
+    {s.family === "financial_charge" && <a href={previewHref(s.target,l)}>{t(l,"Preview customer invoice before issue","발행 전 고객 청구서 미리보기","معاينة فاتورة العميل قبل الإصدار")}</a>}
+    <a href={`#/approvals?view=decisions&lang=${l}&approval-q=${encodeURIComponent(s.target)}`}>{s.family === "financial_charge" ? t(l,"Continue to document preparation","청구 문서 준비로 이동","متابعة إعداد المستند") : t(l,"Continue to invoice draft","청구서 초안으로 이동","متابعة مسودة الفاتورة")}</a>
+  </div>}
   {entry.phase === "unknown" && <><p>{dc(l,"unknownHelp")}</p><p>{dc(l,"reloadLimit")}</p></>}
   {entry.error && <p role="alert">{entry.phase === "unknown" ? dc(l,entry.error === "reauthentication_required" ? "unknownReauth" : "unknownRefusal") : decisionMessage(l,entry.error)}</p>}
   {entry.phase === "recorded" && refreshFailed && <p role="alert" className="b09-refresh-failure">{dc(l,"refreshFailed")}</p>}

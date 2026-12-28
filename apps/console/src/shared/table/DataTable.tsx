@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "../types";
 import { Button } from "../controls/Button";
@@ -40,6 +41,7 @@ export type DataTableProps<R> = {
   loading?: boolean;
   skeletonRows?: number;
   densitySwitch?: boolean;
+  densityHost?: HTMLElement | null;
   count?: { shown: number; more: boolean };
   bulk?: { count: number; actions: ReactNode };
   className?: string;
@@ -78,7 +80,7 @@ function Skeleton<R>({ columns, select, rows }: { columns: Column<R>[]; select: 
 
 export function DataTable<R>({
   id, l, label, columns, rows, rowKey, complete = false, initialSort = null, select, rowClass, isSelected, loading = false, skeletonRows = 5,
-  densitySwitch = false, count, bulk, className, data,
+  densitySwitch = false, densityHost, count, bulk, className, data,
 }: DataTableProps<R>) {
   const [sort, setSort] = useState<SortState>(initialSort);
   const [density, setDensity] = useState<Density>(() => (densitySwitch ? readDensity(browserStore(), id) : "standard"));
@@ -104,9 +106,15 @@ export function DataTable<R>({
   };
   const skeleton = loading && rows.length === 0;
   const showAttr = (c: Column<R>) => (c.show && c.show !== "always" ? c.show : undefined);
+  const densityControls = <div className="dt-density" role="group" aria-label={`${label}: ${lc.density(l)}`}>
+              <span className="dt-density-label" aria-hidden="true">{lc.density(l)}</span>
+              <Button size="compact" aria-pressed={density === "standard"} onClick={() => choose("standard")}>{lc.standard(l)}</Button>
+              <Button size="compact" aria-pressed={density === "compact"} onClick={() => choose("compact")}>{lc.compact(l)}</Button>
+            </div>;
   return (
     <div className={className ? `dt ${className}` : "dt"} data-density={density === "compact" ? "compact" : undefined} data-overflow={overflow ? "true" : "false"} {...data}>
-      {(densitySwitch || (bulk && bulk.count > 0)) && (
+      {(densitySwitch && densityHost) && createPortal(densityControls, densityHost)}
+      {((densitySwitch && !densityHost) || (bulk && bulk.count > 0)) && (
         <div className="dt-tools">
           {bulk && bulk.count > 0 && (
             <div className="dt-bulk" role="region" aria-label={lc.bulk(l)}>
@@ -114,13 +122,7 @@ export function DataTable<R>({
               <div className="dt-bulk-actions">{bulk.actions}</div>
             </div>
           )}
-          {densitySwitch && (
-            <div className="dt-density" role="group" aria-label={`${label}: ${lc.density(l)}`}>
-              <span className="dt-density-label" aria-hidden="true">{lc.density(l)}</span>
-              <Button size="compact" aria-pressed={density === "standard"} onClick={() => choose("standard")}>{lc.standard(l)}</Button>
-              <Button size="compact" aria-pressed={density === "compact"} onClick={() => choose("compact")}>{lc.compact(l)}</Button>
-            </div>
-          )}
+          {densitySwitch && !densityHost && densityControls}
         </div>
       )}
       {overflow && <p className="dt-scroll-hint" id={`${id}-scroll`}>{lc.scrollHint(l)}</p>}

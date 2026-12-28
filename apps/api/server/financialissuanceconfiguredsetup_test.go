@@ -155,3 +155,46 @@ func TestFinancialConfiguredSetupBeforeFinancialApproval(t *testing.T) {
 		}
 	}
 }
+
+func TestPaymentAccountIssuerBoundary(t *testing.T) {
+	w := configuredSetup(t)
+	defer w.f.s.Close()
+	a := w.f.s.financialIssuance
+	changes, _ := completeConfiguredSetup(t, w)
+	p := changes[protected.FieldPaymentAccount]
+	source := p.Channel.Subject
+	target := copyChannelSubject(source)
+	target.BillingProfile.ID = "other-profile"
+	target.Selector.BillingProfile = target.BillingProfile.ID
+	if !sameAccountIssuer(source, target) {
+		t.Fatal("same issuer and currency rejected")
+	}
+	for _, change := range []func(*financialChannelSubject){
+		func(s *financialChannelSubject) { s.WorkspaceVersion++ },
+		func(s *financialChannelSubject) { s.Subject = "entity:other" },
+		func(s *financialChannelSubject) { s.Parties[0].Version++ },
+		func(s *financialChannelSubject) { s.BillingProfile.Currency = "EUR" },
+		func(s *financialChannelSubject) { s.Selector.Kind = "customer" },
+	} {
+		other := copyChannelSubject(target)
+		change(&other)
+		if sameAccountIssuer(source, other) {
+			t.Fatal("accepted different issuer context")
+		}
+	}
+	c := copyConfiguration(w.configuration)
+	c.Scope.Contract.ContractID = "other-contract"
+	if !a.matchesConfiguredReference(c, target, p) {
+		t.Fatal("same issuer account unavailable")
+	}
+	for _, field := range []string{protected.FieldDocumentRecipient, protected.FieldDocumentTemplate} {
+		other := changes[field]
+		if a.matchesConfiguredReference(c, other.Channel.Subject, other) {
+			t.Fatal("cross contract", field)
+		}
+	}
+	p.Channel.Subject.BillingVersion++
+	if a.matchesConfiguredReference(c, target, p) {
+		t.Fatal("stale origin accepted")
+	}
+}

@@ -1,3 +1,4 @@
+import { operationsQuery } from "../../../../shared/scope-query";
 import type { AmountInput } from "../../../../shared/amount/amount-model";
 import { normalizeDisplay } from "../../../../shared/amount/amount-model";
 import { currencyDigits, grouped, moneyIsRounded, roundHalfEven } from "../../../calculation/pages/billing-runs/runs-model";
@@ -10,7 +11,7 @@ import { refusalCode } from "../../../calculation/pages/billing-runs/runs-read";
 export const correctionRefusal = (err: unknown) => (err instanceof AdminError && err.code === "prerequisite_failed" && !err.fields[0] ? "prerequisite_failed" : refusalCode(err));
 
 export function correctionsHref(query: URLSearchParams, period: string): string {
-  const next = new URLSearchParams();
+  const next = operationsQuery(query);
   for (const k of ["lang", "service", "review"]) {
     const v = query.get(k);
     if (v !== null) next.set(k, v);

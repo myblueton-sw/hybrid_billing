@@ -19,7 +19,7 @@ export function setupIntent(input: SetupIntent): SetupIntent {
     || immutable.some(k => typeof expected[k] !== "string") || Object.keys(expected).some(k => !immutable.includes(k) && k !== "digest")) return invalid();
   if (expected.configuration !== input.target || expected.revision !== "1" || !positiveVersion(expected.contract_revision) || !positiveVersion(expected.billing_revision)
     || !id(expected.billing_profile) || !id(expected.proposer) || !setupDate(expected.setup_on) || !digest(expected.scope_digest) || !rationaleValid(expected.proposal_reason)
-    || expected.mode !== "erp_issuance" || expected.profile !== "synthetic_erp_document_v1" || !/^[A-Z]{2}$/.test(expected.region) || !id(expected.tax) || !expected.zone || expected.zone === "Local"
+    || !((expected.mode === "erp_issuance" && expected.profile === "synthetic_erp_document_v1") || (expected.mode === "self_issuance" && expected.profile === "synthetic_self_document_v1")) || !/^[A-Z]{2}$/.test(expected.region) || !id(expected.tax) || !expected.zone || expected.zone === "Local"
     || expected.digest !== undefined && !digest(expected.digest)) return invalid();
   const languages = expected.languages.split(",");
   if (!languages.length || languages.length > 3 || languages.some((v, i) => !["ar", "en", "ko"].includes(v) || i > 0 && v <= languages[i - 1])) return invalid();
@@ -33,12 +33,13 @@ function checked(guidance: SetupAction, operation: SetupOperation, contract: str
   if (guidance.permission !== "allowed" || guidance.stepUp !== "satisfied" || guidance.action !== "recheck_required" || guidance.code !== ""
     || guidance.request.operation !== operation || guidance.request.contract !== contract || guidance.request.configuration !== target) return invalid();
 }
-export function proposalIntent(session: Session, context: SetupContext, options: SetupOptions, languages: readonly string[], rationale: string, guidance: SetupAction, attempt: Attempt): SetupIntent {
+export function proposalIntent(session: Session, context: SetupContext, options: SetupOptions, languages: readonly string[], rationale: string, guidance: SetupAction, attempt: Attempt, self = false): SetupIntent {
+  if (self && options.selfProfile !== "synthetic_self_document_v1") return invalid();
   const target = guidance.request.configuration;
   checked(guidance, "propose_configuration", context.contract, target);
   if (options.contract !== context.contract || options.on !== context.on || options.scopeDigest !== context.scopeDigest || guidance.request.fields.on !== context.on || guidance.request.fields.scope_digest !== context.scopeDigest
     || languages.length === 0 || new Set(languages).size !== languages.length || languages.some(v => !options.languages.includes(v as "ar" | "en" | "ko"))) return invalid();
-  const args = { contract: context.contract, on: context.on, scope_digest: context.scopeDigest, mode: options.mode, profile: options.profile, region: options.region, tax: options.tax, zone: options.zone, languages: [...languages].sort().join(",") };
+  const args = { contract: context.contract, on: context.on, scope_digest: context.scopeDigest, mode: self ? "self_issuance" : options.mode, profile: self ? "synthetic_self_document_v1" : options.profile, region: options.region, tax: options.tax, zone: options.zone, languages: [...languages].sort().join(",") };
   return setupIntent({ operation: "propose_configuration", target, contract: context.contract, actor: session.user, workspace: session.workspace, sessionCSRF: session.csrf, revision: guidance.revision, args, rationale, attempt,
     expected: { configuration: target, revision: "1", contract_revision: context.contractRevision, billing_profile: context.billingProfile, billing_revision: context.billingRevision, mode: args.mode, profile: args.profile, region: args.region, tax: args.tax, zone: args.zone, languages: args.languages, proposer: session.user, setup_on: context.on, scope_digest: context.scopeDigest, proposal_reason: rationale } });
 }

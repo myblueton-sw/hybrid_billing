@@ -58,3 +58,15 @@ test("the header action shows only when the first read answers with a job view",
   assert.equal(demoActionAvailable(demo, "other", idle), false);
   assert.equal(demoActionAvailable(null, "sample-workspace", idle), false);
 });
+
+test("only complete sample loads expose scoped FOCUS rows", () => {
+  const row = { provider: "AWS", month: "2024-09", service: "VPC", category: "Networking", charge: "Usage", currency: "USD",
+    billed: "0.0000001", effective: "0", customer: "sample", contract: "contract-1", request: "charge-1",
+    accounts: 1, units: 1, negatives: 0, rows: 5488359 };
+  const payload = { state: "done", steps: [], period: "2027-01", replay: [row] };
+  assert.equal(parseDemoLoad(payload)?.replay?.rows[0].billed, "0.0000001");
+  assert.equal(parseDemoLoad({ ...payload, state: "failed" })?.replay, undefined);
+  for (const change of [{ currency: "" }, { rows: 1 }, { request: "invalid#link" }, { billed: "NaN" }]) {
+    assert.equal(parseDemoLoad({ ...payload, replay: [{ ...row, ...change }] })?.replay, undefined);
+  }
+});

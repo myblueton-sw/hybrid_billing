@@ -138,7 +138,7 @@ async function layout(selector, tag, lang) {
   }
 }
 async function signIn() {
-  await page.locator("#signin-workspace").fill("sample-workspace"); await page.locator("#signin-email").fill("admin@example.invalid");
+  await page.locator("#signin-email").fill("admin@example.invalid");
   await page.locator("#signin-password").fill(password); await page.locator("form button[type=submit]").click();
   await page.locator(".service-session").waitFor();
 }
@@ -240,7 +240,7 @@ try {
         await page.route(read, (route) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) }));
         await page.goto(`${base}/?service=api&lang=en&qa=${++navigation}#/${path}?lang=en`);
         if (status === 401) {
-          await page.locator("#signin-workspace").waitFor();
+          await page.locator("#signin-email").waitFor();
           check(`${id} ended session returns to sign-in and says so`, (await page.locator(".service-status").innerText()).includes("Sign in again.") && await page.locator(`.${id}-live`).count() === 0 && await page.locator(".service-session").count() === 0);
           await page.unroute(read);
           await signIn();

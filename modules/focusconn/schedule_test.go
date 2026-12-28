@@ -102,3 +102,17 @@ func TestPeriodsStayInsideTheWindow(t *testing.T) {
 		}
 	}
 }
+
+func TestManualCheckRevisitsMissingMonths(t *testing.T) {
+	st := New()
+	registered(t, st, request("111122223333", ScopeAccount))
+	now := registeredAt.AddDate(0, 3, 0)
+	resume, err := st.Resume("ws-one", "conn-1", "user-b", now)
+	if err != nil || st.Apply(resume) != nil {
+		t.Fatal(err)
+	}
+	due := st.Due(now)
+	if len(due) != 1 || !slices.Equal(due[0].Periods, []string{"2026-11", "2026-12", "2027-01", "2027-02"}) {
+		t.Fatalf("%+v", due)
+	}
+}

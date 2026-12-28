@@ -1,3 +1,4 @@
+import { AuditReference } from "../../../../shared/controls/AuditReference";
 import { AdminError } from "../../../../service/admin";
 import { useOlder } from "../../../../shared/KeptHistory";
 import { useEffect, useState, type ReactNode } from "react";
@@ -19,7 +20,7 @@ export function SummaryText({ l, p }: { l: Locale; p: RecoveryProposal }) {
   if (!s.known) return <Code l={l} value={p.kind} say={k.proposalKind} />;
   const slots: Record<string, ReactNode> = {};
   for (const [name, part] of Object.entries(s.parts)) {
-    if ("id" in part) slots[name] = part.id ? ltr(part.id, name.endsWith("digest")) : k.unknown(l);
+    if ("id" in part) slots[name] = part.id ? (/^[0-9a-f]{64}$/i.test(part.id) ? <AuditReference key={part.id} l={l} value={part.id}/> : ltr(part.id, name.endsWith("digest"))) : k.unknown(l);
     else if ("num" in part) slots[name] = part.num === null ? k.unknown(l) : <bdi dir="ltr">{part.num}</bdi>;
     else if ("date" in part) slots[name] = fsi(stamp(l, part.date));
     else if ("skew" in part) slots[name] = part.skew === null ? k.unknown(l) : k.skew(l, part.skew);

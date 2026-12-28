@@ -1,3 +1,4 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import { Button } from "../../../../shared/controls/Button";
@@ -49,12 +50,11 @@ export default function Accounts({ data, names, locale: l, search: initial, onCh
         </div>
         {data.selection.account && <Button onClick={() => onChange({ account: "" })}>{xc.clearAccount(l)}</Button>}
       </header>
-      <form className="cx-search" role="search" onSubmit={(e) => { e.preventDefault(); onChange({ q: search.trim() }); }}>
+      <LiveFilterForm className="cx-search" role="search" onSubmit={(e) => { e.preventDefault(); onChange({ q: search.trim() }); }}>
         <label htmlFor="cx-account-search">{xc.search(l)}</label>
         <input id="cx-account-search" type="search" maxLength={128} value={search} onChange={(e) => setSearch(e.target.value)} />
-        <Button type="submit">{xc.searchAction(l)}</Button>
         <span className="cx-muted"><bdi dir="ltr">{count(data.account_matches, l)} / {count(data.account_count, l)}</bdi></span>
-      </form>
+      </LiveFilterForm>
       {single && <p className="cx-tenant-caption">{xc.tenantCaption(l, tenants[0])}</p>}
       <div className="cx-table-wrap" role="region" aria-label={xc.accountTable(l)} tabIndex={0}>
         <table className={single ? "cx-table cx-account-rows cx-one-tenant" : "cx-table cx-account-rows"}>

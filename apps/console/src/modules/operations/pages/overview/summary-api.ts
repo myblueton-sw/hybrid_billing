@@ -21,8 +21,8 @@ export type MarginRow = {
   chargeChange: string; costChange: string; marginChange: string; changeAbsent: string;
 };
 export type Money = {
-  state: "ok" | "no_bill_run"; charge: ChargeRow[]; margin: MarginRow[]; waived: { currency: string; amount: string }[];
-  customers: number; notCalculated: number; held: number; waivedCount: number; previousPeriod: string; previousState: "ok" | "no_bill_run";
+  state: "ok" | "no_bill_run" | "adjustment_blocked"; charge: ChargeRow[]; margin: MarginRow[]; waived: { currency: string; amount: string }[];
+  customers: number; notCalculated: number; held: number; waivedCount: number; previousPeriod: string; previousState: "ok" | "no_bill_run" | "adjustment_blocked";
 };
 export type Counts = Record<string, number>;
 export type BillRun = {
@@ -131,9 +131,9 @@ function marginOf(v: unknown, where: string): MarginRow {
 
 function moneyOf(v: unknown): Money {
   const o = obj(v, "money");
-  need(o.amount_basis === "rated_candidate_total" && o.cost_rule === "candidate_input_cost", "money.basis");
+  need((o.amount_basis === "rated_candidate_total" || o.amount_basis === "charge_after_adjustments") && o.cost_rule === "candidate_input_cost", "money.basis");
   return {
-    state: oneOf(o, "state", ["ok", "no_bill_run"] as const, "money"),
+    state: oneOf(o, "state", ["ok", "no_bill_run", "adjustment_blocked"] as const, "money"),
     charge: list(o.charge, "money.charge").map((x, i) => chargeOf(x, `money.charge[${i}]`)),
     margin: list(o.margin, "money.margin").map((x, i) => marginOf(x, `money.margin[${i}]`)),
     waived: list(o.waived, "money.waived").map((x, i) => {
@@ -142,7 +142,7 @@ function moneyOf(v: unknown): Money {
     }),
     customers: count(o, "customers", "money"), notCalculated: count(o, "customers_not_calculated", "money"), held: count(o, "customers_held", "money"),
     waivedCount: count(o, "customers_waived", "money"), previousPeriod: shaped(o, "previous_period", periodForm, "money"),
-    previousState: oneOf(o, "previous_state", ["ok", "no_bill_run"] as const, "money"),
+    previousState: oneOf(o, "previous_state", ["ok", "no_bill_run", "adjustment_blocked"] as const, "money"),
   };
 }
 

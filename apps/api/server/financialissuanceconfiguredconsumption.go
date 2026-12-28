@@ -51,7 +51,7 @@ func (a *financialIssuance) configuredReferences(c financialIssuanceConfiguratio
 		if err != nil {
 			return nil, err
 		}
-		if p.Configuration == nil || !reflect.DeepEqual(*p.Configuration, c) || p.Spec.Field != field || !reflect.DeepEqual(p.Channel.Subject, subject) || v.Change.Subject != subject.Subject || resolved.Ref != p.Spec.After || !resolved.Effective.Equal(p.Spec.Effective) || resolved.Effective.After(at) {
+		if p.Spec.Field != field || !a.matchesConfiguredReference(c, subject, p) || v.Change.Subject != subject.Subject || resolved.Ref != p.Spec.After || !resolved.Effective.Equal(p.Spec.Effective) || resolved.Effective.After(at) {
 			return nil, commands.Fail(commands.EvidenceStale)
 		}
 		out = append(out, issuance.Reference{Field: field, Subject: subject.Subject, Change: resolved.Change, Ref: resolved.Ref, Effective: resolved.Effective.UTC()})
@@ -71,4 +71,26 @@ func (a *financialIssuance) configuredCoverage(c financialIssuanceConfiguration,
 		return receivables.Coverage{}, commands.Fail(commands.EvidenceStale)
 	}
 	return a.bindingCoverage(c.Workspace, p, at)
+}
+
+func (a *financialIssuance) matchesConfiguredReference(c financialIssuanceConfiguration, target financialChannelSubject, p financialChangeRecord) bool {
+	origin := p.Configuration
+	if origin == nil || origin.Workspace != c.Workspace {
+		return false
+	}
+	if reflect.DeepEqual(*origin, c) {
+		return reflect.DeepEqual(p.Channel.Subject, target)
+	}
+	if p.Spec.Field != protected.FieldPaymentAccount || origin.Scope.Contract.ContractID == c.Scope.Contract.ContractID {
+		return false
+	}
+	source, err := a.configuredChangeSubject(*origin, p.Spec.Field)
+	return err == nil && reflect.DeepEqual(source, p.Channel.Subject) && sameAccountIssuer(source, target)
+}
+
+func sameAccountIssuer(source, target financialChannelSubject) bool {
+	return source.Selector.Kind == "entity" && target.Selector.Kind == "entity" &&
+		source.Workspace == target.Workspace && source.WorkspaceVersion == target.WorkspaceVersion &&
+		source.Subject == target.Subject && len(source.Parties) > 0 && reflect.DeepEqual(source.Parties, target.Parties) &&
+		source.BillingProfile.Currency != "" && source.BillingProfile.Currency == target.BillingProfile.Currency
 }

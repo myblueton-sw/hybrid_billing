@@ -103,7 +103,7 @@ func (r *candidateInputReviews) prepareCountedLocked(workspace, sourceRun, id st
 		return nil, err
 	}
 	held := &candidateBasisBinding{ID: id, SourceRun: sourceRun, Document: document, Bytes: append([]byte(nil), body...), Digest: hex.EncodeToString(documentSum[:]), Comparison: hex.EncodeToString(attestedSum[:]),
-		Counted: true, Exact: version == focusExport, Version: version, Attested: attested}
+		Counted: true, Exact: focusVersion(version), Version: version, Attested: attested}
 	for after := 0; after < run.Normal; {
 		page, err := p.normal.Rows(workspace, sourceRun, after, p.page)
 		if err != nil {

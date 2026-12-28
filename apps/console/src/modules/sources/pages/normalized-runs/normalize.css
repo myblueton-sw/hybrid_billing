@@ -103,21 +103,34 @@
 .nz-live .nz-count {
   white-space: nowrap;
 }
-.nz-live .nz-intro > .live-toolbar {
+#main #content .nz-live .nz-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+  padding: 0 0 var(--space-16);
+  margin: 0 0 var(--space-16);
+  border-block-end: 1px solid var(--border-divider);
+}
+#main #content .nz-intro :is(h2, .pv-note) {
   margin: 0;
+  padding: 0;
+  border: 0;
 }
-.nz-live .nz-intro > .pv-note {
-  margin-block: var(--space-4) 0;
+#main #content .nz-intro .pv-note {
+  max-inline-size: none;
+  font-size: var(--text-14);
+  line-height: 20px;
+  color: var(--text-muted);
 }
-.nz-live .nz-intro > .nz-subject-form {
-  margin: var(--space-16) calc(-1 * var(--space-20)) 0;
-  padding: var(--space-16) var(--space-20) 0;
-  border-block-start: 1px solid var(--border-divider);
-  border-block-end: 0;
+#main #content .nz-intro .ik-link {
+  display: inline-block;
+  margin-inline-start: var(--space-4);
+}
+#main #content .nz-live :is(.pv-section, .pv-split) {
+  border: 0;
   box-shadow: none;
-}
-.nz-live .nz-intro > .nz-subject-form > .live-buttons {
-  margin-block-end: 0;
+  padding-inline: 0;
+  margin-inline: 0;
 }
 .nz-live .nz-runs-table :is(th, td) {
   white-space: normal;
@@ -147,4 +160,22 @@
 }
 .nz-live .nz-runs-table thead th:nth-child(5) {
   inline-size: 19%;
+}
+
+#main #content .nz-live .nz-run-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-16);
+  align-items: center;
+  margin-block-end: var(--space-8);
+}
+#main #content .nz-live .nz-run-controls :is(.pv-note, .tech-ref) {
+  margin: 0;
+}
+#main #content .nz-live .nz-run-controls details[open] {
+  flex-basis: 100%;
+}
+#main #content .nz-live .pv-section > :is(h3,.pv-note,.pv-empty) {
+  margin-block: 0;
 }

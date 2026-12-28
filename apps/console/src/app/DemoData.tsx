@@ -1,3 +1,5 @@
+import { createPortal } from "react-dom";
+import { dataNotesId } from "../shared/DataNote";
 import { useEffect, useRef, useState } from "react";
 import type { Locale } from "../shared/types";
 import type { Session } from "../service/api";
@@ -77,6 +79,10 @@ export default function DemoData({ l, session, f, onDemoServer }: { l: Locale; s
       setTick((n) => n + 1);
     }
   }
+  const [notes, setNotes] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (loaded) setNotes(document.getElementById(dataNotesId));
+  }, [loaded]);
   if (!available) return null;
   const start = () => {
     setBusy(true);
@@ -86,5 +92,6 @@ export default function DemoData({ l, session, f, onDemoServer }: { l: Locale; s
       apply(a);
     });
   };
-  return <DemoDataView l={l} view={view} unreachable={unreachable} busy={busy} loaded={loaded} onStart={start} onReload={() => location.reload()} />;
+  const panel = <DemoDataView l={l} view={view} unreachable={unreachable} busy={busy} loaded={loaded} onStart={start} onReload={() => location.reload()} />;
+  return loaded && view?.state === "done" && !unreachable && notes ? createPortal(panel, notes) : panel;
 }

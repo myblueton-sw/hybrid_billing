@@ -25,8 +25,16 @@ type financialIssuanceProfile struct {
 }
 
 func issuanceProfileKind(spec financialIssuanceProfileSpec) (issuance.Kind, error) {
+	return documentProfileKind(spec, false)
+}
+
+func documentProfileKind(spec financialIssuanceProfileSpec, self bool) (issuance.Kind, error) {
+	class := issuance.ClassERP
+	if self {
+		class = issuance.ClassSelf
+	}
 	bad := func() (issuance.Kind, error) { return issuance.Kind{}, commands.Fail(commands.InvalidRequest) }
-	if !validRequestID(spec.ID) || spec.Mode != "erp_issuance" || spec.Profile != "synthetic_erp_document_v1" || len(spec.Region) != 2 || spec.Region[0] < 'A' || spec.Region[0] > 'Z' || spec.Region[1] < 'A' || spec.Region[1] > 'Z' || !validRequestID(spec.Tax) || len(spec.Zone) > 128 || spec.Zone == "" || spec.Zone == "Local" || len(spec.Languages) < 1 || len(spec.Languages) > 3 {
+	if !validRequestID(spec.ID) || !self && (spec.Mode != "erp_issuance" || spec.Profile != "synthetic_erp_document_v1") || len(spec.Region) != 2 || spec.Region[0] < 'A' || spec.Region[0] > 'Z' || spec.Region[1] < 'A' || spec.Region[1] > 'Z' || !validRequestID(spec.Tax) || len(spec.Zone) > 128 || spec.Zone == "" || spec.Zone == "Local" || len(spec.Languages) < 1 || len(spec.Languages) > 3 {
 		return bad()
 	}
 	if _, err := time.LoadLocation(spec.Zone); err != nil {
@@ -45,7 +53,7 @@ func issuanceProfileKind(spec financialIssuanceProfileSpec) (issuance.Kind, erro
 	}
 	languages := slices.Clone(spec.Languages)
 	slices.Sort(languages)
-	return issuance.Kind{ID: "issued-kind-" + identity, Class: issuance.ClassERP, Region: spec.Region, Tax: spec.Tax, Zone: spec.Zone, Languages: languages}, nil
+	return issuance.Kind{ID: "issued-kind-" + identity, Class: class, Region: spec.Region, Tax: spec.Tax, Zone: spec.Zone, Languages: languages}, nil
 }
 
 func copyIssuanceProfile(p financialIssuanceProfile) financialIssuanceProfile {

@@ -22,7 +22,7 @@ const text = {
   refresh: ["Refresh", "새로 고침", "تحديث"],
   customerFilter: ["Customer", "고객", "العميل"],
   allCustomers: ["All customers", "모든 고객", "كل العملاء"],
-  readyTitle: ["Ready to hand off, {period}", "{period} 인계 준비됨", "جاهز للتسليم، {period}"],
+  readyTitle: ["Documents for handoff · {period}", "{period} 인계 대상 문서", "مستندات التسليم · {period}"],
   filesTitle: ["Files, {period}", "{period} 파일", "الملفات، {period}"],
   colCustomer: ["Customer", "고객", "العميل"],
   colDocument: ["Document", "문서", "المستند"],
@@ -60,9 +60,9 @@ const text = {
     "أنت أنشأت هذا الملف. يؤكده شخص آخر، ثم يمكن تنزيله.",
   ],
   notCurrentGate: [
-    "This file's document was replaced in the bill run, so the file cannot be confirmed. Generate a file from the current document under Ready to hand off.",
-    "이 파일의 문서가 청구 실행에서 교체되어 파일을 확인할 수 없습니다. 인계 준비됨에서 현재 문서로 파일을 생성하세요.",
-    "استُبدل مستند هذا الملف في تشغيل الفوترة، لذا لا يمكن تأكيد الملف. أنشئ ملفًا من المستند الحالي ضمن «جاهز للتسليم».",
+    "This file's document was replaced in the bill run, so the file cannot be confirmed. Generate a file from the current document under Documents for handoff.",
+    "이 파일의 문서가 청구 실행에서 교체되어 파일을 확인할 수 없습니다. 인계 대상 문서에서 현재 문서로 파일을 생성하세요.",
+    "استُبدل مستند هذا الملف في تشغيل الفوترة، لذا لا يمكن تأكيد الملف. أنشئ ملفًا من المستند الحالي ضمن «مستندات التسليم».",
   ],
   unavailableGate: [
     "The source document is not loaded on the server, so the file cannot be confirmed. Record the document as issued again in Invoices, then generate a new file.",
@@ -92,6 +92,7 @@ const text = {
   unavailableBadge: ["Source document not loaded on the server. The file remains valid evidence.", "원본 문서가 서버에 로드되지 않음. 파일은 유효한 증빙으로 남습니다.", "المستند المصدر غير محمّل على الخادم. يبقى الملف دليلًا صالحًا."],
   issuedBadge: ["Issued", "발행됨", "صادر"],
   showOrphaned: ["Show {n} unconfirmed files whose document was replaced or is not loaded", "문서가 교체되었거나 로드되지 않은 미확인 파일 {n}개 표시", "إظهار {n} من الملفات غير المؤكدة التي استُبدل مستندها أو لم يُحمَّل"],
+  missingMonth: ["The selected month is unavailable.", "선택한 월의 내역을 확인할 수 없습니다.", "الشهر المحدد غير متاح."],
   noRun: ["No bill run yet, so there is nothing to hand off.", "청구 실행이 아직 없어 인계할 항목이 없습니다.", "لا يوجد تشغيل فوترة بعد، لذا لا شيء للتسليم."],
   noReady: ["Record documents as issued in {link} first.", "먼저 {link}에서 문서를 발행됨으로 기록하세요.", "سجّل المستندات كصادرة في {link} أولًا."],
   invoicesLink: ["Invoices", "청구서", "الفواتير"],
@@ -163,9 +164,9 @@ const modeText: Record<Exclude<OperatingProfile, "msp">, Partial<Record<Key, Tr>
     latestMonth: ["Latest chargeback-run month ({period})", "최근 내부 비용 청구 실행 월({period})", "أحدث شهر لتشغيل التحميل الداخلي ({period})"],
     notCurrentBadge: ["Statement replaced in the chargeback run", "내부 비용 청구 실행에서 명세서 교체됨", "استُبدل الكشف في تشغيل التحميل الداخلي"],
     notCurrentGate: [
-      "This file's statement was replaced in the chargeback run, so the file cannot be confirmed. Generate a file from the current statement under Ready to hand off.",
-      "이 파일의 명세서가 내부 비용 청구 실행에서 교체되어 파일을 확인할 수 없습니다. 인계 준비됨에서 현재 명세서로 파일을 생성하세요.",
-      "استُبدل كشف هذا الملف في تشغيل التحميل الداخلي، لذا لا يمكن تأكيد الملف. أنشئ ملفًا من الكشف الحالي ضمن «جاهز للتسليم».",
+      "This file's statement was replaced in the chargeback run, so the file cannot be confirmed. Generate a file from the current statement under Documents for handoff.",
+      "이 파일의 명세서가 내부 비용 청구 실행에서 교체되어 파일을 확인할 수 없습니다. 인계 대상 문서에서 현재 명세서로 파일을 생성하세요.",
+      "استُبدل كشف هذا الملف في تشغيل التحميل الداخلي، لذا لا يمكن تأكيد الملف. أنشئ ملفًا من الكشف الحالي ضمن «مستندات التسليم».",
     ],
     replacedWarning: ["Statement replaced", "명세서 교체됨", "استُبدل الكشف"],
     replacedText: [

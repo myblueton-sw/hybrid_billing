@@ -1,3 +1,4 @@
+import { operationsQuery } from "../../../../shared/scope-query";
 import { sumDecimals, totalsByCurrency } from "../../../calculation/pages/claim-history/model";
 import type { Row, RunRead, Summary } from "./api";
 
@@ -13,7 +14,7 @@ export function scopeOf(query: URLSearchParams): Scope {
 }
 
 export function carried(query: URLSearchParams): URLSearchParams {
-  const next = new URLSearchParams();
+  const next = operationsQuery(query);
   for (const k of ["lang", "service", "review"]) {
     const v = query.get(k);
     if (v !== null) next.set(k, v);
@@ -42,6 +43,12 @@ export function detailHref(draft: string, query: URLSearchParams): string {
   return withQuery(`/invoices/${encodeURIComponent(draft)}`, next);
 }
 
+export function draftsHref(query: URLSearchParams): string {
+  const next = carried(query);
+  next.set("view", "drafts");
+  return withQuery("/approvals", next);
+}
+
 export function chargeHref(period: string, contract: string, query: URLSearchParams): string {
   return withQuery(`/billing-runs/${encodeURIComponent(period)}/${encodeURIComponent(contract)}`, carried(query));
 }
@@ -56,7 +63,7 @@ export function periodsOf(rows: readonly Summary[]): string[] {
 
 export function chosenPeriod(scope: Scope, rows: readonly Summary[]): string {
   const periods = periodsOf(rows);
-  return scope.period && periods.includes(scope.period) ? scope.period : (periods[0] ?? "");
+  return scope.period && (scope.customer || periods.includes(scope.period)) ? scope.period : (periods[0] ?? "");
 }
 
 export type Customer = { id: string; name: string };

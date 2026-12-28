@@ -22,7 +22,19 @@ func (s *Server) seedDemoPasswords() error {
 		return nil
 	}
 	s.demo = nil
-	for _, login := range demoLogins() {
+	logins := demoLogins()
+	if s.issuanceRoles() {
+		logins = append(logins, replayRequestLogin, replayVerifyLogin, replayReviewLogin)
+	}
+	if s.issuanceDemo() || s.cfg.PortalPublication == "@sample" || s.cfg.PortalPublication == sampleReissues {
+		logins = append(logins, MemberLogin)
+		if s.replayAccess() {
+			for _, m := range replayRecipients[1:] {
+				logins = append(logins, m.login)
+			}
+		}
+	}
+	for _, login := range logins {
 		password := encode(random(demoPasswordBytes))
 		record, err := s.passwords.Hash(LoginKey(login), password)
 		if err != nil {

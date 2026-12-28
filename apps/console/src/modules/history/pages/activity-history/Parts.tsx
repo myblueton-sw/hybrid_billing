@@ -1,3 +1,5 @@
+import { useNarrowList } from "../../../../shared/narrow-list";
+import { lc } from "../../../../shared/list/list-copy";
 import type { ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import { DataTable, type Column } from "../../../../shared/table/DataTable";
@@ -82,6 +84,21 @@ export function Empty({ id, title, text, action }: { id: string; title: string; 
 }
 
 export function ActivityTable({ l, entries, utc, more, detailHref }: { l: Locale; entries: Entry[]; utc: boolean; more: boolean; detailHref: (e: Entry) => string }) {
+  if (useNarrowList()) return <>
+    <ul className="compact-records" aria-label={c.tableLabel(l)}>
+      {entries.map(e=><li key={e.id}>
+        <div><Action l={l} entry={e} href={detailHref(e)}/><Result l={l} entry={e}/></div>
+        <details>
+          <summary><Time l={l} at={e.at} utc={utc}/></summary>
+          <dl>
+            <dt>{c.person(l)}</dt><dd><Person l={l} entry={e}/></dd>
+            <dt>{c.object(l)}</dt><dd><ObjectCell l={l} entry={e}/></dd>
+          </dl>
+        </details>
+      </li>)}
+    </ul>
+    <p className="dt-count">{entries.length?lc.shown(l,entries.length,more):lc.noneShown(l)}</p>
+  </>;
   const columns: Column<Entry>[] = [
     { key: "time", header: c.time(l), label: c.time(l), col: "r02-col-time", cell: (e) => <Time l={l} at={e.at} utc={utc} /> },
     { key: "person", header: c.person(l), label: c.person(l), col: "r02-col-person", cell: (e) => <Person l={l} entry={e} /> },

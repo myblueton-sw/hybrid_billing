@@ -16,7 +16,7 @@ const (
 	pricingFixedBytes    = pricingSettingsLimit * (pricingSettingsMax + pricingLineOverhead)
 )
 
-var pricingTypes = []rating.Type{rating.BasisFee, rating.Flat, rating.Formula, rating.Graduated, rating.Markup, rating.PassThrough, rating.TargetMargin, rating.UnitPrice, rating.Volume}
+var pricingTypes = []rating.Type{rating.BasisFee, rating.Flat, rating.MonthlyFee, rating.Formula, rating.Graduated, rating.Markup, rating.PassThrough, rating.TargetMargin, rating.UnitPrice, rating.Volume}
 
 var pricingSettings = []AccessSetting{
 	{"pricing_workspaces", "pricing-workspaces", "workspaces", 1, 1, 4096, func(s *AccessSettings) *int { return &s.PricingWorkspaces }},

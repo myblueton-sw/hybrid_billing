@@ -19,19 +19,29 @@ const (
 	billRunCostRule   = "candidate_input_cost"
 )
 
+type adjustmentRateBase struct {
+	Amount string `json:"amount"`
+	Scale  int    `json:"scale"`
+	Mode   string `json:"mode"`
+	Bundle bool   `json:"bundle"`
+}
+
 type billRunCandidateRead struct {
-	ID                string `json:"id"`
-	Digest            string `json:"digest"`
-	Total             string `json:"rating_total"`
-	Currency          string `json:"currency"`
-	CostBasis         string `json:"cost_basis"`
-	Cost              string `json:"cost,omitzero"`
-	ApprovalState     string `json:"approval_state"`
-	Approval          string `json:"approval,omitzero"`
-	Rejected          bool   `json:"rejected_request"`
-	Converted         string `json:"converted_total,omitzero"`
-	ConvertedCurrency string `json:"converted_currency,omitzero"`
-	Snapshot          string `json:"fx_snapshot,omitzero"`
+	SelfIssue         bool                `json:"self_issue,omitempty"`
+	AdjustmentLocked  bool                `json:"adjustment_locked,omitempty"`
+	RateBase          *adjustmentRateBase `json:"rate_base,omitempty"`
+	ID                string              `json:"id"`
+	Digest            string              `json:"digest"`
+	Total             string              `json:"rating_total"`
+	Currency          string              `json:"currency"`
+	CostBasis         string              `json:"cost_basis"`
+	Cost              string              `json:"cost,omitzero"`
+	ApprovalState     string              `json:"approval_state"`
+	Approval          string              `json:"approval,omitzero"`
+	Rejected          bool                `json:"rejected_request"`
+	Converted         string              `json:"converted_total,omitzero"`
+	ConvertedCurrency string              `json:"converted_currency,omitzero"`
+	Snapshot          string              `json:"fx_snapshot,omitzero"`
 }
 
 type billRunItemRead struct {
@@ -41,17 +51,21 @@ type billRunItemRead struct {
 }
 
 type billRunRowRead struct {
-	Contract   string                 `json:"contract"`
-	Name       string                 `json:"contract_name"`
-	Customer   string                 `json:"customer,omitzero"`
-	Profile    string                 `json:"billing_profile,omitzero"`
-	Status     string                 `json:"status"`
-	Held       *billRunHeldRead       `json:"held"`
-	Blockers   []string               `json:"blockers"`
-	Items      []billRunItemRead      `json:"closing_items"`
-	Candidates []billRunCandidateRead `json:"candidates"`
-	Charge     []billRunMoney         `json:"charge"`
-	Margin     []billRunMargin        `json:"margin"`
+	Adjustments       []map[string]string `json:"adjustments,omitempty"`
+	Adjusted          []billRunMoney      `json:"charge_after_adjustments,omitempty"`
+	AdjustmentBlocked bool                `json:"adjustment_blocked,omitempty"`
+	adjustedFigures   []billRunFigure
+	Contract          string                 `json:"contract"`
+	Name              string                 `json:"contract_name"`
+	Customer          string                 `json:"customer,omitzero"`
+	Profile           string                 `json:"billing_profile,omitzero"`
+	Status            string                 `json:"status"`
+	Held              *billRunHeldRead       `json:"held"`
+	Blockers          []string               `json:"blockers"`
+	Items             []billRunItemRead      `json:"closing_items"`
+	Candidates        []billRunCandidateRead `json:"candidates"`
+	Charge            []billRunMoney         `json:"charge"`
+	Margin            []billRunMargin        `json:"margin"`
 }
 
 type billRunBlockerRead struct {
@@ -66,20 +80,22 @@ type billRunDueRead struct {
 }
 
 type billRunSummaryRead struct {
-	Period           string               `json:"period"`
-	Cycle            string               `json:"cycle"`
-	Status           string               `json:"status"`
-	Customers        int                  `json:"customers"`
-	Counts           map[string]int       `json:"counts"`
-	Charge           []billRunMoney       `json:"charge"`
-	Margin           []billRunMargin      `json:"margin"`
-	Waived           []billRunMoney       `json:"waived"`
-	ApprovalsPending int                  `json:"approvals_pending"`
-	Blockers         []billRunBlockerRead `json:"blockers"`
-	CloseReady       bool                 `json:"close_ready"`
-	CloseRefusal     string               `json:"close_refusal,omitzero"`
-	Close            *closingCloseRead    `json:"close"`
-	Dues             []billRunDueRead     `json:"stage_dues"`
+	Adjusted          []billRunMoney       `json:"charge_after_adjustments,omitempty"`
+	AdjustmentBlocked bool                 `json:"adjustment_blocked,omitempty"`
+	Period            string               `json:"period"`
+	Cycle             string               `json:"cycle"`
+	Status            string               `json:"status"`
+	Customers         int                  `json:"customers"`
+	Counts            map[string]int       `json:"counts"`
+	Charge            []billRunMoney       `json:"charge"`
+	Margin            []billRunMargin      `json:"margin"`
+	Waived            []billRunMoney       `json:"waived"`
+	ApprovalsPending  int                  `json:"approvals_pending"`
+	Blockers          []billRunBlockerRead `json:"blockers"`
+	CloseReady        bool                 `json:"close_ready"`
+	CloseRefusal      string               `json:"close_refusal,omitzero"`
+	Close             *closingCloseRead    `json:"close"`
+	Dues              []billRunDueRead     `json:"stage_dues"`
 }
 
 type billRunReadBody struct {
@@ -263,8 +279,26 @@ func (s *Server) billRunRow(workspace string, cycle closing.CycleView, target st
 		return billRunRowRead{}, nil, 0, err
 	}
 	row.Profile, facts.stale = profile, len(stale) > 0
+	live := current
+	changed := false
+	if c := h.close(workspace, cycle.Cycle.ID); c != nil && c.State == closingCloseClosed {
+		changed = billRunChangedAfterClose(c, target, current)
+		current = nil
+		for _, customer := range c.Customers {
+			if customer.Contract != target {
+				continue
+			}
+			for _, ref := range customer.Candidates {
+				v, err := s.chargeProducer.candidates.financialCandidate(workspace, ref.Candidate)
+				if err != nil || v.Digest != ref.CandidateDigest || v.Envelope.Input.Normalized.Binding.Contract != target || v.Envelope.Input.Normalized.Binding.Period != cycle.Cycle.Period {
+					return billRunRowRead{}, nil, 0, errBillRunUnavailable
+				}
+				current = append(current, closingCandidateRef{id: ref.Candidate, digest: ref.CandidateDigest, view: v})
+			}
+		}
+	}
 	figures, pending := []billRunFigure{}, 0
-	for _, ref := range current {
+	for _, ref := range live {
 		fact, approval, err := s.candidateApproval(workspace, ref)
 		if err != nil {
 			return billRunRowRead{}, nil, 0, err
@@ -278,20 +312,47 @@ func (s *Server) billRunRow(workspace string, cycle closing.CycleView, target st
 		if err != nil {
 			return billRunRowRead{}, nil, 0, err
 		}
-		read := billRunCandidateRead{ID: ref.id, Digest: ref.digest, Total: result.Total, Currency: result.Currency, CostBasis: string(result.CostBasis), Cost: cost,
+		read := billRunCandidateRead{SelfIssue: s.selfConfiguration(workspace, ref.view), AdjustmentLocked: s.adjustmentPrepared(workspace, ref.view) || s.selfReserved(workspace, ref.view), ID: ref.id, Digest: ref.digest, Total: result.Total, Currency: result.Currency, CostBasis: string(result.CostBasis), Cost: cost,
 			ApprovalState: fact.state, Approval: approval, Rejected: fact.rejected}
 		if converted := ref.view.Envelope.FXResult; converted != nil && in.FX != nil {
 			read.Converted, read.ConvertedCurrency, read.Snapshot = converted.Total, converted.Currency, in.FX.Snapshot
+		}
+		projected := s.replayERP(ref.view)
+		if draft, err := adjustmentDraft(ref.id, projected); err == nil && projected.Digest == ref.digest {
+			for _, line := range draft.Lines {
+				if line.ID == monthlyDocumentLine {
+					continue
+				}
+				if read.RateBase != nil {
+					read.RateBase = nil
+					break
+				}
+				read.RateBase = &adjustmentRateBase{line.Amount, draft.Base.Scale, draft.Base.Mode, line.Charge == "monthly-bundle"}
+			}
 		}
 		row.Candidates = append(row.Candidates, read)
 		figures = append(figures, billRunFigure{currency: result.Currency, basis: string(result.CostBasis), charge: result.Total, cost: cost, costable: costable})
 	}
 	row.Status, row.Blockers = billRunRowStatus(facts)
 	row.Held = facts.held
-	if c := h.close(workspace, cycle.Cycle.ID); c != nil && c.State == closingCloseClosed && billRunChangedAfterClose(c, target, current) {
+	if h.closed(workspace, cycle.Cycle.ID) {
+		figures = nil
+		for _, ref := range current {
+			cost, ok, err := billRunCandidateCost(ref.view)
+			if err != nil {
+				return billRunRowRead{}, nil, 0, err
+			}
+			result := ref.view.Envelope.Result
+			figures = append(figures, billRunFigure{currency: result.Currency, basis: string(result.CostBasis), charge: result.Total, cost: cost, costable: ok})
+		}
+	}
+	if changed {
 		row.Blockers = append(row.Blockers, blockerChangedAfterClose)
 	}
 	if row.Charge, row.Margin, err = billRunFigures(figures); err != nil {
+		return billRunRowRead{}, nil, 0, err
+	}
+	if err := s.adjustmentFigures(workspace, cycle.Cycle.Period, &row, current, figures); err != nil {
 		return billRunRowRead{}, nil, 0, err
 	}
 	return row, figures, pending, nil
@@ -350,6 +411,21 @@ func (s *Server) billRunOf(workspace string, cycle closing.CycleView, now time.T
 	}
 	if out.Charge, out.Margin, out.Waived, err = billRunTotals(statuses, figures); err != nil {
 		return billRunSummaryRead{}, nil, err
+	}
+	adjusted := make([][]billRunFigure, len(rows))
+	for i, row := range rows {
+		adjusted[i] = row.adjustedFigures
+		if row.AdjustmentBlocked {
+			out.AdjustmentBlocked = true
+		}
+	}
+	if out.AdjustmentBlocked {
+		out.Margin = []billRunMargin{}
+	} else {
+		out.Adjusted, out.Margin, _, err = billRunTotals(statuses, adjusted)
+		if err != nil {
+			return billRunSummaryRead{}, nil, err
+		}
 	}
 	return out, rows, nil
 }

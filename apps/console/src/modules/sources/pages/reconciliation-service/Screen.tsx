@@ -1,3 +1,4 @@
+import { operationsSuffix } from "../../../../shared/scope-query";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import { useAdminClient, useService } from "../../../../service/context";
@@ -67,15 +68,15 @@ export default function ReconcileService({ locale: l, view, params, onState, onS
   const select = (id: string) => { moved.current = id ? "detail" : "list"; location.hash = hashWithRun(location.hash, id); };
   const openDocument = (k: DocumentKey) => { focusId.current = "rs-documents-title"; location.hash = hashWithDocument(location.hash, k); };
   const [notice, setNotice, resetNotice] = useNotice();
-  const [outcome, setOutcome] = useState<{ at: string; text: string; codes: string[] } | null>(null);
+  const [outcome, setOutcome] = useState<{ at: string; text: string; codes: string[]; addedLine?: string } | null>(null);
   const clearNotice = () => { resetNotice(); setOutcome(null); };
   const outcomeAt = (at: string) => (outcome?.at === at ? <p className="rs-outcome" data-outcome={at}><Marked text={outcome.text} codes={outcome.codes} /></p> : null);
   const ctx: CommandContext = useMemo(() => ({
     l, api, reads, onSignOut, me,
     onChanged: (text: string, focus: string, codes: string[] = []) => { setNotice(text); setOutcome({ at: focus, text, codes }); focusId.current = focus; setGeneration((n) => n + 1); },
-    onDone: (text: string, id: string, codes: string[] = [id]) => {
+    onDone: (text: string, id: string, codes: string[] = [id], addedLine?: string) => {
       setNotice(text);
-      setOutcome(id ? { at: "rs-detail-title", text, codes } : null);
+      setOutcome(id ? { at: "rs-detail-title", text, codes, addedLine } : null);
       moved.current = id ? "detail" : null;
       if (id) location.hash = hashWithRun(location.hash, id);
       setGeneration((n) => n + 1);
@@ -86,14 +87,18 @@ export default function ReconcileService({ locale: l, view, params, onState, onS
   if (list.read.state === "error" && ["permission", "session"].includes(readFailureOf(list.read.error))) {
     return <Shell l={l}><ReadProblem l={l} error={list.read.error} /></Shell>;
   }
+  const detailOutcome = detail.read.state === "ready" && detail.read.data && outcome?.at === "rs-detail-title" && outcome.codes[0] === detail.read.data.run ? outcome : null;
   const rights = list.read.state === "ready" ? list.read.data.rights : null;
   return (
     <NoticeReset.Provider value={clearNotice}>
     <Shell l={l} intro={<>
-      <p className="rs-note">{rc(l, "commandsScope")}</p>
-      <p className="rs-note" data-review-item="S06:recon:link:separate">
-        {rc(l, "separate")} <a href={hashFor({ service: "local", lang })}>{rc(l, "localCheck")}</a> · <a href={"#/reconciliation/sample-input-review?lang=" + encodeURIComponent(lang)}>{rc(l, "inputReview")}</a>
-      </p>
+      <details className="task-guide">
+        <summary>{l==="ko"?"대사 범위와 로컬 검증":l==="ar"?"نطاق المطابقة والتحقق المحلي":"Reconciliation scope and local checks"}</summary>
+        <p className="rs-note">{rc(l, "commandsScope")}</p>
+        <p className="rs-note" data-review-item="S06:recon:link:separate">
+          {rc(l, "separate")} <a href={hashFor({ service: "local", lang }) + operationsSuffix(params)}>{rc(l, "localCheck")}</a> · <a href={"#/reconciliation/sample-input-review?lang=" + encodeURIComponent(lang) + operationsSuffix(params)}>{rc(l, "inputReview")}</a>
+        </p>
+      </details>
       <p className="rs-profile-line" data-review-item="S06:recon:field:profile">
         {profile.read.state === "ready" ? (profile.read.data.active ? <>{profileLine(l, profile.read.data.active)} <Code v={profile.read.data.active.name} /></> : rc(l, "profileNone"))
           : profile.read.state === "error" && readFailureOf(profile.read.error) === "permission" ? rc(l, "profileOutside") : null}
@@ -108,7 +113,7 @@ export default function ReconcileService({ locale: l, view, params, onState, onS
         </nav>
       )}
     </>}>
-      <div className="rs-live" aria-live="polite" aria-atomic="true" data-review-item="S06:recon:state:async">{notice && <p>{notice}</p>}</div>
+      <div className={section === "source" && (outcome?.at === profileFocus || detailOutcome) && outcome?.text === notice ? "rs-live visually-hidden" : "rs-live"} aria-live="polite" aria-atomic="true" data-review-item="S06:recon:state:async">{notice && <p>{notice}</p>}</div>
       {section !== "source" ? <p className="rs-not-connected" data-review-item={"S06:recon:region:" + section}>{rc(l, notConnected[section])}</p> : (
         <>
           <section className="rs-block" aria-labelledby="rs-runs-title">
@@ -127,9 +132,9 @@ export default function ReconcileService({ locale: l, view, params, onState, onS
                     <Button className="rs-button rs-back" onClick={() => select("")}>{rc(l, "back")}</Button>
                     <ReadBody l={l} read={detail.read} onRetry={detail.reload}>{(d: RunDetail | null) => {
                       if (!d) return null;
-                      const heading = <><h3 id="rs-detail-title" ref={detailHeading} tabIndex={-1}><Code v={d.run} /></h3>{outcome?.codes.includes(d.run) && outcomeAt("rs-detail-title")}</>;
+                      const heading = <><h3 id="rs-detail-title" ref={detailHeading} tabIndex={-1}><Code v={d.run} /></h3>{detailOutcome && outcomeAt("rs-detail-title")}</>;
                       return d.kind === "tombstone" ? <TombstoneDetail l={l} d={d} heading={heading} /> : (
-                        <LiveDetail l={l} d={d} heading={heading} actions={<RunActions ctx={ctx} d={d} rights={rights} />} voidActions={<VoidActions ctx={ctx} d={d} rights={rights} />}
+                        <LiveDetail l={l} d={d} heading={heading} actions={<RunActions ctx={ctx} d={d} rights={rights} addedLine={detailOutcome?.addedLine} />} voidActions={<VoidActions ctx={ctx} d={d} rights={rights} />}
                           onDocument={() => openDocument({ issuer: d.issuer, account: d.account, document: d.document })} />
                       );
                     }}</ReadBody>

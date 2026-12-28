@@ -15,7 +15,7 @@ const outcomes = ["", "registered", "duplicate", "superseded", "held", "refused"
 export type CheckOutcome = (typeof outcomes)[number];
 
 export type LastCheck = { at: string; state: CheckState; outcome: CheckOutcome; reason: string };
-export type Delivery = { at: string; period: string; revision: number; rows: number; late: boolean };
+export type Delivery = { at: string; period: string; revision: number; files?: number; rows: number; late: boolean };
 export type Held = { period: string; held: number; active: number | null; outcome: "held" | "refused"; reason: string; at: string };
 
 export type Connection = {
@@ -59,7 +59,7 @@ function lastCheckOf(v: unknown): LastCheck | null {
 function deliveryOf(v: unknown): Delivery | null {
   if (v === null) return null;
   const d = record(v);
-  return { at: instant(d.at), period: period(d.period), revision: count(d.revision), rows: count(d.rows), late: d.late === undefined ? false : flag(d.late) };
+  return { at: instant(d.at), period: period(d.period), revision: count(d.revision), files: d.file_count === undefined ? 1 : count(d.file_count), rows: count(d.rows), late: d.late === undefined ? false : flag(d.late) };
 }
 
 function heldOf(v: unknown): Held {
@@ -177,7 +177,7 @@ export function attentionOf(c: Connection): Attention | null {
   return last.reason ? { kind: "reason", reason: last.reason } : { kind: "unknown" };
 }
 
-export function utcTime(value: string): string {
+export function utcTime(value: string, seconds = false): string {
   const ms = Date.parse(value);
-  return Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 16).replace("T", " ") + " UTC" : "";
+  return Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, seconds ? 19 : 16).replace("T", " ") + " UTC" : "";
 }

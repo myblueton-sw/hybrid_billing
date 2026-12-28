@@ -9,7 +9,7 @@ import (
 )
 
 func (p *preservation) runSources(workspace, id string, run normalize.RunView) ([]evidence.Item, bool, error) {
-	if run.Spec.Mapping.SourceVersion != focusExport {
+	if !focusVersion(run.Spec.Mapping.SourceVersion) {
 		return p.sources(workspace, id)
 	}
 	return p.focusSources(workspace, id, run)
@@ -19,7 +19,7 @@ func (p *preservation) focusSources(workspace, id string, run normalize.RunView)
 	if run.Spec.ID != id {
 		return nil, false, errCandidateInvalid
 	}
-	source, err := p.charges.focusSource(workspace, run, billingCost(p.charges.focus.target))
+	source, err := p.charges.focusSource(workspace, run, billingCost(p.charges.targetFor(run.Spec.Mapping.SourceVersion)))
 	if err != nil {
 		return nil, false, err
 	}

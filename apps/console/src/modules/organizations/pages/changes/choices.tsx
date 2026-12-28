@@ -80,7 +80,12 @@ export function Picker(p: PickerProps) {
   const pager = usePages<Choice>(open ? `${p.turn}|${opened}|${term}` : null, (after) => p.search(term, after), p.onError);
   const rows = listed(p.lead ? p.lead(term) : [], pager.rows, p.exclude ?? "");
   useEffect(() => { if (pager.rows.length > 0) p.onSeen(pager.rows); }, [pager.rows]); // eslint-disable-line react-hooks/exhaustive-deps
-  const run = () => setTerm(draft.trim());
+  const [composing, setComposing] = useState(false);
+  useEffect(() => {
+    if (!open || composing || term === draft.trim()) return;
+    const timer = window.setTimeout(() => setTerm(draft.trim()), draft.trim() ? 400 : 0);
+    return () => window.clearTimeout(timer);
+  }, [open, composing, draft, term]);
   const described = [id + "-hint", p.invalid ? id + "-error" : ""].filter(Boolean).join(" ");
   return (
     <div className="service-field o02-picker">
@@ -99,10 +104,10 @@ export function Picker(p: PickerProps) {
         <>
           <div className="o02-search">
             <input id={id} type="search" dir="auto" value={draft} maxLength={64} aria-invalid={p.invalid || undefined} aria-describedby={described} onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); run(); } }} />
-            <Button type="button" onClick={run}>{c.search(l)}</Button>
+              onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); setTerm(draft.trim()); } }} />
           </div>
-          <Results l={l} id={id} value={value} empty={p.empty} state={pager} rows={rows} onChoose={(r) => { p.onChoose(r); setChanging(false); p.onFocus("#" + id); }} onMore={pager.more} onRetry={pager.retry} />
+          {term !== draft.trim() ? <p role="status">{c.searching(l)}</p> : <Results l={l} id={id} value={value} empty={p.empty} state={pager} rows={rows} onChoose={(r) => { p.onChoose(r); setChanging(false); p.onFocus("#" + id); }} onMore={pager.more} onRetry={pager.retry} />}
         </>
       )}
       {p.children}

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import { CommandPanel } from "../../../../shared/preservation/CommandPanel";
 import { pc } from "../../../../shared/preservation/copy";
 import { Mono, PagedNav, PagedSummary, ReadState, Stamp, usePaged, useRead } from "../../../../shared/preservation/parts";
@@ -23,21 +22,18 @@ export function Runs({ ctx }: { ctx: NormalizeContext }) {
   const caps = useRead(() => reads.runs(null, 0, 1), "caps" + generation);
   return (
     <>
-      <section className="pv-section" aria-labelledby="nz-run-title">
-        <div className="pv-head">
-          <h3 id="nz-run-title">{nc.runAction(l)}</h3>
-          {subject && <Button aria-expanded={opening} onClick={() => setOpening(!opening)}>{nc.runAction(l)}</Button>}
-        </div>
+      <section className="nz-run-controls" aria-label={nc.runAction(l)}>
+        {subject ? <Button aria-expanded={opening} onClick={() => setOpening(!opening)}>{nc.runAction(l)}</Button>
+          : <p className="pv-note">{nc.runHint(l)}</p>}
         {caps.read.state === "ready" && (
-          <>
-            <p className="pv-note">{nc.target(l)}: {nc.syntheticTarget(l)}</p>
-            <TechnicalRef l={l} code={caps.read.data.target} />
+          <details className="tech-ref">
+            <summary>{nc.limits(l)}</summary>
+            <p className="pv-note">{nc.target(l)} · {nc.syntheticTarget(l)} <bdi dir="ltr">{caps.read.data.target}</bdi></p>
             <p className="pv-note nz-caps">{nc.runNote(l, caps.read.data.sync.rows, caps.read.data.sync.mib)}</p>
-          </>
+          </details>
         )}
-        {!subject && <p className="pv-note">{nc.chooseSubject(l)}</p>}
-        {subject && opening && <RunPanel ctx={ctx} onClose={() => setOpening(false)} />}
       </section>
+      {subject && opening && <RunPanel ctx={ctx} onClose={() => setOpening(false)} />}
       <div className={selected ? "pv-split pv-split-open" : "pv-split"}>
         <section className="pv-section pv-list" aria-labelledby="nz-runs">
           <h3 id="nz-runs" tabIndex={-1}>{nc.runs(l)}</h3>

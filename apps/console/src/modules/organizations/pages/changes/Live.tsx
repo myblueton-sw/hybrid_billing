@@ -27,7 +27,7 @@ import "../../../identity/pages/users/live.css";
 import "./live.css";
 import { Denied } from "../../../../shared/state-view/SignedOut";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 const tags: Record<Locale, string> = { en: "en-US", ko: "ko-KR", ar: "ar" };
@@ -937,7 +937,7 @@ export default function LiveChanges({ locale: l, view, params, session, onSignOu
           {showOpenCount(page.open_limit) && <div><dt>{c.openPlans(l)}</dt><dd>{c.openCount(l, page.open_plans, page.open_limit)}</dd></div>}
         </dl>
       )}
-      <Button type="button" className="o02-reload" onClick={() => void reload()}>{c.reload(l)}</Button>
+      <RefreshButton type="button" className="o02-reload" onClick={() => void reload()}>{c.reload(l)}</RefreshButton>
     </div>
   );
 

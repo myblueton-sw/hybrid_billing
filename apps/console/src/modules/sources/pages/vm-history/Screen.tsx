@@ -56,6 +56,9 @@ export default function VMHistory({ locale: l, params, onState }: Props) {
   return shell(
     <>
       <Header l={l} sources={data} source={source} onSource={(s) => go({ source: s, asset: "" })} />
+      {name==="synthetic-vcenter:demo" && <div className="vm-sample"><span>{vc(l,"sampleHistory")}</span>
+        {tab!=="assets" && <Button onClick={()=>go({view:"assets",asset:""})}>{vc(l,"sampleAssets")} ({source.assets})</Button>}
+      </div>}
       <RightsLine l={l} rights={data.rights} />
       <div className="vm-summary-slot">{checkpoints.read.state === "loading" || uses.read.state === "loading" ? <Loading l={l} list="listSummary" /> : <SummaryStrip l={l} summary={summary} />}</div>
       <TabBar l={l} shown={tabsFor(data.rights)} current={tab} />

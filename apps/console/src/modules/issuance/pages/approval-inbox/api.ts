@@ -105,7 +105,8 @@ function contextValid(r: ApprovalRecord) {
 function record(r: ApprovalRecord) {
   const hasProvenance = !!r && Object.hasOwn(r, "requester") && Object.hasOwn(r, "policy_revision");
   if (hasProvenance && (!principal(r.requester) || !Number.isSafeInteger(r.policy_revision) || Number(r.policy_revision) < 1)) return false;
-  const context = ["customer_name", "previous_approved", "origin"].filter((k) => !!r && Object.hasOwn(r, k));
+  if (r && Object.hasOwn(r,"charge_request") && (!id(r.charge_request) || r.origin!=="live" || r.kind!=="final_erp_amount")) return false;
+  const context = ["charge_request","customer_name", "previous_approved", "origin"].filter((k) => !!r && Object.hasOwn(r, k));
   if (context.length > 0 && !contextValid(r)) return false;
   if (
     !exact(r, [

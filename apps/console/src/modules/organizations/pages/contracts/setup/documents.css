@@ -35,3 +35,23 @@
 .o03-setup-form button { justify-self: start; }
 .o03-setup-review { margin-block-start: var(--space-24); }
 .o03-setup-outcome { padding-block: var(--space-16); border-block-start: 1px solid var(--border-divider); }
+
+#main #content .o03-documents .o03-docs-table :is(th,td) {
+  block-size:auto;height:auto;vertical-align:top;white-space:normal;overflow-wrap:anywhere;
+  padding-block:var(--space-12);line-height:1.5
+}
+#main #content .o03-documents .o03-docs-table td :is(bdi,.live-sub,.live-mono,span,time,p) {
+  white-space:normal;overflow-wrap:anywhere;min-inline-size:0
+}
+#main #content .o03-documents .o03-docs-table .live-sub {display:block;margin-block-start:var(--space-4)}
+#main #content .o03-documents .o03-docs-table th:nth-child(5) {inline-size:20%}
+#main #content .o03-documents .o03-docs-table th:nth-child(6) {inline-size:13%}
+@container (max-width:55.999rem) {
+  #main #content .o03-documents .o03-docs-table tbody td:not(:empty) {
+    display:block;position:relative;box-sizing:border-box;
+    padding-inline-start:32%;min-block-size:44px
+  }
+  #main #content .o03-documents .o03-docs-table tbody td::before {
+    position:absolute;inset-inline-start:var(--space-8);inline-size:26%
+  }
+}

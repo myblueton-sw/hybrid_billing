@@ -1,3 +1,4 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Locale } from "../../../../shared/types";
 import type { AdminClient, OrgParty } from "../../../../service/admin";
@@ -47,7 +48,8 @@ export function Detail(p: Props) {
   return (
     <div className="o03-detail">
       <h2 id="o03-contract-title" ref={title} tabIndex={-1}><bdi>{c.name || c.id}</bdi></h2>
-      <p className="live-sub live-mono">{ltr(c.id)}</p>
+      {c.name && <details className="audit-fold"><summary>{l==="ko"?"계약 ID":l==="ar"?"معرّف العقد":"Contract ID"}</summary>{ltr(c.id)}</details>}
+      {!p.stale && <p><a href={`#/rates?view=setup&record=policy&contract=${encodeURIComponent(c.id)}&lang=${l}`}>{l === "ko" ? "계약 요율 설정" : l === "ar" ? "إعداد تعرفة العقد" : "Set contract rates"}</a></p>}
       <dl className="o03-pair" aria-label={kp.summaryLabel(l)}>
         <div>
           <dt>{k.stateToday(l)}</dt>
@@ -94,7 +96,7 @@ export function Settlement({ l, value }: { l: Locale; value: string }) {
 function Party({ l, id, parties }: { l: Locale; id: string; parties: OrgParty[] }) {
   if (!id) return <>{k.notRecorded(l)}</>;
   const name = nameOf(id, parties);
-  return <><bdi>{name}</bdi>{name !== id && <span className="live-sub">{ltr(id)}</span>}</>;
+  return <><bdi>{name}</bdi>{name !== id && <details className="audit-fold"><summary>{l==="ko"?"법인 ID":l==="ar"?"معرّف الكيان":"Entity ID"}</summary>{ltr(id)}</details>}</>;
 }
 
 function Parties({ l, detail, parties, shared }: { l: Locale; detail: ContractDetail; parties: OrgParty[]; shared: Shared }) {
@@ -247,7 +249,7 @@ function Segments({ l, detail, period, onParams }: Props) {
   return (
     <section aria-labelledby="o03-h-segments">
       <h3 id="o03-h-segments">{k.segments(l)}</h3>
-      <form className="o03-period" noValidate onSubmit={show}>
+      <LiveFilterForm className="o03-period" noValidate onSubmit={show}>
         <div className="service-field">
           <label htmlFor="o03-p-from">{k.periodFrom(l)}</label>
           {(problem === "from" || problem === "order" || problem === "span") && <p className="service-field-error" id="o03-p-error">{k.periodProblem(l, problem)}</p>}
@@ -261,8 +263,7 @@ function Segments({ l, detail, period, onParams }: Props) {
             aria-invalid={problem === "until" || undefined} onChange={(e) => setUntil(e.target.value)} />
           <p className="service-hint" id="o03-p-until-hint">{k.periodUntilHint(l)}</p>
         </div>
-        <Button type="submit">{k.showPeriod(l)}</Button>
-      </form>
+      </LiveFilterForm>
       <p className="live-note-rule">{k.prorationNote(l)}</p>
       {detail.segments.length === 0 ? <p className="live-empty">{k.noSegments(l)}</p> : (
         <div className="live-table">

@@ -1,3 +1,7 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
+import { lc } from "../../../../shared/list/list-copy";
+import { clearFocusFilters } from "../../../sources/collected-focus/query";
+import { operationsSuffix } from "../../../../shared/scope-query";
 import { useEffect, useRef, useState } from "react";
 import { Denied, SignedOut, isDenied, signedOutTitleId } from "../../../../shared/state-view/SignedOut";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
@@ -182,6 +186,13 @@ export default function Screen({
     }));
     setDirty(true);
     setValidation([]);
+  }
+  function clearFilters() {
+    if (!canDiscard()) return;
+    setSearch("");
+    const next = clearFocusFilters(params);
+    next.delete("pricing-row");
+    go(next);
   }
   function go(next: URLSearchParams) {
     setDirty(false);
@@ -396,7 +407,15 @@ export default function Screen({
         }
       }}
     >
-      <form
+      <div className="pricing-actions pricing-route">
+        <strong>{t(l,"Contract pricing","계약 요율","تسعير العقد")}</strong>
+        <a href={`#/contracts?lang=${l}${operationsSuffix(params)}`}>{t(l,"Set rates and discounts","요율 및 할인 설정","تحديد الأسعار والخصومات")}</a>
+        <a href={`#/rates?view=setup&record=policy&lang=${l}${operationsSuffix(params)}`}>{t(l,"Review and approve pricing policies","가격 정책 검토 및 승인","مراجعة سياسات التسعير واعتمادها")}</a>
+        <a href={`#/billing-runs?lang=${l}${operationsSuffix(params)}`}>{t(l,"Check calculated charges","계산 결과 확인","مراجعة الرسوم المحسوبة")}</a>
+      </div>
+      <details className="rate-simulation" open={view!=="rates" || !!row || !!current?.error || undefined}>
+      <summary>{t(l,"Simulate a price from usage","사용량으로 요금 미리 계산","محاكاة السعر حسب الاستخدام")}</summary>
+      <LiveFilterForm textOnly
         className="pricing-toolbar filter-toolbar"
         onSubmit={(e) => {
           e.preventDefault();
@@ -458,12 +477,14 @@ export default function Screen({
           />
         </label>
         <div className="filter-bar-actions">
-          <Button type="submit">{t(l, "Search", "검색", "بحث")}</Button>
+          {params.get("practice") === "1" && (search || ["provider", "account", "period", "q"].some(k => params.get("focus-" + k))) && current?.error !== "unauthenticated" && (
+            <Button onClick={clearFilters}>{lc.clear(l)}</Button>
+          )}
           <Button blocked={current?.error === "unauthenticated"} reasonId={signedOutTitleId} data-blocked={current?.error === "unauthenticated" ? "signed-out" : undefined} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
             {t(l, "New query", "새 조회", "استعلام جديد")}
           </Button>
         </div>
-      </form>
+      </LiveFilterForm>
       {current?.error === "unauthenticated" ? (
         <SignedOut l={l} />
       ) : isDenied(current?.error) ? (
@@ -640,6 +661,7 @@ export default function Screen({
           )}
           {view === "rates" && (
             <div className="pricing-workspace pricing-rates">
+              {source && <>
               <RuleEditor
                 errors={validation}
                 locale={l}
@@ -722,6 +744,7 @@ export default function Screen({
                   </p>
                 )}
               </aside>
+              </>}
               <SourcePicker
                 locale={l}
                 data={current.data}
@@ -786,6 +809,7 @@ export default function Screen({
           )}
         </>
       )}
+      </details>
     </div>
   );
 }

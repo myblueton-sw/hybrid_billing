@@ -2,7 +2,8 @@ import type { Locale } from "../../../../../shared/types";
 const words={
  title:["Propose or confirm settings","설정 제안·확인","اقتراح الإعدادات أو تأكيدها"],
  new:["New proposal","새 제안","اقتراح جديد"],
- preset:["Use the synthetic ERP sample above","위의 합성 ERP 샘플 사용","استخدام عينة ERP الاصطناعية أعلاه"],
+ preset:["Issue through ERP","ERP에서 발행","الإصدار عبر نظام تخطيط الموارد"],
+ self:["Issue here without ERP · automatic numbering","자체 발행 · ERP 없이 자동 채번","إصدار محلي بترقيم تلقائي دون نظام تخطيط الموارد"],
  languages:["Document languages — select at least one","문서 언어 · 하나 이상 선택","لغات المستند — اختر لغة واحدة على الأقل"],
  check:["Check permission and review","권한 확인 후 검토","التحقق من الصلاحية والمراجعة"],
  unlisted:["The settings chosen under “Start from” are not on the loaded page of recorded issuance settings, so permission cannot be checked from here. Use First page or Next page to load the page that lists them, or choose another option.","작업 대상으로 고른 설정이 현재 불러온 발행 설정 이력 페이지에 없어 여기에서 권한 확인과 검토를 진행할 수 없습니다. 첫 페이지 또는 다음 페이지로 해당 설정이 있는 페이지를 불러오거나 작업 대상을 다시 고르세요.","الإعدادات المختارة في «نقطة البدء» ليست ضمن الصفحة المحمّلة من إعدادات الإصدار المسجلة، لذا لا يمكن التحقق من الصلاحية من هنا. استخدم «الصفحة الأولى» أو «الصفحة التالية» لتحميل الصفحة التي تتضمنها، أو اختر خيارًا آخر."],

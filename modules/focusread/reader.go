@@ -51,20 +51,22 @@ type Store interface {
 }
 
 type Request struct {
-	Workspace    string
-	Connection   string
-	Bucket       string
-	Prefix       string
-	Export       string
-	Period       string
-	Downloads    string
-	LogKey       []byte
-	Log          *slog.Logger
-	Now          func() time.Time
-	MaxFileBytes int64
-	MaxUnpacked  int64
-	MaxDelivery  int64
-	FileTimeout  time.Duration
+	ExpectedExportARN string
+	SubAccountID      string
+	Workspace         string
+	Connection        string
+	Bucket            string
+	Prefix            string
+	Export            string
+	Period            string
+	Downloads         string
+	LogKey            []byte
+	Log               *slog.Logger
+	Now               func() time.Time
+	MaxFileBytes      int64
+	MaxUnpacked       int64
+	MaxDelivery       int64
+	FileTimeout       time.Duration
 }
 
 type File struct {
@@ -210,7 +212,15 @@ func lock(connDir string) (func(), error) {
 func readLocked(ctx context.Context, store Store, req Request, document, connDir string) (Result, error) {
 	res := Result{Document: document}
 	mKey := manifestKey(req.Prefix, req.Export, req.Period)
+	legacy := mKey
+	if req.ExpectedExportARN != "" && req.SubAccountID != "" {
+		mKey = partitionLower(mKey, req.Period)
+	}
 	raw, err := getAll(ctx, store, mKey, maxManifestBytes)
+	if errors.Is(err, ErrNotFound) && legacy != mKey {
+		mKey = legacy
+		raw, err = getAll(ctx, store, mKey, maxManifestBytes)
+	}
 	switch {
 	case errors.Is(err, ErrNotFound):
 		res.State = Awaiting
@@ -224,6 +234,9 @@ func readLocked(ctx context.Context, store Store, req Request, document, connDir
 	m, files, expected, err := parseManifest(raw, req)
 	if err != nil {
 		return res, err
+	}
+	if req.ExpectedExportARN != "" && m.ExportARN != req.ExpectedExportARN {
+		return res, errors.New("unexpected export ARN")
 	}
 	res.ExpectedRows = expected
 	if account := exportAccount(m.ExportARN); account != "" {
@@ -242,7 +255,18 @@ func readLocked(ctx context.Context, store Store, req Request, document, connDir
 	res.Revision = revision
 	revDir := filepath.Join(docDir, strconv.Itoa(revision))
 	res.Directory = path.Join(req.Workspace, req.Connection, documentDir(req.Export, req.Period), strconv.Itoa(revision))
-	if prior, ok := completeRecord(revDir, manifestDigest); ok {
+	prior, ok := completeRecord(revDir, manifestDigest)
+	if prior.State == Complete && prior.ManifestSHA256 != manifestDigest {
+		return res, ErrManifestChanged
+	}
+	if ok {
+		if req.SubAccountID != "" {
+			for _, file := range prior.Files {
+				if _, err := countRows(filepath.Join(revDir, file.Name), req.MaxUnpacked, req.SubAccountID); err != nil {
+					return res, err
+				}
+			}
+		}
 		res.State, res.Unchanged, res.Files, res.Rows = Complete, true, prior.Files, prior.Rows
 		return res, nil
 	}
@@ -255,7 +279,7 @@ func readLocked(ctx context.Context, store Store, req Request, document, connDir
 	denied := false
 	remaining := req.MaxDelivery
 	for _, f := range files {
-		got, problem, err := fetch(ctx, store, f, revDir, limits{file: min(req.MaxFileBytes, remaining), unpacked: req.MaxUnpacked, timeout: req.FileTimeout})
+		got, problem, err := fetch(ctx, store, f, revDir, limits{account: req.SubAccountID, file: min(req.MaxFileBytes, remaining), unpacked: req.MaxUnpacked, timeout: req.FileTimeout})
 		if err != nil {
 			os.RemoveAll(revDir)
 			return res, err
@@ -322,6 +346,9 @@ func parseManifest(raw []byte, req Request) (manifest, []dataFile, int64, error)
 	}
 	scheme := "s3://" + req.Bucket + "/"
 	within := dataPrefix(req.Prefix, req.Export, req.Period)
+	if req.ExpectedExportARN != "" && req.SubAccountID != "" && strings.HasPrefix(m.DataFiles[0], scheme+partitionLower(within, req.Period)) {
+		within = partitionLower(within, req.Period)
+	}
 	seen := map[string]bool{}
 	files := make([]dataFile, 0, len(m.DataFiles))
 	for _, uri := range m.DataFiles {
@@ -375,8 +402,11 @@ func completeRecord(revDir, manifestDigest string) (delivery, bool) {
 		return delivery{}, false
 	}
 	var d delivery
-	if json.Unmarshal(data, &d) != nil || d.State != Complete || d.ManifestSHA256 != manifestDigest {
+	if json.Unmarshal(data, &d) != nil || d.State != Complete {
 		return delivery{}, false
+	}
+	if d.ManifestSHA256 != manifestDigest {
+		return d, false
 	}
 	for _, f := range d.Files {
 		if !SafeName(f.Name) {
@@ -391,6 +421,7 @@ func completeRecord(revDir, manifestDigest string) (delivery, bool) {
 }
 
 type limits struct {
+	account        string
 	file, unpacked int64
 	timeout        time.Duration
 }
@@ -428,7 +459,7 @@ func fetch(ctx context.Context, store Store, f dataFile, revDir string, lim limi
 		os.Remove(target)
 		return File{}, "too_large", nil
 	}
-	rows, err := countRows(target, lim.unpacked)
+	rows, err := countRows(target, lim.unpacked, lim.account)
 	if errors.Is(err, errTooLarge) {
 		os.Remove(target)
 		return File{}, "too_large", nil
@@ -482,7 +513,7 @@ func (b *boundedCSV) Read(p []byte) (int, error) {
 	return n, err
 }
 
-func countRows(file string, maxUnpacked int64) (int64, error) {
+func countRows(file string, maxUnpacked int64, account string) (int64, error) {
 	f, err := os.Open(file)
 	if err != nil {
 		return 0, err
@@ -499,13 +530,31 @@ func countRows(file string, maxUnpacked int64) (int64, error) {
 	r := csv.NewReader(&boundedCSV{r: zr, left: maxUnpacked})
 	r.ReuseRecord = true
 	var records int64
+	index := -1
 	for {
-		_, err := r.Read()
+		row, err := r.Read()
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
 			return 0, err
+		}
+		if account != "" {
+			if records == 0 {
+				for i, name := range row {
+					if name == "SubAccountId" {
+						if index != -1 {
+							return 0, errors.New("ambiguous account column")
+						}
+						index = i
+					}
+				}
+				if index == -1 {
+					return 0, errors.New("missing account column")
+				}
+			} else if row[index] != account {
+				return 0, errors.New("unexpected account")
+			}
 		}
 		records++
 	}
@@ -550,4 +599,12 @@ func hashFile(file string) (string, int64, error) {
 func digest(data []byte) string {
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
+}
+
+func partitionLower(key, period string) string {
+	idx := strings.LastIndex(key, "/BILLING_PERIOD="+period+"/")
+	if idx < 0 {
+		return key
+	}
+	return key[:idx] + strings.Replace(key[idx:], "/BILLING_PERIOD=", "/billing_period=", 1)
 }

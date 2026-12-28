@@ -93,7 +93,7 @@ export function Free({ l, value, empty }: { l: Locale; value: string; empty?: st
 }
 
 export function Digest({ l, value }: { l: Locale; value: string }) {
-  return digestPattern.test(value) ? <span dir="ltr" className="live-mono p05-digest-value">{value}</span> : <Absent>{k.malformed(l)}</Absent>;
+  return digestPattern.test(value) ? <details className="audit-fold"><summary>{l==="ko"?"감사 상세":l==="ar"?"تفاصيل التدقيق":"Audit details"}</summary><span dir="ltr" className="live-mono p05-digest-value">{value}</span></details> : <Absent>{k.malformed(l)}</Absent>;
 }
 
 export function Commit({ l, value, short = false }: { l: Locale; value: string | null; short?: boolean }) {

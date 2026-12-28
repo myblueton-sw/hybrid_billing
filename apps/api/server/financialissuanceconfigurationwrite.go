@@ -99,6 +99,41 @@ func (a *financialIssuance) proposeConfigurationTracked(workspace, actor, reason
 		}
 		p = old
 	} else {
+		if selfSetup(spec) {
+			if scope.BillingProfile.Currency != "USD" {
+				return financialIssuanceConfiguration{}, commands.Fail(commands.UnsupportedCapability)
+			}
+			if a.server.documentERP != nil {
+				erp := a.server.documentERP
+				for key, owner := range erp.owners {
+					if key[0] != workspace || owner.submission.Customer != scope.Contract.CustomerID {
+						continue
+					}
+					matched := false
+					for ref, doc := range erp.documents {
+						if ref[0] != workspace || doc.review.Digest != owner.basis {
+							continue
+						}
+						_, basis, err := erp.governedDocument(workspace, ref[1], owner.basis)
+						if err != nil || matched || a.server.chargeProducer == nil {
+							return financialIssuanceConfiguration{}, commands.Fail(commands.EvidenceStale)
+						}
+						candidate, err := a.server.chargeProducer.candidates.financialCandidate(workspace, basis.Candidate)
+						if err != nil || candidate.Digest != basis.CandidateDigest {
+							return financialIssuanceConfiguration{}, commands.Fail(commands.EvidenceStale)
+						}
+						link := candidate.Envelope.Input.Normalized.Binding
+						if link.Contract == spec.Contract && link.ContractRevision == spec.ContractRevision {
+							return financialIssuanceConfiguration{}, commands.Fail(commands.PrerequisiteFailed)
+						}
+						matched = true
+					}
+					if !matched {
+						return financialIssuanceConfiguration{}, commands.Fail(commands.EvidenceStale)
+					}
+				}
+			}
+		}
 		if len(a.configurations) >= financialIssuanceLimit || len(a.configurationScopes) >= financialIssuanceLimit || a.configurationScopes[key] != "" {
 			return financialIssuanceConfiguration{}, commands.Fail(commands.PrerequisiteFailed)
 		}
@@ -233,6 +268,15 @@ func (a *financialIssuance) confirmConfigurationTracked(workspace, id, digest, a
 	}
 	if a.server.faulty("issuance-configuration-confirm-after-module") {
 		return financialIssuanceConfiguration{}, commands.Fail(commands.DependencyUnavailable)
+	}
+	if selfSetup(p.Spec) {
+		series := issuance.Series{ID: p.Kind.ID, Kind: p.Kind.ID, Prefix: "INV-" + p.Kind.ID[len("configured-kind-"):len("configured-kind-")+20] + "-", Width: 6, First: 1}
+		if _, err := a.documents.ProposeSeries(workspace, series, issuance.Actor{ID: p.Proposer, Kind: issuance.KindHuman}); err != nil {
+			return financialIssuanceConfiguration{}, err
+		}
+		if _, err := a.documents.ApproveSeries(workspace, series.ID, issuance.Actor{ID: actor, Kind: issuance.KindHuman}); err != nil {
+			return financialIssuanceConfiguration{}, err
+		}
 	}
 	p.State, p.ActivatedAt = "confirmed", p.Active.At
 	a.storeConfiguration(p, effect)

@@ -126,6 +126,21 @@ func TestPortfolioFilters(t *testing.T) {
 			if e != nil || len(selected.Accounts) != 2 || selected.Summary.Cost != a.Cost+b.Cost || selected.Analysis.History[3].Cost != a.Cost+b.Cost || selected.Whole != all.Whole {
 				t.Fatal("multi", e, selected.Summary, len(selected.Accounts))
 			}
+			parts := selected.Analysis.Breakdown
+			if len(parts) != 4 || len(parts["account"]) != 2 || parts["account"][a.Account][3] != a.Cost || parts["account"][b.Account][3] != b.Cost {
+				t.Fatal("account series", parts)
+			}
+			for axis, series := range parts {
+				for j, point := range selected.Analysis.History {
+					var total int64
+					for _, costs := range series {
+						total += costs[j]
+					}
+					if total != point.Cost {
+						t.Fatal(axis, point.Month, total, point.Cost)
+					}
+				}
+			}
 		}
 		first := all.Choices[0]
 		q.Provider = first.Provider
@@ -135,7 +150,7 @@ func TestPortfolioFilters(t *testing.T) {
 			q.Customer = first.Owner
 		}
 		v, err := l.view(q, SampleAdmin, m)
-		if err != nil || len(v.Accounts) != 1 || v.Whole != all.Summary || v.Summary.Cost != v.Accounts[0].Cost || v.Filtered.Charge != v.Accounts[0].Charge || v.Summary.Cost != v.Analysis.History[3].Cost {
+		if err != nil || len(v.Analysis.Breakdown) != 0 || len(v.Accounts) != 1 || v.Whole != all.Summary || v.Summary.Cost != v.Accounts[0].Cost || v.Filtered.Charge != v.Accounts[0].Charge || v.Summary.Cost != v.Analysis.History[3].Cost {
 			t.Fatal(profile, err, len(v.Accounts), v.Summary, v.Whole)
 		}
 		q.Account = "not-an-account"

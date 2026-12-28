@@ -53,7 +53,7 @@
 }
 .pf-measures > div:first-child dd {
   font-size: var(--text-24);
-  color: var(--text-heading, var(--text-body));
+  color: var(--text-body);
 }
 .pf-measures dd small {
   margin-inline-start: var(--space-8);
@@ -73,7 +73,7 @@
   #content
   .pf-workspace
   :is(.pf-query[data-compact="true"], .pf-report-query)
-  label {
+  label:where(:not(.pf-options label)) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
@@ -88,7 +88,7 @@
   #content
   .pf-workspace
   :is(.pf-report-query, .pf-query[data-compact="true"])
-  label:has(input) {
+  label:has(input):where(:not(.pf-options label)) {
   flex-grow: 1.25;
 }
 #main
@@ -269,7 +269,7 @@
 .pf .pf-drawer > header {
   position: sticky;
   inset-block-start: 0;
-  z-index: 1;
+  z-index: var(--z-raised);
   display: flex;
   align-items: center;
   justify-content: space-between;

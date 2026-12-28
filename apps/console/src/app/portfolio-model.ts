@@ -101,6 +101,7 @@ export type View = {
     | null;
   Analysis: {
     History: Point[];
+    Breakdown?: Record<string, Record<string, number[]>>;
     Forecast: Point;
     PreviousForecast: number | null;
     AI: number;

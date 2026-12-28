@@ -259,7 +259,7 @@ export function Sources(p: FlowProps) {
     Boolean,
   ).length;
   const active = filterCount > 0;
-  const pct = active
+  const pct = active || provider.includes("|")
     ? t("Share of matches", "조회 원가 중 비중", "حصة التكلفة المطابقة")
     : item
       ? t("Share of provider cost", "공급사 내 비중", "حصة تكلفة المزوّد")

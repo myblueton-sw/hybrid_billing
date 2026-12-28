@@ -1,4 +1,5 @@
-import {PortfolioMulti,inScope} from "./PortfolioMulti";
+import { providerNames } from "./provider-names";
+import { PortfolioMulti, inScope, summarizeSelection } from "./PortfolioMulti";
 import {
   LiveFilterForm,
   useFilterDraft,
@@ -179,6 +180,11 @@ export function InvoiceFilters({ p }: { p: FlowProps }) {
     ? rows.map((x) => ({ ...x, Owner: x.Customer, Customer: x.Client }))
     : (d.Choices ?? []);
   const providers = new Map(choices.map((x) => [x.Provider, x.Name]));
+  for (const id of initial.provider.split("|")) {
+    if (!providers.has(id) && Object.hasOwn(providerNames, id)) {
+      providers.set(id, providerNames[id]);
+    }
+  }
   const customers=new Map(choices.map(x=>[x.Owner,x.Customer]));
   const services=new Map(choices.map(x=>[x.Service,x.Service]));
   const accounts=new Map(choices.filter(x=>inScope(f.provider,x.Provider)).map(x=>[x.Account,x.Account]));
@@ -187,7 +193,8 @@ export function InvoiceFilters({ p }: { p: FlowProps }) {
   const selected = Object.entries(initial)
     .filter(([, value]) => value)
     .map(([key, value]) => {
-      if (key === "provider") return value.split("|").map(k=>providers.get(k)??k).join(", ");
+      if (key === "provider") return summarizeSelection(value, providers);
+      if (["customer", "account", "business"].includes(key)) return summarizeSelection(value);
       if (key === "invoice-state" && Object.hasOwn(labels, value))
         return labels[value];
       return value;

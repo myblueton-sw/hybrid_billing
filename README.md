@@ -1,40 +1,60 @@
 # Hybrid Billing
 
-Hybrid Billing helps teams answer two questions about the services they run. **What did we pay, and who should bear the cost?** It brings provider usage, customer contracts and monthly billing reviews into a self-hosted application.
+**Hybrid Billing is a self-hosted billing platform for managed service providers and enterprise finance teams.** It helps you allocate shared costs, apply contract rates, review discounts and extra fees, and explain each customer's bill before you approve it.
 
-[Run the local demo](docs/wiki/install-and-build.md) · [Explore the screens](#follow-a-charge-through-the-demo) · [Browse the source wiki](docs/wiki/README.md)
+[Run the demo](docs/wiki/install-and-build.md) · [Review a customer bill](#review-a-customer-bill) · [Preview a price adjustment](#preview-a-price-adjustment) · [Explore the product wiki](docs/wiki/README.md)
 
-![Home showing the January bill run, customer charges, supplier costs, margin and pending decisions](docs/wiki/images/home.png)
+## Review a customer bill
 
-## Who uses it?
+**Why is Demo Fintech being charged USD 32,508.83 for January?** In **Billing → Bill runs**, select **2027-01 → Demo Fintech → Explain this charge**. The contract applies a 12% markup to the eligible cost of one Microsoft Azure account. If your demo starts in a different month, use the month shown in **Bill runs**.
 
-| Team | Decision |
-| --- | --- |
-| Managed service provider | Which contract rate applies to each customer, and how much margin remains? |
-| Enterprise finance or FinOps | Which teams used a shared service, and how should its cost be divided? |
-| Group finance | Which costs belong to each company, and which amounts still need review before close? |
+| Cost basis | Contract markup | Customer charge | Gross margin |
+| ---: | ---: | ---: | ---: |
+| USD 29,025.74 | 12% | **USD 32,508.83** | USD 3,483.09 (10.71%) |
 
-A **supplier cost** is what the provider charges. An **internal allocation** assigns part of that cost to a team or company. Teams can show their share for visibility (showback) or use an approved allocation for an internal charge (chargeback). A **customer charge** uses the customer's contract and pricing rules. Keeping these amounts separate lets a reviewer explain the difference.
+The markup is a percentage of cost. The margin is the share of the customer charge left after subtracting cost. The calculation keeps the source precision of USD 29,025.739767 and rounds the charge to cents. This bill is awaiting approval.
 
-## Follow a charge through the demo
+![January charge explanation showing the Azure cost, 12% contract markup, rounding and approval status](docs/wiki/images/charge-detail.png)
 
-These are browser captures from a local run with synthetic data. The sample covers four months, four providers, nine accounts and four customers. You can explore it without a provider account.
+## From shared costs to invoices
 
-### 1. Find the source cost
+| Billing decision | Where to look | What to check |
+| --- | --- | --- |
+| Who owns the cost? | **Costs → Cost explorer** | Identify the provider, account, period and usage behind a charge. |
+| How should we split a shared service? | **Costs → Allocation** | Review the allocation basis, each recipient's share and any remainder against the original pool. |
+| Which rate applies? | **Bill runs → Explain this charge** | Check which contract rule applied. The demo includes both cost pass-through and customer-specific markups. |
+| What changed the amount? | **Pricing rules → Calculation steps** | Inspect the base price, discount and additional fee in the order they apply. |
+| Can we issue the invoice? | **Billing → Bill runs** | Review evidence, blockers and approvals. Track invoice issue, delivery and settlement separately. |
 
-Open **Costs → Cost explorer** to compare AWS, Microsoft Azure, Google Cloud and on-premises VMware vSphere. Select a month and provider, then open the collected rows to see what contributed to the total. This view covers all four months. Home shows one bill run.
+For example, a group might split a USD 10,000 shared platform bill between two subsidiaries based on measured usage. A 60/40 split assigns USD 6,000 and USD 4,000. **Showback** reports those shares. **Chargeback** uses the approved shares for internal billing. For an external customer, the contract determines the selling price.
 
-![Cost explorer with 3,169 source rows, a four-month trend and a breakdown by provider](docs/wiki/images/cost-explorer.png)
+This allocation example is illustrative. The local demo uses costs assigned directly to customer accounts. Shared pools must first be created through the API.
 
-### 2. Review one customer's bill
+## Preview a price adjustment
 
-Open **Billing → Bill runs** and select **Demo Fintech**. In the January example, the calculation used **USD 29,025.74** in costs and produced a **USD 32,508.83** charge. The difference is **USD 3,483.09**. Choose **Explain this charge** to inspect the calculation. The charge is still awaiting approval.
+In **Pricing → Pricing rules**, select the first sample month (**2026-10** here) and the **AWS Support (Business)** row with one month of usage and a billed cost of USD 152.88. Name the review **Monthly support**. Enter a selling price of **USD 200** per **1** month, a **10%** discount and a **USD 15** fee. Choose **Preview candidate**.
 
-![Demo Fintech selected in a four-customer bill run with the contract, margin, approval and closing steps](docs/wiki/images/bill-run.png)
+The discount brings the price to USD 180. The fee brings it to **USD 195** before currency conversion and tax. This preview leaves the January bill unchanged.
 
-### 3. Check what remains before close
+![Pricing preview with a USD 200 base price, 10% discount, USD 15 additional fee and USD 195 result](docs/wiki/images/pricing-preview.png)
 
-Return to **Home → Actions needed** to see pending approvals and reconciliation work. A reviewer can check the supporting records before a charge moves forward. Approval, invoice issuance, delivery and settlement are tracked separately.
+## Review the monthly bill run
+
+Compare each customer's charge and margin, then open the contract or the supporting calculation for any amount that needs review. Use **Billing → Approvals** to inspect pending decisions.
+
+![January bill run with four customers, the selected contract, margin, approval and closing steps](docs/wiki/images/bill-run.png)
+
+### Monitor billing on Home
+
+**Home** shows charges, supplier costs and margin for the selected month. **Actions needed** lists pending reviews and reconciliation work.
+
+![Home showing January billing totals, margin, approvals and upcoming deadlines](docs/wiki/images/home.png)
+
+### Trace charges to source costs
+
+The browser screenshots use synthetic data from October 2026 through January 2027. **Cost explorer** covers 3,169 rows across nine accounts and four providers. The January bill run covers four customers. Only costs linked to the selected charge enter its calculation.
+
+![Cost explorer showing AWS, Microsoft Azure, Google Cloud and on-premises VMware vSphere over four months](docs/wiki/images/cost-explorer.png)
 
 ## Run it locally
 

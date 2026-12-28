@@ -62,7 +62,7 @@ Wait for the log entry with `"msg":"listening"` and `"seed":"sample"`. Leave the
 go run ./apps/api/cmd/hb-demo-load -api http://127.0.0.1:8820 -origin http://127.0.0.1:8831
 ```
 
-Wait for **done demo data**. The loader creates sample customers, provider accounts, contract inputs and a bill run. It leaves charges waiting for review. Dates follow the start of the demo, so your months may differ from the [screenshots](../../README.md#follow-a-charge-through-the-demo).
+Wait for **done demo data**. The loader creates sample customers, provider accounts, contract inputs and a bill run. It leaves charges waiting for review. Dates follow the start of the demo, so your months may differ from the [screenshots](../../README.md#review-a-customer-bill).
 
 ## 5. Start the console in terminal two
 

@@ -24,3 +24,13 @@ test("ungated proxy keeps the development routes", () => {
   assert.equal(open["/api/focus-overview"].target, "http://127.0.0.1:8806");
   assert.equal(open["/api/focus-receipts"].target, "http://127.0.0.1:8810");
 });
+
+test("the demo reader and sign-in use the same loopback API by default", () => {
+  assert.equal(proxyFor()["/api/focus-overview"].target, "http://127.0.0.1:8820");
+  for (const value of Object.values(proxyFor(true, "8893"))) {
+    assert.equal(value.target, "http://127.0.0.1:8893");
+  }
+  for (const port of ["0", "65536", "1e2", "80@other", "-1", "8080/path", ""]) {
+    assert.throws(() => proxyFor(true, port));
+  }
+});

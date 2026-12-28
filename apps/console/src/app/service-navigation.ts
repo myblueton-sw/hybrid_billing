@@ -40,3 +40,14 @@ export function billingContext(source: string, target: string, query: URLSearchP
   if (row && /^[A-Za-z0-9._:-]{1,128}$/.test(row)) changes[fromRun ? "bill-contract" : "row"] = row;
   return { suffix: toRun ? "/" + period : "", changes };
 }
+
+export function collectionScope(query: URLSearchParams, path: string): Record<string,string> {
+  if (query.get("schedule") !== "1" || !["/onboarding", "/source-data", "/billing-runs"].includes(path)) return {};
+  const result: Record<string,string> = { schedule: "1" };
+  for (const key of ["connection", "window", "billingMonth", "currency"]) {
+    const value = query.get(key);
+    if (key === "billingMonth" && value === "") result[key] = "unknown";
+    else if (value) result[key] = value;
+  }
+  return result;
+}

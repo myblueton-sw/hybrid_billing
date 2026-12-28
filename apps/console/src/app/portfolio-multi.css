@@ -55,7 +55,7 @@
   cursor:pointer;
   overflow-wrap:anywhere;
 }
-#main #content .pf .pf-multi .pf-options input[type=checkbox] {
+#main #content .pf .pf-multi .pf-options :is(input[type=checkbox],input[type=radio]) {
   flex:0 0 1rem;
   inline-size:1rem;
   block-size:1rem;

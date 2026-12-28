@@ -125,15 +125,17 @@ export function CloseMonth(p: FlowProps) {
   const { data: d, t, href, names } = p;
   const closed = d.Phase === "settled",
     issued = d.Phase === "issued";
-  const action = closed ? "split" : "settle";
-  const label = closed
+  const lock = closed && !!d.SourceAccounts && !d.Locked;
+  const action = lock ? "close" : closed ? "split" : "settle";
+  const label = lock ? t("Close month", "월 마감", "إقفال الشهر") : closed && d.SourceAccounts
+    ? t("Issue invoices", "청구서 발행", "إصدار الفواتير") : closed
     ? t("Issue by account", "계정별 발행", "إصدار حسب الحساب")
     : t("Confirm settlement", "월 정산 확정", "تأكيد التسوية");
   const count = d.WholeCustomers;
 
   const status = d.Published
     ? t("Published", "포털 공개 완료", "تم النشر")
-    : d.Final
+    : d.SourceAccounts && issued ? names.issued : d.Final || d.Locked
       ? t("Month closed", "월 마감 완료", "تم إقفال الشهر")
       : names[d.Phase];
 
@@ -150,7 +152,7 @@ export function CloseMonth(p: FlowProps) {
           </div>
           <small>
             {count.toLocaleString()} {t("customers", "고객사", "عميل")} ·{" "}
-            {d.WholeAccounts.toLocaleString()} {t("accounts", "계정", "حساب")}
+            {d.WholeAccounts.toLocaleString()} {d.SourceAccounts ? t("allocations","배분 항목","توزيعات") : t("accounts", "계정", "حساب")}
             {issued && (
               <>
                 {" "}
@@ -168,6 +170,11 @@ export function CloseMonth(p: FlowProps) {
               </>
             )}
           </small>
+          {d.SourceAccounts && (
+            <small>
+              {t("Source cost", "수집 원가","تكلفة المصدر")} <bdi dir="ltr">{format(d.Whole.Cost)} USD</bdi> · {t("Markup","계약 가산액","الزيادة")} <bdi dir="ltr">{format(d.Whole.Charge-d.Adjustments-d.Whole.Cost)} USD</bdi>
+            </small>
+          )}
           {!issued && (
             <small>
               {t(
@@ -249,10 +256,7 @@ export function CloseMonth(p: FlowProps) {
           {issued ? (
             <a
               href={href("I01", {
-                customer: "",
-                provider: "",
-                business: "",
-                account: "",
+                ...(d.SourceAccounts ? {} : {customer: "", provider: "", business: "", account: ""}),
                 area: "",
               })}
             >
@@ -276,7 +280,11 @@ export function CloseMonth(p: FlowProps) {
                   </small>
                 )}
                 <p>
-                  {closed
+                  {lock
+                    ? t("Reconcile and lock the settlement before issuing invoices.", "수집 원가와 배분 합계를 대조하고 월 정산을 마감합니다. 마감 후 청구서를 발행할 수 있습니다.", "مطابقة تكاليف المصدر والتوزيع وإقفال الشهر قبل إصدار الفواتير.")
+                    : closed && d.SourceAccounts
+                    ? t("Issue one demo invoice per allocation. No delivery or payment.", "배분 항목마다 데모 청구서를 한 장씩 발행합니다. 발송과 결제는 진행하지 않습니다.", "إصدار فاتورة تجريبية لكل بند توزيع دون إرسال أو دفع.")
+                    : closed
                     ? t(
                         "Issue one invoice per contract and account. No delivery or payment.",
                         "같은 계약도 계정별로 청구서를 한 장씩 발행합니다. 발송과 결제는 진행하지 않습니다.",

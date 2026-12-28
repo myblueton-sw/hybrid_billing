@@ -52,7 +52,13 @@ export function PortfolioFilters({
     );
   const customers=new Map(choices.map(x=>[x.Owner,x.Customer]));
   const services=new Map(choices.map(x=>[x.Service,x.Service]));
-  const accounts=new Map([...choices,...other].filter(x=>inScope(f.provider,x.Provider)).map(x=>[x.Account,x.Account]));
+  const accounts=new Map<string,string>();
+  for (const x of [...choices,...other]) {
+    if (!inScope(f.provider,x.Provider)) continue;
+    const source=d.SourceAccounts?.[x.Account] ?? x.Account;
+    accounts.set(source,source);
+    if (source!==x.Account && f.account && inScope(f.account,x.Account)) accounts.set(x.Account,x.Account);
+  }
   const resultOnly = !!(
     applied.manager ||
     applied.state ||
@@ -248,7 +254,7 @@ export function PortfolioFilters({
                 </span>
               ) : (
                 <span>
-                  {t("Billing accounts", "청구 계정", "حسابات الفوترة")}{" "}
+                  {d.SourceAccounts ? t("Allocations", "배분 항목", "التوزيعات") : t("Billing accounts", "청구 계정", "حسابات الفوترة")}{" "}
                   <bdi>
                     {d.AccountCount.toLocaleString()} /{" "}
                     {d.WholeAccounts.toLocaleString()}

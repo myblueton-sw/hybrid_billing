@@ -227,6 +227,10 @@ func (s *Server) Start() error {
 	}
 	if s.demoSignIn() && s.cfg.AWSCostAccount == "" {
 		s.simulation = openSimulation(s.cfg.Data)
+		if s.cfg.Seed == SeedSample && s.cfg.SchedulePython != "" {
+			s.simulation.inputs = s.sampleInputs
+			s.simulation.fixtures = &focusSimulation{file: s.simulation.file}
+		}
 		if !s.manual && s.simulation.failure == nil {
 			s.workers.Add(1)
 			go func() {

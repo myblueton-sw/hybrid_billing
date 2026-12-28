@@ -40,6 +40,8 @@ Use this index to locate the code behind a question. Each link opens a source di
 | Source | What to inspect |
 | --- | --- |
 | [onboarding](../../modules/onboarding/), [connectors](../../modules/connectors/) | Find cloud setup, adapter capabilities, bindings and overlap checks. |
+| [Account scheduler](../../modules/focus_import/schedule.py), [portfolio input](../../modules/focus_import/schedule_portfolio.py) | Follow per-account deliveries into the demo, including separate usage-only and estimate records. |
+| [Demo allocations](../../apps/api/server/demo_portfolio_allocation.go), [pricing preview](../../apps/api/server/demo_portfolio_pricing.go), [settlement](../../apps/api/server/demo_portfolio_billing.go) | Trace synthetic customer meters, shared costs and contract markup through to a frozen bill. |
 | [focusconn](../../modules/focusconn/), [focusread](../../modules/focusread/) | Trace connection schedules and local or S3 export reads. |
 | [focus_import](../../modules/focus_import/), [focus_local](../../modules/focus_local/) | Inspect Python collection and import logic and its local database and HTTP service. |
 | [sourcefile](../../modules/sourcefile/), [sourceenvelope](../../modules/sourceenvelope/), [intake](../../modules/intake/) | Check file parsing, source envelopes, extraction and intake manifests. |

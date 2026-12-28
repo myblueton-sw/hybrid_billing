@@ -1,3 +1,4 @@
+import { collectionScope } from "./service-navigation";
 import { invoiceTitle } from "./owner-book";
 import { useService } from "../service/context";
 import { useEffect, useState } from "react";
@@ -32,6 +33,7 @@ export default function ServiceNavigation({
   caseQueue = false,
   searching = false,
   query,
+  collection,
   onNavigate,
   developer,
   mode = { profile: "msp", known: true },
@@ -43,10 +45,12 @@ export default function ServiceNavigation({
   caseQueue?: boolean;
   searching?: boolean;
   query: URLSearchParams;
+  collection?: URLSearchParams;
   onNavigate: (path: string, changes?: Record<string, string>) => void;
   developer: boolean;
   mode?: OperatingMode;
 }) {
+  const schedule = (path: string) => collection ? collectionScope(collection, path) : {};
   const privateAdmin = useService()?.ownerCosts;
   const profile = mode.profile;
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -67,7 +71,7 @@ export default function ServiceNavigation({
       <div className="service-business">{menu.map(id=>{
         const entry=entries.find(s=>s.id===id);
         if(!entry)return null;
-        const changes={billing:business?"business":""};
+        const changes={billing:business?"business":"",...schedule(entry.path)};
         return <div key={id} className="service-direct" data-owner-item={id} data-section={id==="S03"?"data":id==="I01"?"billing":sectionFor(id)?.key}>
           <a href={planningUrl(entry.path,query,changes)} aria-current={active===id?"page":undefined} onClick={e=>{e.preventDefault();onNavigate(entry.path,changes);}}>
             <span>{id==="B03"?local(locale,["서비스별 비용","Showback","تكاليف الخدمات"]):id==="I01"?invoiceTitle(locale,business):id==="S02"?local(locale,["계정 추가","Add account","إضافة حساب"]):local(locale,screenLabel(id,profile))}</span>
@@ -79,11 +83,11 @@ export default function ServiceNavigation({
   const render = (s: PlanningScreen) => (
     <a
       key={s.id}
-      href={planningUrl(s.path, query)}
+      href={planningUrl(s.path, query, schedule(s.path))}
       aria-current={s.id === currentShown ? "page" : undefined}
       onClick={(e) => {
         e.preventDefault();
-        onNavigate(s.path);
+        onNavigate(s.path, schedule(s.path));
       }}
     >
       <span>{local(locale, screenLabel(s.id, profile))}</span>
@@ -98,6 +102,9 @@ export default function ServiceNavigation({
       return found ? [found] : [];
     });
     if (!pages.length) return null;
+    const compact = group.key === "costs" && !searching && !developer;
+    const common = ["S04", "B03", "S02"];
+    const additional = compact ? pages.filter(s => !common.includes(s.id)) : [];
     if (group.direct)
       return (
         <div key={group.key} data-section={group.key} className="service-direct">
@@ -123,7 +130,13 @@ export default function ServiceNavigation({
         >
           {local(locale, inMode(group.label, profile))}
         </summary>
-        {pages.map(render)}
+        {(compact ? pages.filter(s => common.includes(s.id)) : pages).map(render)}
+        {additional.length > 0 && (
+          <details className="service-more" key={currentShown} open={additional.some(s => s.id === currentShown)}>
+            <summary>{local(locale, ["기타 비용 도구", "More cost tools", "أدوات تكلفة أخرى"])} ({additional.length})</summary>
+            {additional.map(render)}
+          </details>
+        )}
       </details>
     );
   };

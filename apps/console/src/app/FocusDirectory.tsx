@@ -8,7 +8,7 @@ import {FocusPicker} from "./FocusPreview";
 import {OwnerSources} from "./OwnerSources";
 import type {OwnerLedger} from "./owner-book";
 
-const guides:Record<string,string>={
+export const guides:Record<string,string>={
   "Alibaba Cloud":"https://www.alibabacloud.com/help/en/user-center/user-guide/export-alibaba-cloud-standard-billing-focus",
   "Cloudflare":"https://developers.cloudflare.com/api/billing/usage/methods/query/",
   "CoreWeave":"https://docs.coreweave.com/billing/focus-export-api",

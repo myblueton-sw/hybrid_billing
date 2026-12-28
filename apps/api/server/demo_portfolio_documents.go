@@ -27,6 +27,12 @@ type ledgerInvoice struct {
 
 func (l *sampleLedger) numberStart(h int) int64 {
 	n := 100000 + h*20000
+	if l.export.Origin != "" {
+		n += 200000
+		if l.state.Practice && h == len(portfolioPeriods)-1 {
+			n += 100000
+		}
+	}
 	if l.state.Tenant == SampleWorkspace+"/"+ledgerNames[1] {
 		n += 100000
 	}

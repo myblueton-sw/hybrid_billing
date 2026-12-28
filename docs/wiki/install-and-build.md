@@ -72,18 +72,17 @@ From the root, choose the commands for your shell. Keep this process running alo
 
 ```sh
 cd apps/console
-HB_GATED=1 npm run dev -- --port 8831 --strictPort
+npm run dev -- --port 8831 --strictPort
 ```
 
 **Windows PowerShell**
 
 ```powershell
 Set-Location apps/console
-$env:HB_GATED = "1"
 npm run dev -- --port 8831 --strictPort
 ```
 
-`HB_GATED=1` sends the source reader requests through the same local API. The separate Python and Docker [FOCUS storage workflow](../ops/installation/local-focus-path.md) is optional for this demo.
+Vite sends the source reader and console requests to the authenticated local API on port 8820 by default. If the API listens on another loopback port, set `HB_API_PORT` to that port before starting Vite. Use `HB_GATED=0` only for a separately configured development reader. The separate Python and Docker [FOCUS storage workflow](../ops/installation/local-focus-path.md) is optional for this demo.
 
 Open the console in [English](http://127.0.0.1:8831/?service=api&lang=en#/home?lang=en), [Korean](http://127.0.0.1:8831/?service=api&lang=ko#/home?lang=ko) or [Arabic](http://127.0.0.1:8831/?service=api&lang=ar#/home?lang=ar). Under **Demo accounts**, select the first administrator, `admin@example.invalid`. The sample service supplies the sign-in details.
 
@@ -113,7 +112,7 @@ Stop the console and API with **Ctrl+C** in each terminal. Sample credentials an
 | Port 8831 is busy | Choose a free console port and use it for the API origin, loader origin, Vite port and browser URL. |
 | API port 8820 is busy | Use a free port consistently in the API listener, loader URL and the local `goApi` value in the console proxy. Restart Vite. Keep machine-specific overrides out of commits. |
 | Browser cannot sign in | Check that the API is listening, the URL contains `service=api` and the browser uses exactly the configured scheme, host and port. |
-| No costs appear | Check the loader's final message. Start Vite with `HB_GATED=1`, then choose all periods and all providers. |
+| No costs appear | Check the loader's final message. Check that Vite and the running API use the same port for API traffic. Remove any `HB_GATED=0` override, restart Vite, then choose all periods and all providers. |
 | Data path rejected | Give the API a new path under a private, writable parent. Let the API create the directory. |
 | Installation or build fails | Check the tool versions, run npm from `apps/console` and verify that the lockfile and source come from the same revision. |
 

@@ -20,6 +20,8 @@ var ledgerNames = [2]string{"Mirae", "Hanul"}
 var businessServices = []string{"Commerce", "Analytics", "Platform", "Operations", "AI"}
 
 type sampleReceipt struct {
+	Meters                                                                        *[4]customerMeter `json:",omitempty"`
+	Parent                                                                        string            `json:",omitempty"`
 	Profile, Provider, Name, Account, Owner, Workload, Service, Contract, Version string
 	Facts                                                                         [4][]portfolioFact
 	Cost                                                                          [4]int64
@@ -30,12 +32,15 @@ type supplementalReceipt struct {
 	Periods                                [4]cycleAmounts
 }
 type sampleExport struct {
+	Rates        map[string]int `json:",omitempty"`
+	Origin       string         `json:",omitempty"`
 	Tenant       string
 	Sources      []sampleReceipt
 	Supplemental []supplementalReceipt
 }
 type customerAssignment struct{ Customer, Service, Contract string }
 type frozenMonth struct {
+	Locked           *time.Time `json:",omitempty"`
 	Digest           string
 	At               time.Time
 	Bills            []sampleBill
@@ -45,6 +50,9 @@ type frozenMonth struct {
 	Changes          map[string]ledgerCorrection `json:",omitempty"`
 }
 type ledgerState struct {
+	Practice       bool              `json:",omitempty"`
+	Policies       map[string]string `json:",omitempty"`
+	Rates          map[string]int    `json:",omitempty"`
 	Tenant, Source string
 	Revision       int
 	Collected      time.Time
@@ -53,6 +61,7 @@ type ledgerState struct {
 	Cases          []portalCaseRow
 }
 type sampleLedger struct {
+	inputs        func() ([]scheduledInput, error)
 	export        sampleExport
 	state         ledgerState
 	file, orgFile string
@@ -197,16 +206,23 @@ func collectPortfolio(index int) (sampleExport, error) {
 func (m *focusSimulation) pollLedger(i int, now time.Time) {
 	dir := filepath.Dir(m.file)
 	prefix := filepath.Join(dir, "portfolio-v1-"+ledgerNames[i])
+	scheduled := i == 0 && m.inputs != nil
+	if scheduled {
+		prefix = filepath.Join(dir, "portfolio-metered-v2-"+ledgerNames[i])
+	}
 	l := m.ledgers[i]
 	if l == nil {
 		l = &sampleLedger{file: prefix + "-state.json", orgFile: prefix + "-org.json"}
 		if i == 0 {
 			l.orgFile = filepath.Join(dir, "sample-organization-v1.json")
 		}
+		if scheduled {
+			l.inputs = m.inputs
+		}
 		m.ledgers[i] = l
 	}
 	l.failure = errSimulation
-	fresh, e := collectPortfolio(i)
+	fresh, e := m.collectLedger(i)
 	if e != nil {
 		return
 	}
@@ -240,6 +256,9 @@ func (m *focusSimulation) pollLedger(i int, now time.Time) {
 		return
 	}
 	check := sampleLedger{state: state, export: stored}
+	if state.Practice && !scheduled || !check.validSettings() {
+		return
+	}
 	for period, f := range state.Months {
 		if !slices.Contains(portfolioPeriods, period) || f.Digest != cycleDigest(f.Bills) || len(f.Bills) == 0 || !f.Split && (f.Final != nil || f.Published != nil || len(f.Changes) > 0 || len(f.Documents) > 0 && len(f.Documents) != len(f.Bills)) {
 			return
@@ -247,6 +266,13 @@ func (m *focusSimulation) pollLedger(i int, now time.Time) {
 		h := slices.Index(portfolioPeriods, period)
 		consistent, err := check.freeze(h, f.At)
 		if err != nil || consistent.Digest != f.Digest {
+			return
+		}
+		if scheduled {
+			if f.Locked != nil && f.Locked.Before(f.At) || f.Split && (f.Locked == nil || f.Final == nil || f.Final.Before(*f.Locked)) || !f.Split && len(f.Documents) > 0 {
+				return
+			}
+		} else if f.Locked != nil {
 			return
 		}
 		if f.Split {
@@ -279,7 +305,7 @@ func (m *focusSimulation) ledger(active session, now time.Time) (*sampleLedger, 
 	if active.alternateSample {
 		i = 1
 	}
-	if m.ledgers[i] == nil {
+	if m.ledgers[i] == nil || m.ledgers[i].failure != nil && i == 0 && m.inputs != nil {
 		m.pollLedger(i, now)
 	}
 	l := m.ledgers[i]

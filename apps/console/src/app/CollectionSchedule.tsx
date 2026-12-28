@@ -3,6 +3,14 @@ import { text } from "../shared/copy";
 import { Button } from "../shared/controls/Button";
 import type { Locale } from "../shared/types";
 import "./collection-schedule.css";
+import { focusAccess } from "./focus-access";
+import { guides } from "./FocusDirectory";
+import { instructions, type Provider } from "./ProviderSetup";
+import {
+  CollectedCosts,
+  connectionLabel,
+  collectorLink,
+} from "./CollectedCosts";
 
 import { providerNames as services } from "./provider-names";
 const objectSources = new Set(
@@ -32,11 +40,31 @@ type Props = {
   l: Locale;
   csrf: string;
   demo: boolean;
+  native: boolean;
+  screen: string;
+  initial: string;
   onState: (value: string, items: string[]) => void;
 };
-export function CollectionSchedule({ l, csrf, demo, onState }: Props) {
+export function CollectionSchedule({
+  l,
+  csrf,
+  demo,
+  native,
+  screen,
+  initial,
+  onState,
+}: Props) {
   const t = (en: string, ko: string, ar: string) => text(l, en, ko, ar);
-  const [id, setId] = useState("aws");
+  const chosen = initial;
+  const setId = (next: string) => {
+    location.hash = collectorLink("onboarding", l, next);
+  };
+  const api = demo
+    ? "/api/v1/demo/focus-schedule"
+    : native
+      ? "/api/v1/focus-schedule"
+      : "/api/owner/focus-schedule";
+  const costs = screen !== "S02";
   const [view, setView] = useState<View>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -48,21 +76,18 @@ export function CollectionSchedule({ l, csrf, demo, onState }: Props) {
       pending.current = ac;
       if (command) setBusy(true);
       try {
-        const r = await fetch(
-          demo ? "/api/v1/demo/focus-schedule" : "/api/owner/focus-schedule",
-          {
-            method: command ? "POST" : "GET",
-            cache: "no-store",
-            headers: {
-              "X-HB-Local-Client": "1",
-              "X-HB-Client": "console",
-              "X-CSRF-Token": csrf,
-              "Content-Type": "application/json",
-            },
-            body: command ? JSON.stringify(command) : undefined,
-            signal: ac.signal,
+        const r = await fetch(api, {
+          method: command ? "POST" : "GET",
+          cache: "no-store",
+          headers: {
+            "X-HB-Local-Client": "1",
+            "X-HB-Client": "console",
+            "X-CSRF-Token": csrf,
+            "Content-Type": "application/json",
           },
-        );
+          body: command ? JSON.stringify(command) : undefined,
+          signal: ac.signal,
+        });
         if (!r.ok) throw Error(String(r.status));
         const result: View = await r.json();
         if (!ac.signal.aborted) {
@@ -78,26 +103,46 @@ export function CollectionSchedule({ l, csrf, demo, onState }: Props) {
         if (!ac.signal.aborted) setBusy(false);
       }
     },
-    [demo, csrf],
+    [api, csrf],
   );
   useEffect(() => {
-    void load();
+    if (!costs) void load();
     return () => pending.current?.abort();
-  }, [load]);
+  }, [load, costs]);
   const items = view?.items ?? [];
-  const item = items.find((s) => s.id === id);
+  const available = items.filter(
+    (x) =>
+      x.pin ||
+      !items.some((y) => y.pin && y.id.split("--")[0] === x.id.split("--")[0]),
+  );
+  const item = chosen
+    ? available.find((x) => x.id === chosen)
+    : available.find((x) => x.pin) ?? available[0];
+  const id = item?.id ?? chosen;
+  const provider = id.split("--")[0];
+  const labels: Record<string, string> = {
+    azure: "Azure",
+    atlas: "MongoDB",
+    redis: "Redis",
+    ovh: "OVHCloud",
+  };
+  const name = labels[provider] ?? services[provider];
+  const access = focusAccess(l)[name as keyof ReturnType<typeof focusAccess>];
+  const guide = guides[name] ?? instructions(l)[provider as Provider]?.docs;
+  const accounts = available.filter((x) => x.id.split("--")[0] === provider);
   useEffect(() => {
-    if (!busy && view?.items?.some((s) => s.enabled)) {
+    if (!busy && view?.items && (!demo || view.items.some((s) => s.enabled))) {
       const timer = setTimeout(() => void load(), demo ? 2200 : 10000);
       return () => clearTimeout(timer);
     }
   }, [view, busy, demo, load]);
   useEffect(() => {
-    onState(JSON.stringify([id, item?.revision, error]), [
-      "S02:schedule:control",
-      "S02:schedule:receipt",
-    ]);
-  }, [onState, id, item?.revision, error]);
+    if (!costs)
+      onState(JSON.stringify([id, item?.revision, error]), [
+        "S02:schedule:control",
+        "S02:schedule:receipt",
+      ]);
+  }, [costs, onState, id, item?.revision, error]);
   const change = (action: string) => {
     if (item && !busy)
       void load({
@@ -189,6 +234,18 @@ export function CollectionSchedule({ l, csrf, demo, onState }: Props) {
     item?.status === "queued" ||
     item?.status === "report_pending" ||
     item?.status === "reapprove";
+  if (costs)
+    return (
+      <CollectedCosts
+        l={l}
+        initial={initial}
+        api={api}
+        csrf={csrf}
+        billing={screen === "B08"}
+        demo={demo}
+        onState={onState}
+      />
+    );
   const statusId = "collection-status";
   return (
     <section className="fs-schedule">
@@ -210,12 +267,12 @@ export function CollectionSchedule({ l, csrf, demo, onState }: Props) {
         {demo && (
           <a
             className="df-shortcut"
-            href={"#/source-data?demoFocus=1&lang=" + l}
+            href={collectorLink("source-data", l, id)}
           >
             {t(
-              "View two sample months",
-              "두 달치 예시 보기",
-              "عرض شهرين تجريبيين",
+              "View collected costs",
+              "수집 비용 보기",
+              "عرض التكاليف المجمّعة",
             )}
           </a>
         )}
@@ -245,6 +302,21 @@ export function CollectionSchedule({ l, csrf, demo, onState }: Props) {
             "يلزم إعداد عامل الجمع في الخادم. الاتصالات الحالية متاحة.",
           )}
         </p>
+      ) : view && !item ? (
+        <div role="status">
+          <p>
+            {t(
+              "This connection is unavailable.",
+              "이 연결을 사용할 수 없습니다.",
+              "هذا الاتصال غير متاح.",
+            )}
+          </p>
+          {available.length > 0 && (
+            <Button onClick={() => setId("")}>
+              {t("View connections", "연결 보기", "عرض الاتصالات")}
+            </Button>
+          )}
+        </div>
       ) : !item ? (
         <p role="status">{t("Loading…", "불러오는 중…", "جارٍ التحميل…")}</p>
       ) : (
@@ -252,14 +324,81 @@ export function CollectionSchedule({ l, csrf, demo, onState }: Props) {
           <div className="fs-bar">
             <label>
               {headings[0]}
-              <select value={id} onChange={(e) => setId(e.target.value)}>
-                {items.map((x) => (
+              <select
+                data-field="provider"
+                value={provider}
+                disabled={busy}
+                onChange={(e) =>
+                  setId(
+                    available.find(
+                      (x) => x.id.split("--")[0] === e.target.value,
+                    )!.id,
+                  )
+                }
+              >
+                {[...new Set(available.map((x) => x.id.split("--")[0]))].map(
+                  (k) => (
+                    <option key={k} value={k}>
+                      {services[k]}
+                    </option>
+                  ),
+                )}
+              </select>
+            </label>
+            <label>
+              {t("Billing account", "청구 계정", "حساب الفوترة")}
+              <select
+                data-field="account"
+                value={id}
+                disabled={busy || accounts.length < 2}
+                onChange={(e) => setId(e.target.value)}
+              >
+                {accounts.map((x) => (
                   <option value={x.id} key={x.id}>
-                    {services[x.id]}
+                    {x.account
+                      ? connectionLabel(x)
+                      : t("Approval needed", "승인 필요", "يلزم الاعتماد")}
                   </option>
                 ))}
               </select>
             </label>
+          </div>
+          {!demo && access && (
+            <div className="fs-controls">
+              <strong>{access.method}</strong>
+              <span>{access.access}</span>
+              {guide && (
+                <a href={guide} target="_blank" rel="noreferrer">
+                  {t("Setup guide", "설정 안내", "دليل الإعداد")} ↗
+                </a>
+              )}
+              <details>
+                <summary>
+                  {t("Add an account", "계정 추가", "إضافة حساب")}
+                </summary>
+                <p>
+                  {access.next}{" "}
+                  {t(
+                    "Grant read access, then have the server operator approve the account and its source. Each account runs separately.",
+                    "조회 권한을 부여한 뒤 서버 관리자에게 청구 계정과 원본 승인을 요청하세요. 계정마다 별도로 수집합니다.",
+                    "امنح حق القراءة ثم اطلب اعتماد الحساب ومصدره من مشغل الخادم. يعمل كل حساب بشكل مستقل.",
+                  )}
+                </p>
+                <p>
+                  {t(
+                    "On the server, replace DATA with the private data folder and team with a unique alias. Follow the prompts. Keep credentials in the worker environment.",
+                    "서버에서 DATA는 비공개 데이터 폴더로, team은 계정별 별칭으로 바꿔 실행하세요. 안내에 따라 원본을 지정하고 인증 정보는 수집기 환경에만 설정하세요.",
+                    "على الخادم استبدل DATA بمجلد البيانات الخاص وteam باسم حساب فريد. اتبع التعليمات واحفظ بيانات الاعتماد في بيئة الجمع فقط.",
+                  )}
+                </p>
+                <code dir="ltr">
+                  python tools/focus_approve.py --data DATA --connection{" "}
+                  {provider}--team --approve{!native ? " --paired" : ""}
+                </code>
+              </details>
+            </div>
+          )}
+          <div className="fs-bar fs-meta">
             <div>
               <span>{t("Check interval", "확인 주기", "فترة الفحص")}</span>
               <strong>
@@ -311,7 +450,7 @@ export function CollectionSchedule({ l, csrf, demo, onState }: Props) {
                 {t("Checks", "확인 횟수", "الفحوص")}{" "}
                 <bdi data-attempts={item.attempts}>{number(item.attempts)}</bdi>
                 {item.last &&
-                  objectSources.has(id) &&
+                  objectSources.has(provider) &&
                   (item.status === "success" ||
                     item.status === "unchanged") && (
                     <>
@@ -357,7 +496,8 @@ export function CollectionSchedule({ l, csrf, demo, onState }: Props) {
                 </p>
               )}
               <div className="fs-controls">
-                {!item.enabled ? (
+                {!item.enabled &&
+                item.status === "queued" ? null : !item.enabled ? (
                   <Button
                     variant="primary"
                     busy={busy}
@@ -403,7 +543,7 @@ export function CollectionSchedule({ l, csrf, demo, onState }: Props) {
                     </Button>
                   </>
                 )}
-                {demo && objectSources.has(id) && !running && (
+                {demo && objectSources.has(provider) && !running && (
                   <details>
                     <summary>
                       {t("Test delivery", "파일 검증 테스트", "اختبار الدفعة")}
@@ -421,16 +561,16 @@ export function CollectionSchedule({ l, csrf, demo, onState }: Props) {
                       onClick={() => change("large")}
                     >
                       {t(
-                        "50,002 rows · stop after test",
-                        "50,002행 수집 후 중지",
-                        "50,002 صف ثم التوقف",
+                        "Test 50,002 rows and stop · excluded from costs",
+                        "50,002행 테스트 후 중지 · 비용 집계 제외",
+                        "اختبار 50,002 صف ثم التوقف · مستبعد من التكاليف",
                       )}
                     </Button>
                   </details>
                 )}
               </div>
               {item.status === "partial" &&
-                objectSources.has(id) &&
+                objectSources.has(provider) &&
                 !item.exhausted && (
                   <p role="alert">
                     {demo
@@ -461,21 +601,29 @@ export function CollectionSchedule({ l, csrf, demo, onState }: Props) {
                 {headings.map((x) => (
                   <th key={x}>{x}</th>
                 ))}
+                <th>{t("Details", "상세", "التفاصيل")}</th>
               </tr>
             </thead>
             <tbody>
-              {items
+              {available
                 .filter((x) => x.id === id || x.attempts > 0 || x.enabled)
                 .sort((a, b) => Number(b.id === id) - Number(a.id === id))
                 .map((x) => (
-                  <tr key={x.id} data-source={x.id}>
+                  <tr
+                    key={x.id}
+                    data-source={x.id}
+                    data-rows={x.rows}
+                    data-status={x.status}
+                  >
                     <th scope="row">
                       <button
                         type="button"
                         aria-pressed={id === x.id}
                         onClick={() => setId(x.id)}
                       >
-                        <bdi>{services[x.id]}</bdi>
+                        <bdi>
+                          {services[x.id.split("--")[0]]} · {connectionLabel(x)}
+                        </bdi>
                       </button>
                     </th>
                     {[
@@ -489,6 +637,20 @@ export function CollectionSchedule({ l, csrf, demo, onState }: Props) {
                         <bdi>{v}</bdi>
                       </td>
                     ))}
+                    <td>
+                      {x.rows ? (
+                        <div className="fs-controls">
+                          <a href={collectorLink("source-data", l, x.id)}>
+                            {t("Explore", "비용 탐색기", "التكاليف")}
+                          </a>
+                          <a href={collectorLink("billing-runs", l, x.id)}>
+                            {t("Billing", "월 정산", "التسوية")}
+                          </a>
+                        </div>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
                   </tr>
                 ))}
             </tbody>

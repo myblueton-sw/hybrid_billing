@@ -40,6 +40,8 @@ type simulationFile struct {
 	Check [32]byte
 }
 type focusSimulation struct {
+	inputs   func() ([]scheduledInput, error)
+	fixtures *focusSimulation
 	ledgers  [2]*sampleLedger
 	nextPoll time.Time
 	mu       sync.Mutex

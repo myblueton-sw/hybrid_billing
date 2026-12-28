@@ -484,3 +484,56 @@
     min-block-size: calc(var(--space-40) + var(--space-4));
   }
 }
+
+.pf .pf-pricing {
+  display: grid;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
+  padding-block: var(--space-16);
+  border-block-end: 1px solid var(--border-divider);
+}
+.pf .pf-pricing h2 { margin: 0; }
+.pf .pf-pricing h2 small, .pf .pf-pricing [role="status"] {
+  color: var(--text-muted);
+  font-size: var(--text-13);
+  font-weight: var(--weight-regular);
+}
+#main #content .pf .pf-pricing-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(7rem, .75fr) minmax(0, 1.3fr);
+  align-items: end;
+  gap: var(--space-12);
+}
+#main #content .pf .pf-pricing-fields > label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  font-size: var(--text-13);
+  font-weight: var(--weight-strong);
+}
+#main #content .pf .pf-pricing-fields :is(.pf-multi, select, input[type=number]),
+#main #content .pf .pf-pricing-fields > label {
+  min-inline-size: 0;
+  inline-size: 100%;
+  box-sizing: border-box;
+}
+.pf .pf-pricing-fields input[type=number] { text-align: end; }
+.pf .pf-pricing-actions { justify-content: flex-end; }
+@media (max-width: 1080px) {
+  #main #content .pf .pf-pricing-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  #main #content .pf .pf-pricing-fields { grid-template-columns: minmax(0, 1fr); }
+}
+#main #content .pf-pricing .pf-dialog {
+  inline-size: min(46rem, 94vw);
+  max-inline-size: 94vw;
+  box-sizing: border-box;
+}
+.pf-pricing .pf-dialog bdi { white-space: nowrap; }
+.pf-pricing .pf-dialog .pf-tools { flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .pf-pricing .pf-dialog form { gap: var(--space-12); }
+  #main #content .pf-pricing .pf-dialog { padding: var(--space-16); }
+}

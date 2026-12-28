@@ -351,11 +351,12 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
                     "현재 권한으로 조회할 수 없는 범위입니다.",
                     "هذا العرض خارج نطاق صلاحياتك.",
                   )
-                : t(
+                : m && error === "503" ? t("Check all four collection months, then refresh.", "자동 수집에서 4개월치 원본이 모두 준비됐는지 확인한 뒤 새로 고침하세요.", "تحقق من اكتمال جمع الأشهر الأربعة ثم حدّث الصفحة.") : t(
                     "Could not load data. Refresh to retry.",
                     "불러오지 못했습니다. 새로 고침으로 다시 시도하세요.",
                     "تعذّر التحميل. حدّث الصفحة لإعادة المحاولة.",
                   )}{" "}
+              {m && error==="503" && <a href={"#/onboarding?schedule=1&lang="+l}>{names.S03}</a>}
               <a href={href("U01", { area: "", ...clearScope })}>{names.U01}</a>
             </div>
           ) : pending || !data || !p || !flow ? (

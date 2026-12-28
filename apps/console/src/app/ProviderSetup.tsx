@@ -6,7 +6,7 @@ import {Button} from "../shared/controls/Button";
 export const names={aws:"AWS",azure:"Azure",gcp:"Google Cloud",oci:"Oracle Cloud (OCI)"};
 export type Provider=keyof typeof names;
 
-function instructions(l:Locale){
+export function instructions(l:Locale){
  return {
   aws:{
    console:"https://us-east-1.console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks",

@@ -1,10 +1,120 @@
 import csv
 import gzip
 import io
-import json
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal, localcontext
 from zipfile import ZipFile
 
-from .first_read import FirstRead, canonical, require
+from .first_read import FirstRead, canonical, require, timestamp
+
+
+WORKLOAD_UNITS = {
+    "alibaba": (18, 7),
+    "atlas": (6, 13),
+    "aws": (1, 32),
+    "azure": (24, 11),
+    "cloudflare": (63, 21),
+    "coreweave": (8, 16),
+    "databricks": (25, 12),
+    "gcp": (31, 17),
+    "grafana": (14, 5),
+    "huawei": (26, 9),
+    "ibm": (10, 29),
+    "magalu": (16, 37),
+    "nebius": (15, 4),
+    "oci": (28, 8),
+    "ovh": (19, 34),
+    "pinecone": (30, 42),
+    "redis": (23, 3),
+    "snowflake": (36, 20),
+    "stackit": (39, 22),
+    "tencent": (27, 41),
+    "vercel": (52, 33),
+}
+VOLUME_FIELDS = {
+    "ConsumedQuantity",
+    "PricingQuantity",
+    "UsageQuantity",
+    "BilledCost",
+    "ContractedCost",
+    "EffectiveCost",
+    "ListCost",
+    "PricingCurrencyEffectiveCost",
+    "PricingCurrencyListCost",
+    "PricingCurrencyContractedCost",
+}
+
+
+def account_rows(config, rows):
+    provider = config["provider"]
+    original = "demo-" + provider + "-01"
+    account = config["account"]
+    units = WORKLOAD_UNITS[provider][int(account != original)]
+    result = []
+    with localcontext() as ctx:
+        ctx.prec = 80
+        for source in rows:
+            row = dict(source)
+            for k, value in source.items():
+                if value and k in VOLUME_FIELDS:
+                    row[k] = format(Decimal(value) * units, "f")
+                elif value == original or (
+                    k in ("SubAccountId", "ResourceId")
+                    and isinstance(value, str)
+                    and value.startswith(original + "-")
+                ):
+                    row[k] = account + value[len(original) :]
+            result.append(row)
+    return result
+
+
+SAMPLE_MONTHS = ("2025-11", "2025-12", "2026-01", "2026-02")
+
+
+def sample_window(config, index):
+    month = datetime.strptime(SAMPLE_MONTHS[index], "%Y-%m").replace(
+        tzinfo=timezone.utc
+    )
+    end = (month + timedelta(days=32)).replace(day=1)
+    return dict(
+        config,
+        start=month.strftime("%Y-%m-%dT00:00:00Z"),
+        end=end.strftime("%Y-%m-%dT00:00:00Z"),
+    )
+
+
+def month_rows(config, rows, index):
+    month = timestamp(config["start"])
+    days = (timestamp(config["end"]) - month).days
+    result = []
+    with localcontext() as context:
+        context.prec = 80
+        for day in range(days):
+            date = month + timedelta(days=day)
+            units = (
+                2
+                + index
+                + (1 if date.weekday() < 5 else 0)
+                + (1 if day % 7 == 0 else 0)
+            )
+            for source in rows:
+                row = dict(source)
+                for k, v in source.items():
+                    if not v:
+                        continue
+                    if k == "BillingPeriodStart":
+                        row[k] = config["start"]
+                    elif k == "BillingPeriodEnd":
+                        row[k] = config["end"]
+                    elif k in VOLUME_FIELDS:
+                        row[k] = format(Decimal(v) * units, "f")
+                    elif isinstance(v, str) and v.startswith(
+                        ("2026-01-01T", "2026-01-02T")
+                    ):
+                        delta = timestamp(v) - timestamp("2026-01-01T00:00:00Z")
+                        row[k] = (date + delta).isoformat().replace("+00:00", "Z")
+                result.append(row)
+    return result
 
 
 class SampleRead(FirstRead):
@@ -72,6 +182,22 @@ class SampleRead(FirstRead):
         return canonical(self.rows)
 
     def fetch(self):
+        if self.p == "grafana" and (self.end - self.start).days > 30:
+            cut = self.start + timedelta(days=30)
+            result = []
+            for start, end in [(self.start, cut), (cut, self.end)]:
+                config = dict(self.c, start=start.isoformat(), end=end.isoformat())
+                rows = [
+                    r
+                    for r in self.rows
+                    if start <= timestamp(r["ChargePeriodStart"]) < end
+                ]
+                part = SampleRead(config, self.root, rows, self.scenario)
+                batch = part.fetch()
+                for row in batch:
+                    part.validate_row(row)
+                result.extend(batch)
+            return result
         if self.p in ("gcp", "snowflake", "databricks"):
             return sorted(self.rows, key=canonical)
         return super().fetch()
@@ -84,7 +210,14 @@ class SampleRead(FirstRead):
         scale = 25001 if self.scenario == "large" else 1
         blobs = {
             key: gzip.compress(
-                b"[" + b",".join([canonical(self.rows[i])] * scale) + b"]", mtime=0
+                b"["
+                + b",".join(
+                    [canonical(row) for row in self.rows[i::2]]
+                    if scale == 1
+                    else [canonical(self.rows[i])] * scale
+                )
+                + b"]",
+                mtime=0,
             )
             for i, key in enumerate(keys)
         }

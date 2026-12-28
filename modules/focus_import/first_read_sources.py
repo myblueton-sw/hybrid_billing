@@ -195,7 +195,16 @@ def query(worker, check, identifier, limit, materialize):
             re.fullmatch(r"[a-zA-Z0-9_-]+\.[a-zA-Z0-9_]+\.[a-zA-Z0-9_-]+", table),
             "scope",
         )
-        client = bq.Client(project=project, location=identifier(c["location"]))
+        options = {}
+        if worker.secret.get("HB_FOCUS_CREDENTIALS"):
+            from google.oauth2.service_account import Credentials
+
+            options["credentials"] = Credentials.from_service_account_file(
+                worker.secret["HB_FOCUS_CREDENTIALS"]
+            )
+        client = bq.Client(
+            project=project, location=identifier(c["location"]), **options
+        )
         check(0 < int(c["max_bytes"]) <= 10**10, "budget")
         cfg = bq.QueryJobConfig(
             maximum_bytes_billed=int(c["max_bytes"]),

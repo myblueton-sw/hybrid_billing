@@ -45,7 +45,7 @@ const revision = hash(
     )
     .join("\n"),
 );
-const proxy = proxyFor(process.env.HB_GATED === "1");
+const proxy = proxyFor(process.env.HB_GATED !== "0", process.env.HB_API_PORT);
 export default defineConfig(({ command, isPreview }) => {
   const login = previewLogin(command, isPreview, process.env);
   return {

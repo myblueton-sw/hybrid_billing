@@ -45,6 +45,19 @@ export function PortfolioNav({
   const items = menus[profile].filter((id) =>
     names[id].toLowerCase().includes(search.trim().toLowerCase()),
   );
+  const sections = [
+    { id: "customers", title: t("Customers", "고객 관리", "إدارة العملاء"), pages: ["U04","O04","O03"] },
+    { id: "costs", title: t("Costs", "비용", "التكاليف"), pages: ["S03","S04","B03","R01"] },
+    { id: "billing", title: t("Billing", "청구", "الفوترة"), pages: ["B08","I01"] },
+  ];
+  const link = (id: string) => (
+    <a key={id} data-menu={id} onClick={close}
+      aria-current={id === screen ? "page" : undefined}
+      href={address(l, profile, params, id)}>
+      <span>{names[id]}</span>
+    </a>
+  );
+  const grouped = profile === "msp" && !search.trim();
   const back = "&portfolio=" + profile + "&returnMonth=" + monthOf(params);
   return (
     <nav
@@ -52,17 +65,16 @@ export function PortfolioNav({
       aria-label={t("Main menu", "주 메뉴", "القائمة الرئيسية")}
     >
       <div className="service-business">
-        {items.map((id) => (
+        {items.filter(id => !grouped || id === "U01").map(id => (
           <div key={id} data-section={icons[id]} className="service-direct">
-            <a
-              data-menu={id}
-              onClick={close}
-              aria-current={id === screen ? "page" : undefined}
-              href={address(l, profile, params, id)}
-            >
-              <span>{names[id]}</span>
-            </a>
+            {link(id)}
           </div>
+        ))}
+        {grouped && sections.map(section => (
+          <details key={section.id} data-section={section.id} name="msp-sections" open={section.pages.includes(screen)}>
+            <summary>{section.title}</summary>
+            {section.pages.filter(id => items.includes(id)).map(link)}
+          </details>
         ))}
         {!items.length && (
           <p role="status">

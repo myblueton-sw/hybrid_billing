@@ -29,6 +29,7 @@ type portalInvoice struct {
 
 type portalCaseOperator struct{ User, MembershipVersion string }
 type portalRelease struct {
+	sample                              *samplePortalRelease
 	Draft                               string               `json:",omitempty"`
 	DraftDigest                         string               `json:",omitempty"`
 	DownloadPermission                  string               `json:",omitempty"`
@@ -191,6 +192,7 @@ func (s *Server) portalInvoices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	documents := map[string]string{}
+	allocations := map[string]portalAllocation{}
 	replacements, _ := portalReplacements(grant)
 	downloads := map[string]string{}
 	invoices := make([]portalInvoice, 0, len(grant.Documents))
@@ -199,9 +201,18 @@ func (s *Server) portalInvoices(w http.ResponseWriter, r *http.Request) {
 		if key := portalDownloadKey(grant, doc, replacements[doc.Invoice.Number]); key != "" && !s.held() {
 			downloads[doc.Invoice.Number] = key
 		}
-		if key := publishedCaseKey(grant, doc); key != "" && !s.held() {
+		if doc.sample != nil {
+			documents[doc.Invoice.Number] = doc.sample.token
+			if doc.sample.allocation != nil {
+				allocations[doc.Invoice.Number] = *doc.sample.allocation
+			}
+		} else if key := publishedCaseKey(grant, doc); key != "" && !s.held() {
 			documents[doc.Invoice.Number] = key
 		}
 	}
-	writeJSON(w, http.StatusOK, request, map[string]any{"csv_documents": downloads, "replacements": replacements, "case_documents": documents, "demo": s.demoSignIn(), "recipient": grant.Recipient, "invoices": invoices, "expires_in": int(grant.Until.Sub(s.clock()).Seconds())})
+	page := map[string]any{"csv_documents": downloads, "replacements": replacements, "case_documents": documents, "demo": s.demoSignIn(), "recipient": grant.Recipient, "invoices": invoices, "expires_in": int(grant.Until.Sub(s.clock()).Seconds())}
+	if len(allocations) > 0 {
+		page["allocations"] = allocations
+	}
+	writeJSON(w, http.StatusOK, request, page)
 }

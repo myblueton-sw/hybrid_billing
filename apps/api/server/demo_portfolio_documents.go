@@ -190,6 +190,15 @@ func (l *sampleLedger) correct(cmd ledgerCommand, actor string, now time.Time) e
 			next := l.state
 			next.Months = maps.Clone(next.Months)
 			next.Months[cmd.Month] = f
+			if c.Replacement != nil {
+				next.Cases = slices.Clone(next.Cases)
+				for i, x := range next.Cases {
+					if x.Document == doc.Digest && x.Customer == b.Customer && x.Kind == "dispute" && (x.Reply == "" || x.Reply == "correction_review") {
+						next.Cases[i].Reply = "reissued"
+						next.Cases[i].Reissued = c.Replacement.Number
+					}
+				}
+			}
 			return l.commit(next)
 		}
 	}

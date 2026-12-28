@@ -22,7 +22,7 @@ func (s *Server) samplePortfolioCases(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var c portalCaseCommand
-	if r.Method == "POST" && (decodeCaseCommand(w, r, &c) != nil || c.Reply != "reviewed" || c.Topic != "" || c.Kind != "") {
+	if r.Method == "POST" && decodeCaseCommand(w, r, &c) != nil {
 		deny()
 		return
 	}
@@ -33,6 +33,14 @@ func (s *Server) samplePortfolioCases(w http.ResponseWriter, r *http.Request) {
 	defer s.domain.RUnlock()
 	active, a, ok := s.self(w, r)
 	if !ok {
+		return
+	}
+	if s.portfolioMember(active, a, SampleMember) {
+		s.memberCases(w, r, active, a, c)
+		return
+	}
+	if r.Method == "POST" && (c.Reply != "reviewed" && c.Reply != "correction_review" || c.Topic != "" || c.Kind != "") {
+		deny()
 		return
 	}
 	if !active.directDemo || a.Workspace() != SampleWorkspace || a.Role() != identity.Administrator || a.User() != SampleAdmin || s.held() || s.closingReadAllowed(a) != "" {
@@ -65,7 +73,7 @@ func (s *Server) samplePortfolioCases(w http.ResponseWriter, r *http.Request) {
 		next := l.state
 		next.Cases = slices.Clone(next.Cases)
 		i := slices.IndexFunc(next.Cases, func(x portalCaseRow) bool { return x.Document == c.Document && x.ID == c.ID && x.Reply == "" })
-		if i < 0 {
+		if i < 0 || c.Reply == "correction_review" && next.Cases[i].Kind != "dispute" {
 			deny()
 			return
 		}

@@ -43,6 +43,9 @@ func portalDownloadKey(g portalGrant, d portalRelease, successor string) string 
 	if d.DownloadPermission != "document.download" || d.DownloadFormat != "csv" || !validRequestID(d.DownloadRevision) {
 		return ""
 	}
+	if d.sample != nil && d.sample.allocation != nil {
+		d.DownloadRevision = cycleDigest([]any{d.DownloadRevision, d.sample.allocation})
+	}
 	key, _ := normalizedDigest([]any{"portal-csv-v1", g.Workspace, g.User, g.MembershipVersion, g.Customer, g.Recipient, g.From, g.Until, d.Invoice, d.DownloadRevision, d.DownloadFormat, d.Replaces, successor})
 	return key
 }
@@ -69,6 +72,19 @@ func invoiceCSV(g portalGrant, d portalRelease, successor string) ([]byte, error
 	}
 	add("Tax", "", v.Tax)
 	add("Total", "", v.Total)
+	if d.sample != nil && d.sample.allocation != nil {
+		a := d.sample.allocation
+		rows[0] = append(rows[0], "Contract", "Business service", "Provider", "Product", "Policy scope", "Method", "Metered usage", "Allocated usage", "Unit")
+		for i := 1; i < len(rows); i++ {
+			fields := make([]string, 9)
+			if i == 1 {
+				fields = []string{a.Contract, a.Service, a.Provider, a.Product, a.Scope, a.Method, a.Usage, a.Allocated, a.Unit}
+			}
+			for _, value := range fields {
+				rows[i] = append(rows[i], portalCSVText(value))
+			}
+		}
+	}
 	if err := writer.WriteAll(rows); err != nil {
 		return nil, err
 	}

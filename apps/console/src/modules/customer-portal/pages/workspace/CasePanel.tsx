@@ -10,7 +10,7 @@ type Row = {Reference?:string;Reissued?:string;Customer?:string;Received:string;
 type Page = {version?:string;tenant?:string;expires_ms?:number;operator:boolean; canAnswer:boolean; rows:Row[]};
 type Command = Pick<Row,"ID"|"Document"> & Partial<Pick<Row,"Kind"|"Topic"|"Reply">>;
 
-export function CasePanel({session,locale,demoQueue,token,issued,scope,onReissued,onCompleted}:{demoQueue?:boolean;onCompleted?:(number:string,token:string)=>void;onReissued?:(number:string)=>void;scope?:{customer:string;period:string};session:Session;locale:Locale;token?:string;issued?:boolean}){
+export function CasePanel({session,locale,demoQueue,token,issued,scope,archived,replacement,onReissued,onCompleted}:{archived?:boolean;replacement?:boolean;demoQueue?:boolean;onCompleted?:(number:string,token:string)=>void;onReissued?:(number:string)=>void;scope?:{customer:string;period:string};session:Session;locale:Locale;token?:string;issued?:boolean}){
   const t=(ko:string,en:string,ar:string)=>locale==="ko"?ko:locale==="ar"?ar:en;
   const topics:Record<string,string>={
     amount:t("청구 금액","Amount","المبلغ"),quantity:t("사용량","Usage","الاستخدام"),
@@ -85,6 +85,7 @@ export function CasePanel({session,locale,demoQueue,token,issued,scope,onReissue
     (!category || r.Topic===category) && (!state || (r.Reply||"received")===state) &&
     (!match || [r.Recipient,r.Customer,r.Period,r.Number,r.ID].some(value=>value?.toLowerCase().includes(match)))
   )).slice().reverse().sort((a,b)=>Number(!!a.Reply)-Number(!!b.Reply))??[];
+  const duplicate = !!page?.version && !!token && rows.some(r => r.Kind===kind && r.Topic===topic && r.Reply!=="reviewed");
   const requestLabel=(r:Row)=><span className="case-request">{r.Kind==="dispute"?correction:inquiry} · {topics[r.Topic]}<small><bdi>#{r.ID.slice(0,8)}</bdi></small></span>;
   const [copied,setCopied]=useState("");
   const [manual,setManual]=useState("");
@@ -102,6 +103,7 @@ export function CasePanel({session,locale,demoQueue,token,issued,scope,onReissue
           <Button onClick={()=>void copyReference(row.Reference!)}>{copied===row.Reference?t("정정 근거 복사됨","Reference copied","تم نسخ المرجع"):t("정정 근거 복사","Copy correction reference","نسخ مرجع التصحيح")}</Button>
           {manual===row.Reference&&<input aria-label={t("정정 근거","Correction reference","مرجع التصحيح")} dir="ltr" readOnly value={row.Reference} onFocus={e=>e.target.select()}/>}
         </>}
+        {page?.tenant && row.Customer && row.Number && <a href={"#/invoices?lang="+locale+"&portfolio=msp&cycle-month="+encodeURIComponent(row.Period)+"&unit="+encodeURIComponent(row.Customer)+"&q="+encodeURIComponent(row.Reissued||row.Number)}>{t("청구서 보기","View invoice","عرض الفاتورة")}</a>}
         {row.Contract&&<a href={row.Draft?"#/invoices/"+encodeURIComponent(row.Draft)+"?lang="+locale:"#/billing-runs/"+row.Period+"?lang="+locale+"&row="+encodeURIComponent(row.Contract)}>{row.Draft?t("발행 문서","Issued document","المستند الصادر"):t("월별 청구 검토","Review bill run","مراجعة الفوترة")}</a>}
         {row.Draft&&<a href={"#/invoices?lang="+locale+"&period="+row.Period+"&view=corrections"}>{t("월별 정정 내역","Monthly corrections","تصحيحات الشهر")}</a>}
         {page?.canAnswer&&!row.Reply&&<form onSubmit={e=>{
@@ -111,31 +113,32 @@ export function CasePanel({session,locale,demoQueue,token,issued,scope,onReissue
           <select name="reply" required defaultValue="" aria-label={t("고객 답변","Customer reply","الرد على العميل")}>
             <option value="" disabled>{t("답변 선택","Select response","اختر الرد")}</option>
             <option value="reviewed">{reviewed}</option>
-            {row.Number&&!page?.version&&<option value="correction_review">{reviewing}</option>}
+            {row.Number&&(!page?.version||row.Kind==="dispute")&&<option value="correction_review">{reviewing}</option>}
           </select>
           <Button type="submit" variant="primary" blocked={busy}>{t("답변 보내기","Send reply","إرسال الرد")}</Button>
         </form>}
       </div>;
   return <section className="hb-cases" aria-busy={busy}>
     <header>
-      <h2 tabIndex={-1}>{token?t("이 문서에 문의하기","Ask about this document","استفسر عن هذا المستند"):t("접수된 고객 문의","Customer inquiries","استفسارات العملاء")}{scope && <bdi dir="ltr">{scope.period}</bdi>}</h2>
+      <h2 tabIndex={-1}>{archived?t("이전 청구서 문의 내역","Previous invoice requests","طلبات الفاتورة السابقة"):token?t("이 문서에 문의하기","Ask about this document","استفسر عن هذا المستند"):t("접수된 고객 문의","Customer inquiries","استفسارات العملاء")}{scope && <bdi dir="ltr">{scope.period}</bdi>}</h2>
       <RefreshButton blocked={busy} busy={busy} type="button" onClick={()=>void call()}>{t("새로 고침","Refresh","تحديث")}</RefreshButton>
     </header>
     {page?.tenant&&<p><bdi>{page.tenant.split("/").at(-1)}</bdi> · <a href={"#/invoices?lang="+locale+"&portfolio=msp&cycle-month="+encodeURIComponent(new URLSearchParams(location.hash.split("?")[1]).get("returnMonth")??"2026-02")}>{t("청구서로 돌아가기","Back to invoices","العودة إلى الفواتير")}</a></p>}
     {status==="replyFailed"&&<p role="alert">{t("답변 전송 여부를 확인할 수 없습니다. 새로 고침으로 문의 상태를 확인한 뒤 다시 시도하세요.","We couldn’t confirm whether your reply was sent. Refresh and check the inquiry before trying again.","تعذر تأكيد إرسال الرد. حدّث الصفحة وتحقق من الاستفسار قبل إعادة المحاولة.")}</p>}
     {status==="error"&&<p role="alert">{demoQueue?t("데모 문의 목록을 불러오지 못했습니다. 고객 포털 공개 설정과 조회 권한을 확인한 뒤 새로 고침을 누르세요.","Unable to load demo inquiries. Check portal publication settings and read access, then select Refresh.","تعذّر تحميل الاستفسارات التجريبية. تحقّق من إعدادات نشر البوابة وصلاحية القراءة ثم اختر تحديث."):t("문서와 접근 권한을 다시 확인하세요.","Check the current document and your access.","تحقق من المستند الحالي وصلاحياتك.")}</p>}
-    {page&&token&&<form onSubmit={e=>{
+    {page&&token&&!archived&&<form onSubmit={e=>{
       e.preventDefault();
-      if(busy)return;
+      if(busy||duplicate)return;
       if(!pending.current||pending.current.Kind!==kind||pending.current.Topic!==topic)
         pending.current={Document:token,ID:crypto.randomUUID(),Kind:kind,Topic:topic};
       void call(pending.current);
     }}>
-      {issued&&<label>{t("요청 유형","Request","الطلب")}<select value={kind} onChange={e=>setKind(e.target.value)}><option value="inquiry">{inquiry}</option><option value="dispute">{correction}</option></select></label>}
+      {issued&&!replacement&&<label>{t("요청 유형","Request","الطلب")}<select value={kind} onChange={e=>setKind(e.target.value)}><option value="inquiry">{inquiry}</option><option value="dispute">{correction}</option></select></label>}
       <label>{t("검토 항목","Review item","بند المراجعة")}<select value={topic} onChange={e=>setTopic(e.target.value)}>{Object.entries(topics).filter(([k])=>issued||!["tax","delivery"].includes(k)).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
-      <Button variant="primary" blocked={busy} type="submit">{kind==="dispute"?t("정정 요청 보내기","Request correction","إرسال طلب التصحيح"):t("문의 보내기","Send inquiry","إرسال الاستفسار")}</Button>
+      <Button variant="primary" blocked={busy||duplicate} type="submit">{kind==="dispute"?t("정정 요청 보내기","Request correction","إرسال طلب التصحيح"):t("문의 보내기","Send inquiry","إرسال الاستفسار")}</Button>
     </form>}
-    {kind==="dispute"&&<p>{t("담당자 검토와 승인 전에는 발행 금액이 바뀌지 않습니다.","The invoice stays unchanged until review and approval.","لا تتغير الفاتورة قبل المراجعة والموافقة.")}</p>}
+    {duplicate&&!archived&&<p role="status">{t("접수된 요청입니다. 아래에서 처리 상태를 확인하세요.","This request is already on file. Check its status below.","تم استلام هذا الطلب من قبل. تحقّق من حالته أدناه.")}</p>}
+    {!archived&&kind==="dispute"&&<p>{t("담당자 검토와 승인 전에는 발행 금액이 바뀌지 않습니다.","The invoice stays unchanged until review and approval.","لا تتغير الفاتورة قبل المراجعة والموافقة.")}</p>}
     {queue && page && page.rows.length>0 && <div className="case-filters">
       <label>{t("고객 또는 청구서","Customer or invoice","العميل أو الفاتورة")}<input type="search" value={query} onChange={e=>setQuery(e.target.value)}/></label>
       <label>{t("문의 항목","Topic","الموضوع")}<select value={category} onChange={e=>setCategory(e.target.value)}>
@@ -146,7 +149,7 @@ export function CasePanel({session,locale,demoQueue,token,issued,scope,onReissue
         <option value="">{t("전체","All","الكل")}</option>
         <option value="received">{t("접수됨","Received","تم الاستلام")}</option>
         <option value="reviewed">{reviewed}</option>
-        {!demoQueue && <><option value="correction_review">{reviewing}</option><option value="reissued">{t("정정 완료","Correction complete","اكتمل التصحيح")}</option></>}
+        {(!demoQueue||page.rows.some(r=>r.Kind==="dispute")) && <><option value="correction_review">{reviewing}</option><option value="reissued">{t("정정 완료","Correction complete","اكتمل التصحيح")}</option></>}
       </select></label>
       <Button onClick={()=>{setQuery("");setState("");setCategory("")}}>{t("초기화","Reset","إعادة ضبط")}</Button>
       <span role="status">{rows.length} / {page.rows.length}</span>
@@ -165,7 +168,7 @@ export function CasePanel({session,locale,demoQueue,token,issued,scope,onReissue
         {key:"next",header:t("다음 작업","Next action","الإجراء التالي"),col:"case-action-col",cell:actions},
       ].filter(c=>!scope || c.key!=="customer").map(c=>({...c,label:c.header}))}/>}
     {token&&<ul aria-live="polite">{rows.map(row=><li key={row.ID}>
-      <div>{requestLabel(row)}</div><div className="case-result"><strong>{stateLabel(row)}</strong>
+      <div>{requestLabel(row)}{row.Received && <small><bdi dir="ltr">{row.Received} UTC</bdi></small>}</div><div className="case-result"><strong>{stateLabel(row)}</strong>
         {row.Reissued&&onReissued&&<Button onClick={()=>onReissued(row.Reissued!)}>{t("재발행본 보기","View reissued invoice","عرض الفاتورة البديلة")} · <bdi>{row.Reissued}</bdi></Button>}
       </div>
     </li>)}</ul>}

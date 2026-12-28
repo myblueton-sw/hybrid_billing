@@ -137,6 +137,30 @@ class SampleRead(FirstRead):
         return file.getvalue().encode()
 
     def request(self, url, headers=None, **kwargs):
+        if self.p == "vercel":
+            return b"".join(
+                canonical(dict(row, SubAccountId=self.c["team"])) + b"\n"
+                for row in self.rows
+            )
+        if self.p == "magalu":
+            params = kwargs["params"]
+            start = params["offset"]
+            batch = self.rows[start : start + params["limit"]]
+            return canonical(
+                dict(
+                    start_date=params["start_date"],
+                    end_date=params["end_date"],
+                    results=batch,
+                    meta=dict(
+                        page=dict(
+                            limit=params["limit"],
+                            offset=start,
+                            count=len(batch),
+                            total=len(self.rows),
+                        )
+                    ),
+                )
+            )
         if self.p == "cloudflare":
             return canonical(dict(success=True, result=self.rows))
         if self.p == "coreweave":
@@ -146,35 +170,65 @@ class SampleRead(FirstRead):
                 )
             )
         if self.p in ("atlas", "redis", "pinecone"):
-            if url.startswith("https://reports.invalid/") or url.endswith(
+            from .report_contracts import PINECONE_FIELDS
+
+            expiry = "2100-01-01T00:00:00Z"
+            download = url.startswith("https://reports.invalid/") or url.endswith(
                 "/cost-report/sample.json"
-            ):
-                if self.p != "pinecone":
+            )
+            if self.p == "atlas":
+                if download:
                     return self.csv()
-                data = io.BytesIO()
-                with ZipFile(data, "w") as z:
-                    z.writestr(
-                        "manifest.json", canonical(dict(row_count=len(self.rows)))
+                return canonical(
+                    dict(
+                        reportId="sample",
+                        reportFormat="CSV",
+                        reportType="FOCUS",
+                        formatSpecVersion="1.3",
+                        state="SUCCEEDED",
+                        invoiceId=self.c["invoice"],
+                        downloadUrl="https://reports.invalid/data",
+                        expiresAt=expiry,
                     )
-                    z.writestr("part.csv", self.csv())
+                )
+            if self.p == "redis":
+                if download:
+                    return self.csv()
+                return canonical(
+                    dict(
+                        taskId="sample",
+                        commandType="costReportCreateRequest",
+                        status="processing-completed",
+                        response=dict(resource=dict(costReportId="sample.json")),
+                    )
+                )
+            stream = io.StringIO()
+            writer = csv.DictWriter(
+                stream, fieldnames=PINECONE_FIELDS, extrasaction="ignore"
+            )
+            writer.writeheader()
+            writer.writerows(self.rows)
+            data = io.BytesIO()
+            with ZipFile(data, "w") as z:
+                z.writestr("manifest.json", canonical(dict(row_count=len(self.rows))))
+                z.writestr("part-1-of-1.csv", stream.getvalue().encode())
+            if download:
                 return data.getvalue()
             return canonical(
                 dict(
                     id="sample",
-                    reportId="sample",
-                    taskId="sample",
-                    state={
-                        "atlas": "SUCCEEDED",
-                        "redis": "processing-completed",
-                        "pinecone": "Completed",
-                    }[self.p],
-                    response=dict(resource=dict(costReportId="sample.json")),
-                    invoiceId="sample",
+                    status="Completed",
+                    format="zip",
+                    file_expired=False,
                     period_start=self.c["start"][:10],
                     period_end=self.c["end"][:10],
-                    downloadUrl="https://reports.invalid/data",
+                    data_available_through=(self.end - timedelta(days=1))
+                    .date()
+                    .isoformat(),
                     download_url="https://reports.invalid/data",
+                    download_url_expires_at=expiry,
                     row_count=len(self.rows),
+                    size_bytes=len(data.getvalue()),
                 )
             )
         if self.p in ("grafana", "ibm"):

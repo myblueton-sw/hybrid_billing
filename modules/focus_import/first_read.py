@@ -7,11 +7,11 @@ import os
 import re
 import tempfile
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from decimal import Decimal
 from pathlib import Path
 from urllib.parse import urlsplit
-from zipfile import ZipFile
 
 import requests
 
@@ -175,13 +175,44 @@ class FirstRead:
         self.secret = secret
         require(
             not set(config).difference(
-                "provider account workspace start end approved inventory closedPrefix awsExport exportArn download_host org invoice team enterprise bucket region prefix tenant client storage profile principal project location view max_bytes user org_account role warehouse host".split()
+                "provider account subAccounts workspace start end approved inventory closedPrefix awsExport exportArn download_host org invoice team enterprise ibmEndpoint bucket region prefix tenant client storage profile principal project location view max_bytes user org_account role warehouse host".split()
             ),
             "configuration",
         )
         self.p, self.account, workspace = (
             identifier(config[k]) for k in ("provider", "account", "workspace")
         )
+        if "subAccounts" in config:
+            children = config["subAccounts"]
+            require(
+                self.p in ("aws", "oci")
+                and isinstance(children, list)
+                and 0 < len(children) <= 4096,
+                "scope",
+            )
+            pattern = (
+                r"[0-9]{12}"
+                if self.p == "aws"
+                else r"ocid1[.]tenancy[.][A-Za-z0-9._-]{1,175}"
+            )
+            require(
+                all(isinstance(x, str) and re.fullmatch(pattern, x) for x in children)
+                and len(set(children)) == len(children),
+                "scope",
+            )
+            self.children = frozenset(children)
+        if self.p == "vercel":
+            require(bool(config.get("org")) != bool(config.get("team")), "scope")
+            if config.get("org"):
+                require(identifier(config["org"]) == self.account, "scope")
+            else:
+                identifier(config["team"])
+        if "ibmEndpoint" in config:
+            require(
+                self.p == "ibm"
+                and config["ibmEndpoint"] in ("public", "vpc", "us-south", "us-east"),
+                "scope",
+            )
         self.start, self.end = (timestamp(config[k]) for k in ("start", "end"))
         require(
             self.start < self.end
@@ -216,7 +247,7 @@ class FirstRead:
         require(key, "identity")
         return key
 
-    def request(self, url, headers=None, **kwargs):
+    def request(self, url, headers=None, *, accepted=False, **kwargs):
         method = "POST" if "json" in kwargs or "data" in kwargs else "GET"
         with self.http.request(
             method,
@@ -229,9 +260,37 @@ class FirstRead:
         ) as r:
             require(r.status_code != 401, "identity")
             require(r.status_code != 403, "permission")
-            require(r.status_code not in (202, 204, 404, 429), "waiting")
+            rejected = (
+                accepted
+                and self.p == "pinecone"
+                and method == "POST"
+                and r.status_code in (409, 429)
+            )
+            if rejected or r.status_code in (429, 503):
+                retry = Hold("waiting")
+                retry.rejected = rejected
+                value = r.headers.get("Retry-After", "")
+                if re.fullmatch(r"[0-9]{1,9}", value):
+                    retry.retry_after = int(value)
+                elif value:
+                    try:
+                        retry.retry_after = max(
+                            0,
+                            int(parsedate_to_datetime(value).timestamp() - time.time())
+                            + 1,
+                        )
+                    except (OverflowError, TypeError, ValueError, OSError):
+                        pass
+                raise retry
+            pending = (
+                accepted
+                and method == "POST"
+                and self.p in ("pinecone", "redis", "atlas")
+                and r.status_code == 202
+            )
+            require(pending or r.status_code not in (202, 204, 404), "waiting")
             require(
-                r.status_code in (200, 201)
+                (pending or r.status_code in (200, 201))
                 and "Content-Range" not in r.headers
                 and "next" not in r.links,
                 "partial",
@@ -241,6 +300,7 @@ class FirstRead:
             data = unpack(raw)
             self.budget -= max(0, len(data) - len(raw))
             require(self.budget >= 0, "too_large")
+            require(not pending or data.strip(), "reconcile_submission")
             return data
 
     def download(self, url):
@@ -257,6 +317,12 @@ class FirstRead:
 
     def report(self, headers, start, end):
         from .file_lock import exclusive_lock
+        from .report_contracts import (
+            atlas_rows,
+            check_envelope,
+            pinecone_rows,
+            redis_period,
+        )
 
         if self.p == "atlas":
             url = (
@@ -278,14 +344,24 @@ class FirstRead:
             id_key = "id"
         else:
             url = "https://api.redislabs.com/v1/cost-report"
-            payload = dict(startDate=start, endDate=end)
+            payload = redis_period(start, end)
             id_key = "taskId"
         with exclusive_lock(self.root / "request.lock"):
             job = self.root / "report"
             if not job.exists():
                 require(not (self.root / "submitted").exists(), "reconcile_submission")
                 put_once(self.root / "submitted", b"pending")
-                data = decode(self.request(url, headers, json=payload))
+                try:
+                    data = decode(
+                        self.request(
+                            url, headers, json=payload, accepted=self.p != "atlas"
+                        )
+                    )
+                except Hold as problem:
+                    if getattr(problem, "rejected", False):
+                        (self.root / "submitted").unlink()
+                    raise
+                check_envelope(self, data)
                 put_once(job, identifier(data[id_key]).encode())
                 raise Hold("report_pending")
             key = identifier(job.read_text())
@@ -296,50 +372,18 @@ class FirstRead:
             )
             entry = decode(self.request(status + key, headers))
             require(entry[id_key] == key)
-            state = entry.get("state", entry.get("status"))
+            state = entry["state" if self.p == "atlas" else "status"]
             require(
                 state not in ("FAILED", "Failed", "processing-error"), "report_failed"
             )
+            check_envelope(self, entry)
             if self.p == "atlas":
-                require(entry["invoiceId"] == self.c["invoice"])
-                require(state == "SUCCEEDED", "report_pending")
-                return records(self.download(entry["downloadUrl"]))
+                return atlas_rows(self, entry)
             if self.p == "redis":
                 require(state == "processing-completed", "report_pending")
                 report = identifier(entry["response"]["resource"]["costReportId"])
                 return records(self.request(url + "/" + report, headers))
-            require(state == "Completed", "report_pending")
-            require(entry["period_start"] == start and entry["period_end"] == end)
-            with ZipFile(io.BytesIO(self.download(entry["download_url"]))) as z:
-                names = z.namelist()
-                require(
-                    len(names) <= 128
-                    and len(set(names)) == len(names)
-                    and sum(x.file_size for x in z.infolist()) <= LIMIT
-                )
-                with z.open("manifest.json") as member:
-                    metadata = bounded(member)
-                manifest = decode(metadata)
-                left = LIMIT - len(metadata)
-                require(0 < manifest["row_count"] <= MAX_ROWS, "too_large")
-                files = sorted(k for k in names if k.endswith(".csv"))
-                require(files and len(files) + 1 == len(names))
-                rows = []
-                for k in files:
-                    with z.open(k) as member:
-                        content = bounded(member, left, z.getinfo(k).file_size)
-                    require(
-                        not content.startswith(
-                            (b"\x1f\x8b", b"PK", b"PAR1", b"{", b"[")
-                        ),
-                        "nested_archive",
-                    )
-                    part = records(content, MAX_ROWS - len(rows), left)
-                    left -= max(len(content), sum(len(canonical(row)) for row in part))
-                    require(left >= 0, "too_large")
-                    rows.extend(part)
-                require(len(rows) == manifest["row_count"] == entry["row_count"])
-                return rows
+            return pinecone_rows(self, entry)
 
     def bearer(self):
         if self.secret.get("HB_FOCUS_TOKEN"):
@@ -347,6 +391,7 @@ class FirstRead:
         if self.p == "pinecone":
             raw = self.request(
                 "https://login.pinecone.io/oauth/token",
+                headers={"X-Pinecone-Api-Version": "2026-04"},
                 json=dict(
                     grant_type="client_credentials",
                     client_id=self.key("CLIENT_ID"),
@@ -376,7 +421,7 @@ class FirstRead:
         return token
 
     def fetch(self):
-        p, c = self.p, self.c
+        p = self.p
         start, end = [
             d.isoformat().replace("+00:00", "Z") for d in (self.start, self.end)
         ]
@@ -403,14 +448,10 @@ class FirstRead:
                 start.endswith("T00:00:00Z") and end.endswith("T00:00:00Z"),
                 "date_range",
             )
+        from . import direct_api
+
         if p == "magalu":
-            return records(
-                self.request(
-                    "https://api.magalu.cloud/consumption/usage",
-                    {"x-api-key": self.key()},
-                    params=dict(start_date=start[:10], end_date=end[:10]),
-                )
-            )
+            return direct_api.magalu(self, start, end)
         if p == "redis":
             return self.report(
                 {
@@ -424,77 +465,15 @@ class FirstRead:
         if p in ("atlas", "pinecone"):
             return self.report(auth, start[:10], end[:10])
         if p == "cloudflare":
-            data = decode(
-                self.request(
-                    "https://api.cloudflare.com/client/v4/accounts/"
-                    + self.account
-                    + "/billable/usage",
-                    auth,
-                    json={"Metric": "cost", "TimePeriod": {"From": start, "To": end}},
-                )
-            )
-            require(
-                data["success"] is True
-                and not data.get("errors")
-                and not data.get("result_info", {}).get("cursor")
-            )
-            return data["result"]
+            return direct_api.cloudflare(self, auth, start, end)
         if p == "coreweave":
-            rows, tokens = [], set()
-            params = dict(start_time=start, end_time=end, format="json")
-            for _ in range(100):
-                page = decode(
-                    self.request(
-                        "https://api.coreweave.com/v1/billing/focus",
-                        auth,
-                        params=params,
-                    )
-                )
-                require(page["schema"]["FocusVersion"] == "1.0")
-                require(len(rows) + len(page["data"]) <= MAX_ROWS, "too_large")
-                rows.extend(page["data"])
-                token = page["next_page_token"]
-                if not token:
-                    return rows
-                require(token not in tokens, "partial")
-                tokens.add(token)
-                params["page_token"] = token
-            raise Hold("partial")
+            return direct_api.coreweave(self, auth, start, end)
         if p == "ibm":
-            require(
-                self.start.day == 1
-                and self.end.day == 1
-                and self.start.month % 12 + 1 == self.end.month,
-                "date_range",
-            )
-            return records(
-                self.request(
-                    "https://enterprise.cloud.ibm.com/v1/focus-reports",
-                    auth,
-                    params=dict(
-                        enterprise_id=identifier(c["enterprise"]), month=start[:7]
-                    ),
-                )
-            )
+            return direct_api.ibm(self, auth, start)
         if p == "grafana":
-            require((self.end - self.start).total_seconds() <= 30 * 86400, "date_range")
-            return records(
-                self.request(
-                    "https://grafana.com/api/orgs/" + identifier(c["org"]) + "/focus",
-                    auth,
-                    params=dict(
-                        granularity="hourly", periodRangeStart=start, periodRangeEnd=end
-                    ),
-                )
-            )
+            return direct_api.grafana(self, auth)
         if p == "vercel":
-            return records(
-                self.request(
-                    "https://api.vercel.com/v1/billing/charges",
-                    auth,
-                    params={"teamId": identifier(c["team"]), "from": start, "to": end},
-                )
-            )
+            return direct_api.vercel(self, auth, start, end)
         raise Hold("provider")
 
     def first(self):
@@ -516,11 +495,25 @@ class FirstRead:
         require(r["BillingAccountId"] == self.account, "scope")
         if self.p == "pinecone":
             require(r["x_OrganizationId"] == self.c["org"], "scope")
+        start = timestamp(r["ChargePeriodStart"])
+        end = timestamp(r["ChargePeriodEnd"])
+        lower, upper = self.start, self.end
+        if self.p == "magalu":
+            local = [
+                str(r[k]).endswith("-03:00")
+                for k in ("ChargePeriodStart", "ChargePeriodEnd")
+            ]
+            if any(local):
+                require(all(local) and r["BillingCurrency"] == "BRL", "period")
+                lower += timedelta(hours=3)
+                upper += timedelta(hours=3)
         require(
-            self.start
-            <= timestamp(r["ChargePeriodStart"])
-            < timestamp(r["ChargePeriodEnd"])
-            <= self.end,
+            lower <= start < upper
+            and start < end
+            and (
+                end <= upper
+                or (self.p == "grafana" and end - start <= timedelta(hours=2))
+            ),
             "period",
         )
         if self.p == "coreweave":
@@ -530,7 +523,13 @@ class FirstRead:
             amount = r["BilledCost"]
             require(re.fullmatch("[A-Z]{3}", r["BillingCurrency"]))
         require(
-            not isinstance(amount, (float, bool)) and Decimal(str(amount)).is_finite()
+            isinstance(amount, (str, int, Decimal))
+            and not isinstance(amount, bool)
+            and re.fullmatch(
+                r"[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)(?:[Ee][+-]?[0-9]+)?",
+                str(amount),
+            )
+            and Decimal(str(amount)).is_finite()
         )
 
     def collect(self):

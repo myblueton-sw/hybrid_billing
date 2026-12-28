@@ -61,6 +61,13 @@ def approve(base, key, c, primary=""):
     require(p in FIELDS and re.fullmatch("[a-z0-9]+--[a-z0-9]{1,32}", key), "scope")
     require(isinstance(c, dict), "configuration")
     needed = set(fields(p, c.get("localDelivery") is True))
+    if p == "vercel" and "org" in c:
+        needed.remove("team")
+        needed.add("org")
+    if p in ("aws", "oci") and "subAccounts" in c:
+        needed.add("subAccounts")
+    if p == "ibm" and "ibmEndpoint" in c:
+        needed.add("ibmEndpoint")
     require(
         needed <= c.keys()
         and not set(c)
@@ -145,9 +152,7 @@ def main():
             c["ownerAccount"] = input(
                 "Existing installation owner account (12 digits): "
             ).strip()
-        if p not in ("atlas", "grafana") and (
-            "prefix" not in c or "{month}" in c["prefix"]
-        ):
+        if p != "atlas" and ("prefix" not in c or "{" in c["prefix"]):
             c["monthly"] = True
         else:
             for field in ("start", "end"):

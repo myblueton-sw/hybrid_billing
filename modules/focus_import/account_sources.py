@@ -2,7 +2,7 @@ import hashlib
 import os
 import stat
 import re
-from datetime import datetime, timezone
+from .provider_period import bounds, current_month, expand_prefix, utc_text
 from secrets import token_hex
 
 from .first_read import (
@@ -88,28 +88,17 @@ def window(c, period=None):
     local = cfg.pop("localDelivery", False)
     if cfg.pop("monthly", False):
         require(
-            not local
-            and "inventory" not in cfg
-            and cfg["provider"] not in ("atlas", "grafana"),
+            not local and "inventory" not in cfg and cfg["provider"] != "atlas",
             "period",
         )
-        start = (
-            datetime.strptime(period, "%Y-%m").replace(tzinfo=timezone.utc)
-            if period
-            else datetime.now(timezone.utc).replace(
-                day=1, hour=0, minute=0, second=0, microsecond=0
-            )
-        )
-        end = start.replace(
-            year=start.year + int(start.month == 12), month=start.month % 12 + 1
-        )
-        cfg.update(
-            start=start.isoformat().replace("+00:00", "Z"),
-            end=end.isoformat().replace("+00:00", "Z"),
-        )
+        p = cfg["provider"]
+        start, end = bounds(p, period or current_month(p))
+        cfg.update(start=utc_text(start), end=utc_text(end))
         if "prefix" in cfg:
-            require("{month}" in cfg["prefix"], "scope")
-            cfg["prefix"] = cfg["prefix"].replace("{month}", start.strftime("%Y-%m"))
+            old = cfg["prefix"]
+            prefix = expand_prefix(old, start, end)
+            require(old != prefix and "{" not in prefix and "}" not in prefix, "scope")
+            cfg["prefix"] = prefix
     require(timestamp(cfg["start"]) < timestamp(cfg["end"]), "period")
     return cfg
 

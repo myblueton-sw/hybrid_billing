@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import account_sources as connections
 from .cost_inputs import CostInputs
+from .provider_period import current_month
 from .delivery_stream import TOTAL, ROWS, stream_objects
 from .first_read import FirstRead, Hold, canonical, decode, identifier, require
 
@@ -255,6 +256,10 @@ class Schedule:
             from .schedule_sample import SampleRead, account_rows
 
             base = connections.provider(p)
+            if base == "vercel":
+                cfg.pop("org")
+            if base == "redis" and not self.history:
+                cfg["end"] = "2026-01-03T00:00:00Z"
             rows = self.request["rows"][base]
             if self.request.get("multiple"):
                 rows = account_rows(cfg, rows)
@@ -315,6 +320,7 @@ class Schedule:
         )
 
     def process(self, p):
+        retry_after = 0
         self.db.execute("BEGIN IMMEDIATE")
         s = self.get(p)
         now = int(time.time())
@@ -344,7 +350,7 @@ class Schedule:
         if not self.demo and "period" not in s:
             try:
                 if self.profile(p).get("monthly"):
-                    s["period"] = time.strftime("%Y-%m", time.gmtime())
+                    s["period"] = current_month(connections.provider(p))
             except Exception:
                 pass
         if connections.provider(p) in ("redis", "pinecone", "atlas"):
@@ -364,6 +370,7 @@ class Schedule:
             intact = verified(out, result)
             state = "success"
         except Hold as e:
+            retry_after = getattr(e, "retry_after", 0)
             state = (
                 str(e)
                 if str(e) in STATES | {"approval", "awaiting_credentials"}
@@ -426,7 +433,9 @@ class Schedule:
                         (
                             p,
                             s["pin"],
-                            result["start"],
+                            s["period"] + "-01T00:00:00Z"
+                            if c.get("monthly")
+                            else result["start"],
                             s["revision"],
                             projection_bytes,
                         ),
@@ -474,7 +483,7 @@ class Schedule:
                     delay = 1
             s.update(
                 status=state,
-                next=int(time.time()) + delay if s["enabled"] else 0,
+                next=int(time.time()) + max(delay, retry_after) if s["enabled"] else 0,
                 revision=s["revision"] + 1,
             )
             self.put(p, s)

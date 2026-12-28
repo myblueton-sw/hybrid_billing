@@ -1,5 +1,6 @@
 from decimal import Decimal, localcontext
 
+from .provider_period import month_label
 from .first_read import require, timestamp
 
 
@@ -28,15 +29,15 @@ class CostInputs:
             start = timestamp(row["BillingPeriodStart"])
             end = timestamp(row["BillingPeriodEnd"])
             require(start < end, "period")
-            if (
-                start.day == 1
-                and start == start.replace(hour=0, minute=0, second=0, microsecond=0)
-                and end
-                == start.replace(
-                    month=start.month % 12 + 1, year=start.year + int(start.month == 12)
+            local_brazil = (
+                self.worker.p == "magalu"
+                and currency == "BRL"
+                and all(
+                    str(row[k]).endswith("-03:00")
+                    for k in ("BillingPeriodStart", "BillingPeriodEnd")
                 )
-            ):
-                period = start.strftime("%Y-%m")
+            )
+            period = month_label(self.worker.p, start, end, local_brazil)
         kind = (
             "estimate"
             if self.worker.p == "databricks"

@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -194,6 +195,79 @@ func TestScheduledMSP(t *testing.T) {
 	if l.policy(m) != "equal" || l.percent(m, "C0001-01") != 0 || l.version() != v || month.Locked == nil || month.Final == nil || len(month.Documents) != 6000 || len(month.Bills) != 1000 {
 		t.Fatal("restart")
 	}
+	t.Run("customer portal", func(t *testing.T) {
+		grant := portalGrant{User: SampleMember, Workspace: SampleWorkspace, Customer: portalCustomer, Recipient: portfolioCustomer(1), Until: clock.Add(time.Hour)}
+		if hidden, ok := l.customerGrant(grant, clock); !ok || len(hidden.Documents) != 0 {
+			t.Fatal("unpublished document")
+		}
+		if err := command("publish"); err != nil {
+			t.Fatal(err)
+		}
+		wrong := grant
+		wrong.Customer = "C0002"
+		if _, ok := l.customerGrant(wrong, clock); ok {
+			t.Fatal("other customer")
+		}
+		shown, ok := l.customerGrant(grant, clock)
+		if !ok || len(shown.Documents) != 5 {
+			t.Fatal("publication", len(shown.Documents))
+		}
+		d := shown.Documents[0]
+		info := d.sample.allocation
+		if info == nil || info.Scope != "line" || info.Method != "usage" || info.Contract != chosen.Contract {
+			t.Fatal("missing frozen allocation", info)
+		}
+		raw, err := invoiceCSV(shown, d, "")
+		if err != nil || strings.Contains(string(raw), chosen.Account) || !strings.Contains(string(raw), "Allocated usage") {
+			t.Fatal("unsafe or missing evidence")
+		}
+		c := portalCaseCommand{Document: d.sample.token, ID: "a8415154-4781-45a1-8061-46d746edc918", Kind: "dispute", Topic: "rate"}
+		bad := c
+		bad.Document = "unpublished"
+		if _, ok := l.memberRequest(shown, bad, clock); ok {
+			t.Fatal("unpublished case")
+		}
+		row, ok := l.memberRequest(shown, c, clock)
+		if !ok {
+			t.Fatal("customer request")
+		}
+		l.state.Cases = []portalCaseRow{row}
+		if _, ok := l.memberRequest(shown, c, clock); ok {
+			t.Fatal("duplicate request")
+		}
+		cmd := ledgerCommand{Action: "correct", Month: m, Account: chosen.Account, Customer: portalCustomer, Topic: "rate", Delta: -25, Version: l.version(), Number: d.Invoice.Number, Digest: d.sample.digest}
+		if e := l.change(cmd, clock); e != nil {
+			t.Fatal(e)
+		}
+		pending, ok := l.customerGrant(grant, clock)
+		if !ok || len(pending.Documents) != 5 || pending.Documents[0].Invoice.Total != d.Invoice.Total || l.state.Cases[0].Reply != "" {
+			t.Fatal("unapproved replacement")
+		}
+		cmd.Action = "approve"
+		cmd.Version = l.version()
+		if l.correct(cmd, SampleAdmin, clock) == nil || l.correct(cmd, replayReviewUser, clock) != nil {
+			t.Fatal("approval boundary")
+		}
+		l = load()
+		final, ok := l.customerGrant(grant, clock)
+		if !ok || len(final.Documents) != 6 {
+			t.Fatal("reissue missing after restart")
+		}
+		replacement := final.Documents[0]
+		if replacement.Replaces != d.Invoice.Number || len(replacement.Invoice.Lines) != 2 || replacement.Invoice.Lines[1].Amount != "-0.25" || l.state.Cases[0].Reply != "reissued" || l.state.Cases[0].Reissued != replacement.Invoice.Number {
+			t.Fatal("incorrect adjustment or case")
+		}
+		c.ID = "70d3a506-e821-4bf6-bc22-dc96ad5a4806"
+		c.Kind = "inquiry"
+		if _, ok := l.memberRequest(final, c, clock); ok {
+			t.Fatal("write on superseded invoice")
+		}
+		c.Document = replacement.sample.token
+		if _, ok := l.memberRequest(final, c, clock); !ok {
+			t.Fatal("missing current document")
+		}
+	})
+
 }
 
 func TestMeterAttribution(t *testing.T) {

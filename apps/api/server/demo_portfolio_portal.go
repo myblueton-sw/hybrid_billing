@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"github.com/myblueton-sw/hybrid_billing/modules/identity"
 	"github.com/myblueton-sw/hybrid_billing/modules/issuance"
 	"slices"
@@ -31,29 +32,78 @@ func (s *Server) invoiceGrant(active session, a identity.Answer) (portalGrant, b
 	if !now.Before(g.Until) {
 		return portalGrant{}, false
 	}
-	for _, month := range slices.Backward(portfolioPeriods) {
+	return l.customerGrant(g, now)
+}
+
+type samplePortalRelease struct {
+	digest, token string
+	allocation    *portalAllocation
+}
+type portalAllocation struct {
+	Contract, Service, Provider, Product, Scope, Method, Usage, Allocated, Unit string
+}
+
+func (l *sampleLedger) customerGrant(g portalGrant, now time.Time) (portalGrant, bool) {
+	if g.Customer != portalCustomer || l.state.Tenant != g.Workspace+"/"+ledgerNames[0] {
+		return portalGrant{}, false
+	}
+	sources := map[string]*sampleReceipt{}
+	for i := range l.export.Sources {
+		r := &l.export.Sources[i]
+		if r.Profile == "msp" {
+			sources[r.Account] = r
+		}
+	}
+	plan, e := l.sharesThrough(len(portfolioPeriods) - 1)
+	if e != nil {
+		return portalGrant{}, false
+	}
+	for h, month := range slices.Backward(portfolioPeriods) {
 		f := l.state.Months[month]
-		if f.Published == nil || f.Published.After(now) {
+		if f.Published == nil || f.Published.After(now) || !f.Split || f.Final == nil {
 			continue
 		}
 		for _, b := range f.Bills {
-			if b.Customer != portalCustomer {
+			if b.Customer != g.Customer {
 				continue
 			}
 			for _, line := range b.Lines {
-				include := func(doc issuance.Snapshot, previous string) bool {
-					v := portalInvoice{Number: doc.Number, Issuer: l.name(), Period: month, Issued: doc.IssuedAt.Format(time.DateOnly), Currency: doc.Draft.Currency, Tax: "0", Total: doc.Draft.Total, Lines: []portalLine{{Service: line.Service + " · " + line.Contract + " · " + line.Account, Amount: doc.Draft.Total}}}
-					if doc.Draft.Customer != g.Customer || !validPortalInvoice(v, now) {
-						return false
+				var info *portalAllocation
+				if l.export.Origin != "" {
+					src := sources[line.Account]
+					if src == nil || src.Meters == nil {
+						return portalGrant{}, false
 					}
-					g.Documents = append(g.Documents, portalRelease{Workspace: g.Workspace, Customer: g.Customer, Invoice: v, Replaces: previous, DownloadPermission: "document.download", DownloadFormat: "csv", DownloadRevision: doc.Number})
-					return true
+					a := l.assignment(src, h, portfolioMapping{})
+					r, m, x := l.evaluate(src, h, a, plan)
+					if a.Customer != g.Customer || a.Contract != line.Contract || a.Service != line.Service || r.References[h] != line.Reference || m.Charge != line.Charge || m.Cost != line.Cost {
+						return portalGrant{}, false
+					}
+					scope, method := resolvePolicy(a, l.policy(month), l.state.Overrides[month])
+					units := func(n int64) string { return fmt.Sprintf("%d.%03d", n/1000, n%1000) }
+					info = &portalAllocation{line.Contract, line.Service, src.Name, x.Product, scope, method, units(x.Used), units(x.SharedUnits), x.Unit}
 				}
 				original := f.Documents[line.Account]
-				if r := f.Changes[line.Account].Replacement; r != nil && !include(*r, original.Number) {
+				include := func(doc issuance.Snapshot, previous string, delta int64) bool {
+					v := portalInvoice{Number: doc.Number, Issuer: l.name(), Period: month, Issued: doc.IssuedAt.Format(time.DateOnly), Currency: doc.Draft.Currency, Tax: "0", Total: doc.Draft.Total, Lines: []portalLine{{Service: line.Service + " · " + line.Contract, Amount: sampleAmount(line.Charge)}}}
+					if delta != 0 {
+						amount := sampleAmount(delta)
+						if delta < 0 {
+							amount = "-" + sampleAmount(-delta)
+						}
+						v.Lines = append(v.Lines, portalLine{Service: "Invoice correction", Amount: amount})
+					}
+					if doc.Draft.Customer != g.Customer || doc.Digest == "" || !validPortalInvoice(v, now) {
+						return false
+					}
+					token := cycleDigest([]string{"member-invoice", g.Workspace, g.Customer, g.User, doc.Digest})
+					g.Documents = append(g.Documents, portalRelease{Workspace: g.Workspace, Customer: g.Customer, Invoice: v, Replaces: previous, DownloadPermission: "document.download", DownloadFormat: "csv", DownloadRevision: doc.Number, sample: &samplePortalRelease{doc.Digest, token, info}})
+					return true
+				}
+				if ch := f.Changes[line.Account]; ch.Replacement != nil && !include(*ch.Replacement, original.Number, ch.Delta) {
 					return portalGrant{}, false
 				}
-				if !include(original, "") {
+				if !include(original, "", 0) {
 					return portalGrant{}, false
 				}
 			}

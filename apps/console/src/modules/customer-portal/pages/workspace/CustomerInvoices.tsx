@@ -1,3 +1,4 @@
+import {CustomerAllocation, type CustomerAllocationData} from "./CustomerAllocation";
 import { FileIcon } from "../../../../shared/controls/FilePicker";
 import {CasePanel} from "./CasePanel";
 import { useEffect, useRef, useState } from "react";
@@ -12,7 +13,7 @@ type Invoice = {
   Number: string; Issuer: string; Period: string; Issued: string; Currency: string; Tax: string; Total: string;
   Lines: { Service: string; Amount: string }[];
 };
-type Published = { csv_documents?: Record<string,string>; replacements?: Record<string,string>; case_documents?: Record<string,string>; case_document?: string; recorded_utc?: string; discount_line?: number; statement?: Invoice; recipient: string; invoices: Invoice[]; demo: boolean; expires_in: number };
+type Published = { allocations?: Record<string, CustomerAllocationData>; csv_documents?: Record<string,string>; replacements?: Record<string,string>; case_documents?: Record<string,string>; case_document?: string; recorded_utc?: string; discount_line?: number; statement?: Invoice; recipient: string; invoices: Invoice[]; demo: boolean; expires_in: number };
 type Read = "loading" | "denied" | "error" | "expired" | Published;
 
 function formatMoney(text: string, currency: string) {
@@ -29,17 +30,21 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
   const result = read?.session === session && read.turn === turn ? read.result : "loading";
   const data = typeof result === "object" ? result : null;
   const inquiries = location.hash.split("?")[0] === "#/portal/cases";
-  const [number, choose] = useState("");
+  const requested = new URLSearchParams(location.hash.split("?")[1]).get("invoice");
+  const [number, choose] = useState(requested ?? "");
   const [showList, toggleList] = useState(false);
   const successors = new Map(Object.entries(data?.replacements ?? {}));
   const predecessors = new Map([...successors].map(([old, replacement]) => [replacement, old]));
-  const invoice = data?.invoices.find(v => v.Number === number) ?? data?.invoices.find(v => !successors.has(v.Number));
+
   const version = (v: Invoice) => v === data?.statement ? "" : successors.has(v.Number)
     ? t("대체됨","Superseded","تم استبدالها")
     : predecessors.has(v.Number) ? t("재발행","Reissued","أعيد إصدارها") : "";
   const history = location.hash.split("?")[0] === "#/portal/documents";
   const currentInvoices = data?.invoices.filter(v=>!successors.has(v.Number)) ?? [];
   const shownInvoices = history ? data?.invoices ?? [] : currentInvoices;
+  const invoice = shownInvoices.find(v => v.Number === number)
+    ?? shownInvoices.find(v => v.Number === successors.get(number))
+    ?? currentInvoices[0];
   const multiple = !data?.statement && shownInvoices.length > 1;
   const pending = !history && !!data?.statement;
   const doc = pending ? data?.statement : invoice;
@@ -53,6 +58,7 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
   };
   const current = pending ? undefined : doc?.Number;
   const csvKey = current && data?.csv_documents && Object.hasOwn(data.csv_documents, current) ? data.csv_documents[current] : undefined;
+  const evidence = current && data?.allocations?.[current];
   const next = current && successors.get(current);
   const previous = current && predecessors.get(current);
   const goTo = (id: string) => {
@@ -62,8 +68,10 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
   };
   const caseToken = doc && grant(doc);
   const available = data ? [...(data.statement ? [data.statement] : []), ...data.invoices].filter(v => !!grant(v)) : [];
-  const selectedCase = available.length === 1 ? available[0] : available.find(v => grant(v) === selection);
+  const selectedCase = available.find(v => grant(v) === selection) ?? available.find(v => v.Number === requested) ?? available[0];
   const selectedToken = selectedCase && grant(selectedCase);
+  const former = selectedCase && predecessors.get(selectedCase.Number);
+  const originalCase = former && data?.invoices.find(v => v.Number === former);
   const discount = data?.demo && data.discount_line !== undefined ? doc?.Lines[data.discount_line] : undefined;
   const changes = new Map([
     ["Monthly fixed fee", t("월 고정 요금","Monthly fixed fee","رسوم شهرية ثابتة")],
@@ -82,7 +90,7 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
   };
   const openReissued = (id: string) => {
     choose(id);
-    location.hash = "/portal/documents?lang=" + locale;
+    location.hash = "/portal/documents?lang=" + locale + "&invoice=" + encodeURIComponent(id);
     refresh();
     window.scrollTo(0, 0);
   };
@@ -131,7 +139,7 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
     <div className="recipient" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <header>
         <img src={logo} alt="Hybrid Billing" />
-        <select aria-label={t("언어","Language","اللغة")} value={locale} onChange={e => { location.hash = location.hash.split("?")[0] + "?lang=" + e.target.value; }}>
+        <select aria-label={t("언어","Language","اللغة")} value={locale} onChange={e => { location.hash = location.hash.split("?")[0] + "?lang=" + e.target.value + (doc?.Number ? "&invoice="+encodeURIComponent(doc.Number) : ""); }}>
           <option value="ko">한국어</option><option value="en">English</option><option value="ar">العربية</option>
         </select>
         <button onClick={signOut}>{t("로그아웃","Sign out","تسجيل الخروج")}</button>
@@ -140,7 +148,7 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
         <nav>
           <a aria-current={!history && !inquiries ? "page" : undefined} href={"#/portal/overview?lang="+locale}>{title}</a>
           <a aria-current={history ? "page" : undefined} href={"#/portal/documents?lang="+locale}>{all}</a>
-          <a aria-current={inquiries ? "page" : undefined} href={"#/portal/cases?lang="+locale}>{cases}</a>
+          <a aria-current={inquiries ? "page" : undefined} href={"#/portal/cases?lang="+locale+(current ? "&invoice="+encodeURIComponent(current) : "")}>{cases}</a>
         </nav>
         <div className="recipient-title">
           <h1>{inquiries ? cases : history ? all : title}</h1>
@@ -161,16 +169,26 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
               <span className="recipient-stage">{selectedCase === data.statement ? t("발행 전 명세","Statement","كشف أولي") : <bdi>{selectedCase.Number}</bdi>}</span>
               <strong>{money(selectedCase.Total,selectedCase.Currency)}</strong>
             </div> : <>
-            <h2>{t("문의할 문서 선택","Select a document","اختر مستندًا")}</h2>
+            <h2 id="inquiry-documents">{t("청구 문서","Billing documents","مستندات الفوترة")}</h2>
+            <select className="recipient-case-picker" aria-labelledby="inquiry-documents" value={selectedToken} onChange={e=>select(e.target.value)}>
+              {available.map(v=><option key={grant(v)} value={grant(v)}>{v.Period} · {v.Number} · {v.Total} {v.Currency} {version(v)}</option>)}
+            </select>
             <div className="recipient-list">
               {available.map(v => <button key={grant(v)} type="button" aria-pressed={selectedCase === v} onClick={() => select(grant(v)!)}>
                 <bdi>{v.Period}</bdi> <bdi>{v === data.statement ? t("발행 전 명세","Statement","كشف أولي") : v.Number}</bdi>
                 {version(v) && <span className="recipient-stage">{version(v)}</span>}
                 <strong>{money(v.Total,v.Currency)}</strong>
+                {data.allocations?.[v.Number] && <bdi className="recipient-service">{v.Lines[0].Service}</bdi>}
               </button>)}
             </div>
             </>}
-            {selectedCase && selectedToken && <CasePanel onCompleted={reconcileCompletion} onReissued={openReissued} key={selectedToken} session={session} locale={locale} token={selectedToken} issued={selectedCase !== data.statement}/>}
+            <div className="recipient-case-content">
+            {selectedCase && available.length>1 && <div className="recipient-case-context">
+              <strong><bdi>{selectedCase.Number}</bdi> · {money(selectedCase.Total,selectedCase.Currency)}</strong>
+              {originalCase && grant(originalCase) && <button type="button" onClick={()=>select(grant(originalCase)!)}>{t("원본 문의 내역","Original requests","طلبات الفاتورة الأصلية")} · <bdi>{former}</bdi></button>}
+            </div>}
+            {selectedCase && selectedToken && <CasePanel onCompleted={reconcileCompletion} onReissued={openReissued} key={selectedToken} session={session} locale={locale} token={selectedToken} issued={selectedCase !== data.statement} archived={successors.has(selectedCase.Number)} replacement={!!data.allocations && predecessors.has(selectedCase.Number)}/>}
+            </div>
           </>}
         </section> : !doc ? <section className="recipient-empty">
           <h2>{history ? t("발행 내역이 없습니다.","No invoice history","لا يوجد سجل فواتير") : t("아직 공개된 명세서가 없습니다.","No statement shared yet","لم تتم مشاركة كشف بعد")}</h2>
@@ -190,7 +208,7 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
               {shownInvoices.map(v => <button type="button" key={v.Number} aria-pressed={v === doc} onClick={() => goTo(v.Number)}>
                 <span><bdi dir="ltr">{v.Period}</bdi> {version(v)}</span><strong>{money(v.Total,v.Currency)}</strong>
                 <bdi>{v.Number}</bdi><bdi dir="ltr">{v.Issued}</bdi>
-                {v.Lines.length===1 && <bdi className="recipient-service">{v.Lines[0].Service}</bdi>}
+                {(v.Lines.length===1 || data.allocations?.[v.Number]) && <bdi className="recipient-service">{v.Lines[0].Service}</bdi>}
               </button>)}
               </div>
             </section>}
@@ -214,13 +232,13 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
                 {data.recorded_utc && <div><dt>{t("발행 기록일 (UTC)","Issue recorded (UTC)","تاريخ تسجيل الإصدار (UTC)")}</dt><dd><bdi dir="ltr">{data.recorded_utc}</bdi></dd></div>}
               </dl>}
               {(previous || next) && <div className="recipient-relations">
-                {previous && <button type="button" onClick={() => goTo(previous)}>{t("이전 청구서 보기","View previous invoice","عرض الفاتورة السابقة")} · <bdi>{previous}</bdi></button>}
-                {next && <button type="button" onClick={() => goTo(next)}>{t("재발행본 보기","View replacement","عرض الفاتورة البديلة")} · <bdi>{next}</bdi></button>}
+                {previous && <button type="button" onClick={() => openReissued(previous)}>{t("이전 청구서 보기","View previous invoice","عرض الفاتورة السابقة")} · <bdi>{previous}</bdi></button>}
+                {next && <button type="button" onClick={() => openReissued(next)}>{t("재발행본 보기","View replacement","عرض الفاتورة البديلة")} · <bdi>{next}</bdi></button>}
               </div>}
               {(csvKey || caseToken) && <div className="recipient-actions">
               {csvKey && <Download key={csvKey} id={csvKey} csrf={session.csrf} filename={doc.Number.replace(/[^A-Za-z0-9_-]/g, "_").slice(-80)} t={t}
                 denied={() => { notify(true); refresh(); }}/>}
-              {caseToken && <button className="recipient-ask" type="button" onClick={()=>{
+              {caseToken && !next && <button className="recipient-ask" type="button" onClick={()=>{
                 const heading=document.querySelector<HTMLElement>("#customer-invoice .hb-cases h2");
                 heading?.focus({preventScroll:true});
                 heading?.scrollIntoView({block:"center"});
@@ -228,6 +246,7 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
               </div>}
               {!history && <a href={"#/portal/documents?lang="+locale}>{t("전체 발행 내역 보기","View all invoices","عرض كل الفواتير")}</a>}
               </div>
+              {evidence && <CustomerAllocation value={evidence} t={t}/>}
               <table>
                 <thead><tr><th scope="col">{t("상품 및 서비스","Products and services","المنتجات والخدمات")}</th><th scope="col">{t("금액","Amount","المبلغ")}</th></tr></thead>
                 {(adjustments.length>0 || discount) && <tbody>
@@ -246,7 +265,9 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
                 <tbody>
                   {(adjustments.length>0 || discount) && <tr className="recipient-group"><th scope="rowgroup" colSpan={2}>{t("서비스별 요금","Service charges","رسوم الخدمات")}</th></tr>}
                   {services.map((line,i) => (
-                    <tr key={i}><th scope="row"><bdi>{line.Service}</bdi></th><td>{money(line.Amount,doc.Currency)}</td></tr>
+                    <tr key={i}><th scope="row">{line.Service==="Invoice correction" && previous && data.demo
+                      ? t("정정액","Correction","مبلغ التصحيح")
+                      : <bdi>{line.Service}</bdi>}</th><td>{money(line.Amount,doc.Currency)}</td></tr>
                   ))}
                 </tbody>
                 <tfoot>
@@ -255,7 +276,7 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
                 </tfoot>
               </table>
 
-              {caseToken && <CasePanel onCompleted={reconcileCompletion} onReissued={openReissued} key={caseToken} session={session} locale={locale} token={caseToken} issued={!pending}/>}
+              {caseToken && <CasePanel onCompleted={reconcileCompletion} onReissued={openReissued} key={caseToken} session={session} locale={locale} token={caseToken} issued={!pending} archived={!!next} replacement={!!evidence && !!previous}/>}
             </article>
           </div>}
       </main>

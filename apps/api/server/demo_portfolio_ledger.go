@@ -292,7 +292,28 @@ func (m *focusSimulation) pollLedger(i int, now time.Time) {
 	}
 	for _, x := range state.Cases {
 		doc, ok := state.Months[x.Period].document(x.Customer, x.Number)
-		if !ok || doc.Digest != x.Document || doc.Number != x.Number || x.Total != doc.Draft.Total || x.Currency != "USD" || x.ID != cycleDigest([]string{state.Tenant, doc.Digest, x.Topic}) {
+		if !ok || doc.Digest != x.Document || doc.Number != x.Number || x.Total != doc.Draft.Total || x.Currency != "USD" {
+			return
+		}
+		if validMemberRequest(x) {
+			f := state.Months[x.Period]
+			if state.Tenant != SampleWorkspace+"/"+ledgerNames[0] || f.Published == nil || x.Recipient != portfolioCustomer(1) {
+				return
+			}
+			if x.Reissued != "" {
+				found := false
+				for account, orig := range f.Documents {
+					if orig.Digest == x.Document {
+						replacement := f.Changes[account].Replacement
+						found = replacement != nil && replacement.Number == x.Reissued
+						break
+					}
+				}
+				if !found {
+					return
+				}
+			}
+		} else if x.ID != cycleDigest([]string{state.Tenant, doc.Digest, x.Topic}) {
 			return
 		}
 	}

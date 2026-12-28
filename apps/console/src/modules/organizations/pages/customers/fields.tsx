@@ -24,13 +24,13 @@ export function TextField({ value, onChange, ltr, upper, ...p }: FieldProps & { 
   return (
     <div className="service-field">
       <label htmlFor={p.id}>{p.label}</label>
-      <Parts {...p} />
       <input
         id={p.id} value={value} dir={ltr ? "ltr" : undefined} className={[ltr ? "cust-id" : "", upper ? "cust-short" : ""].filter(Boolean).join(" ") || undefined} maxLength={upper ? 3 : undefined}
         autoCapitalize={upper ? "characters" : undefined} spellCheck={ltr ? false : undefined}
         aria-invalid={p.error ? true : undefined} aria-describedby={described(p.id, p.hint, p.error)}
         onChange={(e) => onChange(upper ? e.target.value.toUpperCase() : e.target.value)}
       />
+      <Parts {...p} />
     </div>
   );
 }
@@ -39,8 +39,8 @@ export function DateField({ value, min, onChange, ...p }: FieldProps & { value: 
   return (
     <div className="service-field">
       <label htmlFor={p.id}>{p.label}</label>
-      <Parts {...p} />
       <input id={p.id} type="date" dir="ltr" min={min} value={value} aria-invalid={p.error ? true : undefined} aria-describedby={described(p.id, p.hint, p.error)} onChange={(e) => onChange(e.target.value)} />
+      <Parts {...p} />
     </div>
   );
 }
@@ -54,11 +54,11 @@ export function PartySelect({ value, options, onChange, emptyText, ...p }: Field
   return (
     <div className="service-field">
       <label htmlFor={p.id}>{p.label}</label>
-      <Parts {...p} />
       <select id={p.id} className="live-select" value={value} aria-invalid={p.error ? true : undefined} aria-describedby={described(p.id, p.hint, p.error)} onChange={(e) => onChange(e.target.value)}>
         <option value="">{emptyText ?? k.choose(p.l)}</option>
         {options.map((o) => <option key={o.id} value={o.id}>{optionText(o)}</option>)}
       </select>
+      <Parts {...p} />
     </div>
   );
 }

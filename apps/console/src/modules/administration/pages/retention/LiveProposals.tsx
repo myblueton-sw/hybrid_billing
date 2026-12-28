@@ -55,7 +55,7 @@ function ImpactNowText({ l, p }: { l: Locale; p: Proposal }) {
   return (
     <>
       <p className="p04-impact-now"><Rich text={counted(l, i.count, plurals.impactNow, { w: String(i.workspace_count), at: fsi(stamp(l, i.as_of)) })} /></p>
-      <dl className="p04-digest"><div><dt>{k.impactDigest(l)}</dt><dd>{ltr(i.digest, true)}</dd></div></dl>
+      <dl className="p04-digest"><div><dt>{k.impactDigest(l)}</dt><dd><details className="audit-fold"><summary>{l==="ko"?"감사 상세":l==="ar"?"تفاصيل التدقيق":"Audit details"}</summary>{ltr(i.digest, true)}</details></dd></div></dl>
     </>
   );
 }

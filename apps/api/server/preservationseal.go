@@ -179,7 +179,7 @@ func (p *preservation) prepareSeal(r sealRequest) (sealed, error) {
 	if err != nil {
 		return sealed{}, err
 	}
-	if out.linked.Reproducible && ordered && run.Spec.Mapping.SourceVersion != focusExport {
+	if out.linked.Reproducible && ordered && !focusVersion(run.Spec.Mapping.SourceVersion) {
 		spec.Linked = out.linked.Proof
 	}
 	out.spec = spec

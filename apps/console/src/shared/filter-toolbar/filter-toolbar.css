@@ -38,13 +38,14 @@
   font-weight: var(--weight-strong);
 }
 :is(#content form.filter-toolbar, #content .filter-bar) > :is(label, div, fieldset) > select {
-  inline-size: 200px;
+  inline-size: 100%;
+  text-overflow: ellipsis;
   max-inline-size: 100%;
   margin: 0;
   font-weight: var(--weight-regular);
 }
 :is(#content form.filter-toolbar, #content .filter-bar) > :is(label, div, fieldset) > :is(input:not([type]), input[type="search"], input[type="text"]) {
-  inline-size: 320px;
+  inline-size: 100%;
   max-inline-size: 100%;
   margin: 0;
   font-weight: var(--weight-regular);
@@ -68,8 +69,23 @@
   margin: 0;
   margin-block-start: calc(var(--space-20) + var(--space-4));
 }
-:is(#content form.filter-toolbar, #content .filter-bar) > :is(button:first-of-type, .filter-bar-actions) {
-  margin-inline-start: auto;
+@media (min-width: 768px) {
+  #main[data-page] #content form.filter-toolbar {
+    align-items: flex-start;
+    column-gap: var(--space-12);
+  }
+  #content form.filter-toolbar > label:has(> select) {
+    flex: 1 1 12rem;
+    max-inline-size: min(100%, 16rem);
+  }
+  #content form.filter-toolbar > label:has(> input:is([type="search"],[type="text"],:not([type]))) {
+    flex: 2 1 16rem;
+    max-inline-size: min(100%, 24rem);
+  }
+  #content form.filter-toolbar > .filter-bar-actions {
+    margin-inline-start: 0;
+    margin-block-start: var(--space-24);
+  }
 }
 :is(#content form.filter-toolbar, #content .filter-bar) > .filter-bar-actions {
   display: flex;

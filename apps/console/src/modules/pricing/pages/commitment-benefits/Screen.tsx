@@ -1,3 +1,6 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
+import { lc } from "../../../../shared/list/list-copy";
+import { clearFocusFilters } from "../../../sources/collected-focus/query";
 import { useEffect, useRef, useState } from "react";
 import { Denied, SignedOut, isDenied, signedOutTitleId } from "../../../../shared/state-view/SignedOut";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
@@ -72,7 +75,7 @@ function Unidentified({ locale: l, data: d }: { locale: Locale; data: Data }) {
           <div key={k}>
             <dt>{stateLabel(l, k as FieldState)}</dt>
             <dd>
-              <bdi dir="ltr">{n}</bdi>
+              <bdi dir="ltr">{new Intl.NumberFormat(l).format(Number(n))}</bdi>
             </dd>
           </div>
         ))}
@@ -202,7 +205,7 @@ function EvidenceScope({ locale: l, data: d }: { locale: Locale; data: Data }) {
             )}
           </dt>
           <dd>
-            <bdi dir="ltr">{d.mapping_digest}</bdi>
+            <details className="audit-fold"><summary>{l==="ko"?"감사 상세":l==="ar"?"تفاصيل التدقيق":"Audit details"}</summary><bdi dir="ltr">{d.mapping_digest}</bdi></details>
           </dd>
         </div>
         <div>
@@ -215,9 +218,9 @@ function EvidenceScope({ locale: l, data: d }: { locale: Locale; data: Data }) {
             )}
           </dt>
           <dd>
-            <bdi dir="ltr">{d.source_snapshot}</bdi>
+            <details className="audit-fold"><summary>{l==="ko"?"감사 상세":l==="ar"?"تفاصيل التدقيق":"Audit details"}</summary><bdi dir="ltr">{d.source_snapshot}</bdi>
             <br />
-            <bdi dir="ltr">{d.snapshot}</bdi>
+            <bdi dir="ltr">{d.snapshot}</bdi></details>
           </dd>
         </div>
       </dl>
@@ -309,9 +312,18 @@ export default function Screen({
       });
     } else if (focusStatus.current) {
       focusStatus.current = false;
-      status.current?.focus();
+      if(!document.activeElement?.closest("form[data-live-filter]")) status.current?.focus();
     }
   }, [data]);
+  function clearFilters() {
+    setSearch("");
+    const next = clearFocusFilters(params);
+    next.delete("commitment-group");
+    next.delete("commitment-row-after");
+    returnFocus.current = null;
+    focusStatus.current = true;
+    go(next);
+  }
   function go(next: URLSearchParams) {
     setState({ key: "pending" });
     setAttempts((n) => n + 1);
@@ -454,7 +466,50 @@ export default function Screen({
         }
       }}
     >
-      <form
+      {data && !current?.error && data.identified_rows===0 && data.unidentified_rows>0 &&
+        <p>{t(l,"No commitment IDs were found. Savings cannot be determined from these rows.","약정 ID가 없어 이 자료로는 약정 할인액을 확인할 수 없습니다.","لم تُعثر على معرّفات التزام. لا يمكن تحديد الوفورات من هذه الصفوف.")}</p>}
+      {data && !current?.error && !isDenied(current?.error) && (
+          <div className="b06-counts">
+            {[
+              [t(l, "Source rows", "원천 행", "صفوف المصدر"), data.row_count],
+              [
+                t(
+                  l,
+                  "Identified commitment-ID rows",
+                  "약정 ID 있음",
+                  "صفوف ذات معرّف التزام",
+                ),
+                data.identified_rows,
+              ],
+              [
+                t(
+                  l,
+                  "Unidentified commitment-ID rows",
+                  "약정 ID 없음",
+                  "صفوف دون معرّف التزام محدد",
+                ),
+                data.unidentified_rows,
+              ],
+              [
+                t(
+                  l,
+                  "Observed commitment ID groups",
+                  "약정 ID 그룹",
+                  "مجموعات معرّفات الالتزام المرصودة",
+                ),
+                data.group_count,
+              ],
+            ].map(([label, n]) => (
+              <dl key={label}>
+                <dt>{label}</dt>
+                <dd>
+                  <bdi dir="ltr">{new Intl.NumberFormat(l).format(Number(n))}</bdi>
+                </dd>
+              </dl>
+            ))}
+          </div>
+      )}
+      <LiveFilterForm textOnly
         className="b06-toolbar filter-toolbar"
         onSubmit={(e) => {
           e.preventDefault();
@@ -505,6 +560,15 @@ export default function Screen({
             onChange={(e) => setSearch(e.target.value)}
             aria-describedby="b06-search-help"
           />
+        </label>
+        <div className="filter-bar-actions">
+          {params.get("practice") === "1" && (search || ["provider", "account", "period", "q"].some(k => params.get("focus-" + k))) && current?.error !== "unauthenticated" && (
+            <Button onClick={clearFilters}>{lc.clear(l)}</Button>
+          )}
+          <Button blocked={current?.error === "unauthenticated"} reasonId={signedOutTitleId} data-blocked={current?.error === "unauthenticated" ? "signed-out" : undefined} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
+            {t(l, "New query", "새 조회", "استعلام جديد")}
+          </Button>
+        </div>
           <small id="b06-search-help">
             {t(
               l,
@@ -513,14 +577,7 @@ export default function Screen({
               "يبحث في قائمة الحسابات فقط",
             )}
           </small>
-        </label>
-        <div className="filter-bar-actions">
-          <Button type="submit">{t(l, "Search", "검색", "بحث")}</Button>
-          <Button blocked={current?.error === "unauthenticated"} reasonId={signedOutTitleId} data-blocked={current?.error === "unauthenticated" ? "signed-out" : undefined} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
-            {t(l, "New query", "새 조회", "استعلام جديد")}
-          </Button>
-        </div>
-      </form>
+      </LiveFilterForm>
       {current?.error === "unauthenticated" ? (
         <SignedOut l={l} />
       ) : isDenied(current?.error) ? (
@@ -591,18 +648,21 @@ export default function Screen({
             page={(n) => page(n, "account")}
           />
           <div className="b06-boundary">
-            <p className="b06-meta">
-              {t(
-                l,
-                "Collected source-cost evidence, not selling amounts, savings or financial reconciliation. Observed ID groups are not a count of legal contracts.",
-                "수집 원천 비용 근거이며 판매 금액·절감액·재무 대사 결과가 아닙니다. 관측 ID 그룹은 법적 계약 수가 아닙니다.",
-                "أدلة تكلفة مصدر مجمّعة وليست مبالغ بيع أو وفورات أو تسوية مالية. مجموعات المعرّفات المرصودة ليست عدداً للعقود القانونية.",
-              )}
-            </p>
+            <details className="task-guide">
+              <summary>{t(l, "Source costs and observed IDs", "원천 비용과 약정 ID 기준", "تكاليف المصدر والمعرّفات المرصودة")}</summary>
+              <p className="b06-meta">
+                {t(
+                  l,
+                  "Collected source-cost evidence, not selling amounts, savings or financial reconciliation. Observed ID groups are not a count of legal contracts.",
+                  "수집 원천 비용 근거이며 판매 금액·절감액·재무 대사 결과가 아닙니다. 관측 ID 그룹은 법적 계약 수가 아닙니다.",
+                  "أدلة تكلفة مصدر مجمّعة وليست مبالغ بيع أو وفورات أو تسوية مالية. مجموعات المعرّفات المرصودة ليست عدداً للعقود القانونية.",
+                )}
+              </p>
+            </details>
             <p className="b06-meta">
               {t(l, "Observed at", "원천 조회 시각", "وقت الرصد")}:{" "}
-              <bdi dir="ltr" className="b06-date">
-                {data.observed_at}
+              <bdi dir="ltr" className="b06-date" title={data.observed_at}>
+                {data.observed_at.replace(/T(\d\d:\d\d:\d\d)(?:\.\d+)?Z$/, " $1 UTC")}
               </bdi>
             </p>
             {data.coverage.finalized_slices < data.coverage.slices && (
@@ -615,45 +675,6 @@ export default function Screen({
                 )}
               </p>
             )}
-          </div>
-          <div className="b06-counts">
-            {[
-              [t(l, "Source rows", "원천 행", "صفوف المصدر"), data.row_count],
-              [
-                t(
-                  l,
-                  "Identified commitment-ID rows",
-                  "약정 ID 식별 행",
-                  "صفوف ذات معرّف التزام",
-                ),
-                data.identified_rows,
-              ],
-              [
-                t(
-                  l,
-                  "Unidentified commitment-ID rows",
-                  "약정 ID 미식별 행",
-                  "صفوف دون معرّف التزام محدد",
-                ),
-                data.unidentified_rows,
-              ],
-              [
-                t(
-                  l,
-                  "Observed commitment ID groups",
-                  "관측된 약정 ID 그룹",
-                  "مجموعات معرّفات الالتزام المرصودة",
-                ),
-                data.group_count,
-              ],
-            ].map(([label, n]) => (
-              <dl key={label}>
-                <dt>{label}</dt>
-                <dd>
-                  <bdi dir="ltr">{n}</bdi>
-                </dd>
-              </dl>
-            ))}
           </div>
           <section className="b06-cost-summary">
             <h2>

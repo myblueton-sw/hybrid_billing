@@ -65,7 +65,19 @@ func (st *Store) Due(now time.Time) []Due {
 			}
 			c := rec.conn
 			c.Domains = slices.Clone(c.Domains)
-			out = append(out, Due{Workspace: ws, Connection: c, Periods: Periods(c.WindowStart, now), Trigger: trigger, At: now})
+			periods := Periods(c.WindowStart, now)
+			if trigger == TriggerCheckNow && len(periods) > 0 {
+				var missing []string
+				for at := c.RegisteredAt.UTC().AddDate(0, 0, 1-c.RegisteredAt.UTC().Day()); at.Format("2006-01") < periods[0]; at = at.AddDate(0, 1, 0) {
+					period := at.Format("2006-01")
+					last := rec.last[period]
+					if last.Outcome != Registered && last.Outcome != Duplicate {
+						missing = append(missing, period)
+					}
+				}
+				periods = append(missing, periods...)
+			}
+			out = append(out, Due{Workspace: ws, Connection: c, Periods: periods, Trigger: trigger, At: now})
 		}
 	}
 	return out
@@ -107,7 +119,9 @@ func (rec *record) view(now time.Time) View {
 	for _, doc := range documents {
 		revisions = append(revisions, rec.revisions[doc]...)
 	}
-	return View{Connection: c, Seq: rec.seq, Status: rec.status(stopped), Stopped: stopped, NextCheck: next, LastChecked: rec.lastChecked, ResumedAt: rec.resumedAt,
+	observation := rec.observation
+	observation.Files = slices.Clone(observation.Files)
+	return View{Observation: observation, Connection: c, Seq: rec.seq, Status: rec.status(stopped), Stopped: stopped, NextCheck: next, LastChecked: rec.lastChecked, ResumedAt: rec.resumedAt,
 		LastDelivery: rec.lastDelivery, Checks: checks, Revisions: revisions, Held: rec.held()}
 }
 

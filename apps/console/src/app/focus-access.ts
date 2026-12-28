@@ -1,0 +1,71 @@
+import type {Locale} from "../shared/types";
+import {text} from "../shared/copy";
+
+export function focusAccess(l:Locale){
+ const t=(en:string,ko:string,ar:string)=>text(l,en,ko,ar);
+ const org=t("Organization","조직","المؤسسة"),account=t("Account","계정","الحساب"),bill=t("Billing account","청구 계정","حساب الفوترة");
+ const entry=(version:string,scope:string,method:string,access:string,next:string,release="")=>({version,scope,method,access,next,release});
+ const preview=t("Public preview","공개 미리보기","معاينة عامة");
+ const restricted=t("Restricted access","제한된 접근","وصول مقيّد");
+ return {
+  AWS:entry("1.2",account,"CloudFormation",
+    t("Additional AWS account with a collector IAM user profile","추가 AWS 계정과 수집용 IAM 사용자 프로필","حساب AWS إضافي وملف مستخدم IAM للجمع"),""),
+  Azure:entry("1.2",t("Subscription","구독","الاشتراك"),"Blob Storage",
+    t("Permission to schedule exports and configure storage in the same subscription. MOSP is unsupported.","같은 구독에서 내보내기 예약과 스토리지 설정 권한이 필요합니다. MOSP는 지원되지 않습니다.","يلزم إذن جدولة التصدير وإعداد التخزين ضمن الاشتراك ذاته. لا يدعم MOSP."),"",preview),
+  "Google Cloud":entry("1.2",t("Billing account and destination project","결제 계정과 대상 프로젝트","حساب الفوترة ومشروع الوجهة"),"BigQuery",
+    t("Setup requires Billing Account Costs Manager or Administrator plus Project IAM Admin and BigQuery Admin.","설정 시 결제 계정의 비용 관리자 또는 관리자와 대상 프로젝트의 IAM 관리자 및 BigQuery 관리자 권한이 필요합니다.","للإعداد يلزم مسؤول تكاليف حساب الفوترة أو مدير الحساب مع مسؤول IAM للمشروع ومسؤول BigQuery."),"",preview),
+  "Oracle Cloud (OCI)":entry("1.3",t("Tenancy","테넌시","المستأجر"),"FOCUS Reports",
+    t("Tenancy policy allowing cost report reads in Oracle storage","Oracle 저장소 비용 보고서 읽기를 허용하는 테넌시 정책","سياسة تسمح بقراءة تقارير التكلفة في تخزين Oracle"),"",t("Private preview","비공개 미리보기","معاينة خاصة")),
+  "Alibaba Cloud":entry("1.0",account,"OSS",
+    t("Invitation and access to Bill Subscription and the OSS bucket","초대 승인, 청구서 구독 설정 및 OSS 버킷 접근 권한","دعوة وصلاحية اشتراك الفاتورة والوصول إلى حاوية OSS"),
+    t("In Bill Subscription choose OSS Subscription and Standard Bill FOCUS.","청구서 구독에서 OSS 구독을 열고 Standard Bill FOCUS를 선택하세요.","اختر اشتراك OSS ثم Standard Bill FOCUS من اشتراك الفاتورة."),restricted),
+  Cloudflare:entry("1.3",account,"API v2",
+    t("Account ID and API token with billing read access","계정 ID와 청구 읽기 권한이 있는 API 토큰","معرف الحساب ورمز API بصلاحية قراءة الفوترة"),
+    t("Check access to Query Account Usage v2. Convert the response to monthly CSV.","Query Account Usage v2 이용 가능 여부를 확인하고 응답을 월별 CSV로 변환하세요.","تحقق من توفر Query Account Usage v2 وحوّل الرد إلى CSV شهري."),t("Restricted alpha","제한적 알파","إصدار ألفا مقيّد")),
+  CoreWeave:entry("1.0",org,"API",
+    t("FOCUS enabled and a Billing Viewer token. The token identifies the organization.","FOCUS 활성화와 Billing Viewer 토큰이 필요합니다. 조직 ID는 토큰에서 결정됩니다.","فعّل FOCUS واستخدم رمز Billing Viewer الذي يحدد المؤسسة."),
+    t("Choose the month and request format=csv. Include every page.","조회 월을 지정하고 format=csv로 요청하세요. 모든 페이지를 포함하세요.","حدد الشهر واطلب format=csv وضمّن كل الصفحات."),preview),
+  Databricks:entry("1.4",account,"SQL",
+    t("Unity Catalog access to billing, workspace, compute and pipeline system tables","Unity Catalog의 청구·워크스페이스·컴퓨팅·파이프라인 시스템 테이블 조회 권한","صلاحية قراءة جداول النظام للفوترة ومساحات العمل والحوسبة وخطوط المعالجة في Unity Catalog"),
+    t("Review the community query and price source, then export the result as CSV.","커뮤니티 쿼리와 가격 기준을 확인한 후 결과를 CSV로 저장하세요.","راجع استعلام المجتمع ومصدر الأسعار وصدّر النتيجة بصيغة CSV."),t("Community query","커뮤니티 쿼리","استعلام مجتمعي")),
+  "Grafana Cloud":entry("1.2",org,"API",
+    t("Cloud Access Policy token with org-billing-focus:read","org-billing-focus:read 권한이 있는 Cloud Access Policy 토큰","رمز سياسة الوصول بصلاحية org-billing-focus:read"),
+    t("Retrieve the organization’s FOCUS data and prepare a monthly CSV.","조직의 FOCUS 데이터를 조회해 월별 CSV로 준비하세요.","استخرج بيانات FOCUS للمؤسسة وأعد ملف CSV شهريًا.")),
+  "Huawei Cloud":entry("1.0",account,"OBS",
+    t("Cost Center export access and permission to use the OBS bucket","Cost Center 내보내기와 OBS 버킷 사용 권한","إذن التصدير من مركز التكلفة واستخدام حاوية OBS"),
+    t("Open Cost Details Export, choose Export to OBS and create a FOCUS 1.0 task.","비용 상세 내보내기에서 OBS 내보내기를 선택하고 FOCUS 1.0 작업을 만드세요.","اختر التصدير إلى OBS في تفاصيل التكلفة وأنشئ مهمة FOCUS 1.0.")),
+  "IBM Cloud":entry("1.2",t("Enterprise","기업","المؤسسة"),"API",
+    t("IAM token with Usage Reports Viewer or equivalent access at the target scope","대상 범위의 Usage Reports Viewer 또는 동등한 권한을 가진 IAM 토큰","رمز IAM بدور Usage Reports Viewer أو ما يعادله ضمن النطاق"),
+    t("Request /v1/focus-reports and prepare a monthly CSV.","/v1/focus-reports를 조회한 후 월별 CSV를 준비하세요.","اطلب /v1/focus-reports وأعد ملف CSV شهريًا."),t("Beta API","베타 API","واجهة تجريبية")),
+  "Magalu Cloud":entry("1.0",bill,t("Invoice","청구서","الفاتورة"),
+    t("Confirm invoice export access with your billing administrator.","청구 관리자에게 FOCUS 청구서 내보내기 가능 여부를 확인하세요.","تحقق من إمكانية تصدير الفاتورة مع مسؤول الفوترة."),
+    t("Request the monthly FOCUS invoice data and prepare CSV.","월별 FOCUS 청구서 데이터를 받아 CSV로 준비하세요.","اطلب بيانات الفاتورة الشهرية بصيغة FOCUS وأعد ملف CSV.")),
+  MongoDB:entry("1.3",org,"Atlas",
+    "Organization Billing Viewer / Billing Admin / Organization Owner",
+    t("In Atlas Invoices, choose CSV FOCUS Cost & Usage Report for the invoice.","Atlas의 청구서 목록에서 해당 월의 CSV FOCUS Cost & Usage Report를 선택하세요.","اختر CSV FOCUS Cost & Usage Report للفاتورة من صفحة فواتير Atlas.")),
+  Nebius:entry("1.2",t("Contract","계약","العقد"),"Object Storage",
+    t("Contract export access and storage.viewer on the destination bucket","계약의 내보내기 권한과 대상 버킷의 storage.viewer 권한","إذن تصدير العقد ودور storage.viewer لحاوية الوجهة"),
+    t("Under Billing → Export, choose one-time or periodic export and retrieve the CSV.","Billing → Export에서 일회성 또는 정기 내보내기를 설정하고 CSV를 받으세요.","اختر تصديرًا لمرة واحدة أو دوريًا من الفوترة ونزّل ملف CSV.")),
+  OVHCloud:entry("1.3",account,"API → S3",
+    t("API access to /finops and a writable S3-compatible bucket","/finops API 접근 권한과 쓰기 가능한 S3 호환 버킷","صلاحية /finops وحاوية متوافقة مع S3 قابلة للكتابة"),
+    t("Schedule daily or hourly delivery. Collect the CSV parts for the month.","일별 또는 시간별 전송을 설정하고 해당 월의 CSV 파일을 모으세요.","اضبط التسليم اليومي أو كل ساعة واجمع ملفات CSV للشهر.")),
+  Pinecone:entry("1.4",org,"Admin API",
+    t("Standard or Enterprise plan, organization owner or billing admin","Standard 또는 Enterprise 요금제의 조직 소유자 또는 청구 관리자","مالك المؤسسة أو مسؤول الفوترة في خطة Standard أو Enterprise"),
+    t("Request a cost usage export. Unzip the archive and check every CSV part against the manifest.","비용 내보내기를 요청하고 ZIP 압축을 푼 뒤 모든 CSV 조각을 매니페스트와 대조하세요.","اطلب تصدير التكلفة وفك الضغط وقارن كل أجزاء CSV بملف البيان.")),
+  Redis:entry("1.2",account,"API",
+    "Redis Cloud · Owner / Viewer / Billing admin",
+    t("Create a monthly report with POST /cost-report. Download it using the returned report ID.","POST /cost-report로 월별 보고서를 만들고 반환된 보고서 ID로 다운로드하세요.","أنشئ التقرير الشهري عبر POST /cost-report ونزّله بمعرف التقرير.")),
+  Snowflake:entry("1.3",bill,"SQL",
+    t("Org-enabled account with SNOWFLAKE.ORGANIZATION_BILLING_VIEWER","조직 기능이 활성화된 계정의 SNOWFLAKE.ORGANIZATION_BILLING_VIEWER 역할","حساب مفعّل للمؤسسة بدور SNOWFLAKE.ORGANIZATION_BILLING_VIEWER"),
+    t("Query SNOWFLAKE.BILLING.FOCUS_COST_USAGE_V1_3 for the billing month and export CSV.","SNOWFLAKE.BILLING.FOCUS_COST_USAGE_V1_3 뷰에서 청구 월을 조회하고 CSV로 저장하세요.","استعلم عن الشهر في SNOWFLAKE.BILLING.FOCUS_COST_USAGE_V1_3 وصدّر CSV."),preview),
+  STACKIT:entry("1.1 / 1.2",bill,"Object Storage",
+    t("Customer account Owner or Cost Management Cost Admin to schedule","예약 설정에는 고객 계정의 Owner 또는 Cost Management Cost Admin 역할이 필요합니다.","للجدولة يلزم دور Owner أو Cost Management Cost Admin لحساب العميل."),
+    t("Choose the FOCUS report version, then retrieve the compressed CSV from Object Storage.","FOCUS 보고서 버전을 선택하고 Object Storage에서 압축된 CSV를 받으세요.","اختر إصدار التقرير ونزّل CSV المضغوط من تخزين الكائنات.")),
+  "Tencent Cloud":entry("1.0",account,"COS",
+    t("Billing CAM access for Bill Storage to COS","청구 데이터를 COS에 저장할 수 있는 CAM 권한","صلاحية CAM لتخزين الفواتير في COS"),
+    t("Enable Bill Storage to COS and select the FOCUS bill.","COS 청구서 저장을 활성화하고 FOCUS 청구서를 선택하세요.","فعّل تخزين الفواتير في COS واختر فاتورة FOCUS.")),
+  Vercel:entry("1.3",t("Team or organization","팀 또는 조직","الفريق أو المؤسسة"),"API · JSONL",
+    t("Access token with team billing access or OrgViewer / OrgAdmin for an eligible Enterprise organization","팀 청구 조회 권한 또는 Enterprise 조직의 OrgViewer / OrgAdmin 권한이 있는 토큰","رمز لفوترة الفريق أو بدور OrgViewer أو OrgAdmin لمؤسسة Enterprise مؤهلة"),
+    t("Use teamId or orgId with from and to. Convert the JSONL response to monthly CSV.","teamId와 orgId 중 하나를 선택하고 from, to로 기간을 지정하세요. JSONL 응답은 월별 CSV로 변환하세요.","اختر teamId أو orgId وحدد from وto ثم حوّل JSONL إلى CSV شهري."))
+ };
+}

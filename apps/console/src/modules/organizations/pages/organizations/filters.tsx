@@ -1,3 +1,4 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { permittedChoice } from "../../../../shared/PermittedOptions";
 import type { Locale } from "../../../../shared/types";
@@ -41,14 +42,13 @@ export function SearchForm({ l, id, labelText, value, onSearch }: { l: Locale; i
     onSearch(q);
   };
   return (
-    <form role="search" className="service-field o01-search" onSubmit={submit} noValidate>
+    <LiveFilterForm role="search" className="service-field o01-search" onSubmit={submit} noValidate>
       <label htmlFor={id}>{labelText}</label>
       {error && <p className="service-field-error" id={id + "-error"}>{o.searchTooLong(l)}</p>}
       <div className="o01-search-row">
         <input id={id} type="search" dir="auto" maxLength={64} autoComplete="off" value={draft} aria-invalid={error || undefined} aria-describedby={error ? id + "-error" : undefined} onChange={(e) => setDraft(e.target.value)} />
-        <Button type="submit">{o.searchButton(l)}</Button>
       </div>
-    </form>
+    </LiveFilterForm>
   );
 }
 

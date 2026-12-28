@@ -1,3 +1,4 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import { StatusWord } from "../../../../shared/state-view/StatusWord";
@@ -147,13 +148,12 @@ export function UsageForm({ l, from, to, onShow }: { l: Locale; from: string; to
   };
   const described = wrong ? `${hint} ${error}` : hint;
   return (
-    <form className="vm-form" onSubmit={submit} noValidate>
+    <LiveFilterForm className="vm-form" onSubmit={submit} noValidate>
       <label className="vm-field"><span>{vc(l, "from")}</span><input dir="ltr" value={a} onChange={(e) => setA(e.target.value)} spellCheck={false} aria-describedby={described} aria-invalid={wrong ? "true" : undefined} /></label>
       <label className="vm-field"><span>{vc(l, "to")}</span><input dir="ltr" value={b} onChange={(e) => setB(e.target.value)} spellCheck={false} aria-describedby={described} aria-invalid={wrong ? "true" : undefined} /></label>
-      <Button type="submit" className="vm-button">{vc(l, "showUsage")}</Button>
       <p id={hint} className="vm-secondary vm-form-note">{vc(l, "periodHint")} {vc(l, "usageWindow")}</p>
       {wrong && <p id={error} className="vm-form-note service-field-error" role="alert">{vc(l, "periodError")}</p>}
-    </form>
+    </LiveFilterForm>
   );
 }
 

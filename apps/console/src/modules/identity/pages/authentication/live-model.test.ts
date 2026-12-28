@@ -27,6 +27,11 @@ test("policy step and texts", () => {
   assert.equal(effectiveStep(page({})), 600);
   assert.equal(effectiveStep(page({ step_up_seconds: 0 })), 900);
   assert.equal(stepText("en", rev), "Within 10 minutes");
+  const withStep = (seconds: number) => ({ ...rev, step_up: [{ action: "policy.change", max_age_seconds: seconds, mfa: false }] });
+  assert.equal(stepText("en", withStep(900)), "Within 15 minutes");
+  assert.equal(stepText("en", withStep(960)), "Configured 16 minutes · Maximum 15 minutes");
+  assert.equal(stepText("ko", withStep(960)), "설정 16분 · 적용 상한 15분");
+  assert.match(stepText("ar", withStep(960)), /الحد الأقصى/);
   assert.equal(methodsText("en", rev), p.passwordOnly("en"));
   assert.equal(methodsText("en", { ...rev, methods: ["password", "saml"] }), "password, saml");
 });

@@ -9,7 +9,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/pricingauthority"
 )
 
-var bindingSourceVersions = []string{focusExport, syntheticCloud, syntheticSources}
+var bindingSourceVersions = []string{focusExport, focusUsage15, syntheticCloud, syntheticSources}
 
 type targetFieldRead struct {
 	Name  string   `json:"name"`

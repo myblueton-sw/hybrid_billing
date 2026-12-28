@@ -67,9 +67,23 @@ test("a failed or denied read blocks the picks instead of falling back to free t
   await assert.rejects(readTargets({ read: async (p) => (p.includes("focus") ? focusBody : { ...syntheticBody, target: "other" }) }));
   await assert.rejects(readTargets({ read: async () => ({ ...focusBody, fields: [{ name: "x" }] }) }));
   const seen: string[] = [];
-  const got = await readTargets({ read: async (p) => { seen.push(p); return p.includes("focus") ? focusBody : syntheticBody; } });
-  assert.deepEqual(seen, ["/normalization/targets/focus-1.2-subset/fields", "/normalization/targets/synthetic-charge-target/fields"]);
+  const got = await readTargets({ read: async (p) => { seen.push(p); if (p.includes("1.5")) throw new AdminError("refused", [], 0, "", "unsupported_command", "r"); return p.includes("focus") ? focusBody : syntheticBody; } });
+  assert.deepEqual(seen, ["/normalization/targets/focus-1.2-subset/fields", "/normalization/targets/synthetic-charge-target/fields", "/normalization/targets/focus-1.5-subset/fields"]);
   assert.equal(got.length, 2);
+});
+
+test("sample usage requires a supported target and leaves the legacy default intact", async () => {
+  const usage = { ...focusBody, target: "focus-1.5-subset", source_versions: ["focus-1.5-usage"], fields: focusBody.fields.filter(f => f.name !== "sku_price_id") };
+  const read = async (p: string) => p.includes("1.5") ? usage : p.includes("focus") ? focusBody : syntheticBody;
+  const all = await readTargets({ read });
+  assert.equal(defaultPicks(all).version, "focus-1.2-export");
+  const target = targetFor(all, "focus-1.5-usage");
+  assert.equal(target?.id, usage.target);
+  assert.ok(!optionsFor(target, "sku").includes("sku_price_id"));
+  await assert.rejects(readTargets({ read: async p => {
+    if (p.includes("1.5")) throw new AdminError("denied", [], 0, "", "permission_denied", "r");
+    return read(p);
+  } }), (e: unknown) => e instanceof AdminError && e.code === "permission_denied");
 });
 
 test("picks replace the binding members in the JSON and are read back from a mapping", () => {
@@ -141,4 +155,13 @@ test("the FOCUS examples match the demo file period and the server's FOCUS ratin
   assert.equal(b.exampleData("ar"), "بيانات المثال");
   assert.ok(b.exampleFocus("ar").includes("ملف تجريبي"));
   assert.equal(b.exampleSynthetic("en"), "Synthetic source rows (change the dates)");
+});
+
+test("sample usage target and version are exclusive and version ownership is unique", async () => {
+  assert.throws(() => targetOf({ ...focusBody, source_versions: ["focus-1.5-usage"] }, focusBody.target));
+  const target = "focus-1.5-subset";
+  assert.throws(() => targetOf({ ...focusBody, target }, target));
+  assert.throws(() => targetOf({ ...focusBody, target, source_versions: ["focus-1.5-usage", "other"] }, target));
+  await assert.rejects(readTargets({ read: async p => p.includes("1.5") ? { ...focusBody, target, source_versions: ["focus-1.5-usage"] } :
+    p.includes("focus") ? focusBody : { ...syntheticBody, source_versions: focusBody.source_versions } }));
 });

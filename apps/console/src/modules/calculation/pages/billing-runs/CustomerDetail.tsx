@@ -1,3 +1,4 @@
+import { operationsQuery, operationsSuffix } from "../../../../shared/scope-query";
 import type { ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import type { AdminClient } from "../../../../service/admin";
@@ -11,10 +12,12 @@ import { chargeHref } from "./explain-model";
 import { x } from "./explain-copy";
 
 type Ctx = { l: Locale; api: AdminClient; run: Run; lang: string; exact: boolean; onChanged: (message: string) => void; query?: URLSearchParams };
-export type Act = { l: Locale; api: AdminClient; cycle: string; lang: string; onChanged: (message: string) => void };
+export type Act = { query?: URLSearchParams; period?:string; l: Locale; api: AdminClient; cycle: string; lang: string; onChanged: (message: string) => void };
 
-const withLang = (path: string, lang: string, extra: Record<string, string> = {}) => {
-  const q = new URLSearchParams(extra);
+const withLang = (path: string, act: Act, extra: Record<string, string> = {}) => {
+  const { lang } = act;
+  const q = act.query ? operationsQuery(act.query) : new URLSearchParams();
+  for (const [key, value] of Object.entries(extra)) q.set(key, value);
   if (lang) q.set("lang", lang);
   const s = q.toString();
   return `#${path}${s ? "?" + s : ""}`;
@@ -22,7 +25,7 @@ const withLang = (path: string, lang: string, extra: Record<string, string> = {}
 
 function ActionView({ act, row, action }: { act: Act; row: Row; action: NextAction }): ReactNode {
   const { l, api, cycle, lang, onChanged } = act;
-  const charges = withLang("/billing-runs", lang, { view: "charges" });
+  const charges = withLang("/billing-runs", act, { view: "charges", ...(act.period ? {"bill-month":act.period,"bill-contract":row.contract} : {}) });
   const pending = row.candidates.find((x) => x.approvalState === "pending" && x.approval)?.approval ?? "";
   switch (action.kind) {
     case "record_approval":
@@ -30,15 +33,15 @@ function ActionView({ act, row, action }: { act: Act; row: Row; action: NextActi
     case "request_again":
       return <a href={charges}>{c.actRequestAgain(l)}</a>;
     case "review_rejection":
-      return <a href={withLang("/approvals", lang, { view: "history" })}>{c.actReviewRejection(l)}</a>;
+      return <a href={withLang("/approvals", act, { view: "history" })}>{c.actReviewRejection(l)}</a>;
     case "recalculate":
       return <a href={charges}>{c.actRecalculate(l)}</a>;
     case "correct_after_close":
-      return <a href={withLang("/invoices", lang)}>{c.actCorrect(l)}</a>;
+      return <a href={withLang("/invoices", act)}>{c.actCorrect(l)}</a>;
     case "release_hold":
-      return <a href={withLang("/closing", lang)}>{c.actRelease(l)}</a>;
+      return <a href={withLang("/closing", act)}>{c.actRelease(l)}</a>;
     case "decide_approval":
-      return <a href={pending ? inboxHref(pending, lang) : withLang("/approvals", lang, { view: "pending" })}>{c.actDecide(l)}</a>;
+      return <a href={pending ? inboxHref(pending, lang) + (act.query ? operationsSuffix(act.query) : "") : withLang("/approvals", act, { view: "pending" })}>{c.actDecide(l)}</a>;
     case "calculate":
       return <a href={charges}>{c.actCalculate(l)}</a>;
     case "request_approval":
@@ -87,7 +90,7 @@ export function CustomerDetail({ ctx, row, title }: { ctx: Ctx; row: Row; title:
         <RowBadge l={l} status={row.status} />
       </header>
       <p className="b08r-explain-link"><a href={chargeHref(run.period, row.contract, query)}>{x(l, "openFull")}</a></p>
-      <NextStep act={{ l, api, cycle: run.cycle, lang, onChanged }} row={row} closed={run.status === "closed"} />
+      <NextStep act={{ l, api, cycle: run.cycle, lang, onChanged, query }} row={row} closed={run.status === "closed"} />
       <dl className="b08r-facts">
         <div><dt>{c.colCharge(l)}</dt><dd><MoneyLines l={l} money={row.charge} exact={exact} /></dd></div>
         <div><dt>{c.contract(l)}</dt><dd>{row.name || "—"} <Id v={row.contract} /></dd></div>

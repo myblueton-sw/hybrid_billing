@@ -85,6 +85,9 @@ export function ChangeSteps({ l, session, store, statements, field, page, choice
  const keptRequest = reuseOf("change_instruction"), keptVerify = choice?.mode === "verify" ? reuseOf("change_verification", choice.row.change, choice.row.digest) : undefined;
  const kept = (entry: NonNullable<typeof keptRequest>) => <div className="o03-kept"><p>{st(l, "groupReuse")}</p><p className="o03-statement" dir="auto">{entry.intent.statement}</p><p className="live-sub">{st(l, "keptHint")}</p></div>;
  const radios = (name: string, key: string, values: readonly string[], label: (value: string) => string, extra: Readonly<Record<string, string>> = {}) => values.map(value => <label className="live-check" key={value}><input type="radio" name={name} checked={draft[key] === value} onChange={() => edit({ [key]: value, ...extra })} />{label(value)}</label>);
+ const chosenChannel = channels.find(ch => ch.channel === draft.channel);
+ const earliest = chosenChannel?.request_not_before;
+ const waiting = !!earliest && Date.parse(earliest) > Date.parse(page.at);
  const buttons = (invalid: boolean) => <div className="o03-docs-pages"><Button type="submit" variant="primary" blocked={blocked || invalid} aria-describedby={describe}>{t(l, "review")}</Button><Button type="button" onClick={close}>{t(l, "cancel")}</Button></div>;
  const target = choice && <dl className="live-facts live-facts-grid">{rowFacts(choice.row).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
  return <div className="o03-part-sub o03-steps" aria-busy={busy || undefined}>
@@ -113,15 +116,17 @@ export function ChangeSteps({ l, session, store, statements, field, page, choice
    {draft.verdict === "reject" && <fieldset><legend>{c(l, "fieldRejection")}</legend>{radios("o03-change-rejection", "rejection", ["incorrect_details", "missing_evidence", "suspected_fraud", "other"], v => c(l, ("reason_" + v) as ChangeWord))}</fieldset>}
    <p><strong>{c(l, "noticeDecide")}</strong></p>
    {buttons(false)}
-  </form> : form === "request" ? <form className="o03-setup-form" noValidate onSubmit={e => { e.preventDefault(); prepare(requestStep, "invalid_setup_request"); }}>
+  </form> : form === "request" ? <form className="o03-setup-form" noValidate onSubmit={e => { e.preventDefault(); if (!waiting) prepare(requestStep, "invalid_setup_request"); }}>
    <h5>{c(l, "actRequest")}: {c(l, field)}</h5>
    {loaded.loading && <p role="status">{text(l, "loading")}</p>}
    {loaded.error && <div className="live-error" role="alert"><p>{text(l, loaded.error === "permission_denied" ? "denied" : "failed")}</p><p className="live-mono">{ltr(loaded.error)}</p></div>}
    {loaded.value && <>
+    {channels.length===0 ? <p role="status">{c(l,"noChannels")}</p> : <>
     <fieldset><legend>{c(l, "fieldReference")}</legend><p className="live-sub">{c(l, "sampleOnly")}</p>{radios("o03-change-reference", "reference", samples.map(e => e.code), code => sampleLabel(l, samples.find(e => e.code === code)!))}</fieldset>
     <label htmlFor="o03-change-channel">{c(l, "fieldChannel")}</label><p className="live-sub" id="o03-change-channel-hint">{c(l, "channelHint")}</p>
     <p className="live-sub">{c(l, "ownChannels")}</p>
-    {channels.length === 0 ? <p>{c(l, "noChannels")}</p> : <select id="o03-change-channel" aria-describedby="o03-change-channel-hint" value={draft.channel ?? ""} onChange={e => edit({ channel: e.target.value, instructionChannel: "" })}><option value="">—</option>{channels.map(ch => <option key={ch.channel} value={ch.channel}>{channelLabel(ch)}</option>)}</select>}
+    <select id="o03-change-channel" aria-describedby={waiting ? "o03-change-channel-hint o03-change-wait" : "o03-change-channel-hint"} value={draft.channel ?? ""} onChange={e => edit({ channel: e.target.value, instructionChannel: "" })}><option value="">—</option>{channels.map(ch => <option key={ch.channel} value={ch.channel}>{channelLabel(ch)}</option>)}</select>
+    {waiting && <p id="o03-change-wait" role="status">{c(l, "waitUntil")} <strong>{stamp(l, earliest)}</strong> {c(l, "refreshAfter")}</p>}
     <fieldset><legend>{c(l, "fieldProvenance")}</legend>{radios("o03-change-provenance", "provenance", ["staff_entry", "customer_document", "customer_portal"], v => c(l, v as ChangeWord))}</fieldset>
     <fieldset><legend>{c(l, "fieldInstruction")}</legend>{radios("o03-change-instruction", "instruction", ["in_person", "registered_channel", "unregistered_sender"], v => c(l, (v === "in_person" ? "in_person_form" : v) as ChangeWord), { instructionChannel: "" })}</fieldset>
     {draft.instruction === "registered_channel" && <><label htmlFor="o03-change-instruction-channel">{c(l, "fieldInstructionChannel")}</label><p className="live-sub" id="o03-change-instruction-hint">{c(l, "instructionChannelHint")}</p>
@@ -131,8 +136,9 @@ export function ChangeSteps({ l, session, store, statements, field, page, choice
     <label htmlFor="o03-change-reason">{c(l, "fieldReason")}</label><textarea id="o03-change-reason" maxLength={2000} aria-invalid={error === "invalid_setup_request" || undefined} value={draft.reason ?? ""} onChange={e => edit({ reason: e.target.value })} />
     {keptRequest ? kept(keptRequest) : <StatementFields l={l} id="o03-request" draft={draft} invalid={error === "invalid_setup_request"} onEdit={edit} />}
     <p><strong>{st(l, "noticeUsed")}</strong></p>
+    </>}
    </>}
-   {buttons(!loaded.value)}
+   {buttons(!loaded.value || !channels.length || waiting)}
   </form> : <div className="o03-docs-pages"><Button type="button" blocked={blocked} aria-describedby={describe} onClick={() => setForm("request")}>{c(l, "actRequest")}: {c(l, field)}</Button></div>}
  </div>;
 }

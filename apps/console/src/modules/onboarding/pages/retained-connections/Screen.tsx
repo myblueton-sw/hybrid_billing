@@ -1,3 +1,4 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Denied, SignedOut, isDenied } from "../../../../shared/state-view/SignedOut";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
@@ -443,7 +444,7 @@ export default function RetainedConnections(props: Props) {
         <div className="retained-connection-list-area">
           {supported && (
             <>
-              <div className="retained-connection-list-heading">
+              {!noneYet && <div className="retained-connection-list-heading">
                 <h2>
                   {text(
                     locale,
@@ -453,7 +454,7 @@ export default function RetainedConnections(props: Props) {
                   )}
                 </h2>
                 {counter}
-              </div>
+              </div>}
               {props.view === "capabilities" && data && (
                 <>
                   <dl className="retained-connection-capabilities">
@@ -482,7 +483,7 @@ export default function RetainedConnections(props: Props) {
                 </>
               )}
 {!noneYet && (
-              <form
+              <LiveFilterForm
                 role="search"
                 className="retained-connection-filter"
                 onSubmit={(event) => {
@@ -490,12 +491,11 @@ export default function RetainedConnections(props: Props) {
                   setEditRevision((n) => n + 1);
                   if (!identifier(search)) {
                     setInvalid(true);
-                    input.current?.focus();
                     return;
                   }
                   if (!requested) return;
                   setInvalid(false);
-                  focusStatus.current = true;
+                  focusStatus.current = false;
                   setSelection(null);
                   setState({ key: "" });
                   if (search === requested.q && requested.after === 0)
@@ -530,7 +530,6 @@ export default function RetainedConnections(props: Props) {
                   />
                 </label>
                 <div className="retained-connection-actions">
-                  <Button type="submit">{text(locale, words.apply)}</Button>
                   <Button
                     onClick={() => {
                       setSearch("");
@@ -564,7 +563,7 @@ export default function RetainedConnections(props: Props) {
                     {text(locale, words.invalid)}
                   </p>
                 )}
-              </form>
+              </LiveFilterForm>
 )}
             </>
           )}

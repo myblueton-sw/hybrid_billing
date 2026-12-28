@@ -1,3 +1,6 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
+import { lc } from "../../../../shared/list/list-copy";
+import { clearFocusFilters } from "../../../sources/collected-focus/query";
 import { useEffect, useRef, useState } from "react";
 import { Denied, SignedOut, isDenied, signedOutTitleId } from "../../../../shared/state-view/SignedOut";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
@@ -115,9 +118,13 @@ export default function Screen({
       );
     } else if (focusStatus.current) {
       focusStatus.current = false;
-      status.current?.focus();
+      if(!document.activeElement?.closest("form[data-live-filter]")) status.current?.focus();
     }
   }, [data]);
+  function clearFilters() {
+    setSearch("");
+    fresh(clearFocusFilters(params));
+  }
   function go(next: URLSearchParams) {
     setState({ key: "pending" });
     setAttempts((n) => n + 1);
@@ -202,7 +209,7 @@ export default function Screen({
         }
       }}
     >
-      <form
+      <LiveFilterForm textOnly
         className="b07-toolbar filter-toolbar"
         onSubmit={(e) => {
           e.preventDefault();
@@ -263,7 +270,9 @@ export default function Screen({
           </small>
         </label>
         <div className="filter-bar-actions">
-          <Button type="submit">{t(l, "Search", "검색", "بحث")}</Button>
+          {params.get("practice") === "1" && (search || ["provider", "account", "period", "q"].some(k => params.get("focus-" + k))) && current?.error !== "unauthenticated" && (
+            <Button onClick={clearFilters}>{lc.clear(l)}</Button>
+          )}
           <Button blocked={current?.error === "unauthenticated"} reasonId={signedOutTitleId} data-blocked={current?.error === "unauthenticated" ? "signed-out" : undefined}
             type="button"
             onClick={current?.error === "unauthenticated" ? undefined : () => fresh(new URLSearchParams(params))}
@@ -271,7 +280,7 @@ export default function Screen({
             {t(l, "New query", "새 조회", "استعلام جديد")}
           </Button>
         </div>
-      </form>
+      </LiveFilterForm>
       {current?.error === "unauthenticated" ? (
         <SignedOut l={l} />
       ) : isDenied(current?.error) ? (
@@ -378,8 +387,8 @@ export default function Screen({
                 {view === "buyer"
                   ? t(
                       l,
-                      "Source rows with different invoice issuer and publisher names are Marketplace candidates, not confirmed purchases or customer invoices.",
-                      "청구서 발행사·상품 제공사 이름이 다른 원천 행을 Marketplace 후보로 봅니다. 확정 구매·고객 청구가 아닙니다.",
+                      "Different issuer and publisher names flag possible Marketplace purchases. Check the purchase and customer invoice separately.",
+                      "발행사와 제공사가 다르면 Marketplace 후보로 표시합니다. 구매와 고객 청구 여부는 별도로 확인하세요.",
                       "صفوف المصدر التي تختلف فيها أسماء جهة إصدار الفاتورة وناشر المنتج مرشّحة للسوق، وليست مشتريات أو فواتير عملاء مؤكدة.",
                     )
                   : view === "credits"
@@ -398,6 +407,7 @@ export default function Screen({
               </p>
             )}
           </div>
+          {data.counts.candidate===0 && <p>{t(l,"No rows matched the Marketplace criteria. Purchases may still exist.","판별 기준에 맞는 행이 없습니다. 실제 구매 내역은 공급사 명세에서 확인하세요.","لم تطابق أي صفوف معايير السوق. راجع المشتريات في كشف المورّد.")}</p>}
           {view === "seller" ? (
             <Seller locale={l} count={data.counts.candidate} />
           ) : (

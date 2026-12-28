@@ -165,7 +165,7 @@ function refusal(e: unknown): Error {
 export async function loadPage(reader: Reader, f: Filters, before = ""): Promise<HistoryPage> {
   let raw: unknown;
   try {
-    raw = await reader.read(historyPath(f, before));
+    raw = await reader.read(historyPath(f, before, 15));
   } catch (e) {
     throw refusal(e);
   }

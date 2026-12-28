@@ -112,7 +112,7 @@ function registration(value: unknown): value is Registration {
       r.semantic_profile !== "exploratory-query-only") ||
     !decimal(r.registered_domains, 1n, 10000n) ||
     !decimal(r.allowed_lateness_seconds, 0n, 604800n) ||
-    !decimal(r.replacement_limit, 1n, 10n) ||
+    !decimal(r.replacement_limit, 1n, 100n) ||
     !iso(r.window_start) ||
     !iso(r.window_end)
   )

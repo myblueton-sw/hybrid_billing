@@ -75,7 +75,7 @@ function Head({ l, v, installed }: { l: Locale; v: InstallPreview; installed: st
   return (
     <dl className="p01-plan-head">
       <div><dt>{k.version(l)}</dt><dd><Known l={l} value={v.version} /></dd></div>
-      {(v.hash || v.state === "available") && <div className="p01-hash-fact"><dt>{k.hash(l)}</dt><dd className="p01-hash"><Known l={l} value={v.hash} /></dd></div>}
+      {(v.hash || v.state === "available") && <div className="p01-hash-fact"><dt>{k.hash(l)}</dt><dd className="p01-hash"><details className="audit-fold"><summary>{l==="ko"?"감사 상세":l==="ar"?"تفاصيل التدقيق":"Audit details"}</summary><Known l={l} value={v.hash} /></details></dd></div>}
       <div><dt>{k.availability(l)}</dt><dd>{availability(l, v, installed)}</dd></div>
     </dl>
   );

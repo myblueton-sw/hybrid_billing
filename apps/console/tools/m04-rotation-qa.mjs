@@ -45,7 +45,7 @@ try {
   const seen = (r) => { const t = r.headers()["x-csrf-token"]; if (t) csrf = t; };
   page.on("request", seen);
   await page.goto(`${base}/?service=api&lang=en`);
-  await page.locator("#signin-workspace").fill("sample-workspace"); await page.locator("#signin-email").fill("admin@example.invalid");
+  await page.locator("#signin-email").fill("admin@example.invalid");
   await page.locator("#signin-password").fill(password); await page.locator("form button[type=submit]").click();
   await page.locator(".service-session").waitFor();
   page.off("request", seen);

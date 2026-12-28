@@ -1,0 +1,181 @@
+---
+type: Design
+title: Service cost attribution, showback and chargeback
+description: Product requirements and proposed design for connecting provider scopes to services, responsible organizations, contracts and consolidated statements.
+status: draft
+ticket: HYB-538
+updated: 2026-12-28
+sources:
+  - resource: assessment.md
+  - resource: ../../planning/v1.16/requirements.md
+  - resource: ../../planning/v1.16/domain-contracts.md
+  - resource: ../../handoff/2026-12-02-build-out-handoff.md
+  - resource: ../../../modules/organizations/types.go
+  - resource: ../../../modules/relationships/types.go
+  - resource: ../../../modules/sharedpool/types.go
+  - resource: ../../../apps/api/server/sharedpoolcommands.go
+  - resource: ../../../apps/api/cmd/hb-aws-connect/workspace_sources.go
+  - resource: ../../../apps/api/cmd/hb-aws-connect/workspace_store.go
+---
+
+# Who used a service, who bears its cost and who may be billed?
+
+On 2026-12-28 the owner identified service mapping across organizations and query scopes as a core requirement for Showback and Chargeback, requested automatic and manual mapping, and asked for a product plan before implementation. This draft extends [HYB-538](assessment.md). The owner has not approved posting, external issue, or any commercial policy. All amounts and identities below are synthetic.
+
+## 1. Product decision
+
+A service is a named business capability, for example Checkout. One service may use multiple providers. One provider account may support several services. A customer may buy several services on different terms. The connection proves what an operator can read. A dated service assignment explains consumption. An approved contract component or internal policy determines what may be charged.
+
+Introduce a shared mapping function between normalized cost evidence and existing allocation and rating. Do not create a second invoicing engine. An administrator should configure a recurring rule once, preview its impact, then resolve only changed or ambiguous costs in subsequent months. A recipient can trace their own total to the service, scope, period and calculation without seeing other customers.
+
+| Outcome | Reader and question | Permitted effect |
+|---|---|---|
+| Simulation | Analyst testing a rule or changed denominator | Isolated delta against a pinned baseline, no published facts |
+| Showback | Service owner reviewing actual or provisional consumption | Read-only cost statement, no claim, balance, journal entry or invoice |
+| Chargeback | Finance assigning approved responsibility inside a legal entity | Separate approved allocation and balanced internal posting with reversal reference |
+| Customer billing | Seller billing an eligible contracted buyer | Independently rated and approved draft, then existing issuance controls |
+
+A service may appear in Showback and a financial path. Showing a cost never consumes the right to allocate it. Do not convert a published Showback report into a posted charge by toggling a mode. Reuse its evidence for a separately authorized run.
+
+## 2. Starting point and missing integration
+
+Evidence is the HYB-538 working tree at base `17ab0824` including local changes on 2026-12-28. Recheck local files before implementation. [HB-14](../../planning/v1.16/requirements.md#hb-14-조직-배분과-공유-풀) requires full-pool conservation and explicit residuals. [Domain ownership](../../planning/v1.16/domain-contracts.md) and the existing modules constrain the design.
+
+| Existing capability | Reuse and gap |
+|---|---|
+| [Private collector](../../../apps/api/cmd/hb-aws-connect/workspace_sources.go) and [cloud queries](../../../apps/api/cmd/hb-aws-connect/providers.go) | Results group costs by account, subaccount, service, currency and month. A grouped total cannot recover missing project tags, charges, usage intervals, credits or supplier lines. Capture normalized evidence before aggregation. |
+| [Private records](../../../apps/api/cmd/hb-aws-connect/workspace_store.go) | Customer, fixed monthly contract and unissued draft IDs are local. They need an explicit validated crosswalk to authoritative parties, revisions and billing profiles. No promotion by matching names. |
+| [Organization](../../../modules/organizations/types.go) and [relationship](../../../modules/relationships/types.go) | Reuse legal entities, internal units, payer, direct/resale and effective groups. A view group can overlap. Multiple cost recipients require a split within an allocation pool, never overlapping exclusive membership. |
+| [Pool model](../../../modules/sharedpool/types.go), [commands](../../../apps/api/server/sharedpoolcommands.go) and [residual arithmetic](../../../modules/allocation/residual.go) | Reuse run purposes, staged chunks and approval checks. Model service ownership and authorized input membership upstream. Check precision and negative amount support before adapting. |
+| [Claims](../../../modules/claims/types.go), [pricing](../../../modules/pricingpolicy/binding.go) and [closing](../../../modules/closing/types.go) | Preserve consumption, rate revisions, close and correction ownership. The private UI has no proven end-to-end integration here. |
+
+## 3. Walkthrough and first-use experience
+
+1. **Connect a source.** Show authenticated organization, selected read scope, report version, coverage, invoice availability, last success and missing dimensions. Display a count of discovered children separately from the count included. Opening a local CSV enables a preview only.
+2. **Map services.** Within Costs → Allocation, show the month, currency, unresolved amount, affected rows and next action. Group identical unresolved scope signatures. Select an existing service or create one with an owner, effective dates and cost center. With no source, link to connection setup. With no contract, allow Showback.
+3. **Preview changes.** Show the matching evidence and before/after amounts for every affected period and owner. The operator can assign just this item, create a dated rule or split a shared service. Require a reason for overrides. Saving a single exception never trains a recurring rule.
+4. **Review Showback.** Drill from organization → service → source → cost component → explanation. Show provisional, incomplete, unassigned and excluded amounts explicitly. Offer a recipient-safe export. Suppress unauthorized parent totals and unrelated split recipients.
+5. **Prepare Chargeback or customer billing.** Show a readiness checklist per complete pool. Link each failure to its resolution. An independent reviewer approves the exact result and document grouping. Require a separate authorized action for posting or issue.
+6. **Close and correct.** Keep a read-only original and a linked difference view. A dispute identifies the original charge, affected rule revision and settlement route. Show pending, reversed, replaced and acknowledged states.
+
+The home worklist shows periods with changed sources, unassigned costs, conflicting rules and outstanding approvals. A user with one scope lands on its latest available month. An empty month explicitly shows missing coverage, never a zero bill. Personal view hides customer actions until the user chooses customer billing with sufficient rights.
+
+## 4. Proposed records and identities
+
+All keys include the authenticated workspace. IDs use provider namespaces and immutable internal identifiers. Masked labels, display names, emails and truncated account numbers cannot be join keys. Time ranges are half-open. Retain effective time separately from recorded time.
+
+| Record | Identity and essential fields |
+|---|---|
+| Source scope revision | Provider, native organization, billing account, child kind and ID, parent revision, selected coverage, authorized principal reference, export identity, schema version and availability of each dimension |
+| Source cost revision | Provider charge identity or approved stable partition and row identity, delivery revision, raw evidence pointer, billing and charge periods, original units, signed amounts, currency, type and provenance of dimensions |
+| Service revision | Service ID, accountable unit, optional product reference, owner, active interval and retirement reason. A product can price multiple services. |
+| Assignment rule revision | Predicates, service or pool target, effective range, reason, author, reviewer, approval state and expected previous revision |
+| Responsibility revision | Service, consuming organization or customer, cost center, allocation basis, internal route or eligible contract component and billing profile, effective interval |
+| Attribution decision | Source revision and slice, candidates, rule path, result or hold reason, service, policy revision and exact weight. Preserve discarded candidates for authorized explanation. |
+| Run and shares | Purpose, periods, manifest, mapping and hierarchy snapshots, pool, denominator, basis, currency, algorithm, shares, residuals, approval digest and publication revision |
+| Statement lineage | Share or rating entitlement → statement line → internal posting or draft group → issued reference → correction chain. Retain links across aggregation. |
+
+A credential rotation need not change cost identity. Multiple connections to one provider charge are alternate evidence, never extra spend. Select authority by approved coverage and revision policy. An organization export and project export with uncertain overlap stay on hold. Repeating identical rows within a file may represent real consumption. A content hash alone cannot decide duplication. Replacement cumulative deliveries supersede the same covered partition atomically. Append only certified incremental partitions. Retain displaced evidence.
+
+## 5. Matching rules and manual decisions
+
+Build the authorized scope inventory first. Examples include AWS payer and linked account, Azure subscription and resource group, Google billing account and project, OCI tenancy and compartment, and SaaS organization and team. A destination storage project is not necessarily the consuming project. Each adapter must declare which fields were actually received. Absent fields never behave as wildcards.
+
+| Order proposed for ownership | Behavior |
+|---|---|
+| Eligibility gate | Reject foreign workspace, revoked authority, outside dates or uncertain coverage before evaluating rules. Overrides cannot bypass this gate. |
+| Approved exception | Exact source occurrence and interval. On source replacement require revalidation. |
+| Direct assignment | Match immutable resource ID, then leaf scope, then an explicitly inheritable ancestor. A new child is held unless approved inheritance covers new children. |
+| Approved tag rule | Require the configured key, namespace and value. Preserve original case and any approved normalization. A name similarity is a suggestion only. |
+| Explicit shared target | Send the remainder to an approved pool only when its coverage predicate matches. Otherwise retain as unassigned. |
+
+Within the winning rank, collapse identical outcomes but store every reason. Incompatible outcomes create a conflict. Record shadowed lower rules. Make broad direct rules that shadow tag assignments visible before approval. Never choose by creation order. Run a second, independent lookup for the dated responsibility and contract. Multiple eligible contracts need a component selector or a reviewed split. No eligible contract holds customer billing but leaves cost attribution available.
+
+For each source slice, resolve the responsible party using consumption time. For example, a project moves on the 16th. Costs through the 15th use the old owner and later usage the new one. A monthly aggregate spanning both requires finer data or an approved proration rule. A fixed fee follows its own contract term. A linked refund follows its original allocation. An unlinked credit requires review. Historical edits produce a new revision and impact preview.
+
+## 6. Allocation, reconciliation and settlement
+
+Use separate views of BilledCost for supplier reconciliation and EffectiveCost for economic explanation. Select one approved basis per pool. Do not sum the two or count commitment purchases and covered consumption twice. Keep supplier tax, credits, fees, discounts and rounding as separate components. Supplier invoice detail substantiates the invoice and never adds a second copy of usage.
+
+For every workspace, authoritative scope partition, period, basis and currency, require the following equality before publication.
+
+```text
+signed source total = excluded with reason + eligible amount
+eligible amount = assigned shares + operator absorption + explicit unassigned balance
+weighted share = distributable amount × target weight / complete pool denominator
+```
+
+- Partition input once. Preserve the existing direct, tag, ratio, usage, reservation and common-cost step order. Steps divide a finite amount. Each consumes only its designated portion. Freeze membership and the full denominator before processing any chunk.
+- For percentage splits under 100%, retain the remainder. Above 100%, refuse. Do not normalize incomplete percentages. Relative weights may normalize against the full positive sum. Missing usage, zero denominator, negative weights or cyclic shared dependencies hold the pool. Never default to equal shares.
+- Compute in exact decimal or rational units. Pin the allowed quantum, signed rounding mode, tie policy, rounding stage and residual beneficiary. Refuse financial use if any is undefined. Round once at the approved stage and post the difference explicitly. Use stable target IDs for ties. Carry precision unsuitable for an existing interface as a blocker. No implicit FX conversion or summing unlike currencies.
+- Reconcile each supplier invoice by issuer, billing account, invoice ID, billing interval and currency. Preserve multiple invoices per account, provisional IDs and explanatory adjustments. Unexplained differences block affected finalization. An approved internal basis differing from invoice cost needs an explicit bridge.
+- For internal settlement, pair each receiving debit with an equal clearing credit per posting currency. Reverse the signs for a credit. Require approved accounting destinations. A cross-entity transfer has no automatic internal route.
+- For customer billing, evaluate seller responsibility, contract version, eligible components, pass-through, markup, allowances, FX, tax and rounding independently. A directly paid provider cost is visible but excluded from resale. Separately contracted services may still be eligible. Record a zero-priced entitlement with its reason.
+
+## 7. Invoice grouping and controls
+
+Resolve the legal document key before consolidation. Match workspace, issuer, buyer, payer, currency and path, then check recipient, authorized billing profile, period, terms, tax treatment and required purchase order. Split incompatible groups and show why. Different providers may share one draft only if authorized. Different contracts require explicit consolidation policy. Preserve breakdowns by service, source, contract and original supplier invoice. Supplier invoice grouping remains independent from customer document grouping.
+
+Freeze source, mapping, responsibility, denominator, FX, rates, permissions required for action and reconciliation evidence in a run digest. Refresh checks current permissions again. A changed dependency invalidates pending review. Reject self-approval and stale revisions. Stage a full pool, validate counts, conservation and completeness, then publish once. Do not expose a subset of a failed pool. Unresolved inputs can appear in provisional Showback with a residual but cannot silently disappear at posting.
+
+Use durable uniqueness for the economic entitlement across retries, revisions, overlapping scopes and alternate financial routes. The identity includes workspace, authoritative economic occurrence, covered share interval and component obligation. For every authoritative occurrence and obligation, serialize reservations on a common base revision and enforce atomic exclusion of intersecting covered units across internal and external routes. Use canonical half-open intervals in original quantity or exact allocation units, with a single indivisible unit for a non-splittable entitlement. Preserve the coverage index across source replacements and rule changes. Concurrent reservations [0,60) and [40,100) cannot both commit. Adjacent [0,60) and [60,100) may commit if eligible. Only approved linked corrections can adjust prior consumption. Different run IDs or new rule IDs never authorize a second consumption. Reserve the eligible share and commit the decision, postings or draft link, audit event and outbox atomically within the owning boundary. For separate stores use a durable reservation with idempotent acknowledgement and compensation. Block reuse on unknown outcome. Query by external reference before any retry.
+
+Correction before finalization replaces a draft with audit history. After posting or issue, create a linked reversal or delta and obtain fresh approval. A full reversal negates the exact posted shares, operator amounts, FX entries and residuals without recalculation. A partial correction compares the approved new result with the net posted history. A change after close cannot rewrite a sealed month. Route through the approved reopen or next-period adjustment policy. Show the impact on all related shares, statements and supplier differences.
+
+## 8. Worked acceptance example
+
+Assume one legal entity, USD, one monthly period, no FX or tax, and a policy allocating support 60/40 by approved usage. These are test inputs.
+
+| Evidence | Checkout | Analytics | Pending | Source |
+|---|---:|---:|---:|---:|
+| AWS linked account usage | 100 | 0 | 0 | 100 |
+| AWS linked credit | −10 | 0 | 0 | −10 |
+| Google project usage | 0 | 40 | 0 | 40 |
+| Shared support | 18 | 12 | 0 | 30 |
+| SaaS team with no rule | 0 | 0 | 5 | 5 |
+| Total | 108 | 52 | 5 | 165 |
+
+The first Showback explains USD 165 and creates no posting. A manual exception assigns the SaaS team to Analytics for this month only. After review, Checkout owes 108 and Analytics 57 internally. The approved Chargeback debits 108 and 57 and credits clearing 165. A retry posts zero additional entries. A revised support amount of 25 changes shares to 15 and 10. After close the approved correction credits Checkout 3 and Analytics 2 and debits clearing 5. The original 165 remains visible and net cost becomes 160.
+
+In a separate resale scenario from [the original acceptance case](assessment.md#a-synthetic-acceptance-case), AWS net 90 at an agreed 10% markup yields 99. The customer's directly paid 40 remains visible with zero provider resale. A separate eligible seller service of 6 gives a pre-tax draft of 105 if grouping permits. Otherwise show drafts of 99 and 6. This is an alternative route, not an additional charge on the internal example.
+
+## 9. Roles, operation and data protection
+
+The server derives workspace and actor from the session. Source operators manage connections. Mapping editors propose changes within authorized scopes. Reviewers see all affected pool members or escalate to a reviewer with that scope. Finance approves and posts under separate permissions. A service owner sees only authorized receiving shares. Customer exports exclude other parties, supplier margin, credentials and raw tag dictionaries. Enforce the same filters on list counts, search, detail, exports, history and background work. Deny inaccessible and missing IDs indistinguishably.
+
+Keep evidence references, versioned inputs, author, reason, decision time and audit events. Never copy access tokens into mapping records. Recheck at execution, approval, publication and download. A revoked viewer cannot fetch a historical statement. A change to availability of required evidence places dependent decisions on hold under retention policy.
+
+Index source scope and validity, rule target and interval, and reverse dependencies by revision. Reject overlapping exclusive assignments in the committing transaction. Evaluate distinct scope signatures in batches, then join to charge slices. Use stable pagination and resumable staging with fenced workers. A retry cannot publish an incomplete denominator. Display unmatched signed and absolute amounts, conflict counts, stale approvals and reconciliation gaps per currency. Never let positive and negative exceptions cancel the worklist.
+
+## 10. Delivery and acceptance
+
+Each proposed increment needs its own authorized ticket and branch. Dependencies HB-02, HB-09 and HB-12 from HB-14 must be traced before delivery. Sizes describe risk and scope, not elapsed time.
+
+| Increment | Boundary and prerequisite | Acceptance and review |
+|---|---|---|
+| A. Source inventory (M) | Normalization and collector evidence before service aggregation | Parent/child overlap held, replacement replay stable, unknown dimensions visible. CMP, data and tenant review. |
+| B. Service assignments (M) | A, organizations and relationships | Effective moves, same-rank conflicts and single-item exceptions produce explainable results. Tenant and contract review. |
+| C. Showback (M) | B, authorized projections and allocation screen | Synthetic example shows 108, 52 and 5 pending, zero writes to financial ledgers. Verify desktop, mobile and recipient isolation. |
+| D. Shared pool settlement (L) | C, sharedpool and allocation modules. Higher risk from full denominator and signed precision. | Shuffle order and vary worker count with identical shares. Zero denominator holds. Interrupt staging and restore without partial publication. Financial and DBA review. |
+| E. Internal Chargeback (M) | D, approved posting destination and claims | Balanced 165 posting, concurrent retry consumes once, permission revocation before commit blocks. Financial and tenant review. |
+| F. Customer drafts (M) | D, organizations, pricing and draft authority | Direct 40 excluded. Compatible 105 consolidates, changed payer splits, no issue. Billing and contract review. |
+| G. Close and correction (M) | E or F for the enabled route, closing and corrections | Preserve original, apply −5 once, stale approval fails and unknown delivery is reconciled. Financial, tenant and operational review. |
+
+For a signed half-even test fixture, split +0.01 and −0.01 equally. With a cent quantum, both half-cent shares independently round to zero. Assign the signed residual to the approved operator target. Reverse each recorded result and verify zero by target and currency. This fixture does not select a production rounding policy.
+
+Additional release cases include negative credits larger than current consumption, zero usage, missing currency, mixed time zones, inaccessible foreign target, expired contract, repeated manual save and competing reviewers. For every case verify the source-to-statement explanation, effect count, reason and recovery action.
+
+## 11. Decisions and evidence still needed
+
+Confirm with product and finance before enabling the affected step. The [earlier handoff](../../handoff/2026-12-02-build-out-handoff.md) lists D03 precision, D05 export authority, D06 retention and D07 provider evidence. Check their latest disposition before relying on any provisional value.
+
+- Which source wins an overlap, when is a month complete and which vendor dimensions are reliable?
+- Which services may inherit new children, who can authorize a split, and which denominator and residual beneficiary apply?
+- Which internal basis, posting destination, FX date and precision apply? Which entities require an external invoice?
+- Which contracts may consolidate, and when does a late adjustment reopen a month?
+
+Start with Showback for one complete period and a replayable evidence trail. Enable either financial route only after its own prerequisites are approved. No customer invoice or ERP transaction is authorized by this document.
+
+**Verification.** UNVERIFIED for runtime implementation. This document defines proposed behavior and expected results, not an implemented feature.
+
+Design review PASS for workspace isolation and recipient visibility. Financial and DBA design review passed after clarifying signed residuals, exact reversals and exclusion of overlapping claims. These results cover the proposal only.

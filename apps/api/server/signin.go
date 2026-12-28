@@ -140,7 +140,11 @@ func (s *Server) presession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token := encode(random(tokenBytes))
-	http.SetCookie(w, &http.Cookie{Name: PresessionCookie, Value: token, Path: presessionPath, HttpOnly: true, SameSite: http.SameSiteStrictMode,
+	path := presessionPath
+	if s.cfg.AWSCostAccount != "" {
+		path = ownerPath + "/v1/auth"
+	}
+	http.SetCookie(w, &http.Cookie{Name: PresessionCookie, Value: token, Path: path, HttpOnly: true, SameSite: http.SameSiteStrictMode,
 		Secure: r.TLS != nil, MaxAge: int(presessionAge / time.Second)})
 	writeJSON(w, http.StatusOK, request, map[string]string{"csrf_token": token})
 }
@@ -207,13 +211,22 @@ type loginBody struct {
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	request := r.Header.Get("X-Request-Id")
-	body, ok := s.unauthenticated(w, r, "workspace", "login", "password")
+	body, ok := s.unauthenticated(w, r, "workspace", "login", "password", "selection_token")
 	if !ok {
 		return
 	}
+	workspace, explicit := body["workspace"]
+	if token, selecting := body["selection_token"]; selecting {
+		if len(body) != 2 || !validWorkspace(workspace) || token == "" {
+			failCode(w, commands.InvalidRequest, request)
+			return
+		}
+		login, got := s.completeChoice(token, r.Header.Get(csrfHeader), workspace, r.TLS != nil)
+		s.writeLogin(w, r, login, got)
+		return
+	}
 	login, valid := NormalizeLogin(body["login"])
-	workspace := body["workspace"]
-	if !valid || !validWorkspace(workspace) {
+	if !valid || (explicit && !validWorkspace(workspace)) {
 		failCode(w, commands.InvalidRequest, request)
 		return
 	}
@@ -234,8 +247,17 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		s.recordRefused(s.historyUser(login), reason, r)
 		return
 	}
-	got := s.signInOutcome(login, workspace, r.TLS != nil, generation)
-	if !got.ok && s.sessions.overflowed(login) {
+	got, choice := s.passwordLogin(login, workspace, r.Header.Get(csrfHeader), r.TLS != nil, generation)
+	if choice != nil {
+		writeJSON(w, http.StatusOK, request, choice)
+		return
+	}
+	s.writeLogin(w, r, login, got)
+}
+
+func (s *Server) writeLogin(w http.ResponseWriter, r *http.Request, login string, got signInResult) {
+	request := r.Header.Get("X-Request-Id")
+	if !got.ok && (got.refusal == "" || s.sessions.overflowed(login)) {
 		failCode(w, commands.DependencyUnavailable, request)
 		return
 	}
@@ -245,8 +267,23 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.limit.refund()
-	http.SetCookie(w, got.cookie)
-	writeJSON(w, http.StatusOK, request, loginBody{User: got.answer.User(), Workspace: got.answer.Workspace(), Role: string(got.answer.Role()), Login: login, CSRF: got.csrf})
+	if s.cfg.AWSCostAccount != "" {
+		if !s.pairLogin(w, r, got) {
+			s.rollbackOpened(got.verifier, true)
+			failCode(w, commands.DependencyUnavailable, request)
+			return
+		}
+	} else {
+		if s.demoSignIn() && r.Header.Get("Sec-Fetch-Site") == "same-origin" {
+			s.sessions.mu.Lock()
+			if active := s.sessions.byID[got.verifier]; active != nil {
+				active.directDemo = true
+			}
+			s.sessions.mu.Unlock()
+		}
+		http.SetCookie(w, got.cookie)
+		writeJSON(w, http.StatusOK, request, loginBody{User: got.answer.User(), Workspace: got.answer.Workspace(), Role: string(got.answer.Role()), Login: login, CSRF: got.csrf})
+	}
 	s.recordSignedIn(got.answer.User(), got.answer.Workspace(), got.verifier, r)
 }
 
@@ -287,6 +324,10 @@ func validWorkspace(id string) bool {
 func (s *Server) signInOutcome(login, workspace string, secure bool, generation uint64) signInResult {
 	s.domain.Lock()
 	defer s.domain.Unlock()
+	return s.signInLocked(login, workspace, secure, generation, s.clock())
+}
+
+func (s *Server) signInLocked(login, workspace string, secure bool, generation uint64, at time.Time) signInResult {
 	if s.dir.generations[login] != generation {
 		return signInResult{refusal: accesshistory.ReasonCredentials}
 	}
@@ -302,11 +343,9 @@ func (s *Server) signInOutcome(login, workspace string, secure bool, generation 
 	accepted := workspace == s.bootWorkspace && !s.held() && s.acceptPending(login, v, now)
 	answer, err := s.identity.Boundary().Access(v, workspace)
 	if err == nil {
-		_, err = s.policy.Evaluate(authpolicy.Principal{User: answer.User(), Workspace: workspace, Role: string(answer.Role()), Kind: authpolicy.KindHuman},
-			authpolicy.Authentication{Method: authpolicy.MethodPassword, At: now}, "")
-		var refusal authpolicy.Refusal
-		if errors.As(err, &refusal) && refusal.Reason == authpolicy.ReasonNoPolicy && workspace == s.bootWorkspace && answer.Role() == identity.Administrator {
-			err = nil
+		err = s.loginPolicy(answer.User(), workspace, answer.Role(), at)
+		if err == nil && at.Before(now) {
+			s.sessions.reauthenticated(v, at)
 		}
 	}
 	if err != nil {
@@ -326,7 +365,7 @@ func (s *Server) signInOutcome(login, workspace string, secure bool, generation 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	request := r.Header.Get("X-Request-Id")
 	clear := &http.Cookie{Name: CookieName, Value: "", Path: CookiePath, HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: -1}
-	found, ok := s.lookup(r)
+	found, ok := s.sessionFromCookie(r)
 	if ok {
 		if !sameToken(r.Header.Get(csrfHeader), found.csrf) {
 			fail(w, http.StatusForbidden, CodeCSRF, request)
@@ -527,9 +566,23 @@ func (s *Server) activate(ctx context.Context, body map[string]string) string {
 	} else if err != nil {
 		s.log.Error("integration grants failed at activation")
 	}
+	if s.cfg.AWSCostAccount != "" && s.seedReaderGrants(s.clock(), s.bootUser) != nil {
+		s.log.Error("cost reader grant failed at activation")
+	}
 	s.activationBundles(s.bootUser, s.clock())
 	s.boot.live = false
 	_ = os.Remove(s.boot.file)
 	s.counter++
 	return ""
+}
+
+func (s *Server) loginPolicy(user, workspace string, role identity.Role, now time.Time) error {
+	var err error
+	_, err = s.policy.Evaluate(authpolicy.Principal{User: user, Workspace: workspace, Role: string(role), Kind: authpolicy.KindHuman},
+		authpolicy.Authentication{Method: authpolicy.MethodPassword, At: now}, "")
+	var refusal authpolicy.Refusal
+	if errors.As(err, &refusal) && refusal.Reason == authpolicy.ReasonNoPolicy && workspace == s.bootWorkspace && role == identity.Administrator {
+		err = nil
+	}
+	return err
 }

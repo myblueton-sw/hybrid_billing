@@ -17,7 +17,7 @@ try {
  const lines=(await readFile(args.activation,'utf8')).trim().split('\n');
  const link=new URL(lines.find(l=>l.startsWith(login+' ')).split(' ')[1]);
  await page.goto(args.url+'/activate?lang=en'+link.hash);await page.locator('#link-new').fill(password);await page.locator('#link-confirm').fill(password);await page.locator('form button[type=submit]').click();await page.locator('a.service-button-link').waitFor();
- await page.goto(args.url+'/?service=api&lang=en');await page.locator('#signin-workspace').fill('sample-workspace');await page.locator('#signin-email').fill(login);await page.locator('#signin-password').fill(password);await page.locator('form button[type=submit]').click();await page.locator('.service-session').waitFor();
+ await page.goto(args.url+'/?service=api&lang=en');await page.locator('#signin-email').fill(login);await page.locator('#signin-password').fill(password);await page.locator('form button[type=submit]').click();await page.locator('.service-session').waitFor();
  if(args.suite==='interaction') {
  await page.goto(args.url+'/?service=api&lang=en#/access?lang=en&view=grants');
  await page.locator('#access-capability').waitFor();

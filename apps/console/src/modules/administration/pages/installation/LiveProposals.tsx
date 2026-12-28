@@ -206,7 +206,7 @@ function Facts({ l, p }: { l: Locale; p: InstallProposal }) {
       <div><dt>{k.form.proposal(l)}</dt><dd className="p01-num">{numberText(l, p)}</dd></div>
       <div><dt>{k.form.kind(l)}</dt><dd><Code l={l} value={p.kind} say={k.kind} /></dd></div>
       <div><dt>{k.form.summary(l)}</dt><dd><SummaryText l={l} p={p} /></dd></div>
-      {isAcceptance(p) && <div><dt>{k.proposedHash(l)}</dt><dd className="p01-hash"><Known l={l} value={p.summary.plan_hash} /></dd></div>}
+      {isAcceptance(p) && <div><dt>{k.proposedHash(l)}</dt><dd className="p01-hash"><details className="audit-fold"><summary>{l==="ko"?"감사 상세":l==="ar"?"تفاصيل التدقيق":"Audit details"}</summary><Known l={l} value={p.summary.plan_hash} /></details></dd></div>}
       <div><dt>{k.form.proposerReason(l)}</dt><dd>{p.rationale ? <bdi>{p.rationale}</bdi> : k.noReason(l)}</dd></div>
     </>
   );
@@ -260,8 +260,8 @@ function Row({ p, ...shared }: Shared & { p: InstallProposal }) {
         {isAcceptance(p) && (
           <>
             <dl className="p01-hashes">
-              <div><dt>{k.proposedHash(l)}</dt><dd className="p01-hash"><Known l={l} value={p.summary.plan_hash} /></dd></div>
-              {p.current_hash && <div><dt>{k.currentHash(l)}</dt><dd className="p01-hash">{ltr(p.current_hash)}</dd></div>}
+              <div><dt>{k.proposedHash(l)}</dt><dd className="p01-hash"><details className="audit-fold"><summary>{l==="ko"?"감사 상세":l==="ar"?"تفاصيل التدقيق":"Audit details"}</summary><Known l={l} value={p.summary.plan_hash} /></details></dd></div>
+              {p.current_hash && <div><dt>{k.currentHash(l)}</dt><dd className="p01-hash"><details className="audit-fold"><summary>{l==="ko"?"감사 상세":l==="ar"?"تفاصيل التدقيق":"Audit details"}</summary>{ltr(p.current_hash)}</details></dd></div>}
             </dl>
             {hashChanged(p) && <p className="p01-small">{k.hashChanged(l)}</p>}
           </>

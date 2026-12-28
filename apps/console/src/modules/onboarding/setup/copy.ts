@@ -121,9 +121,9 @@ const copy: Record<string, [string, string, string]> = {
     "أين تُسلّم AWS بيانات التكلفة؟",
   ],
   "aws.destination.new_bucket": [
-    "A new S3 bucket that the setup stack creates (recommended)",
-    "설정 스택이 새로 만드는 S3 버킷(권장)",
-    "حاوية S3 جديدة تنشئها حزمة الإعداد (مستحسن)",
+    "A new S3 bucket you create in AWS",
+    "AWS에서 직접 만들 새 S3 버킷",
+    "حاوية S3 جديدة تنشئها في AWS",
   ],
   "aws.destination.existing_bucket": [
     "An S3 bucket you already have. Its bucket policy will be replaced.",

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Malformed } from "./runs-api";
 import { explainPath, explanationOf, loadExplanation } from "./explain-api";
-import { groupDigits, paramOf, recordedMoney, stepValue, unitCostOf, appendLines, chargeHref, chargeOf, hintHref, numberText, percentOf, rateOf, sourceHref, unitCost } from "./explain-model";
+import { chargeDifference, groupDigits, paramOf, recordedMoney, stepValue, unitCostOf, appendLines, chargeHref, chargeOf, hintHref, numberText, percentOf, rateOf, sourceHref, unitCost } from "./explain-model";
 
 const source = JSON.parse(readFileSync(new URL("./explain-fixture.json", import.meta.url), "utf8")) as Record<string, unknown>;
 const body = () => structuredClone(source) as Record<string, any>;
@@ -127,4 +127,13 @@ test("unit cost keeps its exactness flag, and step values group digits in the la
   assert.deepEqual(paramOf("base", "0.08"), { kind: "rate", text: "8%" });
   assert.deepEqual(paramOf("base_amount", "0.01"), { kind: "unit", text: "0.01" });
   assert.equal(paramOf("total", ""), null);
+});
+
+test("supplier and customer differences preserve exact amounts without posting", () => {
+  assert.equal(chargeDifference("1031","1030.77422247492"),"0.22577752508");
+  assert.equal(chargeDifference("1000","1048.63"),"-48.63");
+  assert.equal(chargeDifference("-48.63","1048.63",true),"1000");
+  assert.equal(chargeDifference("0.01","9007199254740993.99",true),"9007199254740994");
+  assert.equal(chargeDifference("-1","-1"),"0");
+  for (const v of ["", "1e5", "NaN", "2,000", "1."]) assert.equal(chargeDifference(v,"1"),null);
 });

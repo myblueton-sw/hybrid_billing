@@ -231,15 +231,15 @@ export function MonthList({ l, months }: { l: Locale; months: readonly Month[] }
     <section className="r01-months" aria-labelledby="r01-months-title">
       <h3 id="r01-months-title">{c.t(l, "monthsHead")}</h3>
       <ol>
-        {months.map((m) => {
+        {months.map((m, index) => {
           const reason = monthReasonKey(m);
           const parts = [c.t(l, monthWord(m))];
           if (m.customers > 0) parts.push(c.t(l, "customersCount", { n: m.customers }));
           if (m.waivedCustomers !== null && m.waivedCustomers > 0) parts.push(c.t(l, "waivedCount", { n: m.waivedCustomers }));
           return (
             <li key={m.period} data-state={m.state}>
-              <Ltr v={m.period} /> · {parts.join(" · ")}
-              {reason && <span className="r01-note"> · {c.t(l, reason, { month: m.period })}</span>}
+              <Ltr v={m.period} /><span>{parts.join(" · ")}</span>
+              {reason && (m.state !== "no_bill_run" || months[index - 1]?.state !== "no_bill_run") && <span className="r01-note">{c.t(l, reason, { month: m.period })}</span>}
             </li>
           );
         })}

@@ -7,7 +7,7 @@ import type { Configuration } from "./history";
 import { proposalIntent, retainedIntent, type SetupIntent } from "./intents";
 import { sessionSetupWriteStore, type SetupWriteStore } from "./write-store";
 
-type Draft = Readonly<{ target: string; preset: boolean; languages: readonly string[]; reason: string; selected: string }>;
+type Draft = Readonly<{ target: string; preset: boolean; self?: boolean; languages: readonly string[]; reason: string; selected: string }>;
 export type EditorState = Readonly<{ draft: Draft; checking: boolean; prepared?: SetupIntent; recovery: boolean; error?: string }>;
 export class SetupEditor {
  private state: EditorState = freeze({draft:{target:attempt().request,preset:false,languages:[],reason:"",selected:""},checking:false,recovery:false});
@@ -47,7 +47,7 @@ export class SetupEditor {
     if(!inspection)throw new SetupError(this.writes.snapshot().error||"inspection_required");
     if(inspection.action.code)throw new SetupError(inspection.action.code);
     if(context.revision!==options.revision||context.revision!==inspection.action.revision)throw new SetupError("evidence_stale");
-    prepared=proposalIntent(this.session,context,options,draft.languages,draft.reason,inspection.action,attempt());
+    prepared=proposalIntent(this.session,context,options,draft.languages,draft.reason,inspection.action,attempt(),draft.self);
    }
    if(generation===this.generation)this.update({checking:false,prepared,recovery});
   }catch(error){if(generation===this.generation)this.update({checking:false,error:error instanceof SetupError?error.code:"service_unavailable"});}

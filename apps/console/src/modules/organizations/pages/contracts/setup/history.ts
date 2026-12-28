@@ -15,7 +15,7 @@ export function configurationOf(value: unknown): Configuration {
     || Object.values(value).some(v => typeof v !== "string" || bytes(v) > 4096) || bytes(JSON.stringify(value)) > 4096) return invalid();
   const f = value as Record<string, string>;
   if (![f.configuration, f.billing_profile, f.tax, f.proposer].every(id) || !digest(f.digest) || f.revision !== "1"
-    || ![f.contract_revision, f.billing_revision].every(positiveVersion) || f.mode !== "erp_issuance" || f.profile !== "synthetic_erp_document_v1"
+    || ![f.contract_revision, f.billing_revision].every(positiveVersion) || !((f.mode === "erp_issuance" && f.profile === "synthetic_erp_document_v1") || (f.mode === "self_issuance" && f.profile === "synthetic_self_document_v1"))
     || !/^[A-Z]{2}$/.test(f.region) || !f.zone || f.zone === "Local" || bytes(f.zone) > 128) return invalid();
   const languages = f.languages.split(",");
   if (!languages.length || languages.length > 3 || languages.some((v, i) => !["ar", "en", "ko"].includes(v) || i > 0 && v <= languages[i - 1])) return invalid();

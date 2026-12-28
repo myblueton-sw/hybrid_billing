@@ -99,12 +99,17 @@ dialog.modal-dialog .modal-dialog-footer {
   flex: none;
   flex-wrap: wrap;
   justify-content: flex-end;
+  align-items: center;
   gap: var(--space-8);
   margin: 0;
   padding: var(--space-16) var(--space-24);
   border-block-start: var(--border-width) solid var(--border-divider);
 }
 dialog.modal-dialog .modal-dialog-footer > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
   margin: 0;
 }
 @media (max-width: 767px) {
@@ -120,9 +125,20 @@ dialog.modal-dialog .modal-dialog-footer > * {
   dialog.modal-dialog .modal-dialog-header,
   dialog.modal-dialog .modal-dialog-body,
   dialog.modal-dialog .modal-dialog-footer {
-    padding-inline: var(--space-16);
+    padding: var(--space-12) var(--space-16);
   }
   dialog.modal-dialog .modal-dialog-footer > :is(button, a) {
-    flex: 1 1 auto;
+    flex: 1 1 10rem;
+    min-block-size: 44px;
+  }
+}
+
+@media (max-height: 480px) {
+  dialog.modal-dialog[open] {
+    display: block;
+    overflow-y: auto;
+  }
+  dialog.modal-dialog .modal-dialog-body {
+    overflow: visible;
   }
 }

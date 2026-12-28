@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/hex"
 	"errors"
+	"github.com/myblueton-sw/hybrid_billing/modules/focusread"
 	"net/http"
 	"slices"
 	"sort"
@@ -81,6 +82,12 @@ func (s *Server) uploadExpect(q map[string][]string) (sourcefile.Expect, bool) {
 }
 
 func (s *Server) mappingExpect(get func(string) string) (sourcefile.Expect, bool) {
+	if get("provider") == focusread.ProviderAWS {
+		return sourcefile.Expect{}, false
+	}
+	return s.connectionExpect(get)
+}
+func (s *Server) connectionExpect(get func(string) string) (sourcefile.Expect, bool) {
 	revision, err := strconv.ParseUint(get("mapping_revision"), 10, 64)
 	if err != nil || revision == 0 {
 		return sourcefile.Expect{}, false
@@ -94,6 +101,9 @@ func (s *Server) mappingExpect(get func(string) string) (sourcefile.Expect, bool
 	}
 	allow, ignore := mappedColumns(view), ignoredColumns(view)
 	cost, currency, key := get("cost_field"), get("currency_field"), get("key_field")
+	if get("source_version") == focusUsage15 && (cost != "BilledCost" || currency != "BillingCurrency" || key != "" || s.cfg.Seed != SeedSample) {
+		return sourcefile.Expect{}, false
+	}
 	if !allow[cost] || !allow[currency] || key != "" && !allow[key] {
 		return sourcefile.Expect{}, false
 	}
@@ -186,7 +196,7 @@ func (s *Server) receiveFile(w http.ResponseWriter, r *http.Request, command, ta
 	}
 	call := commands.Call{Answer: gate.Answer(answer), Client: ConsoleClient, Request: q.Get("request_id"), Command: command, Target: target,
 		Key: q.Get("idempotency_key"), Expected: q.Get("expected_revision"), Rationale: q.Get("rationale"), Fields: values}
-	writeResult(w, s.lockedExecute(command, call, found.verifier))
+	writeResult(w, s.executeFrom(command, call, found.verifier, r.Context().Value(demoLoaderKey{}) == true))
 }
 
 func (s *Server) uploadSource(w http.ResponseWriter, r *http.Request) {
@@ -294,7 +304,12 @@ func (s *Server) storeChecked(workspace string, uploader intake.Actor, f map[str
 		return nil, refuse(commands.InvalidRequest, "stated_totals")
 	}
 	result := held.Result()
-	records, kind, err := s.uploadRecords(f, at, revision, held.Rows())
+	rows := held.Rows()
+	usage := f["source_version"] == focusUsage15
+	if s.usageVersionConflict(at, usage) || usage && (s.cfg.Seed != SeedSample || f["mapping_target"] != focusTarget15 || f["cost_field"] != "BilledCost" || f["currency_field"] != "BillingCurrency" || f["key_field"] != "" || !p.validUsage15(at, rows)) {
+		return nil, refuse(commands.InvalidRequest, "source_version")
+	}
+	records, kind, err := s.uploadRecords(f, at, revision, rows)
 	if err != nil {
 		return nil, err
 	}
@@ -349,6 +364,12 @@ func (s *Server) storeChecked(workspace string, uploader intake.Actor, f map[str
 	sealed, gaps, err := p.intake.Seal(workspace, id)
 	if err == nil {
 		state = sealed
+	}
+	if err == nil && sealed == intake.Sealed && len(gaps) == 0 && at.Purpose == intake.PurposeCost && sampleLabel(at.Provider) && s.checkpoint != nil && s.issuanceDemo() && workspace == SampleWorkspace && uploader.Kind == intake.Human && s.demoLoad.view().State != demoLoadRunning {
+		if err := s.keepDemoOriginal(id, spec.Bytes, spec.Size); err != nil {
+			s.checkpoint.failed.Store(true)
+			return nil, commands.Fail(commands.DependencyUnavailable)
+		}
 	}
 	names := make([]string, 0, len(gaps))
 	for _, gap := range gaps {

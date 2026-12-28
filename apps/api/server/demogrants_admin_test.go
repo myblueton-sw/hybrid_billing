@@ -14,6 +14,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/normalize"
 	"github.com/myblueton-sw/hybrid_billing/modules/pricingauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/pricingpolicy"
+	"github.com/myblueton-sw/hybrid_billing/modules/rating"
 )
 
 func TestDemoAdministratorReadsPricingAndInputEvidence(t *testing.T) {
@@ -61,14 +62,40 @@ func TestDemoAdministratorGrantsAreRecordedWithTwoPeople(t *testing.T) {
 }
 
 func TestDemoAdministratorSetsUpPricingAndCapturesWithFourEyes(t *testing.T) {
+	december := strings.NewReplacer("2026-10-", "2026-12-", "2026-11-01", "2027-01-01").Replace(focusFixture(t)) + focusFineRow
+	demoCharge(t, december, focusFineTotal, false)
+}
+
+func TestCommitmentUsageToApprovedPreview(t *testing.T) {
+	header, _, _ := strings.Cut(focusFixture(t), "\n")
+	row := func(sku, status, cost, quantity string) string {
+		unit := "Hours"
+		if quantity == "" {
+			unit = ""
+		}
+		return strings.NewReplacer(",Hours,Hours", ","+unit+",Hours", "Compute,,synthetic-sku-fine", "Compute,"+status+","+sku, "0.000000000000000001", cost, ",1,1,", ","+quantity+",1,").Replace(focusFineRow)
+	}
+	csv := header + "\n" + row("sku-a", "Used", "60", "1") + row("sku-b", "Used", "25", "1") + row("sku-c", "Unused", "15", "")
+	f := demoCharge(t, csv, "100", true)
+	preview := previewBody(t, f.previewGet(f.as(AdminLogin), "admin-charge"))
+	amounts := map[string]string{}
+	for _, line := range preview.Lines {
+		amounts[line.SKU] = line.Amount
+	}
+	if preview.Net != "93.5" || preview.Currency != "USD" || len(preview.Lines) != 2 || amounts["sku-a"] != "66" || amounts["sku-b"] != "27.5" {
+		t.Fatalf("approved preview %s %v", preview.Net, amounts)
+	}
+}
+
+func demoCharge(t *testing.T, december, total string, usedOnly bool) world {
+	t.Helper()
 	f := setupDemo(t, SeedSample, true).demoReady()
 	admin, admin2, admin3 := f.as(AdminLogin), f.as(Admin2Login), f.as(Admin3Login)
 	contract, err := f.s.orgs.ContractRevision(SampleWorkspace, "sample-contract-01", 2)
 	f.must(err)
 	in := intakeWorld{world: f, a: admin, b: admin2, m: admin3, provider: contract.ProviderRef, target: f.s.chargeProducer.target.ID}
 	in.focusAdopted(t)
-	december := strings.NewReplacer("2026-10-", "2026-12-", "2026-11-01", "2027-01-01").Replace(focusFixture(t)) + focusFineRow
-	values := in.params("2026-12", 1, "USD="+focusFineTotal)
+	values := in.params("2026-12", 1, "USD="+total)
 	values.Set("scope", focusScope)
 	values.Set("source_version", focusExport)
 	values.Set("mapping_target", f.s.chargeProducer.focus.target.ID)
@@ -77,11 +104,11 @@ func TestDemoAdministratorSetsUpPricingAndCapturesWithFourEyes(t *testing.T) {
 	in.expect(t, "upload", in.send(admin, "/api/v1/intake/uploads", values, december), http.StatusOK, "")
 	in.expect(t, "publication", in.run(admin2, ik(intakePublishKind), intakeTarget, map[string]string{"provider": in.provider, "scope": focusScope, "period": "2026-12", "expected": "0"}), http.StatusOK, "")
 	run := in.focusRunFields("admin-dec")
-	run["period"], run["expected"] = "2026-12", "USD="+focusFineTotal
+	run["period"], run["expected"] = "2026-12", "USD="+total
 	if ran := in.run(admin, nz(normalizationRunKind), normalizeTarget, run); fieldOf(ran, "standing") != string(normalize.Counted) {
 		t.Fatalf("the run is not counted: %s", ran.raw)
 	}
-	prepared := in.run(admin, "input.prepare", "admin-review", prepareFields("admin-dec", "billed_cost", focusFineTotal))
+	prepared := in.run(admin, "input.prepare", "admin-review", prepareFields("admin-dec", "billed_cost", total))
 	in.ok(t, "prepared", prepared, inputreview.Awaiting, "")
 	confirm := map[string]string{"digest": fieldOf(prepared, "digest"), "scope_revision": "0"}
 	in.ok(t, "confirmed", f.runWith(admin2, f.s.Revision(), "input.confirm_publish", "admin-review", confirm), inputreview.Eligible, "")
@@ -90,12 +117,18 @@ func TestDemoAdministratorSetsUpPricingAndCapturesWithFourEyes(t *testing.T) {
 	f.s.plans.impact = computedImpact
 	f.mustOK(t, "activation", f.run(admin2, "relationship.activate", plan, nil))
 
-	proposed := proposeBinding(f, admin, "admin-bm", bindingText(t, focusMapping(t, f)), nil)
+	mapping := focusMapping(t, f)
+	spec := focusPolicy()
+	if usedOnly {
+		mapping.Outcome = "commitment_discount_status"
+		spec.Policy.Sellable = []string{"Used"}
+		spec.Policy.Rules = []rating.Rule{{ID: "markup", Level: rating.Default, Type: rating.Markup, Rate: "0.1"}}
+	}
+	proposed := proposeBinding(f, admin, "admin-bm", bindingText(t, mapping), nil)
 	f.ok(t, "binding proposed by the administrator", proposed, pricingpolicy.Pending, "")
 	bindingDigest := map[string]string{"digest": field(proposed, "digest")}
 	f.code(t, "the administrator without pricing approval approving its binding", bindingMutate(f, admin, "approve", "admin-bm", bindingDigest), http.StatusForbidden, string(commands.PermissionDenied))
 	f.ok(t, "binding approved by a second person", bindingMutate(f, admin3, "approve", "admin-bm", bindingDigest), pricingpolicy.Approved, "")
-	spec := focusPolicy()
 	spec.Policy.ID = "admin-bp"
 	policy := proposeVersion(f, admin, "admin-bp", policySpecText(t, spec), map[string]string{"from": spec.From.Format(time.DateOnly)})
 	f.ok(t, "policy proposed by the administrator", policy, pricingpolicy.Pending, "")
@@ -107,12 +140,16 @@ func TestDemoAdministratorSetsUpPricingAndCapturesWithFourEyes(t *testing.T) {
 	w := billingWorld{world: f, maker: admin, checker: admin3}
 	got := w.capture("admin-c", "admin-bm", "admin-bp", field(policy, "digest"), billingInput{review: "admin-review", digest: fieldOf(prepared, "digest"), revision: "1"})
 	f.ok(t, "captured by the administrator", got, "captured", "")
+	if usedOnly && field(got, "not_sold_cost") != "USD:15" {
+		t.Fatalf("unused cost %s", got.raw)
+	}
 	request := f.runWith(admin3, f.s.Revision(), "financial_charge.request", "admin-charge", map[string]string{"candidate": "admin-c", "digest": field(got, "digest")})
 	f.ok(t, "requested", request, approvals.StatePending, "")
 	decision := map[string]string{"digest": field(request, "digest")}
 	f.code(t, "the capturing administrator approving its own charge", f.run(admin, "financial_charge.approve", "admin-charge", decision), http.StatusForbidden, string(commands.SelfApprovalDenied))
 	f.code(t, "the requester approving", f.run(admin3, "financial_charge.approve", "admin-charge", decision), http.StatusForbidden, string(commands.PermissionDenied))
 	f.ok(t, "the second approver approving the administrator's charge", f.run(admin2, "financial_charge.approve", "admin-charge", decision), approvals.StateApproved, "")
+	return f
 }
 
 func TestAdministratorWithoutDemoGrantsCannotListIssuanceDrafts(t *testing.T) {

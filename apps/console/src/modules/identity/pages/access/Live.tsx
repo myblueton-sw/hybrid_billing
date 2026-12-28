@@ -31,7 +31,7 @@ import "../../../../shared/list/list-pattern.css";
 import "./access.css";
 import { Denied } from "../../../../shared/state-view/SignedOut";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 
 type Target = { kind: "grant"; id: string; who: string; access: string; customer: string; status: string } | { kind: "delegation"; id: string; who: string; access: string; until: string };
 type Mode = { kind: "form" } | { kind: "revoke"; target: Target } | { kind: "decide"; action: Decision; row: ListedRequest };
@@ -139,13 +139,13 @@ function GrantForm({ l, api, page, self, onDone, onCancel, onReload, onRefresh, 
       </dl>}
       <div className="service-field live-minutes">
         <label htmlFor="access-days">{a.duration(l)}</label>
-        <p className="service-hint" id="access-days-hint">{pair ? a.daysHint(l, most, when(l, pair.until)) : a.chooseDurationHint(l)}</p>
-        {field("access-days") && <p className="service-field-error" id="access-days-error"><span className="visually-hidden">{c.errorPrefix(l)} </span>{field("access-days")}</p>}
         <span className="live-unit">
           <input id="access-days" inputMode="numeric" dir="ltr" value={days} disabled={busy} aria-invalid={field("access-days") ? true : undefined}
             aria-describedby={["access-days-hint", field("access-days") ? "access-days-error" : ""].filter(Boolean).join(" ")} onChange={(e) => edit(setDays)(e.target.value)} />
           <span>{a.days(l)}</span>
         </span>
+        <p className="service-hint" id="access-days-hint">{pair ? a.daysHint(l, most, when(l, pair.until)) : a.chooseDurationHint(l)}</p>
+        {field("access-days") && <p className="service-field-error" id="access-days-error"><span className="visually-hidden">{c.errorPrefix(l)} </span>{field("access-days")}</p>}
       </div>
       {login && n && <p className="live-impact">{q.requestImpact(l, login, phrase, n)}</p>}
       <Reason l={l} value={reason} onChange={edit(setReason)} error={field("live-reason") ?? ""} />
@@ -479,7 +479,7 @@ export default function LiveAccess({ locale: l, view, session, onSignOut, onView
               <div className="live-tools">
                 {page && grantCapabilities(page).length > 0 && <Button type="button" variant="primary" className="access-grant-open" aria-expanded={mode?.kind === "form"} aria-controls="access-panel"
                   onClick={() => { setNotice(""); if (mode?.kind === "form") document.querySelector<HTMLElement>("#access-panel h2")?.focus(); else { setMode({ kind: "form" }); setFocusTo("#access-panel h2"); } }}>{q.requestTitle(l)}</Button>}
-                <Button type="button" onClick={() => { setNotice(""); load(); }}>{w.reload(l)}</Button>
+                <RefreshButton type="button" onClick={() => { setNotice(""); load(); }}>{w.reload(l)}</RefreshButton>
               </div>
             </div>
             {notice && noticeAt === "list" && <p className="service-status">{notice}</p>}

@@ -38,9 +38,9 @@ export const c = {
   pageLabel: (l: Locale) => pick(l, ["Closing", "마감 관리", "إدارة الإقفال"]),
   billRuns: (l: Locale) => pick(l, ["Bill runs", "청구 실행", "تشغيلات الفوترة"]),
   unavailable: (l: Locale) => pick(l, [
-    "This page is read-only: opening a month's bill run, adding customers, and holding, releasing or waiving a customer's step are not yet available in the console, and a month's close is proposed and approved in {link}.",
-    "이 화면은 조회 전용입니다. 청구 실행 월 열기, 고객 추가, 고객 단계의 보류·보류 해제·면제는 아직 콘솔에서 할 수 없으며, 월 마감 제안과 승인은 {link}에서 합니다.",
-    "هذه الصفحة للقراءة فقط: فتح شهر تشغيل الفوترة وإضافة العملاء واحتجاز خطوة عميل أو رفع احتجازها أو إعفاؤها غير متاحة في وحدة التحكم بعد، ويُقترح إقفال الشهر ويُعتمد في {link}.",
+    "Read only. Propose or approve month-end close in {link}.",
+    "조회 전용입니다. 월 마감 제안과 승인은 {link}에서 진행하세요.",
+    "للعرض فقط. اقترح الإقفال الشهري أو اعتمده في {link}.",
   ]),
   policyHead: (l: Locale) => pick(l, ["Closing calendar approval", "마감 일정 승인", "اعتماد تقويم الإقفال"]),
   policyOn: (l: Locale) => pick(l, ["A second person approves each closing calendar.", "마감 일정은 다른 한 사람이 승인합니다.", "يعتمد شخص ثانٍ كل تقويم إقفال."]),

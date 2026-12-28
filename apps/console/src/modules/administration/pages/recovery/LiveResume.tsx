@@ -22,7 +22,7 @@ function ProposeFacts({ l, b }: { l: Locale; b: Basis }) {
       <div><dt>{k.factState(l)}</dt><dd><Code l={l} value={b.state} say={k.installState} /></dd></div>
       <div><dt>{k.colGeneration(l)}</dt><dd>{g === null ? k.unknown(l) : <bdi dir="ltr">{g}</bdi>}</dd></div>
       <div><dt>{k.lostSequences(l)}</dt><dd>{b.mode === "lock_release" ? k.none(l) : <LostText l={l} list={lostList(b)} />}</dd></div>
-      <div className="p03-span"><dt>{k.digest(l)}</dt><dd><Known l={l} value={b.digest} wrap /></dd></div>
+      <div className="p03-span"><dt>{k.digest(l)}</dt><dd><details className="audit-fold"><summary>{l==="ko"?"감사 상세":l==="ar"?"تفاصيل التدقيق":"Audit details"}</summary><Known l={l} value={b.digest} wrap /></details></dd></div>
     </>
   );
 }
@@ -147,7 +147,7 @@ export function ResumeView(shared: Shared) {
                   {r.mode === "lock_release" && <p className="p03-mode-note">{k.modeRelease(l)} <strong>{k.modeReleaseStrong(l)}</strong></p>}
                   {r.mode === "recovery_resume" && <Events l={l} r={r} shared={shared} />}
                   <dl className="p03-digest">
-                    <div><dt>{k.digest(l)}</dt><dd><Known l={l} value={r.lost_digest} wrap /></dd></div>
+                    <div><dt>{k.digest(l)}</dt><dd><details className="audit-fold"><summary>{l==="ko"?"감사 상세":l==="ar"?"تفاصيل التدقيق":"Audit details"}</summary><Known l={l} value={r.lost_digest} wrap /></details></dd></div>
                   </dl>
                   <Propose {...shared} r={r} />
                 </article>

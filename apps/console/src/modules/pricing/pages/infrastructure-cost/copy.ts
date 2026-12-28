@@ -184,9 +184,9 @@ export const c = {
   moreFailed: w("More pools could not be loaded. Try again.", "풀을 더 불러오지 못했습니다. 다시 시도하세요.", "تعذّر تحميل المزيد من التجمّعات. حاول مجددًا."),
   emptyTitle: w("No cost pools yet", "아직 원가 풀이 없습니다", "لا توجد تجمّعات تكلفة بعد"),
   emptyText: w(
-    "No pool has been opened in this workspace. This is not a zero cost. Pools are opened through the cost pool API (cost_pool.open) until this screen can open them.",
-    "이 작업 공간에 열린 풀이 없습니다. 원가가 0이라는 뜻이 아닙니다. 이 화면에서 풀을 열 수 있을 때까지는 원가 풀 API(cost_pool.open)로 엽니다.",
-    "لم يُفتح أي تجمّع في مساحة العمل هذه. هذا لا يعني تكلفة صفرية. تُفتح التجمّعات عبر واجهة تجمّعات التكلفة (cost_pool.open) إلى أن تتيح هذه الشاشة ذلك.",
+    "This is not a zero cost. Ask the installation administrator to create a cost pool. You can then review its costs and allocation basis here.",
+    "원가가 0이라는 뜻은 아닙니다. 설치 관리자에게 원가 풀 생성을 요청하세요. 생성 후 여기서 원가 항목과 배분 기준을 검토할 수 있습니다.",
+    "هذا لا يعني تكلفة صفرية. اطلب من مسؤول التثبيت إنشاء تجمّع تكلفة ثم راجع بنود التكلفة وأساس التوزيع هنا.",
   ),
   chooseFor: (l: Locale, tab: string) => fill(pick(l, ["Choose a pool to see its {tab}.", "풀을 선택하면 {tab}을(를) 볼 수 있습니다.", "اختر تجمّعًا لعرض {tab}."]), { tab }),
   loading: w("Loading cost pools…", "원가 풀을 불러오는 중…", "جارٍ تحميل تجمّعات التكلفة…"),

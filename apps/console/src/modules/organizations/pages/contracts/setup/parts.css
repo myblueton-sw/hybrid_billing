@@ -44,8 +44,8 @@
 .o03-part-table.o03-changes-table th:nth-child(4) { inline-size: 16%; }
 .o03-part-table.o03-changes-table th:nth-child(5) { inline-size: 18%; }
 .o03-part-notice { margin: 0 0 var(--space-8); }
-.o03-events { margin: 0; padding-inline-start: var(--space-16); display: grid; gap: var(--space-8); }
-.o03-events .live-sub { display: block; }
+ol.o03-events { margin: 0; padding-inline-start: var(--space-16); display: grid; gap: var(--space-8); }
+ol.o03-events .live-sub { display: block; }
 .o03-part-table.o03-statements-table th:nth-child(1) { inline-size: 36%; }
 .o03-part-table.o03-statements-table th:nth-child(2) { inline-size: 14%; }
 .o03-part-table.o03-statements-table th:nth-child(3) { inline-size: 12%; }
@@ -82,3 +82,9 @@
 .o03-steps .o03-setup-form input.o03-datetime { max-inline-size: 18rem; direction: ltr; }
 .o03-live .live-table .o03-part-table th, .o03-documents .o03-part-table th { overflow-wrap: normal; word-break: normal; hyphens: none; }
 .o03-steps dd > .live-sub { display: block; }
+.o03-steps .o03-setup-form fieldset:has(> label.live-check) {
+  display:flex; flex-wrap:wrap; align-items:center; column-gap:var(--space-20); min-inline-size:0;
+}
+.o03-steps .o03-setup-form fieldset > :is(p,legend) { inline-size:100% }
+.o03-steps .o03-setup-form label.live-check { align-items:center; min-block-size:2.5rem; cursor:pointer; overflow-wrap:anywhere }
+.o03-steps .o03-setup-form :is(select,textarea) { inline-size:min(100%,38rem) }

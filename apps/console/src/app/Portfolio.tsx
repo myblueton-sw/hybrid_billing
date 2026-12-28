@@ -1,0 +1,524 @@
+import { Fragment, useEffect, useState } from "react";
+import { RefreshButton } from "../shared/controls/Button";
+import type { Locale } from "../shared/types";
+import {
+  address,
+  labels,
+  menus,
+  modes,
+  monthOf,
+  periods,
+  tr,
+  type Panel,
+  type Profile,
+  type View,
+} from "./portfolio-model";
+import { PortfolioTable, PortfolioDetails, OrgMapping } from "./PortfolioTable";
+import "./portfolio.css";
+import { Summary, Access } from "./PortfolioFacts";
+import "./portfolio-pages.css";
+import { PortfolioOverview } from "./PortfolioOverview";
+import { PortfolioFilters } from "./PortfolioFilters";
+import { clearScope } from "./portfolio-model";
+import { Sources } from "./PortfolioSources";
+import { InvoiceFilters, SplitInvoices } from "./SplitInvoices";
+import { Command, CloseMonth, InvoiceQuestion } from "./PortfolioFlow";
+import { Measures } from "./PortfolioWorkspace";
+import "./portfolio-workspace.css";
+import { CostAnalysis } from "./PortfolioAnalysis";
+
+type Props = {
+  l: Locale;
+  profile: Profile;
+  params: URLSearchParams;
+  screen: string;
+  csrf: string;
+  admin: boolean;
+};
+const endpoint = "/api/v1/demo/portfolio";
+import { portfolioHeaders } from "./portfolio-model";
+export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
+  const t = tr(l),
+    names = labels(profile, t);
+  const [snapshot, setSnapshot] = useState<{
+    request: string;
+    refresh: number;
+    data: View;
+  }>();
+  const data = snapshot?.data;
+  const [error, setError] = useState("");
+  const [refresh, load] = useState(0);
+  const month = monthOf(params);
+  const href = (
+    id: string,
+    changes: Record<string, string> = {},
+    keep = false,
+  ) => address(l, profile, params, id, changes, keep);
+  const allowed = menus[profile].includes(screen);
+  const query = new URLSearchParams({ profile, month });
+  for (const k of ["q", "manager", "sort", "state", "page", "area", "unit"]) {
+    const v = params.get(k);
+    if (v) query.set(k === "area" ? "scope" : k === "unit" ? "id" : k, v);
+  }
+  if (
+    screen === "O04" &&
+    profile === "msp" &&
+    month !== periods[0] &&
+    !query.has("sort")
+  )
+    query.set("sort", "growth");
+  if (
+    query.get("sort") === "priority" ||
+    (month === periods[0] && query.get("sort") === "growth")
+  )
+    query.delete("sort");
+  if (profile === "msp") query.delete("scope");
+  if (!query.has("id") && screen !== "M01") {
+    query.set("slice", "1");
+    for (const k of Object.keys(clearScope)) {
+      const v =
+        params.get(k) ||
+        (k === "customer" && profile === "msp" ? params.get("area") : "");
+      if (v && (k !== "customer" || profile === "msp"))
+        query.set(k === "business" ? "service" : k, v);
+    }
+  }
+  if (screen === "I01" && profile === "msp") query.set("state", "issued");
+  if (screen === "U04" && !params.has("state")) query.set("state", "review");
+  const invoiceList = screen === "I01" && profile === "msp" && !query.has("id");
+  const [legacy, setLegacy] = useState("");
+  if (invoiceList && legacy !== month) {
+    for (const k of ["q", "manager", "page", "sort"]) query.delete(k);
+    query.set("documents", "1");
+  }
+  const sources =
+    screen === "S04" ||
+    screen === "S03" ||
+    (screen === "B03" && profile === "msp");
+  if (sources) query.set("sources", "1");
+  const request = endpoint + "?" + query;
+  useEffect(() => {
+    if (!allowed) return;
+    const ac = new AbortController();
+
+    setError("");
+    void fetch(request, {
+      headers: portfolioHeaders(csrf),
+      cache: "no-store",
+      signal: ac.signal,
+      redirect: "error",
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        const v: View = await res.json();
+        if (v.Month !== month || v.Profile !== profile)
+          throw new Error("scope");
+        if (
+          !ac.signal.aborted &&
+          query.has("documents") &&
+          v.Phase === "issued" &&
+          !v.Split
+        ) {
+          setLegacy(month);
+          return;
+        }
+        if (!ac.signal.aborted) setSnapshot({ request, refresh, data: v });
+      })
+      .catch((e) => {
+        if (!ac.signal.aborted) setError(String(e.message));
+      });
+    return () => ac.abort();
+  }, [request, csrf, refresh, month, profile, allowed]);
+  const pending = snapshot?.request !== request || snapshot.refresh !== refresh;
+  const p: Panel | undefined = data
+    ? { t, data, screen, params, names, href }
+    : undefined;
+  const flow = p ? { ...p, csrf, reload: () => load((x) => x + 1) } : undefined;
+  const area = query.get("scope") ?? "";
+  const provider = sources && params.get("provider");
+  const providerName =
+    provider &&
+    (data?.Choices?.find((x) => x.Provider === provider)?.Name ??
+      data?.Other?.find((x) => x.Provider === provider)?.Name);
+  const divisions = [
+    ...new Set(data?.Units?.map((x) => x.Division).filter(Boolean)),
+  ];
+  const update = (changes: Record<string, string>) => {
+    location.hash = href(screen, changes);
+  };
+  const main = screen === "U01";
+  const e = profile === "single_enterprise",
+    m = profile === "msp";
+  return (
+    <div id="content" data-workspace-page={screen} className="pf-wrap">
+      <section
+        className={
+          ["I01", "B03", "B08", "S04"].includes(screen)
+            ? "pf pf-workspace"
+            : "pf"
+        }
+        data-profile={profile}
+        data-menu-page={screen}
+      >
+        <div className="pf-top">
+          <div className="pf-heading">
+            {" "}
+            <h1>
+              {main
+                ? {
+                    msp: t(
+                      "Customer billing overview",
+                      "고객 청구 현황",
+                      "نظرة عامة على فوترة العملاء",
+                    ),
+                    single_enterprise: t(
+                      "Organization spend",
+                      "조직별 비용 현황",
+                      "إنفاق المؤسسة",
+                    ),
+                    group: t(
+                      "Group overview",
+                      "그룹 비용 현황",
+                      "تكاليف المجموعة",
+                    ),
+                    personal: t(
+                      "My service costs",
+                      "내 서비스 비용",
+                      "تكاليف خدماتي",
+                    ),
+                  }[profile]
+                : providerName
+                  ? providerName + " · " + names[screen]
+                  : names[screen]}
+            </h1>
+            {!admin && data && (
+              <small>
+                {names[data.Role]}
+                {data.Units?.length === 1 ? " · " + data.Units[0].Name : ""}
+              </small>
+            )}
+            {admin && data?.Tenant && flow && (
+              <div className="pf-tenant">
+                <strong>{data.Tenant}</strong>
+                <Command
+                  p={flow}
+                  label={t("Switch tenant", "테넌트 전환", "تبديل المستأجر")}
+                  action="switch"
+                  onComplete={() => {
+                    const target = href("U01", { area: "", ...clearScope });
+                    if (location.hash === target) flow.reload();
+                    else location.hash = target;
+                  }}
+                >
+                  <span>
+                    {t(
+                      "Switch demo tenant",
+                      "데모 테넌트 전환",
+                      "تبديل المستأجر التجريبي",
+                    )}{" "}
+                    · {data.Tenant} →{" "}
+                    {data.Tenant === "Mirae" ? "Hanul" : "Mirae"}
+                  </span>
+                  <small>
+                    {t(
+                      "Applies to this session. Customer allocations and invoices are kept separately.",
+                      "이 로그인 세션에 적용됩니다. 고객 배분과 청구서는 테넌트별로 관리됩니다.",
+                      "ينطبق على الجلسة الحالية. التوزيعات والفواتير منفصلة لكل مستأجر.",
+                    )}
+                  </small>
+                </Command>
+              </div>
+            )}
+            {admin && !data?.Tenant && !main && (
+              <small>
+                {t(
+                  "Multi-service sample",
+                  "멀티 서비스 데모",
+                  "عينة متعددة الخدمات",
+                )}
+              </small>
+            )}
+          </div>
+          <div className="pf-tools">
+            {admin && (
+              <label className="pf-type">
+                {t("Workspace type", "이용 유형", "نوع مساحة العمل")}
+                <select
+                  value={profile}
+                  data-profile-picker=""
+                  onChange={(ev) => {
+                    location.hash = address(
+                      l,
+                      ev.target.value as Profile,
+                      params,
+                      "U01",
+                      { area: "", ...clearScope },
+                    );
+                  }}
+                >
+                  {modes.map((x) => (
+                    <option key={x} value={x}>
+                      {names[x]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {m && area && (
+              <a href={href(screen, { area: "" })}>
+                {area} · {t("All customers", "전체 고객 보기", "كل العملاء")}
+              </a>
+            )}
+            {!!data?.Units && data.Units.length > 1 && (
+              <label>
+                {e
+                  ? t("Organization", "조직", "المؤسسة")
+                  : profile === "group"
+                    ? t("Affiliate", "계열사", "الشركة")
+                    : t("Account", "계정", "الحساب")}
+                <select
+                  data-area=""
+                  value={area}
+                  onChange={(ev) => update({ area: ev.target.value })}
+                >
+                  <option value="">
+                    {t("All in scope", "조회 범위 전체", "الكل ضمن النطاق")}
+                  </option>
+                  {divisions.length > 1 &&
+                    divisions.map((d) => (
+                      <option value={d} key={d}>
+                        {names[d] ?? d}
+                      </option>
+                    ))}
+                  {data.Units.map((u) => (
+                    <option value={u.ID} key={u.ID}>
+                      {u.Division && e ? names[u.Division] + " / " : ""}
+                      {u.Name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label>
+              {t("Month", "기준 월", "الشهر")}
+              <select
+                dir="ltr"
+                data-month-picker=""
+                value={month}
+                onChange={(ev) => {
+                  location.hash = href(
+                    screen,
+                    {
+                      "cycle-month": ev.target.value,
+                      page: "",
+                      state: "",
+                      sort:
+                        params.get("sort") === "growth"
+                          ? ""
+                          : (params.get("sort") ?? ""),
+                    },
+                    true,
+                  );
+                }}
+              >
+                {periods.map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
+              </select>
+            </label>
+            <RefreshButton size="compact" onClick={() => load((x) => x + 1)}>
+              {t("Refresh", "새로 고침", "تحديث")}
+            </RefreshButton>
+          </div>
+        </div>
+        {allowed &&
+          !error &&
+          flow &&
+          data &&
+          screen !== "M01" &&
+          ((invoiceList && data.Split) ||
+          (m && screen === "I01" && data.Detail && !!data.Invoices?.length) ? (
+            <InvoiceFilters p={flow} />
+          ) : (
+            !data.Detail && <PortfolioFilters {...flow} pending={pending} />
+          ))}
+        <Fragment key={params.toString()}>
+          {error || !allowed ? (
+            <div role="alert">
+              {!allowed || error === "403"
+                ? t(
+                    "This view is outside your scope.",
+                    "현재 권한으로 조회할 수 없는 범위입니다.",
+                    "هذا العرض خارج نطاق صلاحياتك.",
+                  )
+                : t(
+                    "Could not load data. Refresh to retry.",
+                    "불러오지 못했습니다. 새로 고침으로 다시 시도하세요.",
+                    "تعذّر التحميل. حدّث الصفحة لإعادة المحاولة.",
+                  )}{" "}
+              <a href={href("U01", { area: "", ...clearScope })}>{names.U01}</a>
+            </div>
+          ) : pending || !data || !p || !flow ? (
+            <p role="status">
+              {t("Loading…", "불러오는 중…", "جارٍ التحميل…")}
+            </p>
+          ) : invoiceList && data.Split ? (
+            <SplitInvoices
+              {...flow}
+              key={data.Version + month + params.toString()}
+            />
+          ) : data.Detail ? (
+            <>
+              {!(m && screen === "I01" && data.Split) &&
+                Object.keys(clearScope).some((k) => params.get(k)) && (
+                  <small>
+                    {t(
+                      "Full details · List filters do not apply.",
+                      "전체 상세 내역 · 목록 필터는 적용되지 않습니다.",
+                      "التفاصيل الكاملة · لا تنطبق فلاتر القائمة.",
+                    )}
+                  </small>
+                )}
+              {m && screen === "I01" && data.Invoices?.length ? (
+                <SplitInvoices
+                  {...flow}
+                  key={
+                    data.Version + data.Detail.ID + month + params.toString()
+                  }
+                />
+              ) : (
+                <>
+                  <PortfolioDetails {...p} />
+                  {m && screen === "I01" && <InvoiceQuestion {...flow} />}
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              {m && screen === "B08" && <CloseMonth {...flow} />}
+              {["B08", "I01", "B03"].includes(screen) &&
+                !sources &&
+                !(screen === "B03" && e) &&
+                !(m && screen === "I01") && (
+                  <Measures
+                    items={
+                      m
+                        ? [
+                            [
+                              t(
+                                "Matching charges",
+                                "조회 청구액",
+                                "الرسوم المطابقة",
+                              ),
+                              data.Filtered.Charge,
+                              "USD",
+                            ],
+                            [
+                              t("Supplier cost", "공급 원가", "تكلفة المزوّد"),
+                              data.Filtered.Cost,
+                              "USD",
+                            ],
+                            [
+                              t("Margin", "마진", "الهامش"),
+                              data.Filtered.Margin,
+                              "USD",
+                            ],
+                            [
+                              t("Customers", "고객 수", "العملاء"),
+                              data.Matches,
+                              "count",
+                            ],
+                          ]
+                        : [
+                            [
+                              t("Cost in scope", "조회 원가", "تكلفة النطاق"),
+                              data.Filtered.Cost,
+                              "USD",
+                            ],
+                            [
+                              data.Rows.length !== data.Matches &&
+                              data.Total !== data.Matches
+                                ? t(
+                                    "Accounts before list filters",
+                                    "목록 필터 전 계정",
+                                    "الحسابات قبل تصفية القائمة",
+                                  )
+                                : t(
+                                    "Billing accounts",
+                                    "청구 계정",
+                                    "حسابات الفوترة",
+                                  ),
+                              data.Rows.length === data.Matches
+                                ? data.Rows.reduce(
+                                    (total, r) => total + r.Services,
+                                    0,
+                                  )
+                                : data.AccountCount,
+                              "count",
+                            ],
+                            profile === "group"
+                              ? [
+                                  t(
+                                    "Internal allocation",
+                                    "내부 배분액",
+                                    "التوزيع الداخلي",
+                                  ),
+                                  data.Filtered.Transfer,
+                                  "USD",
+                                ]
+                              : [
+                                  t("Budget", "예산", "الميزانية"),
+                                  data.Filtered.Budget,
+                                  "USD",
+                                ],
+                            [
+                              t("Matches", "조회 건수", "النتائج"),
+                              data.Matches,
+                              "count",
+                            ],
+                          ]
+                    }
+                  />
+                )}
+              {!main &&
+                !sources &&
+                screen !== "R01" &&
+                !["I01", "B08"].includes(screen) &&
+                !(screen === "B03" && !e) && <Summary {...p} />}
+              {main ? (
+                <PortfolioOverview {...p} />
+              ) : screen === "M01" ? (
+                <Access {...p} />
+              ) : screen === "R01" ? (
+                <CostAnalysis {...p} />
+              ) : sources ? (
+                <Sources key={screen + params.toString()} {...flow} />
+              ) : screen === "I01" && m && data.Phase !== "issued" ? (
+                <section className="pf-list">
+                  <h2>
+                    {t(
+                      "No invoices issued this month",
+                      "이달에 발행한 청구서가 없습니다",
+                      "لم تصدر فواتير هذا الشهر",
+                    )}
+                  </h2>
+                  <a href={href("B08", { area: "" })}>
+                    {names.B08} › {names[data.Phase]}
+                  </a>
+                </section>
+              ) : screen === "B03" && e ? (
+                <OrgMapping
+                  {...p}
+                  csrf={csrf}
+                  reload={() => load((x) => x + 1)}
+                />
+              ) : (
+                <PortfolioTable {...p} />
+              )}
+            </>
+          )}
+        </Fragment>
+      </section>
+    </div>
+  );
+}

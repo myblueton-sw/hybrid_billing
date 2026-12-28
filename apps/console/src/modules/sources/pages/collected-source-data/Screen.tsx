@@ -1,3 +1,4 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
 import { useEffect, useRef, useState } from "react";
 import { Denied, SignedOut, isDenied, isSignedOut, requeryBlock } from "../../../../shared/state-view/SignedOut";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
@@ -17,7 +18,7 @@ import {
   providerNames,
   providerOptionText,
 } from "../../collected-focus/provider-label";
-import { explorerHref, focusQuery } from "../../collected-focus/query";
+import { explorerHref, focusQuery, uniqueBillingAccount } from "../../collected-focus/query";
 import { provenanceClass, valueState } from "../../collected-focus/fields";
 import FieldReference from "./FieldReference";
 import FieldsTable from "./FieldsTable";
@@ -52,10 +53,14 @@ function Collected({ locale: l, view, onState, objectId }: CollectedProps) {
   const hash = useLocation(),
     params = new URLSearchParams(hash.split("?")[1]),
     query = focusQuery(params),
+    account = query.get("account") ?? "",
+    lookup = params.get("practice") === "1" && !!account && !/^[a-f0-9]{64}$/.test(account),
+    lookupHash = lookup ? hash : "",
     key = query.toString();
   const [state, setState] = useState<{
     key: string;
     data?: OverviewData;
+    choices?: OverviewData["accounts"];
     error?: string;
   }>({ key });
   const [retry, setRetry] = useState(0),
@@ -82,8 +87,26 @@ function Collected({ locale: l, view, onState, objectId }: CollectedProps) {
       setState({ key, error: "selection_unavailable" });
       return () => c.abort();
     }
-    loadOverview(new URLSearchParams(key), c.signal)
+    const request = new URLSearchParams(key);
+    if (lookup) {
+      request.delete("account");
+      request.set("q", account);
+    }
+    loadOverview(request, c.signal)
       .then((data) => {
+        if (lookup) {
+          if (c.signal.aborted || generation.current !== g || location.hash !== lookupHash) return;
+          const provider = request.get("provider") ?? "";
+          const id = uniqueBillingAccount(data.accounts, provider, account, data.account_matches);
+          if (id) {
+            const next = new URLSearchParams(lookupHash.split("?")[1]);
+            next.set("focus-account", id);
+            location.replace("#/source-data?" + next);
+          } else {
+            setState({ key, choices: data.accounts.filter(a => a.provider === provider && a.billing_account === account) });
+          }
+          return;
+        }
         if (!c.signal.aborted && generation.current === g)
           setState({ key, data });
       })
@@ -95,7 +118,7 @@ function Collected({ locale: l, view, onState, objectId }: CollectedProps) {
           });
       });
     return () => c.abort();
-  }, [key, retry, objectId]);
+  }, [key, retry, objectId, lookup, lookupHash, account]);
   useEffect(() => setSearch(query.get("q") ?? ""), [key]);
   useEffect(() => {
     if (row) detail.current?.focus();
@@ -111,7 +134,7 @@ function Collected({ locale: l, view, onState, objectId }: CollectedProps) {
           account_after: data?.account_after ?? null,
           view,
           row: row?.id ?? null,
-          status: error ?? (data ? "loaded" : "loading"),
+          status: error ?? (data || state.choices ? "loaded" : "loading"),
         }),
         [
           "S04:scope:collected-focus",
@@ -128,7 +151,7 @@ function Collected({ locale: l, view, onState, objectId }: CollectedProps) {
           "S04:state:evidence-unavailable",
         ],
       ),
-    [data, error, row?.id, view, onState],
+    [data, error, row?.id, view, onState, state.choices],
   );
   function change(values: Record<string, string>, continuation = false) {
     const p = new URLSearchParams(location.hash.split("?")[1]);
@@ -244,6 +267,30 @@ function Collected({ locale: l, view, onState, objectId }: CollectedProps) {
       </Button>
     </nav>
   );
+  const explorer = new URLSearchParams(params);
+  if (lookup) explorer.delete("focus-account");
+  if (lookup && state.key === key && state.choices) {
+    return (
+      <section className="collected-account" aria-labelledby="source-mapping">
+        <h2 id="source-mapping">{t(l, "Find and narrow account mapping", "계정 매핑 찾기·범위 지정", "بحث وتحديد ربط الحساب")}</h2>
+        <p><bdi>{query.get("period")}</bdi> · <bdi>{query.get("provider")}</bdi> · <bdi>{account}</bdi></p>
+        {state.choices.length ? (
+          <ul>
+            {state.choices.map(a => (
+              <li key={a.id}>
+                <Button onClick={() => change({ account: a.id, q: "" })}>
+                  <bdi>{a.billing_account}</bdi> / <bdi>{a.sub_account ?? none}</bdi> · {a.rows} {t(l, "rows", "행", "صفوف")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : <p role="status">{t(l, "No matches for these filters.", "이 필터와 일치하는 항목이 없습니다.", "لا توجد نتائج مطابقة لعوامل التصفية هذه.")}</p>}
+        <Button onClick={() => change({ account: "", q: account })}>
+          {t(l, "Clear account scope", "계정 범위 해제", "مسح نطاق الحساب")}
+        </Button>
+      </section>
+    );
+  }
   return (
     <div
       className="collected-source" data-layout="containers"
@@ -304,7 +351,7 @@ function Collected({ locale: l, view, onState, objectId }: CollectedProps) {
         <button {...requeryBlock(isSignedOut(error))} onClick={isSignedOut(error) ? undefined : refresh} disabled={!data && !error}>
           {t(l, "Refresh query", "새로 조회", "تحديث الاستعلام")}
         </button>
-        <a href={explorerHref(params)}>
+        <a href={explorerHref(explorer)}>
           {t(l, "Back to cost explorer", "비용 탐색기로", "العودة إلى مستكشف التكاليف")}
         </a>
         {data?.selection.account && (
@@ -491,7 +538,7 @@ function Collected({ locale: l, view, onState, objectId }: CollectedProps) {
                 "بحث وتحديد ربط الحساب",
               )}
             </summary>
-            <form
+            <LiveFilterForm
               onSubmit={(e) => {
                 e.preventDefault();
                 change({ q: search.trim() });
@@ -512,10 +559,7 @@ function Collected({ locale: l, view, onState, objectId }: CollectedProps) {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
-              <Button type="submit">
-                {t(l, "Search accounts", "계정 검색", "بحث الحسابات")}
-              </Button>
-            </form>
+            </LiveFilterForm>
             <p>
               {t(
                 l,

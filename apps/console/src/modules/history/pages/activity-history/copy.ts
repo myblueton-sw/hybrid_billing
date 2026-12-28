@@ -144,9 +144,9 @@ export const outcomeLabel = known({
 
 export const c = {
   rights: fixed([
-    "You can see who changed billing records in this workspace, and when. This page only reads; it changes nothing.",
-    "이 작업 공간에서 누가 언제 청구 기록을 바꿨는지 볼 수 있습니다. 이 화면은 조회만 하며 아무것도 바꾸지 않습니다.",
-    "يمكنك أن ترى من غيّر سجلات الفوترة في مساحة العمل هذه ومتى. هذه الصفحة للعرض فقط ولا تغيّر شيئًا.",
+    "Billing changes in this workspace by person and time. Read only.",
+    "이 작업 공간의 청구 변경 담당자와 시각을 조회할 수 있습니다. 조회 전용입니다.",
+    "سجل تغييرات الفوترة في مساحة العمل حسب الشخص والوقت. للعرض فقط.",
   ]),
   coverage: (l: Locale, hours: number) =>
     pick(l, [

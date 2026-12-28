@@ -142,11 +142,15 @@ func focusReceiptsBody(scope readerScope, view, query string, after int, values 
 
 func (s *Server) focusDeliveries(workspace string) ([]map[string]any, error) {
 	p := s.chargeProducer
-	mapping := focus12Mapping()
+	legacy := focus12Mapping()
 	out := []map[string]any{}
 	for _, view := range s.workspaceArtifacts(workspace, nil) {
 		spec := view.Spec
-		if spec.Profile != p.focus.profile.ID() || spec.Role != intake.Original {
+		mapping, source := legacy, p.focus
+		if spec.Profile == usageProfile15 {
+			mapping, source = usage15Mapping(), p.usage15
+		}
+		if spec.Profile != source.profile.ID() || spec.Role != intake.Original {
 			continue
 		}
 		stage := map[intake.State]string{intake.Sealed: receiptStageSealed, intake.Staging: receiptStageReceived}[view.State]
@@ -155,7 +159,7 @@ func (s *Server) focusDeliveries(workspace string) ([]map[string]any, error) {
 		}
 		start, end, ok := focusMonthWindow(spec.Subject.Period)
 		if !ok || !focusHex.MatchString(spec.Bytes) || spec.Revision < 1 || spec.Revision > 1<<63-1 || spec.Rows < 0 || spec.Rows > receiptRowsCap ||
-			spec.Size < 0 || spec.Size > receiptBytesCap || view.Registered.IsZero() || p.focus.target.Subset == nil {
+			spec.Size < 0 || spec.Size > receiptBytesCap || view.Registered.IsZero() || source.target.Subset == nil {
 			return nil, errFocusSource
 		}
 		record := map[string]any{}
@@ -164,7 +168,7 @@ func (s *Server) focusDeliveries(workspace string) ([]map[string]any, error) {
 		}
 		for k, v := range map[string]any{"id": pyDigest(map[string]any{"profile": receiptsProfile, "source": receiptsSource, "workspace": workspace, "artifact": spec.ID}),
 			"kind": "delivery", "stage": stage, "window_start": start, "window_end": end, "source_revision": strconv.FormatUint(spec.Revision, 10),
-			"focus_version": p.focus.target.Subset.Version, "declared_rows": strconv.Itoa(spec.Rows), "file_bytes": strconv.FormatInt(spec.Size, 10),
+			"focus_version": source.target.Subset.Version, "declared_rows": strconv.Itoa(spec.Rows), "file_bytes": strconv.FormatInt(spec.Size, 10),
 			"file_digest": spec.Bytes, "mapping_digest": mapping, "received_at": view.Registered.UTC().Format(time.RFC3339Nano)} {
 			record[k] = v
 		}
@@ -231,11 +235,8 @@ func focusStatusBody(scope readerScope, source focusCollected, now time.Time) (m
 		return nil, errFocusBound
 	}
 	versions := []any{}
-	if len(runs) > 0 {
-		if len(source.versions) != 1 {
-			return nil, errFocusSource
-		}
-		versions = append(versions, source.versions[0])
+	for _, version := range source.versions {
+		versions = append(versions, version)
 	}
 	provenance := map[string]any{}
 	for _, key := range focusProvenance {

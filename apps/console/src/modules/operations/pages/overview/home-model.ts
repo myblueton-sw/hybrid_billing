@@ -1,3 +1,4 @@
+import { operationsQuery } from "../../../../shared/scope-query";
 import type { Action, Summary, Target } from "./summary-api";
 import { validPeriod } from "./summary-api";
 
@@ -51,7 +52,7 @@ export function periodHref(query: URLSearchParams, period: string): string {
 }
 
 export function carried(query: URLSearchParams): URLSearchParams {
-  const next = new URLSearchParams();
+  const next = operationsQuery(query);
   for (const k of ["lang", "service", "review"]) {
     const v = query.get(k);
     if (v !== null) next.set(k, v);

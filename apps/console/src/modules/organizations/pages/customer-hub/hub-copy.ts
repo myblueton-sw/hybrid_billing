@@ -12,6 +12,8 @@ export const fill = (s: string, values: Record<string, string | number>) => s.re
 const known = (table: Record<string, Tr>, fallback: Tr) => (l: Locale, key: string) => pick(l, table[key] ?? fallback);
 
 const text = {
+  uncalculated: ["Not calculated", "계산 전", "غير محتسب"],
+  unknownCharge: ["Uncalculated amounts are unknown, not zero.", "계산 전인 금액은 아직 알 수 없으며 0으로 집계하지 않습니다.", "المبالغ التي لم تُحتسب بعد غير معروفة وليست صفرًا."],
   pageLabel: ["Customers", "고객", "العملاء"],
   addCustomer: ["Add customer", "고객 추가", "إضافة عميل"],
   scopeLabel: ["Customer list scope", "고객 목록 범위", "نطاق قائمة العملاء"],
@@ -140,7 +142,7 @@ const text = {
   reasonLine: ["Reason: {reason}", "사유: {reason}", "السبب: {reason}"],
   withheldNote: ["Not shown: charge and account figures need the bill-run read right.", "표시 안 함: 청구 금액과 계정 수치는 청구 실행 조회 권한이 필요합니다.", "غير معروض: تتطلب أرقام الرسوم والحسابات صلاحية قراءة تشغيل الفوترة."],
   notShown: ["Not shown", "표시 안 함", "غير معروض"],
-  inquiriesNote: ["Open inquiries are not shown yet: inquiries are not connected in this build.", "열린 문의는 아직 표시하지 않습니다. 이 빌드에서는 문의가 연결되지 않았습니다.", "لا تُعرض الاستفسارات المفتوحة بعد: الاستفسارات غير موصولة في هذا الإصدار."],
+  inquiriesNote: ["Select a customer to review inquiries by month.", "고객을 선택하면 월별 문의를 확인할 수 있습니다.", "اختر عميلاً لمراجعة الاستفسارات حسب الشهر."],
   sortedNote: ["Customers that need action come first, then by name.", "처리가 필요한 고객을 먼저, 그다음 이름순으로 표시합니다.", "يظهر العملاء الذين يحتاجون إلى إجراء أولًا، ثم حسب الاسم."],
   sortedPartial: ["The order covers the {n} customers loaded so far; show more to include the rest.", "지금까지 불러온 고객 {n}곳 안에서 정렬했습니다. 나머지를 포함하려면 더 보기를 누르세요.", "يشمل الترتيب {n} عميلًا محمّلًا حتى الآن؛ اعرض المزيد لتضمين البقية."],
   colApprovalStatus: ["Approval status", "승인 상태", "حالة الاعتماد"],
@@ -166,6 +168,7 @@ const statusExtra: Record<string, Tr> = {
 export const statusLabel = (l: Locale, s: string) => (statusExtra[s] ? pick(l, statusExtra[s]) : rowStatusLabel(l, s));
 
 export const chargeAbsentText = known({
+  adjustment_blocked: ["Pending adjustment review", "조정 검토 필요", "بانتظار مراجعة التسويات"],
   no_bill_run: ["No bill run for this month", "이번 달 청구 실행 없음", "لا يوجد تشغيل فوترة لهذا الشهر"],
   not_in_run: ["Not in this month's bill run", "이번 달 청구 실행에 없음", "ليس في تشغيل فوترة هذا الشهر"],
   not_calculated: ["Not calculated yet (unknown, not zero)", "아직 계산되지 않음(0이 아니라 알 수 없음)", "لم يُحتسب بعد (غير معروف وليس صفرًا)"],
@@ -178,6 +181,7 @@ export const partialText = known({
 }, ["Not final", "확정 아님", "غير نهائي"]);
 
 export const changeAbsentText = known({
+  adjustment_blocked: ["Pending adjustment review", "조정 검토 필요", "بانتظار مراجعة التسويات"],
   no_previous_run: ["No previous bill run to compare", "비교할 이전 청구 실행 없음", "لا يوجد تشغيل فوترة سابق للمقارنة"],
   not_in_previous_run: ["Not in last month's bill run", "전월 청구 실행에 없음", "ليس في تشغيل فوترة الشهر السابق"],
   previous_not_calculated: ["Last month is not calculated; no comparison", "전월이 계산되지 않아 비교할 수 없음", "الشهر السابق غير محتسب؛ لا مقارنة"],

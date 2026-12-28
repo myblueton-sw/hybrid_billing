@@ -26,7 +26,7 @@
             "grain": "month",
             "id": "6674fb7db7d938ebf6b1e5d69dbee35569f89002d14321d7e74affff666fd118",
             "registered_domains": "1",
-            "replacement_limit": "10",
+            "replacement_limit": "100",
             "semantic_profile": "exploratory-query-only",
             "window_end": "2027-01-01T00:00:00Z",
             "window_start": "2026-11-01T00:00:00Z"
@@ -38,7 +38,7 @@
             "grain": "month",
             "id": "e8ce2d54df50b26fc8e07abd8c33cb200ab458d3df43150dba0290814da4fe43",
             "registered_domains": "1",
-            "replacement_limit": "10",
+            "replacement_limit": "100",
             "semantic_profile": "exploratory-query-only",
             "window_end": "2027-01-01T00:00:00Z",
             "window_start": "2026-12-01T00:00:00Z"
@@ -49,7 +49,7 @@
           "after": 0,
           "q": ""
         },
-        "snapshot": "feccd9c92527f20bb81935343fe1bc968971b7030ff0346a9437ebe6d0996e78",
+        "snapshot": "2af995e6e6607d2c9eb97e742028e7ac446b6cdc45bc41e3b507902340c0066e",
         "total": 2,
         "view": "connections"
       },
@@ -82,7 +82,7 @@
             "grain": "month",
             "id": "e8ce2d54df50b26fc8e07abd8c33cb200ab458d3df43150dba0290814da4fe43",
             "registered_domains": "1",
-            "replacement_limit": "10",
+            "replacement_limit": "100",
             "semantic_profile": "exploratory-query-only",
             "window_end": "2027-01-01T00:00:00Z",
             "window_start": "2026-12-01T00:00:00Z"
@@ -93,7 +93,7 @@
           "after": 0,
           "q": "conn-2"
         },
-        "snapshot": "5ec0ca56d34292eaaa31fad5e1ecc1d5caf86f1ce8c65f99e92a9d759f3a9a6c",
+        "snapshot": "fae0fa02f47c301a2a3ae1a18ec15debcae988831525b2056cd64e91e37d4efd",
         "total": 1,
         "view": "connections"
       },
@@ -157,7 +157,7 @@
             "grain": "month",
             "id": "6674fb7db7d938ebf6b1e5d69dbee35569f89002d14321d7e74affff666fd118",
             "registered_domains": "1",
-            "replacement_limit": "10",
+            "replacement_limit": "100",
             "semantic_profile": "exploratory-query-only",
             "window_end": "2027-01-01T00:00:00Z",
             "window_start": "2026-11-01T00:00:00Z"
@@ -169,7 +169,7 @@
             "grain": "month",
             "id": "e8ce2d54df50b26fc8e07abd8c33cb200ab458d3df43150dba0290814da4fe43",
             "registered_domains": "1",
-            "replacement_limit": "10",
+            "replacement_limit": "100",
             "semantic_profile": "exploratory-query-only",
             "window_end": "2027-01-01T00:00:00Z",
             "window_start": "2026-12-01T00:00:00Z"
@@ -180,11 +180,11 @@
           "after": 0,
           "q": ""
         },
-        "snapshot": "feccd9c92527f20bb81935343fe1bc968971b7030ff0346a9437ebe6d0996e78",
+        "snapshot": "2af995e6e6607d2c9eb97e742028e7ac446b6cdc45bc41e3b507902340c0066e",
         "total": 2,
         "view": "connections"
       },
-      "query": "snapshot=feccd9c92527f20bb81935343fe1bc968971b7030ff0346a9437ebe6d0996e78\u0026permission_revision=5e7320e2568b8e07c887aebef1389fa41ef2006d03a4b7b63e7099539f9cc485",
+      "query": "snapshot=2af995e6e6607d2c9eb97e742028e7ac446b6cdc45bc41e3b507902340c0066e\u0026permission_revision=5e7320e2568b8e07c887aebef1389fa41ef2006d03a4b7b63e7099539f9cc485",
       "view": "connections"
     }
   ]

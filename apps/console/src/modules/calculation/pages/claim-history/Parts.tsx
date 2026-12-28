@@ -8,11 +8,11 @@ export const ltr = (s: string) => <bdi dir="ltr">{s}</bdi>;
 
 export function Named({ name, id, sub }: { name: string; id: string; sub?: ReactNode }) {
   return (
-    <span className="b10-named">
+    <div className="b10-named">
       <bdi className="b10-name" title={name || id}>{name || id}</bdi>
-      {name && name !== id && <bdi dir="ltr" className="b10-id">{id}</bdi>}
+      {name && name !== id && <details className="b10-id"><summary>ID</summary><bdi dir="ltr">{id}</bdi></details>}
       {sub && <span className="b10-sub">{sub}</span>}
-    </span>
+    </div>
   );
 }
 

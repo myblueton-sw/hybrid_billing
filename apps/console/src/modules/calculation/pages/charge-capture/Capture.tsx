@@ -9,7 +9,7 @@ import { pricingReads, type Summary } from "../../../pricing/pages/billing-setup
 import { c } from "./copy";
 import { ReadFailure } from "./Candidates";
 import { reasonText } from "./reasons";
-import { captureRefusal, captureValues, newId, pickerState, readProblem, reviewFacts, reviewOption, type ReviewFacts } from "./model";
+import { matchingLinks, captureRefusal, captureValues, newId, pickerState, readProblem, reviewFacts, reviewOption, type ReviewFacts } from "./model";
 import { chargeReads, reviewListBound, type ReviewList } from "./api";
 import { Button } from "../../../../shared/controls/Button";
 
@@ -28,17 +28,24 @@ export function describeCapture(l: Locale) {
 
 const approvedOf = (rows: Summary[]) => rows.filter((r) => r.state === "approved");
 
-export function Capture({ l, api, revision, onSignedOut, onCaptured }: { l: Locale; api: AdminClient; revision: () => Promise<string>; onSignedOut: () => void; onCaptured: (out: Outcome) => void }) {
+export function Capture({ initial, l, api, revision, onSignedOut, onCaptured }: { initial: string; l: Locale; api: AdminClient; revision: () => Promise<string>; onSignedOut: () => void; onCaptured: (out: Outcome) => void }) {
   const reads = useMemo(() => pricingReads(api), [api]);
   const [records, retryRecords] = useDetail("capture-records", async () => {
     const [p, b] = await Promise.all([reads.list("policy")(""), reads.list("binding")("")]);
-    return { policies: approvedOf(p.rows), bindings: approvedOf(b.rows) };
+    const policies = approvedOf(p.rows);
+    if (initial && !policies.some(x => x.id === initial)) {
+      const extra = await reads.detail("policy", initial)();
+      if (extra.id === initial && extra.state === "approved") policies.unshift(extra);
+    }
+    return { policies, bindings: approvedOf(b.rows), more: !!b.next };
   });
   const [reviews, retryReviews] = useDetail("capture-reviews", chargeReads(api).reviews("eligible"));
   const [typed, setTyped] = useState("");
   const [older, setOlder] = useState(false);
-  const [policy, setPolicy] = useState("");
+  const [policy, setPolicy] = useState(initial);
   const [binding, setBinding] = useState("");
+  const [rate, retryRate] = useDetail(policy || null, reads.detail("policy", policy));
+  const [source, retrySource] = useDetail(binding || null, reads.detail("binding", binding));
   const [review, setReview] = useState("");
   const [facts, setFacts] = useState<ReviewFacts | null>(null);
   const [reviewError, setReviewError] = useState("");
@@ -49,6 +56,13 @@ export function Capture({ l, api, revision, onSignedOut, onCaptured }: { l: Loca
   const { policies, bindings } = records.value;
   if (policies.length === 0 || bindings.length === 0) return <p className="live-empty">{c.noRecords(l)} <a href={`#/rates?view=setup&lang=${l}`}>{c.openSetup(l)}</a></p>;
   const chosen = policies.find((p) => p.id === policy) ?? null;
+  const current = rate.status === "ready" && rate.value.id === chosen?.id && rate.value.digest === chosen.digest ? rate.value : null;
+  const selected = source.status === "ready" && source.value.id === binding ? source.value : null;
+  const links = current && selected ? matchingLinks(current, selected) : [];
+  const options = reviews.status === "ready" && selected && current ? {
+    ...reviews, value: {...reviews.value, rows: reviews.value.rows.filter(row => links.some(link => link.run === row.run && link.account === row.account && link.from.slice(0,7) === row.period))}
+  } : reviews;
+  const resetReview = () => { setReview(""); setFacts(null); setTyped(""); setReviewError(""); };
   const typedError = !!reviewError && !!typed.trim() && review === typed.trim();
   const readReview = async (given: string) => {
     const id = given.trim();
@@ -73,7 +87,7 @@ export function Capture({ l, api, revision, onSignedOut, onCaptured }: { l: Loca
   const select = (id: string, label: string, value: string, set: (v: string) => void, rows: Summary[]) => (
     <div className="service-field">
       <label htmlFor={id}>{label}</label>
-      <select id={id} className="live-select" value={value} onChange={(e) => set(e.target.value)}>
+      <select id={id} className="live-select" value={value} disabled={busy} onChange={(e) => { resetReview(); set(e.target.value); }}>
         <option value="">{c.none(l)}</option>
         {rows.map((r) => <option key={r.id} value={r.id}>{`⁨${r.id}⁩ v${r.version || 1} · ${r.from}`}</option>)}
       </select>
@@ -82,8 +96,15 @@ export function Capture({ l, api, revision, onSignedOut, onCaptured }: { l: Loca
   return (
     <div className="cc-capture">
       {select("cc-policy", c.policy(l), policy, setPolicy, policies)}
+      {policy && !chosen && <p role="alert">{c.noRecords(l)}</p>}
+      {rate.status === "error" && <ReadFailure l={l} id="cc-policy-error" error={rate.error} onRetry={retryRate} target={c.policy(l)} />}
+      {current?.scope && <p><strong><bdi>{current.scope.customer}</bdi></strong> · <bdi>{current.scope.contract}</bdi> · <bdi>{current.scope.billingProfile}</bdi> · <bdi>{current.target?.currency}</bdi></p>}
       {select("cc-binding", c.binding(l), binding, setBinding, bindings)}
-      <ReviewPicker l={l} state={reviews} onRetry={retryReviews} value={review} error={typedError ? "" : reviewError} busy={busy} onPick={(id) => void readReview(id)} onOlder={() => { setOlder(true); requestAnimationFrame(() => document.getElementById("cc-review")?.focus()); }} />
+      {source.status === "error" && <ReadFailure l={l} id="cc-source-error" error={source.error} onRetry={retrySource} target={c.binding(l)} />}
+      {records.value.more && <p>{l === "ko" ? "첫 페이지의 연결 규칙만 표시합니다." : l === "ar" ? "تظهر روابط الصفحة الأولى فقط." : "Only bindings from the first page are shown."}</p>}
+      {current && selected && !links.length && <p role="alert">{l === "ko" ? "계약과 적용 기간이 일치하는 승인된 원천 실행이 없습니다." : l === "ar" ? "لا يوجد تشغيل معتمد يطابق العقد والفترة." : "No approved source run matches this contract and period."} <a href={`#/rates?view=setup&record=binding&lang=${l}`}>{c.openSetup(l)}</a></p>}
+      {links.length > 0 && <>
+      <ReviewPicker l={l} state={options} onRetry={retryReviews} value={review} error={typedError ? "" : reviewError} busy={busy} onPick={(id) => void readReview(id)} onOlder={() => { setOlder(true); requestAnimationFrame(() => document.getElementById("cc-review")?.focus()); }} />
       {busy && <p className="live-meta" role="status">{c.reviewReading(l)}</p>}
       <details className="cc-older" open={older} onToggle={(e) => setOlder(e.currentTarget.open)}>
         <summary>{c.reviewById(l)}</summary>
@@ -98,7 +119,7 @@ export function Capture({ l, api, revision, onSignedOut, onCaptured }: { l: Loca
         </div>
       </details>
       {facts && !facts.usable && <p className="live-note-rule" role="status">{c.reviewUnusable(l)}</p>}
-      {chosen && binding && facts && (
+      {chosen && binding && facts?.usable && (
         <CommandPanel key={`${chosen.id}|${binding}|${review}|${target}`} l={l} api={api} command="pricing_policy.capture" target={target} expected={revision} proposal={false} action={c.captureAction(l)} refusalTitle={c.refused(l)}
           fixed={captureValues(chosen, binding, review, facts)}
           facts={[[c.candidateId(l), <Mono v={target} />], [c.policy(l), <Mono v={`${chosen.id} · ${chosen.digest}`} />], [c.binding(l), <Mono v={binding} />],
@@ -106,6 +127,7 @@ export function Capture({ l, api, revision, onSignedOut, onCaptured }: { l: Loca
           describe={describeCapture(l)} final={() => true} onSignedOut={onSignedOut}
           onClose={() => setTarget(newId("candidate", new Date()))} onDone={(out) => { setTarget(newId("candidate", new Date())); onCaptured(out); }} />
       )}
+      </>}
     </div>
   );
 }

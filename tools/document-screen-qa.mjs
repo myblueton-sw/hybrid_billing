@@ -12,19 +12,40 @@ const browser=await chromium.launch({headless:true,executablePath:args.chromium}
 const context=await browser.newContext({viewport:{width:1440,height:1000}}),page=await context.newPage();
 const evidence={cases:[],errors:[]};let stage='initial-load';page.on('pageerror',()=>evidence.errors.push('main_page_runtime_error'));page.on('dialog',d=>d.accept());
 const split=proposer.indexOf('=');await context.addCookies([{name:proposer.slice(0,split),value:proposer.slice(split+1),url:args.url,httpOnly:true,sameSite:'Strict'}]);
-let proposalRefusal=!args.mode,losePreparation=false,historyFails=false,holdContext=false,releaseContext,contextReady,releasePrepare,prepareReady;const preparationBodies=[];
+let proposalRefusal=!args.mode,losePreparation=false,historyFails=false,holdContext=false,releaseContext,contextReady,releasePrepare,prepareReady;const preparationBodies=[],preparationStatuses=[];
 let contextDelivered;const contextDelivery=new Promise(resolve=>contextDelivered=resolve);
 const contextWaiting=new Promise(resolve=>contextReady=resolve),prepareWaiting=new Promise(resolve=>prepareReady=resolve);
-await page.route('**/api/**',async route=>{const u=new URL(route.request().url());if(proposalRefusal&&u.pathname.endsWith('/document_evidence.propose')){proposalRefusal=false;const body=route.request().postDataJSON();await route.fulfill({status:422,json:{request_id:body.request_id,code:'invalid_request',retry:false,next_action:'correct_request'}});return;}if(historyFails&&u.pathname.endsWith('/document_evidence.history')){await route.fulfill({status:503,json:{code:'dependency_unavailable'}});return;}if(u.pathname.endsWith('/erp_preparation.prepare'))preparationBodies.push(route.request().postData());const response=await route.fetch({url:args.api+u.pathname+u.search});let delayedContext=false;if(holdContext&&u.pathname.endsWith('/document_evidence.context')){delayedContext=true;contextReady();await new Promise(resolve=>releaseContext=resolve);}if(!args.mode&&u.pathname.endsWith('/erp_preparation.prepare')&&preparationBodies.length===1){prepareReady();await new Promise(resolve=>releasePrepare=resolve);}if(losePreparation&&u.pathname.endsWith('/erp_preparation.prepare')){losePreparation=false;await route.abort('failed');return;}await route.fulfill({response});if(delayedContext)contextDelivered();});
+await page.route('**/api/**',async route=>{const u=new URL(route.request().url());if(proposalRefusal&&u.pathname.endsWith('/document_evidence.propose')){proposalRefusal=false;const body=route.request().postDataJSON();await route.fulfill({status:422,json:{request_id:body.request_id,code:'invalid_request',retry:false,next_action:'correct_request'}});return;}if(historyFails&&u.pathname.endsWith('/document_evidence.history')){await route.fulfill({status:503,json:{code:'dependency_unavailable'}});return;}if(u.pathname.endsWith('/erp_preparation.prepare'))preparationBodies.push(route.request().postData());const response=await route.fetch({url:args.api+u.pathname+u.search});if(u.pathname.endsWith('/erp_preparation.prepare'))preparationStatuses.push(response.status());
+let delayedContext=false;if(holdContext&&u.pathname.endsWith('/document_evidence.context')){delayedContext=true;contextReady();await new Promise(resolve=>releaseContext=resolve);}if(!args.mode&&u.pathname.endsWith('/erp_preparation.prepare')&&preparationBodies.length===1){prepareReady();await new Promise(resolve=>releasePrepare=resolve);}if(losePreparation&&u.pathname.endsWith('/erp_preparation.prepare')){losePreparation=false;await route.abort('failed');return;}await route.fulfill({response});if(delayedContext)contextDelivered();});
 const panel=()=>page.locator('[data-document-panel]:visible');
 async function capture(state,lang,width,selector='[data-document-panel]:visible'){
  const root=page.locator(selector);await root.scrollIntoViewIfNeeded();await root.screenshot({path:`${args.output}/${state}-${lang}-${width}.png`});await page.screenshot({path:`${args.output}/page-${state}-${lang}-${width}.png`,fullPage:true});
  const result=await root.evaluate(el=>{
-  const allowed=new Set(),probe=document.createElement('span');el.append(probe);
-  for(const token of ['--border-section','--border-row','--border-control','--text-body']){probe.style.borderColor=`var(${token})`;allowed.add(getComputedStyle(probe).borderTopColor);}probe.remove();
-  let unexpectedBorders=0;for(const node of [el,...el.querySelectorAll('*')]){if(!node.getClientRects().length)continue;const style=getComputedStyle(node);for(const side of ['Top','Right','Bottom','Left'])if(parseFloat(style[`border${side}Width`])>0&&style[`border${side}Style`]!=='none'&&!allowed.has(style[`border${side}Color`]))unexpectedBorders++;}
-  return{overflow:document.documentElement.scrollWidth>innerWidth,direction:getComputedStyle(el).direction,font:getComputedStyle(el).fontFamily,containerWidth:el.getBoundingClientRect().width,unexpectedBorders,clipped:[...el.querySelectorAll('input,textarea,button')].filter(e=>e.getClientRects().length&&(e.getBoundingClientRect().right>innerWidth+1||e.getBoundingClientRect().left< -1)).length};
+  const unexpected=[];
+  for(const node of [el,...el.querySelectorAll('*')]){
+   if(!node.getClientRects().length)continue;
+   const style=getComputedStyle(node);
+   const tokens=['--border-section','--border-row','--border-control','--text-body'];
+   if(node.matches(':is(button,input,select,textarea):is(:disabled,[aria-disabled="true"])'))tokens.push('--n-border-disabled');
+   if(node.matches(':is(input, select, textarea):hover:not(:disabled):not(:focus-visible)'))tokens.push('--n-border-control-hover');
+   if(node.matches('button.button[data-variant="secondary"]')){
+    tokens.push('--border-input');
+    if(node.matches(':hover'))tokens.push('--n-border-control-hover');
+    if(node.matches('[aria-disabled="true"]'))tokens.push('--n-fill-disabled');
+   }
+   const probe=document.createElement('span');
+   el.append(probe);
+   const allowed=tokens.map(token=>{probe.style.borderColor='var('+token+')';return getComputedStyle(probe).borderTopColor;});
+   probe.remove();
+   for(const side of ['Top','Right','Bottom','Left']){
+    const color=style['border'+side+'Color'];
+    if(parseFloat(style['border'+side+'Width'])>0&&!allowed.includes(color))unexpected.push([node.tagName,node.className,color]);
+   }
+  }
+  const unexpectedBorders=unexpected.length;
+  return{styles:unexpected.slice(0,6),overflow:document.documentElement.scrollWidth>innerWidth,direction:getComputedStyle(el).direction,font:getComputedStyle(el).fontFamily,containerWidth:el.getBoundingClientRect().width,unexpectedBorders,clipped:[...el.querySelectorAll('input,textarea,button')].filter(e=>e.getClientRects().length&&(e.getBoundingClientRect().right>innerWidth+1||e.getBoundingClientRect().left< -1)).length};
  });
+ if(result.unexpectedBorders||result.overflow||result.clipped)evidence.layout=result;
  assert.equal(result.overflow,false);assert.equal(result.direction,lang==='ar'?'rtl':'ltr');assert.equal(result.clipped,0);assert.equal(result.unexpectedBorders,0);assert.match(result.font,/IBM Plex/);evidence.cases.push({state,lang,width,...result});
 }
 async function fillPacket(form){
@@ -47,9 +68,9 @@ try{
  stage='form-matrix';
  for(const lang of (args.mode?[]:['en','ko','ar']))for(const width of [1440,1024,390]){
   await page.setViewportSize({width,height:1000});
-  await page.evaluate(({lang,request})=>{location.hash=`#/approvals?lang=${lang}&view=history&approval-q=${request}`;},{lang,request:args.request});
-  await page.locator(`[data-b09-record="${args.request}"]:visible`).waitFor();
-  if(!await panel().count())await page.locator(`[data-b09-record="${args.request}"]:visible`).click();
+  await page.goto('about:blank');
+  await page.goto(`${args.url}/?service=api&lang=${lang}#/approvals?lang=${lang}&view=history&approval-q=${args.request}`);
+  await page.locator(`[data-b09-record="${args.request}"]:visible`).click();
   await panel().waitFor();
   const newLabel={en:'Enter new document evidence',ko:'새 문서 근거 입력',ar:'إدخال أدلة مستند جديد'}[lang];
   await panel().locator('[data-document-new]').click();await panel().locator('form').waitFor();
@@ -59,7 +80,7 @@ try{
   await fillPacket(panel().locator('form'));await panel().locator('form button[type=submit]').click();await panel().locator('.b09-doc-review').waitFor();await capture('proposal-review',lang,width);await panel().locator('.b09-doc-review button').first().click();
  }
  await page.setViewportSize({width:1440,height:1000});
- await page.evaluate(request=>{location.hash=`#/approvals?lang=en&view=history&approval-q=${request}`;},args.request);
+ if(!args.mode){await page.goto('about:blank');await page.goto(`${args.url}/?service=api&lang=en#/approvals?lang=en&view=history&approval-q=${args.request}`);}
  if(!args.mode)await page.locator(`[data-b09-record="${args.request}"]:visible`).click();await panel().locator('[data-document-new]').click();
  stage='proposal';const form=panel().locator('form');await form.waitFor();
  if(!args.mode){await fillPacket(form);await form.locator('.b09-doc-lines fieldset').first().locator('input').first().fill('0');await form.locator('input[id$="-net"]').fill('14');await form.locator('input[id$="-tax"]').fill('2');await form.locator('textarea').fill('가'.repeat(700));await form.locator('button[type=submit]').click();await form.locator('[role=alert]').waitFor();assert.ok(await form.getByText('Enter a positive canonical decimal within the displayed ERP scale and at most 12 integer digits.',{exact:true}).count());assert.ok(await form.getByText('Enter a nonblank reason of at most 2,000 UTF-8 bytes.',{exact:true}).count());await capture('partial-validation','en',1440);await fillPacket(form);}
@@ -89,7 +110,8 @@ try{
  await panel().getByRole('button',{name:'Read document and preparation history',exact:true}).click();await panel().getByRole('button',{name:`Inspect · ${documentID}`,exact:true}).click();
  await panel().getByLabel('Reason',{exact:true}).fill('Prepare synthetic internal record');await panel().getByRole('button',{name:'Review before submitting · Prepare internal ERP record',exact:true}).click();
  stage='preparation';losePreparation=!args.mode||args.mode==='reauth';await review().getByRole('button',{name:'Submit reviewed request',exact:true}).click();
- if(!args.mode){await prepareWaiting;await page.locator('[data-document-attempt="pending"]').waitFor();await capture('sending','en',1440,'.b09-doc-attempts');assert.equal(preparationBodies.length,1);await page.locator('.b09-toolbar input').focus();releasePrepare();}
+ const requestSearch=page.locator('#b09-search');
+ if(!args.mode){await prepareWaiting;await page.locator('[data-document-attempt="pending"]').waitFor();await capture('sending','en',1440,'.b09-doc-attempts');assert.equal(preparationBodies.length,1);await requestSearch.focus();releasePrepare();assert.ok(preparationStatuses[0]>=200&&preparationStatuses[0]<300,'expected a successful preparation before dropping the response');}
  if(args.mode==='revoke'){
   stage='hold-safe-revoke';await page.waitForFunction(()=>document.querySelectorAll('[data-document-attempt="recorded"]').length===2);
   await other.getByRole('button',{name:'Read document and preparation history',exact:true}).click();await other.getByRole('button',{name:`Inspect · ${documentID}`,exact:true}).click();
@@ -97,7 +119,7 @@ try{
   await secondPage.waitForFunction(()=>document.querySelectorAll('[data-document-attempt="recorded"]').length===2);await secondPage.screenshot({path:`${args.output}/page-hold-revoked-en-1440.png`,fullPage:true});
   evidence.journey={actualInternalPreparation:true,actualServiceHold:true,independentHoldSafeRevocation:true,preparationHistoryRetained:true};
  }else{
- await page.locator('[data-document-attempt="unknown"]').waitFor();if(!args.mode)assert.ok(await page.locator('.b09-toolbar input').evaluate(e=>e===document.activeElement));
+ await page.locator('[data-document-attempt="unknown"]').waitFor();if(!args.mode)assert.ok(await requestSearch.evaluate(e=>e===document.activeElement));
  if(!args.mode)await attemptsMatrix('unknown');
  const original=preparationBodies[0];assert.ok(original);await page.evaluate(()=>{location.hash='#/approvals?lang=en&view=history';});await page.locator('.b09-screen[data-b09-state="loaded"][data-b09-selected=""]').waitFor();
  if(args.mode==='recovery'){
@@ -130,6 +152,9 @@ try{
  await page.getByRole('button',{name:'Resend identical request',exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('[data-document-attempt="recorded"]').length===2);
  assert.equal(preparationBodies.length,args.mode==='reauth'?3:2);assert.ok(preparationBodies.every(body=>body===original));
  if(!args.mode){
+  assert.equal(preparationStatuses.length,2);
+  assert.ok(preparationStatuses.every(status=>status>=200&&status<300));
+  evidence.retry={statuses:preparationStatuses,identicalBody:true};
   await attemptsMatrix('recorded');
   await page.locator(`[data-b09-record="${args.request}"]:visible`).click();await panel().getByRole('button',{name:'Read document and preparation history',exact:true}).click();await panel().getByRole('button',{name:`Inspect · ${documentID}`,exact:true}).waitFor();
   stage='async-query';historyFails=true;await panel().getByRole('button',{name:'Read document and preparation history',exact:true}).click();await panel().getByText('dependency_unavailable',{exact:true}).first().waitFor();assert.equal(await panel().getByRole('button',{name:/^Inspect/}).count(),0);assert.equal(await page.locator('[data-document-attempt="recorded"]').count(),2);await capture('history-unavailable','en',1440);historyFails=false;

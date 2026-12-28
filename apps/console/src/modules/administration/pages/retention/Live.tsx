@@ -28,7 +28,7 @@ import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
 import "../../console-stack.css";
 import "./live.css";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 
 type Props = {
   locale: Locale;
@@ -239,13 +239,16 @@ export default function LiveRetention({ locale: l, view: rawView, params, sessio
       <div className="p04-scope">
         <dl className="p04-scope-facts">
           <div><dt>{k.workspace(l)}</dt><dd>{page ? <Known l={l} value={session.workspace} /> : "—"}</dd></div>
-          <div><dt>{k.revision(l)}</dt><dd>{page ? <Known l={l} value={page.revision} /> : "—"}</dd></div>
+          <div><dt className="visually-hidden">{k.revision(l)}</dt><dd><details className="audit-fold"><summary>{k.revision(l)}</summary>{page ? <Known l={l} value={page.revision} /> : "—"}</details></dd></div>
           <div><dt>{k.now(l)}</dt><dd>{page ? <Stamp l={l} at={page.now} /> : "—"}</dd></div>
         </dl>
-        <Button type="button" className="p04-reload" onClick={() => refresh()}>{k.reload(l)}</Button>
+        <RefreshButton type="button" className="p04-reload" onClick={() => refresh()}>{k.reload(l)}</RefreshButton>
       </div>
-      <p className="live-note-rule p04-statement"><strong>{k.statementLead(l)}</strong> {k.statement(l)}</p>
+      <details className="task-guide">
+        <summary>{l==="ko"?"작업 범위와 기준":l==="ar"?"نطاق العمل ومعاييره":"Scope and criteria"}</summary>
+        <p className="live-note-rule p04-statement"><strong>{k.statementLead(l)}</strong> {k.statement(l)}</p>
       <p className="p04-note">{k.valuesNote(l)}</p>
+      </details>
       <p className="p04-note p04-permission">{k.permission(l)}</p>
       {notice && <div id="p04-notice" className="service-status" tabIndex={-1} role="status"><p><Rich text={notice} /></p>{noticeDetail && <DiagnosticDetails l={l} detail={noticeDetail} />}</div>}
       {status === "error" && (

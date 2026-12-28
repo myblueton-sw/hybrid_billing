@@ -1,0 +1,367 @@
+@media screen {
+  :is(.service-shell,.entry-shell,.recipient) {
+    --font-size-page-title: 26px;
+    --font-size-kpi-value: 36px;
+    --studio-face: "IBM Plex Sans","IBM Plex Sans KR","IBM Plex Sans Arabic",sans-serif;
+    font-family: var(--studio-face);
+    font-size: var(--text-14);
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    color: var(--brand-900);
+  }
+  :is(.service-shell,.entry-shell,.recipient):lang(ko) {word-break:keep-all;overflow-wrap:anywhere}
+  .service-shell #main[data-page], .service-shell #main #content, .recipient main {
+    font-family:var(--studio-face);font-size:var(--text-14);line-height:1.5;
+  }
+  .service-shell #main[data-page] .page-header-heading h1, #main #content h1, .recipient .recipient-title h1, .entry-shell form h1,.entry-shell .service-signin .service-task h1 {
+    font-family:var(--studio-face);font-size:var(--font-size-page-title);line-height:1.3;letter-spacing:-.6px;font-weight:var(--weight-strong);
+  }
+  #main[data-page] #content h2, #main #content .service-statement h2, .recipient .recipient-body .recipient-summary h2, .recipient main h2,.entry-shell form h2 {
+    font-family:var(--studio-face);font-size:var(--text-18);line-height:1.5;letter-spacing:-.35px;font-weight:var(--weight-strong)
+  }
+  #main[data-page] #content h3,.recipient main h3,.entry-shell form h3 {font-size:var(--text-15);line-height:1.5;font-weight:var(--weight-strong)}
+  .service-shell #main[data-page] .page-header-heading h1:lang(ar),#main #content :is(h1,h2):lang(ar),.recipient :is(h1,h2):lang(ar),.entry-shell form h1:lang(ar) {letter-spacing:normal}
+  .service-shell .shell-header :is(.header-control,button,input),.recipient > header button {font-family:var(--studio-face);font-size:var(--text-13)}
+  .service-shell .planning-sidebar :is(a,button),.service-shell #main[data-page] .planning-tabs button,
+  #main #content .mw-selected .mw-steps button,#main #content :is(.o04-tabs,.tab-list) a,.recipient nav a {
+    font-family:var(--studio-face);font-size:var(--text-14);line-height:1.5;font-weight:var(--weight-regular)
+  }
+  .service-shell .planning-sidebar :is([aria-current=page],[aria-expanded=true]),.service-shell #main[data-page] .planning-tabs button:is([aria-selected=true],[aria-pressed=true],[aria-current=page]),
+  #main #content .mw-selected .mw-steps button[aria-pressed=true],#main #content :is(.o04-tabs,.tab-list) a[aria-current],.recipient nav a[aria-current] {font-weight:var(--weight-strong)}
+  #main #content :is(.filter-toolbar,.list-filters,.live-toolbar,.b10-scope,.p03-scope,.p04-scope,.p05-scope,.ledger-actions,.i01-scope,.r01-scope,.m01-filters,.o04-scope) {
+    align-items:end;gap:var(--space-12) var(--space-16);padding-block:var(--space-12);min-inline-size:0;
+  }
+  #main #content :is(.p01-scope-facts,.p02-scope-facts,.p03-scope-facts,.p04-scope-facts,.p05-scope-facts,.list-summary,.live-meta,.p03-meta,.p05-meta) {
+    display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-4) var(--space-20);margin-block:var(--space-4);
+    color:var(--n-text-secondary);font-size:var(--text-13);line-height:1.5;overflow-wrap:anywhere
+  }
+  #main #content :is(.p01-scope-facts,.p02-scope-facts,.p03-scope-facts,.p04-scope-facts,.p05-scope-facts)>div {display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--space-8)}
+  #main #content :is(.p01-scope-facts,.p02-scope-facts,.p03-scope-facts,.p04-scope-facts,.p05-scope-facts) dd {margin:0;color:var(--brand-900)}
+  #main #content :is(.task-guide,.list-reference,.b10-id) summary {font-family:var(--studio-face);color:var(--int);font-size:var(--text-13);font-weight:var(--weight-strong);cursor:pointer;padding-block:var(--space-4)}
+  #main #content .task-guide[open] {max-inline-size:72ch;padding-block-end:var(--space-8)}
+  #main #content :is(.live-note,.live-meta,.p05-note,.p04-note,.p03-permission,.b10-muted,.b10-sub,.b10-lead,.b08r-muted,.o04-muted,.i01-reference,.supplier-match p,.u01-note,.list-pager,.list-summary p),
+  .recipient :is(.recipient-pending,small,dt) {font-size:var(--text-13);line-height:1.5;margin-block:var(--space-4)}
+  #main #content :is(label,.field-label,.entry-field,.adj-inputs label,.live-label),.recipient label,.entry-shell label {
+    font-family:var(--studio-face);font-weight:var(--weight-strong);font-size:var(--text-13);line-height:1.5
+  }
+  #main #content :is(input:not([type=checkbox],[type=radio],[type=range],[type=hidden]),select,textarea),.recipient :is(select,textarea,input),.entry-shell :is(input,select) {
+    font-family:var(--studio-face);font-weight:var(--weight-regular);font-size:var(--text-14);line-height:1.5;box-sizing:border-box;max-inline-size:100%
+  }
+  #main #content[data-workspace-page] :is(input:not([type=checkbox],[type=radio],[type=range],[type=hidden],[type=file]),select):not(.entry-value input),
+  .recipient .hb-cases select {min-block-size:40px;border-radius:var(--radius-sm)}
+  #main #content :is(.button,.live-primary,.live-secondary,.entry-next,.bill-action,.mw-edit),.recipient button.button,.entry-shell button.button {
+    font-family:var(--studio-face);font-size:var(--text-14);line-height:1.5;font-weight:var(--weight-strong);min-block-size:40px;white-space:normal
+  }
+  #main #content :is(.dt-table,table) :is(th,td),.recipient table :is(th,td) {
+    font-family:var(--studio-face);font-size:var(--text-14);line-height:1.5;vertical-align:middle;
+    padding-block:var(--space-8);font-variant-numeric:tabular-nums
+  }
+  #main #content :is(.dt-table,table) thead th,.recipient table thead th {
+    font-size:var(--text-13);font-weight:var(--weight-strong);color:var(--n-text-secondary);background:var(--surface-muted)
+  }
+  #main #content :is(.cell-amount,.b10-figure,.statement-provider,.statement-fees,.adjustment-ledger,.ledger-scroll) :is(.b08r-amount,.dt-ltr),
+  #main #content td.cell-amount,.recipient tbody td:last-child {font-size:var(--text-14);font-variant-numeric:tabular-nums}
+  #main #content .mw-selected .statement-subtotal {font-size:var(--text-16)}
+  #main #content .mw-selected .statement-subtotal .b08r-amount,#main #content .adjustment-ledger>div:last-child .b08r-amount,
+  #main #content .adjustment-start output strong .b08r-amount {--font-size-kpi-value:21px;font-size:var(--font-size-kpi-value);font-weight:var(--weight-strong)}
+  #main #content .bill-heading .bill-amount .b08r-lines,#main #content .bill-heading .bill-amount .b08r-amount,
+  .recipient .recipient-body .recipient-summary strong,#main #content .u01-tiles .u01-tile:first-child .b08r-amount {
+    font-family:var(--studio-face);font-size:var(--font-size-kpi-value);line-height:1.2;font-weight:var(--weight-strong);letter-spacing:-1px;
+    font-variant-numeric:tabular-nums;overflow-wrap:anywhere
+  }
+  #main #content :is(.bill-heading,.statement-subtotal,.u01-tile:first-child) .money-unit,.recipient .recipient-summary .money-unit {
+    font-size:var(--text-16);letter-spacing:normal
+  }
+  #main #content .supplier-precision {display:inline-flex;align-items:center;gap:var(--space-8);min-block-size:40px}
+  #main #content .supplier-match .ledger-actions input {min-block-size:40px}
+  #main #content .hb-cases {min-inline-size:0;inline-size:100%;margin-block:var(--space-12);padding-block-start:var(--space-12)}
+  #main #content .customer-task:has(.hb-cases) {display:block;max-inline-size:none}
+  #main .interim-panel {max-inline-size:72ch;margin:0;padding:var(--space-16) 0;border:0;background:transparent}
+  #main .interim-panel p {line-height:1.5;margin-block:var(--space-8)}
+  #main .interim-panel a {display:inline-flex;align-items:center;min-block-size:40px;font-weight:var(--weight-strong)}
+}
+@media screen and (max-width:767px) {
+  :is(.service-shell,.entry-shell,.recipient) {--font-size-kpi-value:29px}
+  .service-shell #main[data-page] .planning-tabs button,#main #content .mw-selected .mw-steps button,#main #content :is(.o04-tabs,.tab-list) a,.recipient nav a {font-size:var(--text-13);min-block-size:44px}
+  #main #content[data-workspace-page] :is(button.button,.mw-edit,.entry-next,.bill-action,select,input:not([type=checkbox],[type=radio],[type=range],[type=hidden],[type=file])):not(.entry-value input),
+  #main #content .mw-selected .entry-value,.recipient .hb-cases :is(select,button),#main #content :is(.task-guide,.list-reference,.b10-id) summary {
+    min-block-size:44px
+  }
+  #main #content :is(.dt-table,table) :is(th,td) {padding-block:var(--space-4)}
+  #main #content .mw-selected .b11-adjust .adjustment-start output > bdi {flex:1 0 100%}
+  #main #content .mw-selected .b11-adjust .adjustment-start output strong {margin-inline-start:auto}
+  #main #content :is(.p01-scope-facts,.p02-scope-facts,.p03-scope-facts,.p04-scope-facts,.p05-scope-facts) {display:grid;gap:var(--space-4)}
+}
+
+@media screen {
+  #main #content .o04-detail .o04-head-block {padding:0;margin-block:var(--space-4);border:0;box-shadow:none}
+  #main #content .o04-detail .o04-tab,.service-shell #main #content .o04-tab .customer-task,
+  #main #content :is(.p01-scope,.p02-scope,.p03-scope,.p04-scope,.p05-scope,.p05-frame) {
+    padding-inline:0;border:0;border-radius:0;box-shadow:none;background:transparent
+  }
+  #main #content .o04-detail .o04-tab {padding-block:var(--space-8)}
+  #main #content .o04-tabs a,#main #content .o04-detail .o04-head-block summary {min-block-size:40px}
+  #main #content .o04-detail .o04-head-block summary {display:flex;align-items:center;gap:var(--space-8)}
+  #main #content .o04-detail .o04-head-block summary::before {content:"›";font-size:var(--text-18)}
+  #main #content .o04-detail .o04-head-block:lang(ar) summary::before {content:"‹"}
+  #main #content .o04-detail .o04-head-block[open] summary::before {transform:rotate(90deg)}
+  #main #content .o04-detail .o04-head-block[open]:lang(ar) summary::before {transform:rotate(-90deg)}
+  #main #content .p05-frame {display:block;margin-block:var(--space-4);padding-block:0}
+  #main #content .p05-frame .p05-frame-notes {padding:0;border:0}
+  #main #content .p05-frame .p05-note {max-inline-size:84ch}
+  #main #content :is(.p01-scope,.p02-scope,.p03-scope,.p04-scope,.p05-scope) {padding-block:var(--space-8);border-block-end:var(--task-rule)}
+  #main #content .o04-detail .hb-cases td small {margin:0}
+  #main #content .mw-selected .mw-steps {padding-inline-end:var(--space-12)}
+  #main #content .mw-selected .mw-steps button {scroll-margin-inline:var(--space-16)}
+  #main #content .task-guide>summary {min-block-size:40px;line-height:2}
+  #main #content .o04-detail .customer-task:has(.hb-cases) {padding:0}
+}
+@media screen and (max-width:767px) {
+  #main #content :is(.o04-tabs a,.o04-detail .o04-head-block summary,.task-guide>summary) {min-block-size:44px}
+  #main #content .mw-selected .mw-steps {gap:var(--space-12)}
+}
+
+@media screen {
+  .service-shell #main[data-page] #content h2:not(.visually-hidden,.sr-only) {
+    font-size:var(--text-18);line-height:1.5;font-weight:var(--weight-strong);margin-block:0 var(--space-8);
+  }
+  .service-shell #main[data-page] #content h3:not(.visually-hidden,.sr-only) {
+    font-size:var(--text-15);line-height:1.5;font-weight:var(--weight-strong);margin-block:0 var(--space-4)
+  }
+  #main #content :is(.u01-top,.u02-list,.b08r-month-head,.b10-head,.i01-scope,.i03-scope,.r02-head,.o04-detail,.p05-split,.live-sections) {
+    row-gap:var(--space-8);min-inline-size:0
+  }
+  #main #content :is(.u01-source,.u02-rights,.b08r-rights,.b09-meta,.b10-rights,.i01-rights,.i03-rights,.r01-meta,.r02-rights,.r02-note,.live-impact,.p02-rights,.rs-profile-line,.b06-meta,.b07-lead,.pv-lead,.cloud-prose,.o04-source) {
+    margin-block:var(--space-4);font-size:var(--text-13);line-height:1.5;overflow-wrap:anywhere
+  }
+  #main #content :is(.o01-filters,.o02-fields,.m01-filter-fields,.live-tools,.cx-actions,.ik-tools,.pricing-actions,.history-filter,.b05-toolbar,.b06-toolbar,.b07-toolbar) {
+    gap:var(--space-8) var(--space-16);align-items:end;min-inline-size:0;margin-block:var(--space-8)
+  }
+  #main #content :is(.b01-empty,.b03-empty,.vm-empty,.pv-empty,.live-empty,.interim-panel) {
+    padding:var(--space-16) 0;margin:0;line-height:1.5;text-align:start;background:transparent;border:0
+  }
+  #main #content .interim-panel a {font-weight:var(--weight-strong);text-underline-offset:.2em}
+  #main #content :is(.rs-block,.cx-summary,.i01-block,.i03-block,.b10-section,.r01-block,.ops-block,.live-list,.src-box,.o04-block,.p05-section) {
+    padding-block:var(--space-12);margin-block:var(--space-4)
+  }
+  #main #content .p05-live .p05-split > .p05-list, #main #content .p05-live .p05-section {
+    border:0;box-shadow:none;padding-inline:0;background:transparent
+  }
+  #main #content .task-guide {margin-block:var(--space-4)}
+  #main #content .task-guide>summary {line-height:1.5;padding-block:var(--space-8);box-sizing:border-box}
+  #main #content .task-guide>p {margin-block:0 var(--space-4);line-height:1.5}
+  #main #content .o04-detail .o04-tabs {mask-image:none;scroll-padding-inline:var(--space-12)}
+  #main #content .o04-detail .o04-tab-body {row-gap:var(--space-8)}
+  #main #content :is(.o04-detail,.b11-screen) .hb-cases,#main #content>.hb-cases {
+    margin-block:0 var(--space-12);padding-block-start:0;border:0
+  }
+  #main #content .hb-cases header {margin-block-end:var(--space-8);gap:var(--space-8)}
+  .service-shell #main[data-page] #content .hb-cases header h2:not(.visually-hidden) {
+    display:flex;gap:var(--space-8);flex-wrap:wrap;align-items:baseline;margin:0
+  }
+  #main #content .hb-cases header h2 bdi {font-size:var(--text-14);font-weight:var(--weight-regular);color:var(--n-text-secondary)}
+  #main #content .hb-cases .case-document {display:inline-block;overflow-wrap:anywhere}
+  #main #content .hb-cases .dt-table td small {font-size:var(--text-13);line-height:1.5}
+  .recipient .recipient-body .recipient-summary {row-gap:var(--space-8);padding-block:var(--space-16)}
+  .recipient .recipient-body .recipient-rail,.recipient .recipient-inquiries .recipient-list {gap:var(--space-8)}
+  .recipient .recipient-body tbody .recipient-group th {padding-block:var(--space-12) var(--space-4);font-weight:var(--weight-strong)}
+  .recipient .recipient-body tbody td:last-child {text-align:end}
+}
+@media screen and (min-width:960px) {
+  #main #content .o04-detail .hb-cases:not(:has(select)) .case-action-col {inline-size:18%}
+  #main #content .o04-detail .hb-cases .hb-case-actions {justify-content:flex-end}
+  #main #content .o04-detail .hb-cases th:last-child {text-align:end}
+  #main #content :is(.b06-boundary,.b07-context,.rs-contents) {display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-4) var(--space-16)}
+}
+@media screen and (max-width:767px) {
+  #main #content :is(.live-sections,.p05-split,.o04-detail,.cx-summary,.b10-section,.i03-scope,.r01-scope) {gap:var(--space-8);padding-inline:0}
+  #main #content .task-guide>summary {min-block-size:44px;padding-block:var(--space-12)}
+  #main #content .o04-detail .o04-tab {padding-block:var(--space-4)}
+  .recipient .recipient-body .recipient-summary {padding-block:var(--space-12)}
+}
+
+@media screen {
+  .service-shell #main[data-page] #content :is(.live-list,.src-box,.cx-summary .kpi-tile,.i03-scope,.i03-block,.o04-scope,.o04-block,.p05-section,.p05-list,.dt-scroll,.hb-cases .dt,.hb-cases .dt-table) {
+    border-radius:0;box-shadow:none
+  }
+  #main[data-page=I03] #content .i03-scope {border-block-end:0;margin-block-end:0;padding-block-end:0}
+  #main #content .p05-live .p05-split>.p05-list>:is(.live-table,.table-wrap) {margin-inline:0;inline-size:100%}
+  #main #content .p05-live .p05-split>.p05-list {padding-block:0}
+  #main #content .p05-frame .task-guide {margin:0}
+  #main #content .hb-cases :is(.case-request,.case-document) {display:inline-block;line-height:1.5;vertical-align:middle}
+  #main #content .hb-cases .dt-table td :is(.case-request,.case-document) small {margin:0}
+}
+@media screen and (min-width:768px) {
+  #main #content .mw-selected .bill-heading:not(:has(.bill-action)) {grid-template-columns:minmax(0,1fr) auto}
+}
+@media screen and (max-width:767px) {
+  #main #content .p05-live .p05-scope .p05-scope-facts {grid-template-columns:minmax(0,1fr);inline-size:100%}
+  #main #content .p05-live .p05-scope-facts>div {display:grid;grid-template-columns:34% minmax(0,1fr);gap:var(--space-4)}
+  #main #content .o04-detail .hb-cases .dt-table td:last-child:not(:has(form)) {grid-template-columns:34% minmax(0,1fr)}
+  .recipient .recipient-body table thead th:last-child {width:36%}
+  .recipient .recipient-body table :is(th,td):first-child {padding-inline-start:0}
+  .recipient .recipient-body table :is(th,td):last-child {padding-inline-end:0}
+  .recipient .recipient-body table td bdi {white-space:normal;overflow-wrap:anywhere}
+}
+
+@media screen {
+  #main[data-page=M02] #content .live-list[aria-labelledby="policy-methods"] {
+    border-block-start:0;margin-block-start:0;padding-block-start:var(--space-8)
+  }
+  #main #content :is(.live-step,.cust-form,.o02-target,.o03-setup-form,.bs-propose,.pv-form,.p04-form,.p05-form,.rs-doc-query,.planning-form,.rate-simulation,.hb-cases form,.adjustment-start) {
+    --field-gap:calc(var(--space-4) + var(--space-2));
+    min-inline-size:0;row-gap:var(--space-16)
+  }
+  #main #content :is(.live-step,.cust-form,.o02-target,.o03-setup-form,.bs-propose,.pv-form,.p04-form,.p05-form,.rs-doc-query) .service-field {
+    min-inline-size:0;row-gap:var(--field-gap)
+  }
+  #main #content :is(.live-step,.cust-form,.o02-target,.o03-setup-form,.bs-propose,.pv-form,.p04-form,.p05-form,.rs-doc-query,.planning-form,.rate-simulation,.hb-cases form,.adjustment-start) :is(input:not([type=checkbox],[type=radio],[type=file],[type=hidden]),select) {
+    min-block-size:44px;max-inline-size:min(100%,480px)
+  }
+  #main #content :is(.live-step,.cust-form,.o02-target,.o03-setup-form,.bs-propose,.pv-form,.p04-form,.p05-form,.rs-doc-query,.planning-form,.rate-simulation) textarea {
+    min-block-size:96px;max-inline-size:100%;resize:vertical
+  }
+  #main #content .bs-propose .bs-spec textarea {block-size:200px;min-block-size:120px;font-family:var(--font-mono,monospace)}
+  #main #content :is(.live-step,.cust-form,.o02-target,.o03-setup-form,.bs-propose,.pv-form,.p04-form,.p05-form,.rs-doc-query,.planning-form,.rate-simulation) :is(legend,.service-field>label:first-child) {
+    padding-inline:0;margin:0;font-size:var(--text-13);line-height:1.5;font-weight:var(--weight-strong)
+  }
+  #main #content :is(.live-step,.cust-form,.o02-target,.o03-setup-form,.bs-propose,.pv-form,.p04-form,.p05-form,.rs-doc-query,.planning-form,.rate-simulation) :is(.service-hint,.cust-choice-hint,.live-counter) {
+    margin-block:0;font-weight:var(--weight-regular);font-size:var(--text-13);line-height:1.5;color:var(--n-text-secondary);max-inline-size:64ch
+  }
+  #main #content :is(.live-step,.cust-form,.o02-target,.o03-setup-form,.p04-form,.p05-form) fieldset {
+    padding:0;border:0;min-inline-size:0;box-shadow:none
+  }
+  #main #content :is(.live-roles,.cust-choices) legend {margin-block-end:var(--space-8)}
+  #main #content :is(.live-roles,.cust-choices) label {font-size:var(--text-14);font-weight:var(--weight-regular);min-block-size:32px;align-items:baseline}
+  #main #content .live-step .live-unit:not(.live-prefixed) input[inputmode=numeric] {inline-size:112px;text-align:end;font-variant-numeric:tabular-nums}
+  #main #content .live-step .live-impact {max-inline-size:64ch}
+  #main #content :is(.cust-form,.bs-propose,.p04-form-wrap,.p05-form-wrap,.ik-upload,.p05-step,.planning-form,.m02-step,.live-step) {
+    box-shadow:none;border-radius:0;border-inline:0;border-block-end:0;background:transparent;padding-inline:0
+  }
+  #main #content :is(.live-panel,.live-step,.cust-form,.p04-form,.p05-form,.o02-target,.o03-setup-form,.bs-propose,.ik-form) .live-buttons {
+    display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-8);margin-block-start:var(--space-12)
+  }
+  #main #content :is(.live-panel,.live-step,.cust-form,.p04-form,.p05-form,.o02-target,.o03-setup-form,.bs-propose,.ik-form) .live-buttons > .button {
+    max-inline-size:100%;white-space:normal;overflow-wrap:anywhere
+  }
+  #main #content .p05-live .p05-step .p05-detail-title bdi {font-family:var(--studio-face);overflow-wrap:anywhere}
+}
+@media screen and (max-width:767px) {
+  #main #content :is(.live-step,.cust-form,.o02-target,.o03-setup-form,.bs-propose,.pv-form,.p04-form,.p05-form,.rs-doc-query,.planning-form,.rate-simulation,.hb-cases form,.adjustment-start) button.button {min-block-size:44px}
+  #main #content :is(.live-step,.cust-form,.p04-form,.p05-form,.o02-target,.o03-setup-form,.bs-propose,.ik-form) .live-buttons>button {inline-size:100%}
+  #main #content :is(.live-panel,.m02-step,.p05-step,.cust-form,.bs-propose,.p04-form-wrap,.p05-form-wrap,.ik-upload,.planning-form):not(dialog) {border:0;padding-inline:0;border-radius:0;box-shadow:none}
+  #main #content :is(.live-roles,.cust-choices) label {min-block-size:40px}
+  #main #content .p05-live .p05-step .p05-sum {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-8);margin-block:var(--space-12)}
+  #main #content .p05-live .p05-step .p05-sum>div:not(.p05-sum-wide) {display:grid;grid-template-columns:min(32%,112px) minmax(0,1fr);gap:var(--space-8);padding:0}
+  #main #content .p05-live .p05-step .p05-sum dd {margin:0;min-inline-size:0;overflow-wrap:anywhere}
+  #main #content .p05-live .p05-step .p05-sum-wide {padding-block-start:var(--space-8);border-block-start:var(--task-rule)}
+  #main #content .p05-live .p05-step .p05-refs-list {padding:0;margin-block:var(--space-4)}
+}
+@container (max-width:719px) {
+  #main #content .p05-live .live-table .p05-matrix.p05-full tbody.p05-row {border-block-start:var(--task-rule);border-block-end:0}
+  #main #content .p05-live .live-table .p05-matrix.p05-full tbody.p05-row:first-of-type {border-block-start:0}
+  #main #content .p05-live .live-table .p05-matrix.p05-full tbody.p05-row td {border:0;padding:var(--space-4) 0}
+  #main #content .p05-live .live-table .p05-matrix.p05-full td[data-label] {
+    display:grid;grid-template-columns:min(32%,112px) minmax(0,1fr);gap:var(--space-8);align-items:baseline
+  }
+  #main #content .p05-live .live-table .p05-matrix.p05-full td[data-label]::before {
+    margin:0;font-size:var(--text-13);color:var(--n-text-secondary);font-weight:var(--weight-regular)
+  }
+  #main #content .p05-matrix .p05-result {min-inline-size:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+  #main #content .p05-matrix.p05-full td:is(:nth-child(3),:nth-child(4)) .p05-result {text-align:end}
+}
+
+@media screen {
+  #main[data-page=M02] #content .live-list[aria-labelledby="policy-methods"] .live-impact {max-inline-size:none;text-wrap:pretty}
+  #main[data-page=M02] #content .m02-list-section+.m02-list-section {margin-block-start:var(--space-24)}
+  #main #content .o02-live>.live-toolbar+.o02-target {border-block-start:0;margin-block-start:0}
+  #main #content .cust-live .cust-list .table-wrap {border-block-end:0;box-shadow:none;border-radius:0}
+  #main #content .cust-live .cust-aside form.cust-form {border:0;padding-block-start:0;margin-block-start:0}
+  #main #content .cust-live .cust-split {align-items:start}
+  #main[data-page=M04] #content section.live-sections:has(.live-step) {border:0;padding-inline:0;box-shadow:none}
+  #main[data-page=M05] #content form.live-step>.live-buttons {margin-block-start:var(--space-20)}
+  #main[data-page] #content .remaining-security form.live-step .live-reason textarea {min-block-size:96px}
+  #main[data-page] #content .remaining-security form.live-step .live-unit input[inputmode=numeric] {min-block-size:44px}
+}
+@media screen and (max-width:767px) {
+  #main[data-page] #content .cust-live .cust-section {padding-inline:0;border-inline:0;border-block-end:0;box-shadow:none;border-radius:0}
+  #main #content .cust-live .cust-list table.cust-table tbody tr>:is(td,th) {border-block-end:0}
+  #main #content .cust-live .cust-list table.cust-table tbody tr {border-block-end:var(--task-rule)}
+  #main[data-page=S02] .scope-bar.planning-controls :is(input,select) {min-block-size:44px}
+  #main #content .mw-selected .b11-adjust .entry-value {block-size:44px;align-items:center}
+}
+
+@media screen {
+  #main #content .b11-adjust .entry-stage {
+    display:block;margin-block:var(--space-8);font-size:var(--text-14);font-weight:var(--weight-strong);
+    line-height:1.5;max-inline-size:72ch;overflow-wrap:anywhere
+  }
+  #main #content .b11-adjust .entry-reuse [role=status] {
+    grid-column:1/-1;font-size:var(--text-13);color:var(--n-text-secondary);line-height:1.5
+  }
+}
+
+@media screen {
+  #main[data-page] #content :is(.planning-tabs,.tab-list,.mw-steps,[role=tablist]) :is(button,a) {
+    font-size:var(--text-14);line-height:1.5
+  }
+  #main[data-page] #content :is(.planning-tabs,.tab-list,.mw-steps,[role=tablist]) :is(button,a):not([aria-selected=true],[aria-pressed=true],[aria-current],.active) {
+    font-weight:var(--weight-regular)
+  }
+  #main[data-page] #content :is(.live-list,.table-wrap,.o04-scope,.i01-scope,.i01-block,.cx-amounts,.cx-summary,.cx-scope,.kpi-tile,.u01-tiles) {
+    border-radius:0;box-shadow:none
+  }
+  #main[data-page] #content .u01-home .u01-scope {align-items:end}
+  #main[data-page] #content .u01-scope .u01-field {display:grid;gap:var(--space-4)}
+  #main[data-page] #content .u01-home .u01-currency {border-block-start:0}
+  #main[data-page] #content .i01-scope .i01-scope-text {margin:0;align-self:end;line-height:40px}
+  #main[data-page] #content .o04-screen :is(.o04-muted,.o04-note,p[role=note]) {max-inline-size:72ch}
+  #main[data-page] #content .sales-pricing {row-gap:var(--space-8)}
+  #main[data-page] #content .pricing-route {justify-content:start;margin:0;padding-block:var(--space-8)}
+  #main[data-page] #content .pricing-route + .rate-simulation {margin:0;padding-block:var(--space-4);text-align:start;justify-self:stretch}
+  #main[data-page] #content .rate-simulation > summary {width:fit-content;max-inline-size:100%;margin:0;font-size:var(--text-14)}
+  #main[data-page] #content .bs-pre {max-block-size:40vh;overflow:auto;line-height:1.55;font-size:var(--text-13)}
+  #main[data-page] #content .cx-explorer .cx-summary {align-items:start;column-gap:var(--space-24)}
+  #main[data-page] #content .cx-explorer .focus-bar {max-inline-size:320px;inset-inline-start:50%;translate:-50%}
+  #main[data-page] #content .cx-explorer .focus-bar:dir(rtl) {translate:50%}
+}
+@media screen and (min-width:1024px) {
+  #main[data-page] #content .cx-explorer .cx-summary {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:var(--space-48)}
+}
+@media screen {
+  #main #content .file-picker {
+    display:flex;align-items:center;gap:var(--space-8);min-inline-size:0;max-inline-size:100%;
+    font-size:var(--text-14);font-weight:var(--weight-regular)
+  }
+  #main #content .file-picker .file-trigger {
+    position:relative;display:inline-flex;align-items:center;gap:var(--space-8);flex:none;
+    min-block-size:40px;box-sizing:border-box;padding-inline:var(--space-12);
+    color:var(--int);border:1px solid var(--border-divider);border-radius:var(--radius-sm);
+    font-weight:var(--weight-strong);background:var(--surface-base)
+  }
+  #main #content .file-trigger:hover {background:var(--surface-muted)}
+  #main #content .file-trigger:focus-within {outline:var(--focus-ring-width) solid var(--focus-ring);outline-offset:var(--focus-offset)}
+  #main #content .file-trigger:has(:disabled) {opacity:.6}
+  #main #content .file-trigger:has([aria-invalid=true]) {border-color:currentColor}
+  #main #content .file-picker .file-trigger input[type=file] {
+    position:absolute;inset:0;opacity:0;inline-size:100%;block-size:100%;min-block-size:0;
+    min-inline-size:0;max-inline-size:100%;box-sizing:border-box;margin:0;padding:0;cursor:pointer
+  }
+  #main #content .file-trigger input:disabled {cursor:not-allowed}
+  #main #content .file-picker bdi {min-inline-size:0;max-inline-size:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .entry-shell .service-columns .service-task h1 {font-size:var(--font-size-page-title);line-height:1.3}
+  .entry-shell .service-columns .service-task form {gap:var(--space-16)}
+  .entry-shell .service-columns .service-task .service-field {gap:var(--space-4)}
+  .entry-shell .service-columns .service-task form > .service-submit {inline-size:100%}
+  .entry-shell .service-columns .service-help {padding-inline:0}
+  .entry-shell .service-columns :is(.service-help,.service-sections) h2 {font-size:var(--text-15);line-height:1.5}
+  .entry-shell .service-account {margin-block:var(--space-12);padding:0;border:0;overflow-wrap:anywhere}
+  .entry-shell .service-account dt {font-size:var(--text-13)}
+}
+@media screen and (max-width:767px) {
+  #main #content .file-picker .file-trigger {min-block-size:44px}
+  #main #content .mw-selected .supplier-match .ledger-actions:first-of-type label {inline-size:100%}
+  #main #content .mw-selected .supplier-match .ledger-actions :is(input[inputmode=decimal],a) {min-block-size:44px}
+  #main #content .file-picker {flex-wrap:wrap}
+  #main #content .file-picker bdi {max-inline-size:100%}
+}

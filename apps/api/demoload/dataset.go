@@ -25,13 +25,14 @@ const (
 )
 
 type DatasetFile struct {
-	Account  DemoAccount
-	Period   time.Time
-	Offset   int
-	Raw      []byte
-	Rows     int
-	Currency string
-	Total    string
+	ReplayLines []ReplayLine
+	Account     DemoAccount
+	Period      time.Time
+	Offset      int
+	Raw         []byte
+	Rows        int
+	Currency    string
+	Total       string
 }
 
 func (f DatasetFile) Label() string { return f.Period.Format("2006-01") }

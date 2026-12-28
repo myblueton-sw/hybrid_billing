@@ -457,3 +457,28 @@ func (r *Registry) putMembership(workspace, id string, found *membership) {
 func (r *Registry) pageable(after string, limit int) bool {
 	return (after == "" || validID(after)) && limit >= 1 && limit <= r.limits.PageSize
 }
+
+func (h *Subjects) LoginMemberships(userID, workspace, invitationID string, verifier Verifier) (map[string]Role, uint64) {
+	r, ok := h.open()
+	if !ok {
+		return nil, 0
+	}
+	defer r.mu.Unlock()
+	if !r.activeHuman(userID) {
+		return nil, 0
+	}
+	now := r.clock()
+	roles := make(map[string]Role)
+	for id, members := range r.memberships {
+		if m := members[userID]; effective(m, now) {
+			roles[id] = m.role
+		}
+	}
+	i := r.invitations[invitationID]
+	if i != nil && verifier.valid() && i.workspace == workspace && i.invitee == userID && i.state == invitationPending &&
+		i.validity.at(now) && (i.roleUntil.IsZero() || now.Before(i.roleUntil)) && r.inviterStands(i, now) &&
+		r.member(workspace, userID) == nil && i.verifier.matches(verifier) {
+		roles[workspace] = i.role
+	}
+	return roles, r.users[userID].epoch
+}

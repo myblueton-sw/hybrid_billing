@@ -1,8 +1,17 @@
+import { FilePicker } from "../../../../shared/controls/FilePicker";
 import { useEffect, useRef, useState } from "react";
-import { SignedOut, isSignedOut } from "../../../../shared/state-view/SignedOut";
+import {
+  SignedOut,
+  isSignedOut,
+} from "../../../../shared/state-view/SignedOut";
 import "./service.css";
 import UploadReview from "./UploadReview";
-import { receptionScope, validIntent, type UploadIntent } from "./review";
+import {
+  receptionScope,
+  validIntent,
+  validRevision,
+  type UploadIntent,
+} from "./review";
 import type { Locale } from "../../../../shared/types";
 import { text as t } from "../../../../shared/copy";
 import {
@@ -41,6 +50,27 @@ export default function LiveImports({
   const controller = useRef<AbortController | null>(null),
     epoch = useRef(0);
   const copy = (en: string, ko: string, ar: string) => t(l, en, ko, ar);
+  const fileError =
+    file?.size === 0
+      ? copy(
+          "Choose a non-empty CSV file.",
+          "빈 파일입니다. 데이터가 있는 CSV를 선택하세요.",
+          "الملف فارغ. اختر ملف CSV يحتوي على بيانات.",
+        )
+      : file && profile && file.size > profile.max_bytes
+        ? copy(
+            "File exceeds the size limit.",
+            "파일 크기가 한도를 초과했습니다.",
+            "يتجاوز الملف الحد المسموح به.",
+          )
+        : "";
+  const revisionError = !validRevision(revision);
+  const ready =
+    profile && file && validIntent(file, version, revision, profile);
+  const evidence = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (selected && !objectId) evidence.current?.focus();
+  }, [selected, objectId]);
   const statusLabel = (value: string) =>
     ({
       verified: copy(
@@ -278,20 +308,39 @@ export default function LiveImports({
       {error && !isSignedOut(error) && (
         <div role="alert" ref={alert} tabIndex={-1}>
           <strong>
-            {copy(
-              "Request not completed. Inspect saved receipts below, or refresh from server before retrying.",
-              "요청이 완료되지 않았습니다. 아래 수집 결과를 확인하거나 서버에서 다시 조회한 후 재시도하세요.",
-              "لم يكتمل الطلب. افحص الاستلامات أدناه أو حدّث من الخادم قبل إعادة المحاولة.",
-            )}
+            {error.code === "source_admission" || error.code === "source_fields"
+              ? copy(
+                  "File rejected. Check the CSV columns, account and period, then refresh before choosing the corrected file.",
+                  "파일을 접수하지 못했습니다. CSV 열과 계정, 기간을 확인하고 서버에서 다시 조회한 뒤 수정한 파일을 선택하세요.",
+                  "رُفض الملف. راجع أعمدة CSV والحساب والفترة، ثم حدّث البيانات قبل اختيار الملف المصحح.",
+                )
+              : error.code === "revision_conflict"
+                ? copy(
+                    "This revision already contains different data. Use a new revision for the changed file.",
+                    "같은 리비전에 다른 파일이 저장되어 있습니다. 변경된 파일은 새 리비전으로 올리세요.",
+                    "هذه المراجعة تحتوي على بيانات مختلفة. استخدم مراجعة جديدة للملف المعدل.",
+                  )
+                : copy(
+                    "Request not completed. Inspect saved receipts below, or refresh from server before retrying.",
+                    "요청이 완료되지 않았습니다. 아래 수집 결과를 확인하거나 서버에서 다시 조회한 후 재시도하세요.",
+                    "لم يكتمل الطلب. افحص الاستلامات أدناه أو حدّث من الخادم قبل إعادة المحاولة.",
+                  )}
           </strong>
-          <p>
-            <bdi>
+          <details>
+            <summary>
+              {copy("Technical details", "기술 참조", "تفاصيل تقنية")}
+            </summary>
+            <bdi dir="ltr">
               {error.code} {error.requestId}
             </bdi>
-          </p>
+          </details>
         </div>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <p className="live-notice" role="status">
+          {notice}
+        </p>
+      )}
       {profile && (
         <section className="planning-panel">
           <h3>
@@ -365,33 +414,35 @@ export default function LiveImports({
           <div className="live-fields">
             <label>
               {copy("File", "파일", "الملف")}
-              <span className="live-file-picker">
-                <span className="live-file-choice">
-                  {copy("Choose file", "파일 선택", "اختيار ملف")}
-                </span>
-                <span>
-                  <bdi className={file ? undefined : "live-empty-file"}>
-                    {file?.name ??
-                      copy(
-                        "No file selected",
-                        "선택된 파일 없음",
-                        "لم يتم اختيار ملف",
-                      )}
-                  </bdi>
-                </span>
-                <input
-                  ref={input}
-                  type="file"
-                  accept=".csv,text/csv"
-                  required
-                  disabled={busy}
-                  onChange={(e) => {
-                    setReview(null);
-                    setFile(e.target.files?.[0] ?? null);
-                    onDirty(Boolean(e.target.files?.[0]));
-                  }}
-                />
-              </span>
+              <FilePicker
+                locale={l}
+                filename={file?.name ?? ""}
+                ref={input}
+
+                accept=".csv,text/csv"
+                aria-invalid={!!fileError}
+                aria-describedby="live-file-help"
+                required
+                disabled={busy}
+                onChange={(e) => {
+                  setReview(null);
+                  setNotice("");
+                  if (profile) setError(null);
+                  setFile(e.target.files?.[0] ?? null);
+                  onDirty(Boolean(e.target.files?.[0]));
+                }}
+              />
+              <small id="live-file-help" aria-live="polite">
+                {fileError && (
+                  <strong className="live-error">{fileError} </strong>
+                )}
+                {profile && (
+                  <>
+                    CSV · {profile.max_bytes / 1048576} MiB{" "}
+                    {copy("maximum", "이하", "كحد أقصى")}
+                  </>
+                )}
+              </small>
             </label>
             <label>
               {copy("FOCUS version", "FOCUS 버전", "إصدار FOCUS")}
@@ -413,6 +464,10 @@ export default function LiveImports({
               {copy("Source revision", "원천 리비전", "مراجعة المصدر")}
               <input
                 inputMode="numeric"
+                aria-invalid={revisionError}
+                aria-describedby={
+                  revisionError ? "live-revision-error" : undefined
+                }
                 pattern="[1-9][0-9]{0,18}"
                 required
                 value={revision}
@@ -423,54 +478,71 @@ export default function LiveImports({
                   if (file) onDirty(true);
                 }}
               />
+              {revisionError && (
+                <small
+                  className="live-error"
+                  id="live-revision-error"
+                  role="alert"
+                >
+                  {copy(
+                    "Enter an integer from 1 to",
+                    "정수 입력 범위 1 ~",
+                    "أدخل عدداً صحيحاً من 1 إلى",
+                  )}{" "}
+                  <bdi>9223372036854775807</bdi>
+                </small>
+              )}
             </label>
           </div>
           <p>
             {copy(
-              "Same revision and bytes return the saved receipt. Changed bytes require a new revision. Limit: 8 MiB.",
-              "같은 리비전·파일은 저장된 결과를 반환합니다. 내용이 바뀌면 새 리비전이 필요합니다. 한도: 8 MiB.",
-              "تعيد المراجعة والبيانات المتطابقتان الاستلام المحفوظ. تتطلب البيانات المعدلة مراجعة جديدة. الحد: 8 MiB.",
+              "Same revision and bytes return the saved receipt. Changed bytes require a new revision.",
+              "같은 리비전·파일은 저장된 결과를 반환합니다. 내용이 바뀌면 새 리비전이 필요합니다.",
+              "تعيد المراجعة والبيانات المتطابقتان الاستلام المحفوظ. تتطلب البيانات المعدلة مراجعة جديدة.",
             )}
           </p>
-          <p id="live-submit-reason">
-            {busy
-              ? copy(
-                  "Wait for the current request.",
-                  "현재 요청이 끝날 때까지 기다려 주세요.",
-                  "انتظر انتهاء الطلب الحالي.",
-                )
-              : !profile
+          <div className="live-actions">
+            <p id="live-submit-reason" role="status">
+              {busy
                 ? copy(
-                    "Connect to the service before uploading.",
-                    "서비스 연결 후 업로드할 수 있습니다.",
-                    "اتصل بالخدمة قبل الرفع.",
+                    "Wait for the current request.",
+                    "현재 요청이 끝날 때까지 기다려 주세요.",
+                    "انتظر انتهاء الطلب الحالي.",
                   )
-                : !file
+                : !profile
                   ? copy(
-                      "Select a file to enable upload.",
-                      "파일을 선택하면 수집할 수 있습니다.",
-                      "اختر ملفاً لتفعيل الرفع.",
+                      "Connect to the service before uploading.",
+                      "서비스 연결 후 업로드할 수 있습니다.",
+                      "اتصل بالخدمة قبل الرفع.",
                     )
-                  : !validIntent(file, version, revision, profile)
+                  : !file
                     ? copy(
-                        "Check file size, supported version and positive revision range.",
-                        "파일 크기·지원 버전·양수 리비전 범위를 확인하세요.",
-                        "تحقق من حجم الملف والإصدار المدعوم ونطاق المراجعة الموجب.",
+                        "Select a file to enable upload.",
+                        "파일을 선택하면 수집할 수 있습니다.",
+                        "اختر ملفاً لتفعيل الرفع.",
                       )
-                    : copy(
-                        "Ready to review the selected file before reception.",
-                        "수집 전에 선택한 파일을 확인할 수 있습니다.",
-                        "جاهز لمراجعة الملف المحدد قبل الاستلام.",
-                      )}
-          </p>
-          <Button
-            type="submit"
-            ref={submit}
-            aria-describedby="live-submit-reason"
-            blocked={busy || !profile || !file}
-          >
-            {copy("Receive and validate", "수집 및 검증", "استلام وتحقق")}
-          </Button>
+                    : !ready
+                      ? copy(
+                          "Check file size, supported version and positive revision range.",
+                          "파일 크기·지원 버전·양수 리비전 범위를 확인하세요.",
+                          "تحقق من حجم الملف والإصدار المدعوم ونطاق المراجعة الموجب.",
+                        )
+                      : copy(
+                          "Ready to review the selected file before reception.",
+                          "수집 전에 선택한 파일을 확인할 수 있습니다.",
+                          "جاهز لمراجعة الملف المحدد قبل الاستلام.",
+                        )}
+            </p>
+            <Button
+              type="submit"
+              ref={submit}
+              aria-describedby="live-submit-reason"
+              variant="primary"
+              blocked={busy || !ready}
+            >
+              {copy("Review file", "파일 확인", "مراجعة الملف")}
+            </Button>
+          </div>
         </form>
       )}
       {review && (
@@ -503,61 +575,64 @@ export default function LiveImports({
               )}
             </p>
           )}
-          <div className="planning-table" tabIndex={0}>
-            <table>
-              <thead>
-                <tr>
-                  {[
-                    copy("Receipt", "수집 ID", "الاستلام"),
-                    copy("Revision", "리비전", "المراجعة"),
-                    copy("Rows", "행 수", "الصفوف"),
-                    copy(
-                      "Validation / persistence",
-                      "검증 / 저장 상태",
-                      "التحقق / الحفظ",
-                    ),
-                  ].map((x) => (
-                    <th key={x}>{x}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {receipts.releases.map((r) => (
-                  <tr key={r.release_id}>
-                    <td data-label={copy("Receipt", "수집 ID", "الاستلام")}>
-                      <button
-                        className="live-receipt-link"
-                        disabled={busy}
-                        onClick={() => void inspect(r.release_id)}
-                      >
-                        <bdi dir="ltr">{r.release_id}</bdi>
-                      </button>
-                    </td>
-                    <td data-label={copy("Revision", "리비전", "المراجعة")}>
-                      <bdi dir="ltr">{r.source_revision}</bdi>
-                    </td>
-                    <td data-label={copy("Rows", "행 수", "الصفوف")}>
-                      <bdi dir="ltr">{r.row_count}</bdi>
-                    </td>
-                    <td
-                      data-label={copy(
+          {receipts.releases.length > 0 && (
+            <div className="planning-table" tabIndex={0}>
+              <table>
+                <thead>
+                  <tr>
+                    {[
+                      copy("Receipt", "수집 ID", "الاستلام"),
+                      copy("Revision", "리비전", "المراجعة"),
+                      copy("Rows", "행 수", "الصفوف"),
+                      copy(
                         "Validation / persistence",
                         "검증 / 저장 상태",
                         "التحقق / الحفظ",
-                      )}
-                    >
-                      {statusLabel(r.state)} / {statusLabel(r.operation_state)}
-                      <small>
-                        <bdi dir="ltr">
-                          {r.state} / {r.operation_state}
-                        </bdi>
-                      </small>
-                    </td>
+                      ),
+                    ].map((x) => (
+                      <th key={x}>{x}</th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {receipts.releases.map((r) => (
+                    <tr key={r.release_id}>
+                      <td data-label={copy("Receipt", "수집 ID", "الاستلام")}>
+                        <button
+                          className="live-receipt-link"
+                          disabled={busy}
+                          onClick={() => void inspect(r.release_id)}
+                        >
+                          <bdi dir="ltr">{r.release_id}</bdi>
+                        </button>
+                      </td>
+                      <td data-label={copy("Revision", "리비전", "المراجعة")}>
+                        <bdi dir="ltr">{r.source_revision}</bdi>
+                      </td>
+                      <td data-label={copy("Rows", "행 수", "الصفوف")}>
+                        <bdi dir="ltr">{r.row_count}</bdi>
+                      </td>
+                      <td
+                        data-label={copy(
+                          "Validation / persistence",
+                          "검증 / 저장 상태",
+                          "التحقق / الحفظ",
+                        )}
+                      >
+                        {statusLabel(r.state)} /{" "}
+                        {statusLabel(r.operation_state)}
+                        <small>
+                          <bdi dir="ltr">
+                            {r.state} / {r.operation_state}
+                          </bdi>
+                        </small>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           {receipts.more_releases && (
             <p>
               {copy(
@@ -606,6 +681,15 @@ export default function LiveImports({
                 {copy("Validation failed", "입력 검증 실패", "فشل التحقق")}
               </dt>
               <dd>
+                {r.reason === "decimal_syntax" && (
+                  <p>
+                    {copy(
+                      "Check the decimal format of amounts and quantities.",
+                      "금액과 수량의 소수 표기를 확인하세요.",
+                      "تحقق من التنسيق العشري للمبالغ والكميات.",
+                    )}
+                  </p>
+                )}
                 <bdi dir="ltr">{r.reason}</bdi>
               </dd>
               <dt>{copy("Persistence state", "저장 상태", "حالة الحفظ")}</dt>
@@ -628,7 +712,7 @@ export default function LiveImports({
       )}
       {selected && (
         <section className="planning-panel" aria-live="polite">
-          <h3>
+          <h3 ref={evidence} tabIndex={-1}>
             {copy("Persisted evidence", "저장된 검증 근거", "الأدلة المحفوظة")}
           </h3>
           <dl>

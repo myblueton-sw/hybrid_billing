@@ -11,7 +11,7 @@ import {
   actions, blocked, canPropose, checkItems, conditions, conditionText, currentVersion, enrolled, epochText, findingReason, firstSentence, nextStep, rightsList, stale,
   stateSentence, unavailable, versionOf, whyNot, type ActionKey, type Condition,
 } from "./trust-model";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 
 export const ltr = (v: string, mono = true) => <bdi dir="ltr" className={mono ? "live-mono" : undefined}>{v}</bdi>;
 export const actor = (v: string) => <bdi dir="ltr" className="live-mono m02-actor">{v}</bdi>;
@@ -66,7 +66,7 @@ export function CurrentRules({ l, page, onReload, loading }: { l: Locale; page: 
           <h2 id="m02-current" tabIndex={-1}>{ty.currentTitle(l)}</h2>
           <p className="live-meta">{w.loadedAt(l, when(l, page.now))}</p>
         </div>
-        <div className="live-tools"><Button type="button" onClick={onReload} aria-busy={loading || undefined}>{w.reload(l)}</Button></div>
+        <div className="live-tools"><RefreshButton type="button" onClick={onReload} aria-busy={loading || undefined}>{w.reload(l)}</RefreshButton></div>
       </div>
       <div className="m02-current-grid">
         {cur ? (
@@ -392,7 +392,7 @@ export function Revoked({ l, onReload }: { l: Locale; onReload: () => void }) {
       <section className="live-unavailable m02-revoked" aria-labelledby="m02-revoked">
         <h2 id="m02-revoked">{ty.revokedTitle(l)}</h2>
         <p>{ty.revoked(l)}</p>
-        <Button type="button" onClick={onReload}>{w.reload(l)}</Button>
+        <RefreshButton type="button" onClick={onReload}>{w.reload(l)}</RefreshButton>
       </section>
     </div>
   );

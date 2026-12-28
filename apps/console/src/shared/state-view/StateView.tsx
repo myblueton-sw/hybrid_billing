@@ -56,13 +56,6 @@ export function StateView({ l, evidence, actions = [], axis, fromAction = false,
       {text.unbalanced && <p className="state-view-note state-view-unbalanced">{pick(l, misc.unbalanced)}</p>}
       {(offered.length === 0 || evidence.kind === "signed-out" || evidence.kind === "session-ended" || evidence.kind === "denied") && <p className="state-view-note">{guidance ?? text.guidance}</p>}
       {note && <p className="state-view-note">{note}</p>}
-      {(reference || (factsInReference && factsList)) && (
-        <details className="state-view-reference">
-          <summary>{pick(l, misc.technical)}</summary>
-          {factsInReference && factsList}
-          {reference && <p><bdi dir="ltr" className="state-view-mono">{reference}</bdi></p>}
-        </details>
-      )}
       {offered.length > 0 && (
         <div className="state-view-actions">
           {offered.map((a) =>
@@ -73,6 +66,13 @@ export function StateView({ l, evidence, actions = [], axis, fromAction = false,
             ),
           )}
         </div>
+      )}
+      {(reference || (factsInReference && factsList)) && (
+        <details className="state-view-reference">
+          <summary>{pick(l, misc.technical)}</summary>
+          {factsInReference && factsList}
+          {reference && <p><bdi dir="ltr" className="state-view-mono">{reference}</bdi></p>}
+        </details>
       )}
     </section>
   );

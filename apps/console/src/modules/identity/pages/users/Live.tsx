@@ -34,7 +34,7 @@ import { appliedKeys, filterViews, linkOf, selectableIds, loginParts, lostPerson
 import { FilterBand, PagingArea, ScopeLine, type Paging } from "./filters";
 import { Denied } from "../../../../shared/state-view/SignedOut";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 type Mode =
@@ -73,6 +73,11 @@ export function Reason({ l, value, onChange, error, id = "live-reason" }: { l: L
   return (
     <div className="service-field live-reason">
       <label htmlFor={id}>{w.reason(l)}</label>
+      <textarea
+        id={id} rows={3} value={value} aria-invalid={error ? true : undefined}
+        aria-describedby={[id + "-hint", error ? id + "-error" : ""].filter(Boolean).join(" ")}
+        onChange={(e) => onChange(e.target.value)}
+      />
       <p className="service-hint" id={id + "-hint"}>{w.reasonHint(l)}</p>
       {error && (
         <p className="service-field-error" id={id + "-error"}>
@@ -80,11 +85,6 @@ export function Reason({ l, value, onChange, error, id = "live-reason" }: { l: L
           {error}
         </p>
       )}
-      <textarea
-        id={id} rows={3} value={value} aria-invalid={error ? true : undefined}
-        aria-describedby={[id + "-hint", error ? id + "-error" : ""].filter(Boolean).join(" ")}
-        onChange={(e) => onChange(e.target.value)}
-      />
       <p className="live-counter" aria-live={n > 230 ? "polite" : "off"}>{w.bytes(l, n)}</p>
     </div>
   );
@@ -370,8 +370,12 @@ function Detail({ l, user, self, notice, onAction, serverTime, onJob }: {
 }
 
 function SetupText({ l, u }: { l: Locale; u: UserRow }) {
-  if (u.link_purpose === "set") return <At l={l} template={fc.setLinkAt(l)} iso={u.link_expires} zone={false} />;
-  if (u.link_purpose === "reset") return <At l={l} template={fc.resetLinkAt(l)} iso={u.link_expires} zone={false} />;
+  if (u.link_purpose === "set" || u.link_purpose === "reset") {
+    return <>
+      <At l={l} template={u.link_purpose === "set" ? fc.setLinkAt(l) : fc.resetLinkAt(l)} iso={u.link_expires} zone={false} />
+      {!u.membership && u.invitation_expires && <><br /><At l={l} template={w.invitationPending(l, "{at}")} iso={u.invitation_expires} zone={false} /></>}
+    </>;
+  }
   if (u.invitation_expires) return <At l={l} template={w.invitationPending(l, "{at}")} iso={u.invitation_expires} zone={false} />;
   return <>{setup(l, u)}</>;
 }
@@ -473,8 +477,8 @@ export function userColumns(l: Locale, view: string, selected: string, onOpen: (
   ];
 }
 
-export function Table({ l, view, users, selected, onOpen, sel, serverTime, loading = false }: {
-  l: Locale; view: string; users: UserRow[]; selected: string; onOpen: (id: string) => void; sel: Select; serverTime: string; loading?: boolean;
+export function Table({ densityHost, l, view, users, selected, onOpen, sel, serverTime, loading = false }: {
+  densityHost?: HTMLElement | null; l: Locale; view: string; users: UserRow[]; selected: string; onOpen: (id: string) => void; sel: Select; serverTime: string; loading?: boolean;
 }) {
   const check = sel.on && view !== "invitations";
   return (
@@ -490,7 +494,7 @@ export function Table({ l, view, users, selected, onOpen, sel, serverTime, loadi
       rowClass={(u) => (u.user_id === selected ? "live-selected" : undefined)}
       isSelected={(u) => u.user_id === selected}
       loading={loading}
-      densitySwitch
+      densitySwitch densityHost={densityHost}
       select={check ? {
         header: <HeaderCheck l={l} selected={sel.selected} loaded={sel.loaded} onAll={sel.onAll} cell keeping={sel.keeping} />,
         cell: (u) => <CheckCell l={l} u={u} self={sel.self} selected={sel.selected} atLimit={sel.atLimit} onToggle={sel.onToggle} keeping={sel.keeping} />,
@@ -550,6 +554,7 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
   const [closedNote, setClosedNote] = useState(false);
   const [announce, setAnnounce] = useState("");
   const [focusTo, setFocusTo] = useState("");
+  const [densityHost, setDensityHost] = useState<HTMLDivElement | null>(null);
   const [picked, setPicked] = useState<Selection>(() => (kept.user === session.user ? kept.selection : new Set()));
   useEffect(() => { kept = { user: session.user, selection: picked }; }, [picked, session.user]);
   const [fixed, setFixed] = useState<Fixed | null>(() => (keptFixed.user === session.user ? keptFixed.fixed : null));
@@ -912,17 +917,26 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
             <div className="live-heading">
               <h2>{title}</h2>
               {status === "ready" && users.length > 0 && <p className="live-meta m01-count">{count}</p>}
+              {view !== "membership" && !stranded && mode.kind !== "create" && (
+                <Button type="button" variant="primary" className="live-create" onClick={() => { setNotice(""); setMode({ kind: "create" }); }}>{w.create(l)}</Button>
+              )}
               <p className="live-meta m01-listmeta">
                 <span className="m01-order">{view === "invitations" ? fc.orderLogin(l) : fc.order(l)}</span>
                 {data && <>{" · "}{fill(w.loadedAt(l, "{at}"), <bdi className="m01-part">{serverStamp(l, data.clock?.server_time) ?? new Intl.DateTimeFormat(tags[l], { timeStyle: "short" }).format(data.at)}</bdi>)}</>}
               </p>
-              {wide && !panel && <p className="live-meta">{w.pick(l)}</p>}
+
             </div>
+          {selectable && view !== "invitations" && !fixedNow && (
+            <SelectionBar l={l} selected={picked} loaded={loaded} limit={limit} atLimit={limitHit || picked.size >= limit} names={names.current} filtered={applied > 0}
+              match={<MatchAction l={l} api={api} query={query} filters={filters} picked={picked.size} pendingLimit={pendingLimit} reload={reloadRevision} say={say}
+                onJobs={() => onView("revocation")}
+                onFixed={(f) => { setPicked(new Set()); setFixed(f); setFixError(null); setFocusTo(".m01-selcount"); say(m.afterFix(l, plainFixedLine(l, f, dateParts(l, f.fixed_at).time))); }} />}
+              onPrepare={() => setBulk(true)} onClear={() => { setPicked(new Set()); setFocusTo(".m01-selcount"); }} onRemove={(id) => setPicked(without(picked, [id]))} onAll={sel.onAll} />
+          )}
             <div className="live-tools">
-              <Button id="m01-reload" type="button" onClick={() => refresh()}>{w.reload(l)}</Button>
-              {view !== "membership" && !stranded && (
-                <Button type="button" variant="primary" className="live-create" onClick={() => { setNotice(""); setMode({ kind: "create" }); }}>{w.create(l)}</Button>
-              )}
+              <div ref={setDensityHost}/>
+              <RefreshButton id="m01-reload" type="button" onClick={() => refresh()}>{w.reload(l)}</RefreshButton>
+
             </div>
           </div>
           {actionResult && (
@@ -939,13 +953,6 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
                 onStart: () => { setRemoving(true); setRemoveNote(""); setFocusTo(".m01-remove-cancel"); },
                 onCancel: () => { setRemoving(false); setRemovePicked(new Set()); setFocusTo(".m01-remove-open"); },
                 onRemove: () => void removeSelected() }} />
-          )}
-          {selectable && view !== "invitations" && !fixedNow && (
-            <SelectionBar l={l} selected={picked} loaded={loaded} limit={limit} atLimit={limitHit || picked.size >= limit} names={names.current} filtered={applied > 0}
-              match={<MatchAction l={l} api={api} query={query} filters={filters} picked={picked.size} pendingLimit={pendingLimit} reload={reloadRevision} say={say}
-                onJobs={() => onView("revocation")}
-                onFixed={(f) => { setPicked(new Set()); setFixed(f); setFixError(null); setFocusTo(".m01-selcount"); say(m.afterFix(l, plainFixedLine(l, f, dateParts(l, f.fixed_at).time))); }} />}
-              onPrepare={() => setBulk(true)} onClear={() => { setPicked(new Set()); setFocusTo(".m01-selcount"); }} onRemove={(id) => setPicked(without(picked, [id]))} onAll={sel.onAll} />
           )}
           {selectable && view === "invitations" && picked.size > 0 && <p className="m01-selline">{b.elsewhere(l, picked.size)}</p>}
           {status === "loading" && users.length === 0 && (
@@ -973,7 +980,7 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
             </div>
           ) : users.length > 0 && status !== "error" && (
             <div aria-busy={status === "loading" || undefined}>
-              <Table l={l} view={view} users={users} selected={selected} onOpen={open} sel={sel} serverTime={ctx.clock.server_time} />
+              <Table densityHost={densityHost} l={l} view={view} users={users} selected={selected} onOpen={open} sel={sel} serverTime={ctx.clock.server_time} />
             </div>
           )}
           {data && status !== "error" && !(status === "ready" && users.length === 0 && data.scan_stopped) && paging_}

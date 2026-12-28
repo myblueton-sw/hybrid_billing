@@ -1,3 +1,4 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
 import { useEffect, useState } from "react";
 import type { Locale } from "../../../../shared/types";
 import type { Candidate, EvidencePage, Problem, RequirementRow, TestRow } from "../../../../service/release-evidence";
@@ -425,7 +426,7 @@ function TableControls({ l, table }: { l: Locale; table: RequirementsTable }) {
   if (!whole) return null;
   return (
     <div className="p05-req-controls">
-      <form className="p05-req-form" role="search" onSubmit={(e) => { e.preventDefault(); apply(); }}>
+      <LiveFilterForm className="p05-req-form" role="search" onSubmit={(e) => { e.preventDefault(); apply(); }}>
         <div className="service-field">
           <label htmlFor="p05-req-q">{k.reqSearch(l)}</label>
           <input id="p05-req-q" type="search" dir="auto" maxLength={64} value={draft.q} aria-invalid={tooLong || undefined} aria-describedby={tooLong ? "p05-req-q-error" : undefined} onChange={(e) => setDraft({ ...draft, q: e.target.value })} />
@@ -448,9 +449,8 @@ function TableControls({ l, table }: { l: Locale; table: RequirementsTable }) {
             <option value="yes">{k.reqRetiredYes(l)}</option>
           </select>
         </div>
-        <Button type="submit" className="p05-req-apply">{k.reqApply(l)}</Button>
         {active && <Button type="button" className="p05-req-clear" onClick={() => table.onFilter(noFilter)}>{k.reqClear(l)}</Button>}
-      </form>
+      </LiveFilterForm>
       {active && table.matching !== null && table.status !== "failed" && <p className="p05-small p05-muted p05-req-count">{k.reqMatching(l, table.rows?.length ?? 0, table.matching)}</p>}
       {table.reset && <p className="p05-small p05-req-reset" role="status">{k.reqReset(l)}</p>}
     </div>

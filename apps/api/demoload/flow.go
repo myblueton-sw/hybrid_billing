@@ -16,7 +16,14 @@ type charged struct {
 
 func (l *loader) mappings() error {
 	names := []string{}
-	for _, p := range demoProviders {
+	providers := demoProviders
+	if l.data.Version == "FOCUS 1.0 replay" {
+		providers = append(DemoProviders(), oracleProvider)
+	}
+	for _, p := range providers {
+		if l.data.Version == "FOCUS 1.0 replay" && p.Short == "vsphere" {
+			continue
+		}
 		adoption := map[string]string{"provider": p.ID, "source_version": sourceVersion, "revision": "1"}
 		got, err := l.admin.command("normalization.mapping_declare", "normalization", map[string]string{"provider": p.ID, "source_version": sourceVersion, "expected": "0",
 			"ignored_columns": ignoredColumns}, true)

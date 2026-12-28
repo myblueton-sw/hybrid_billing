@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/myblueton-sw/hybrid_billing/apps/api/demoload"
 	"github.com/myblueton-sw/hybrid_billing/modules/accesschange"
 	"github.com/myblueton-sw/hybrid_billing/modules/accesshistory"
 	"github.com/myblueton-sw/hybrid_billing/modules/appendjournal"
@@ -75,6 +76,13 @@ var (
 var DefaultOrigins = []string{"http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"}
 
 type Config struct {
+	SchedulePython, ScheduleScript string
+	AWSCostAccount                 string
+	PersistDemo                    bool
+	PortalPublication              string
+
+	ReplayPath      string
+	replay          *demoload.Replay
 	Origins         []string
 	Data            string
 	Seed            string
@@ -96,9 +104,13 @@ type Config struct {
 	Focus           FocusSettings
 	ReconcileSample bool
 	DemoGrants      bool
+	DemoIssuance    bool
 }
 
 type Server struct {
+	scheduleSlots              chan struct{}
+	simulation                 *focusSimulation
+	checkpoint                 *demoCheckpoint
 	draftAuthority             *serverGrantAuthority
 	protectedAuthority         *serverGrantAuthority
 	termAuthority              *serverGrantAuthority
@@ -140,6 +152,7 @@ type Server struct {
 	commands         *commands.Registry
 	policy           *authpolicy.Registry
 	domain           sync.RWMutex
+	loginChoices     map[string]loginChoice
 	counter          uint64
 	mutating         map[string]bool
 	sessions         *sessions
@@ -165,6 +178,7 @@ type Server struct {
 	closing          *closingHost
 	costPools        *costPoolHost
 	sharedPools      *sharedPoolHost
+	adjustments      *adjustmentHost
 	corrections      *correctionHost
 	exportFiles      *exportsHost
 	contracts        *contractStore
@@ -338,6 +352,26 @@ func cutScheme(origin string) (string, bool) {
 }
 
 func New(cfg Config) (*Server, error) {
+	if cfg.DemoIssuance && (cfg.Seed != SeedSample || !cfg.DemoGrants || cfg.AWSCostAccount != "" || cfg.ReplayPath != "" || cfg.PortalPublication != "" || len(cfg.Readers) != 0) {
+		return nil, ErrConfig
+	}
+	if cfg.PortalPublication == sampleReissues {
+		if cfg.Seed != SeedSample || !cfg.DemoGrants || cfg.ReplayPath != "" || cfg.Data == "" {
+			return nil, ErrConfig
+		}
+	} else if cfg.PortalPublication != "" && ((cfg.Seed == SeedSample && (!cfg.DemoGrants || cfg.ReplayPath == "" || cfg.PortalPublication != "@sample")) || (cfg.Seed != SeedSample && cfg.PortalPublication == "@sample")) {
+		return nil, ErrConfig
+	}
+	if cfg.ReplayPath != "" {
+		if cfg.Seed != SeedSample || !cfg.DemoGrants {
+			return nil, ErrConfig
+		}
+		replay, err := demoload.ReadReplay(cfg.ReplayPath)
+		if err != nil {
+			return nil, err
+		}
+		cfg.replay = replay
+	}
 	if cfg.License.Installation != "" && !validRequestID(cfg.License.Installation) || cfg.License.Installation == "" && cfg.License.Authority != nil {
 		return nil, ErrConfig
 	}
@@ -347,10 +381,13 @@ func New(cfg Config) (*Server, error) {
 	if len(cfg.Origins) == 0 {
 		cfg.Origins = DefaultOrigins
 	}
-	if len(cfg.Origins) > maxOrigins || cfg.Data == "" || (cfg.Seed != SeedSample && cfg.Seed != SeedNone) || (cfg.DemoGrants && cfg.Seed != SeedSample) {
+	if a := cfg.AWSCostAccount; a != "" && (len(a) != 12 || strings.Trim(a, "0123456789") != "" || cfg.Seed != SeedNone || len(cfg.Origins) != 1 || cfg.Origins[0] != consoleOrigin || len(cfg.Readers) != 0) {
 		return nil, ErrConfig
 	}
-	s := &Server{cfg: cfg, log: cfg.Log, mutating: map[string]bool{}, sessions: newSessions(), sessionCursorKey: random(32), sessionRecords: map[string]*sessionRecord{}, sessionOperations: map[string]*sessionRecord{}, sessionOperationRecords: map[sessionOwner][]*sessionRecord{}, sessionOperationVersions: map[sessionOwner]uint64{}, sessionOtherOperations: map[sessionOwner]*sessionRecord{}, origins: map[string]bool{}, hosts: map[string]bool{},
+	if !scheduleConfig(cfg) || len(cfg.Origins) > maxOrigins || cfg.Data == "" || (cfg.Seed != SeedSample && cfg.Seed != SeedNone) || (cfg.DemoGrants && cfg.Seed != SeedSample) {
+		return nil, ErrConfig
+	}
+	s := &Server{scheduleSlots: make(chan struct{}, 2), cfg: cfg, log: cfg.Log, mutating: map[string]bool{}, sessions: newSessions(), sessionCursorKey: random(32), sessionRecords: map[string]*sessionRecord{}, sessionOperations: map[string]*sessionRecord{}, sessionOperationRecords: map[sessionOwner][]*sessionRecord{}, sessionOperationVersions: map[sessionOwner]uint64{}, sessionOtherOperations: map[sessionOwner]*sessionRecord{}, origins: map[string]bool{}, hosts: map[string]bool{},
 		limit: &limiter{}, slots: make(chan struct{}, derivations), dir: newDirectory(), failures: map[identity.Verifier]int{}, selfEnds: map[string][]*selfEnd{}, retries: map[identity.Verifier]*selfRetry{}, plans: newPlanStore(), drafts: newDraftStore(), relLimits: RelationshipLimits(),
 		contracts: newContractStore(), install: newInstallStore(), integ: newIntegrationStore(), signer: newSeedSigner(), sender: newWebhookSender(), rec: newRecoveryStore(),
 		ret: newRetentionStore(), ev: newEvidenceStore(), progress: map[string]trustProgress{}, random: rand.Reader, memberLedger: map[string]string{}, bundles: newBundleBook(),
@@ -504,13 +541,13 @@ func New(cfg Config) (*Server, error) {
 					s.resultAuthority, err = newServerGrantAuthority(s, inputauthority.Limits{Lifetime: time.Hour, MaxGrantValidity: 24 * time.Hour, Capacity: 1000}, resultGrantAuthority)
 				}
 				if err == nil {
-					s.termAuthority, err = newServerGrantAuthority(s, inputauthority.Limits{Lifetime: time.Hour, MaxGrantValidity: 24 * time.Hour, Capacity: 1000}, termGrantAuthority)
+					s.termAuthority, err = newServerGrantAuthority(s, inputauthority.Limits{Lifetime: time.Hour, MaxGrantValidity: s.issuanceGrantDuration(), Capacity: 1000}, termGrantAuthority)
 				}
 				if err == nil {
-					s.protectedAuthority, err = newServerGrantAuthority(s, inputauthority.Limits{Lifetime: time.Hour, MaxGrantValidity: 24 * time.Hour, Capacity: 1000}, protectedGrantAuthority)
+					s.protectedAuthority, err = newServerGrantAuthority(s, inputauthority.Limits{Lifetime: time.Hour, MaxGrantValidity: s.issuanceGrantDuration(), Capacity: 1000}, protectedGrantAuthority)
 				}
 				if err == nil {
-					s.draftAuthority, err = newServerGrantAuthority(s, inputauthority.Limits{Lifetime: time.Hour, MaxGrantValidity: 24 * time.Hour, Capacity: 1000}, draftGrantAuthority)
+					s.draftAuthority, err = newServerGrantAuthority(s, inputauthority.Limits{Lifetime: time.Hour, MaxGrantValidity: s.issuanceGrantDuration(), Capacity: 1000}, draftGrantAuthority)
 				}
 				if err == nil {
 					s.inputReviews, err = newCandidateInputReviews(s.chargeProducer, serverInputReviewAuthority{s: s}, cfg.Access.reconcileLimits(), s.clock)

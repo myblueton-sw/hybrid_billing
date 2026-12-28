@@ -1,0 +1,34 @@
+#main #content .sb {display:grid;gap:var(--space-16);grid-template-columns:minmax(0,1fr);font-size:var(--text-14);line-height:1.5;min-width:0}
+#main #content .sb-line,#main #content .sb-stats,#main #content .sb-tabs {display:flex;flex-wrap:wrap;align-items:end;gap:var(--space-12)}
+#main #content .sb-line label,#main #content .sb-editor>label {display:grid;gap:var(--space-4);min-width:0;font-size:var(--text-13);font-weight:var(--weight-strong)}
+#main #content .sb-line :is(select,input:not([type=radio])),#main #content .sb-editor>label input {width:100%;min-width:0;max-width:100%;height:40px;padding-inline:var(--space-12);border:1px solid var(--border-input);border-radius:var(--radius-md);background-color:var(--surface-base);font-size:var(--text-14);font-weight:var(--weight-regular)}
+#main #content .sb-line :is(input[type=search],label){max-width:100%;width:min(100%,210px)}
+#main #content .sb-line label.sb-radio{display:flex;align-items:center;width:auto;min-height:40px}
+#main #content .sb-radio input{width:16px;height:16px}
+#main #content .sb-total {margin-inline-start:auto;text-align:end;color:var(--text-muted);font-size:var(--text-13)}
+#main #content .sb-total bdi {display:block;color:var(--text-body);font-size:var(--text-24);font-weight:var(--weight-bold)}
+#main #content .sb-stats {justify-content:space-between;padding:var(--space-16);background:var(--surface-muted);border-radius:var(--radius-md);color:var(--text-muted);font-size:var(--text-13)}
+#main #content .sb-stats bdi{color:var(--text-body);font-size:var(--text-18);font-weight:var(--weight-strong);margin-inline-start:var(--space-8)}
+#main #content .sb-tabs {gap:var(--space-16);border-bottom:1px solid var(--border-divider)}
+#main #content .sb :is(.sb-tabs button,.sb-link){background:none;color:var(--text-muted);border:none;padding:var(--space-8) 0;font-weight:var(--weight-strong);font-size:var(--text-14);cursor:pointer}
+#main #content .sb :is(.sb-tabs button[aria-pressed=true],.sb-link){color:var(--text-link)}
+#main #content .sb-tabs button[aria-pressed=true]{text-decoration:underline;text-underline-offset:var(--space-4)}
+#main #content .sb table{width:100%;min-width:0;border-collapse:collapse;font-size:var(--text-14)}
+#main #content .sb :is(td,th){overflow-wrap:anywhere;white-space:normal;text-align:start;padding:var(--space-12);border-bottom:1px solid var(--border-divider);font-weight:var(--weight-regular)}
+#main #content .sb th{background:var(--surface-muted);font-size:var(--text-13);font-weight:var(--weight-strong)}
+#main #content .sb :is(td,th):last-child:not([colspan]),#main #content .sb td:has(>bdi){text-align:end}
+#main #content .sb bdi{font-variant-numeric:tabular-nums;direction:ltr}
+#main #content .sb small{display:block;font-size:var(--text-13);color:var(--text-muted)}
+#main #content .sb .sb-editor{display:grid;align-items:start;gap:var(--space-12);padding:var(--space-16);background:var(--surface-muted);grid-template-columns:minmax(0,1fr);text-align:start;font-weight:var(--weight-regular)}
+#main #content .sb-impact {border-top:1px solid var(--border-container);padding-top:var(--space-12)}
+#main #content .sb-impact bdi{font-weight:var(--weight-bold)}
+@media(max-width:760px){
+ #main #content .sb-line :is(input[type=search],label){flex:1 1 115px}
+ #main #content .sb-total{width:100%;text-align:start}
+ #main #content .sb :is(td,th){padding:var(--space-8) var(--space-4);font-size:var(--text-13)}
+ #main #content .sb-tabs{gap:var(--space-12)}
+ #main #content .sb .sb-tabs button{font-size:var(--text-13)}
+ #main #content .sb td button{min-width:0;padding-inline:var(--space-4);white-space:normal}
+ #main #content .sb-stats{display:grid;gap:var(--space-4);padding:var(--space-8)}
+ #main #content .sb-stats bdi{font-size:var(--text-16)}
+}

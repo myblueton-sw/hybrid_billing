@@ -56,17 +56,17 @@ function useSuggestions(api: AdminClient, parties: OrgParty[], ready: boolean): 
 
 export type Said = { form: FormKind; text: string; plan: string } | null;
 
-export function Section({ id, title, lead, list, aside, status }: { id: string; title: string; lead: string; list: ReactNode; aside: ReactNode; status: ReactNode }) {
+function Section({ id, active, title, lead, list, aside, status }: { active: boolean; id: string; title: string; lead: string; list: ReactNode; aside: ReactNode; status: ReactNode }) {
   return (
-    <section className="section-rule cust-section" aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
+    <section id={id + "-panel"} hidden={!active} className="section-rule cust-section" aria-labelledby={id}>
+      <h2 className="visually-hidden" id={id}>{title}</h2>
       <p className="cust-lead">{lead}</p>
       <div className="cust-split">
-        <div className="cust-list">{list}</div>
         <div className="cust-aside">
           <div className="service-status cust-said" role="status" aria-live="polite">{status}</div>
           {aside}
         </div>
+        <div className="cust-list">{list}</div>
       </div>
     </section>
   );
@@ -76,6 +76,8 @@ export function CustomerSetup({ l, choices, parties, profiles, suggestions, shar
   l: Locale; choices: Choices; parties: Pager<OrgParty>; profiles: Pager<OrgProfile>; suggestions: Suggestions; shared: Shared; today: string;
   said: Said; lang: string; onRetryChoices: () => void;
 }) {
+  const [step, setStep] = useState(said?.form === "attribute" ? 3 : said?.form === "profile" ? 2 : 1);
+  const titles = [k.partiesTitle(l), k.profilesTitle(l), k.attributeTitle(l)];
   const known = choices.parties;
   const ready = choices.status === "ready";
   const gated = (possible: boolean, form: ReactNode, needs: string): ReactNode => (!ready ? null : possible ? form : <p className="live-empty cust-needs">{needs}</p>);
@@ -89,15 +91,23 @@ export function CustomerSetup({ l, choices, parties, profiles, suggestions, shar
     <div className="panel">
       <h3>{k.stepsTitle(l)}</h3>
       <ol className="cust-steps">{k.steps(l).map((step) => <li key={step}>{step}</li>)}</ol>
-      <p><a href={approvalsHref(lang)}>{k.openApprovals(l)}</a></p>
     </div>
   );
   return (
     <div className="cust-live" data-layout="containers">
       <div className="cust-intro">
-        <p>{k.lead(l)}</p>
+        <h2 className="visually-hidden">{k.title(l)}</h2>
+        <p className="visually-hidden">{k.lead(l)}</p>
         <p>{k.rights(l)}</p>
       </div>
+      <div className="cust-selector" role="group" aria-label={k.title(l)}>
+        {titles.map((title, index) => (
+          <Button key={index} variant="ghost" aria-controls={`cust-step-${index + 1}-panel`}
+            aria-pressed={step === index + 1} onClick={() => setStep(index + 1)}
+            blocked={!!shared.busy} reasonId="cust-pending">{title}</Button>
+        ))}
+      </div>
+      {shared.busy && <p role="status" id="cust-pending">{shared.busy === "attribute" ? k.proposing(l) : k.adding(l)}</p>}
       {choices.status === "loading" && <p className="live-meta cust-choices-state" role="status">{k.loadingChoices(l)}</p>}
       {choices.status === "error" && (
         <div className="live-error cust-choices-state" role="alert">
@@ -105,11 +115,12 @@ export function CustomerSetup({ l, choices, parties, profiles, suggestions, shar
           <Button type="button" onClick={onRetryChoices}>{o.tryAgain(l)}</Button>
         </div>
       )}
-      <Section id="cust-step-1" title={k.partiesTitle(l)} lead={k.partiesLead(l)} list={<PartyList l={l} pager={parties} parties={known} />} status={status("party")}
+      <Section active={step === 1} id="cust-step-1" title={k.partiesTitle(l)} lead={k.partiesLead(l)} list={<PartyList l={l} pager={parties} parties={known} />} status={status("party")}
         aside={gated(true, <PartyFormView s={shared} parties={known} />, "")} />
-      <Section id="cust-step-2" title={k.profilesTitle(l)} lead={k.profilesLead(l)} list={<ProfileList l={l} pager={profiles} parties={known} />} status={status("profile")}
+      <Section active={step === 2} id="cust-step-2" title={k.profilesTitle(l)} lead={k.profilesLead(l)} list={<ProfileList l={l} pager={profiles} parties={known} />} status={status("profile")}
         aside={gated(canAddProfile(known), <ProfileFormView s={shared} parties={known} />, k.profileNeeds(l))} />
-      <Section id="cust-step-3" title={k.attributeTitle(l)} lead={k.attributeLead(l)} list={steps} status={status("attribute")}
+      <Section active={step === 3} id="cust-step-3" title={k.attributeTitle(l)} lead={k.attributeLead(l)} list={steps}
+        status={<>{status("attribute")}<p><a href={approvalsHref(lang)}>{k.openApprovals(l)}</a></p></>}
         aside={gated(canAttribute(known), <AttributeFormView s={shared} parties={known} today={today} suggestions={suggestions} />, k.attributeNeeds(l))} />
     </div>
   );

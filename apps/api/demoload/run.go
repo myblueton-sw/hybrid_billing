@@ -22,6 +22,7 @@ var (
 const LoadBudget = 2 * time.Minute
 
 type Options struct {
+	Replay  *Replay
 	Base    *url.URL
 	Origins []string
 	Client  *http.Client
@@ -63,7 +64,15 @@ func Run(o Options) error {
 		return err
 	}
 	today := o.Today.UTC().Truncate(24 * time.Hour)
-	data, err := BuildDataset(today)
+	var data Dataset
+	var err error
+	if o.Replay != nil {
+		data, _, err = o.Replay.Project(today)
+		o.Deliver = nil
+		o.Manual = "FOCUS 1.0 replay uses local synthetic uploads"
+	} else {
+		data, err = BuildDataset(today)
+	}
 	if err != nil {
 		return err
 	}

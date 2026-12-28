@@ -1,0 +1,207 @@
+@media screen {
+  .service-shell #main.planning-main[data-operations] {
+    --control-h: var(--space-40);
+    & > .header-demo {
+      margin-block-end: var(--space-4);
+    }
+    & > .df-shortcut {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--control-h);
+      margin: 0;
+      padding-block: 0;
+      font-size: var(--text-14);
+    }
+    & #content[data-workspace-page] {
+      & :is(.filter-toolbar, .list-filters, .live-toolbar, .o04-scope, .o03-scope, .o01-scope, .m01-filters, .r01-scope, .i01-scope, .i03-scope, .r02-filters, .cx-filters, .mw-bar, .df-choose) {
+        gap: var(--space-8) var(--space-12);
+        align-items: end;
+        min-inline-size: 0;
+      }
+      & :is(.button, .period-trigger, .live-open, .df-name, .rs-run-id, .rs-link, .o01-toggle, .o01-filters-toggle, .m01-filters-toggle, .o03-applied button, .o03-filter-fold > summary, .customer-types > summary, .pricing-route a, .o04-stack a, .b08r-row-link, input:is([type=search], [type=text], [type=date], [type=month]), select:not([multiple],[size])) {
+        box-sizing: border-box;
+        min-block-size: var(--control-h);
+        max-inline-size: 100%;
+        font-size: var(--text-14);
+        line-height: var(--text-14-lh);
+      }
+      & :is(.customer-types > summary, .o03-filter-fold > summary, .o01-filters-toggle, .pricing-route a, .o04-stack a, .b08r-row-link) {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-8);
+        text-align: start;
+      }
+      & :is(.o03-filter-fold > summary, .o01-filters-toggle, .customer-types > summary) {
+        padding: var(--space-4) var(--space-12);
+        border: 1px solid var(--border-input);
+        border-radius: var(--radius-md);
+        background: var(--surface-base);
+        color: var(--text-body);
+        font-weight: var(--weight-strong);
+      }
+      & :is(.o03-filter-fold, .customer-types)[open] > summary {
+        background: var(--surface-muted);
+        margin-block-end: var(--space-8);
+      }
+      & :is(.o03-filter-fold, .o03-filter-tools, .o04-search, .o04-scope-end, .o01-scope-buttons) {
+        margin-block: 0;
+        gap: var(--space-8);
+      }
+      & :is(.o04-search, .m01-search-row) {
+        align-items: end;
+      }
+      & :is(.o04-count, .df-count, .b08r-count, .live-counter) {
+        margin-block: var(--space-8);
+        color: var(--text-body);
+        font-size: var(--text-14);
+        font-weight: var(--weight-strong);
+        font-variant-numeric: tabular-nums;
+      }
+      & :is(.table-wrap, .live-table, .cx-table-wrap) {
+        min-inline-size: 0;
+        max-inline-size: 100%;
+      }
+      & table :is(.pv-open, .rs-run-id, .live-open, .df-name) {
+        justify-content: flex-start;
+        padding-inline: 0;
+        text-align: start;
+        background: transparent;
+        border: 0;
+        box-shadow: none;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      & table :is(.pv-open, .rs-run-id, .live-open, .df-name):hover {
+        text-decoration: underline;
+      }
+      & table :is(.pv-num, .df-number, .dt-amount) {
+        text-align: end;
+        font-variant-numeric: tabular-nums;
+      }
+      & :is(.o04-scope, .r01-scope, .mw-bar, .df-choose) > .button[data-variant=ghost], & .o03-applied .o03-reset {
+        padding-inline: var(--space-12);
+        border: 1px solid var(--border-input);
+        border-radius: var(--radius-md);
+        background: var(--surface-base);
+        color: var(--text-body);
+      }
+      & :is(.b08r-exact, .b09-live-only) {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-8);
+        min-block-size: var(--control-h);
+      }
+      & .pricing-route {
+        justify-content: start;
+        text-align: start;
+      }
+      & .o03-table col.o03-c19 { inline-size: 22%; }
+      & .o03-table col.o03-c13 { inline-size: 11%; }
+      & .o03-table col.o03-c6 { inline-size: 7%; }
+      & .ik-subject .list-filter-grid {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+        gap: var(--space-8) var(--space-12);
+        max-inline-size: 52rem;
+      }
+      & .o04-scope-end {
+        display: flex;
+        flex-wrap: wrap;
+        margin-inline-start: auto;
+      }
+    }
+  }
+}
+@media screen and (max-width: 48rem) {
+  .service-shell #main.planning-main[data-operations] {
+    --control-h: calc(var(--space-40) + var(--space-4));
+    & #content[data-workspace-page] {
+      & .o04-scope form.o04-search, & .m01-search-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: var(--space-8);
+        inline-size: 100%;
+      }
+      & .o04-scope form.o04-search label.o04-field, & .o04-scope .o04-search .button:only-of-type, & .m01-search-row > .button {
+        grid-column: auto;
+        min-inline-size: 0;
+        inline-size: auto;
+      }
+      & :is(.o04-search, .m01-search-row) input[type=search] {
+        min-inline-size: 0;
+        inline-size: 100%;
+      }
+      & :is(.o04-scope, .o01-scope, .mw-bar, .df-choose, .r01-scope) {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-8);
+      }
+      & .o04-scope > .o04-field, & .o04-scope .customer-types[open], & .mw-bar > :is(h2,input), & .df-choose > label, & .o01-scope > .service-field {
+        flex: 1 1 100%;
+        min-inline-size: 0;
+      }
+      & :is(.o04-scope-end, .o01-scope-buttons) {
+        inline-size: auto;
+        margin-inline-start: 0;
+      }
+      & :is(.o04-scope-end, .o01-scope-buttons, .o01-scope, .mw-bar) > .button {
+        flex: 0 1 auto;
+        inline-size: auto;
+      }
+      & .o01-scope-facts {
+        order: 1;
+        gap: var(--space-8) var(--space-16);
+        margin: 0;
+      }
+      & .o01-filters {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        box-shadow: none;
+      }
+      & .o01-live, & .o01-list-head, & .o04-stack-item {
+        gap: var(--space-8);
+      }
+      & .o04-stack-item {
+        padding-block: var(--space-8);
+      }
+      & .pricing-route {
+        display: grid;
+        justify-items: start;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-4);
+      }
+      & .pricing-route a {
+        inline-size: 100%;
+        border-block-start: 1px solid var(--border-divider);
+      }
+      @media (max-width: 767px) {
+        & .b09-toolbar[data-expanded=false] > :not(.b09-filter-toggle) {
+          display: none;
+        }
+      }
+      & .b09-toolbar .b09-filter-toggle:not([hidden]) {
+        gap: var(--space-8);
+        justify-content: flex-start;
+        min-block-size: calc(var(--space-40) + var(--space-4));
+        white-space: normal;
+      }
+      & .filter-bar-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-8);
+      }
+      & .filter-bar-actions .button {
+        flex: 1 1 auto;
+        inline-size: auto;
+        min-inline-size: 0;
+      }
+      & .mw-bar select, & .r01-scope > label {
+        flex: 1 1 9rem;
+        min-inline-size: 0;
+      }
+      & .ik-subject .list-filter-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+  }
+}

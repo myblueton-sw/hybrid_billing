@@ -18,6 +18,18 @@ export default function Providers({ data, basis, names, locale: l, onProvider }:
   data: OverviewData; basis: Basis; names: ProviderNames; locale: Locale; onProvider: (id: string) => void;
 }) {
   const label = xc.basisLabel(l, basis);
+  const rows = data.providers.flatMap(p => p.amounts.map(a => ({ provider: p.provider, a })));
+  const peak = new Map<string, bigint>();
+  for (const {a} of rows) {
+    const value = BigInt(a[basis].coefficient ?? "0");
+    if (value > (peak.get(a.currency) ?? 0n)) peak.set(a.currency, value);
+  }
+  rows.sort((x,y) => {
+    if (x.a.currency !== y.a.currency) return x.a.currency.localeCompare(y.a.currency);
+    const left = x.a[basis].coefficient, right = y.a[basis].coefficient;
+    if (left === null || right === null) return left === right ? 0 : left === null ? 1 : -1;
+    return BigInt(left) === BigInt(right) ? 0 : BigInt(left) > BigInt(right) ? -1 : 1;
+  });
   return (
     <section className="src-box cx-providers" aria-labelledby="cx-providers-title">
       <header className="cx-head">
@@ -37,19 +49,24 @@ export default function Providers({ data, basis, names, locale: l, onProvider }:
                 <td className="cx-num" data-label={xc.rows(l)}>{count(a.rows, l)}</td>
               </tr>
             ))}
-            {data.providers.flatMap((p) =>
-              p.amounts.map((a) => (
-                <tr key={p.provider + a.currency}>
+            {rows.map(({provider, a}) => {
+              const value = BigInt(a[basis].coefficient ?? "0");
+              const max = peak.get(a.currency);
+              return (
+                <tr key={provider + a.currency}>
                   <th scope="row">
-                    <button type="button" className="cx-link" onClick={() => onProvider(p.provider)}>
-                      <ProviderLabel id={p.provider} names={names} />
+                    <div className="cost-driver">
+                    <button type="button" className="cx-link" onClick={() => onProvider(provider)}>
+                      <ProviderLabel id={provider} names={names} />
                     </button>
+                    {max !== undefined && max > 0n && value > 0n && !a[basis].missing && <span aria-hidden="true" className="cost-magnitude"><span style={{inlineSize: String(value * 10000n / max / 100n) + "%"}} /></span>}
+                    </div>
                   </th>
                   <td className="cx-num" data-label={label}><Measure a={a} basis={basis} l={l} /></td>
                   <td className="cx-num" data-label={xc.rows(l)}>{count(a.rows, l)}</td>
                 </tr>
-              )),
-            )}
+              );
+            })}
           </tbody>
         </table>
       </div>

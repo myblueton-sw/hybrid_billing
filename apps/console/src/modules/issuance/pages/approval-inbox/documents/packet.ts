@@ -18,7 +18,7 @@ export function rationaleValid(v: string): boolean {
   return !!v.trim() && bytes(v) <= 2000 && [...v].every(c => c.length !== 1 || c.charCodeAt(0) < 0xd800 || c.charCodeAt(0) > 0xdfff);
 }
 export function emptyDraft(context: FormContext): PacketDraft {
-  return freeze({ selectedERP: false, unit: "", evidence: "", net: "", tax: "", rationale: "", lines: Object.fromEntries(context.lines.map(l => [l.line, { quantity: "", tax: "", evidence: "" }])) });
+  return freeze({ selectedERP: false, unit: "", evidence: "", net: "", tax: "", rationale: "", lines: Object.fromEntries(context.lines.map(l => [l.line, { quantity: l.line==="monthly-service-fee" ? "1" : "", tax: "", evidence: "" }])) });
 }
 export function packetOf(context: FormContext, draft: PacketDraft): Readonly<{ packet: Packet; text: string; rationale: string }> {
   const errors: string[] = [], scale = context.header.erp.scale;
@@ -34,7 +34,7 @@ export function packetOf(context: FormContext, draft: PacketDraft): Readonly<{ p
   const lines: PacketLine[] = [];
   for (const l of context.lines) {
     const d = Object.hasOwn(draft.lines, l.line) ? draft.lines[l.line] : undefined;
-    if (!d || !decimal(d.quantity, scale, true) || d.quantity.split(".")[0].length > 12) errors.push(`quantity:${l.line}`);
+    if (!d || (l.line==="monthly-service-fee" && d.quantity!=="1") || !decimal(d.quantity, scale, true) || d.quantity.split(".")[0].length > 12) errors.push(`quantity:${l.line}`);
     if (!d || !decimal(d.tax, scale) || d.tax.split(".")[0].length > 12) errors.push(`tax:${l.line}`);
     if (!d || !id(d.evidence)) errors.push(`evidence:${l.line}`);
     if (d) lines.push({ Line: l.line, Product: context.header.erp.product, Quantity: d.quantity, Unit: draft.unit, TaxCode: context.header.erp.tax_code, Tax: d.tax, Evidence: d.evidence });

@@ -1,6 +1,8 @@
+import { InternalMonths } from "./InternalMonths";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "../../../shared/types";
-import { useAdminClient } from "../../../service/context";
+import { AWSConnection } from "./AWSConnection";
+import { useService, useAdminClient } from "../../../service/context";
 import { Denied, SignedOut } from "../../../shared/state-view/SignedOut";
 import { problemOf, setupClient, setupIdPattern, startRevision, type Change, type SetupClient, type StartMemo } from "./api";
 import { cloudHref, detailRoute, hubPath, wizardRoute } from "./model";
@@ -85,7 +87,7 @@ function useHub(client: SetupClient) {
 export const pollEvery = 15000;
 export const pollTimes = 120;
 
-function useConnections(client: ConnectionClient) {
+function useConnections(client: ConnectionClient, screen: string) {
   const [conns, setConns] = useState<ConnRead>({ status: "loading" });
   const seq = useRef(0);
   const load = useCallback(() => {
@@ -99,7 +101,7 @@ function useConnections(client: ConnectionClient) {
         if (seq.current === mine) setConns({ status: "error", problem: problemOf(e) });
       });
   }, [client]);
-  useEffect(load, [load]);
+  useEffect(load, [load, screen]);
   return { conns, reload: load };
 }
 
@@ -192,7 +194,7 @@ function DetailPanel({ l, id, params, client, say, onClose, onChanged, conns, ch
 function WizardRoute({ l, id, params, client, live, say, conns, check, pollNote }: { l: Locale; id: string; params: URLSearchParams; client: SetupClient; live: string; say: Say; pollNote: CopyKey | null } & ConnProps) {
   const { loaded, reload, refresh } = useSetup(client, id);
   const { saving, run, clear } = useSave(client);
-  const [whoDone, setWhoDone] = useState(false);
+  const [whoDone, setWhoDone] = useState(() => params.get("step") === "account");
   const last = useRef<{ change: Change; revision: string; after: () => void } | null>(null);
   if (loaded.status !== "ready") return <Pending l={l} problem={loaded.status === "error" ? loaded.problem : null} onRetry={reload} back={cloudHref(params, hubPath)} />;
   const detail = loaded.detail;
@@ -245,6 +247,9 @@ function WizardRoute({ l, id, params, client, live, say, conns, check, pollNote 
           detail.evaluation?.path.some((step) => step.question === question && step.answer === option && !step.implicit)
             ? go(params, wizardRoute(id))
             : save({ kind: "answer", id, seq: detail.seq, answer: { question, option } }, () => go(params, wizardRoute(id))),
+        onRegister: conns.status === "ready" && !conns.data.bySetup.has(id) && detail.state === "open" && !detail.cloudRemoved
+          ? () => save({ kind: "register", id, seq: detail.seq }, () => go(params, detailRoute(id)))
+          : undefined,
         onAccount: (digits) => save({ kind: "answer", id, seq: detail.seq, answer: { values: { aws_account_id: digits } } }, () => go(params, wizardRoute(id))),
         onMine: () => {
           setWhoDone(true);
@@ -285,7 +290,15 @@ function StartRoute({ l, params, client, live }: { l: Locale; params: URLSearchP
   return <StartView l={l} params={params} saving={revisionProblem ? { busy: false, problem: revisionProblem } : saving} live={live} onStart={(label) => void start(label)} />;
 }
 
-export default function CloudConnections({ l, route, params, onState, existing }: { l: Locale; route: CloudRoute | undefined; params: URLSearchParams; onState: OnState; existing: (onState: OnState) => ReactNode }) {
+type CloudProps = { l: Locale; route: CloudRoute | undefined; params: URLSearchParams; onState: OnState; existing: (onState: OnState) => ReactNode };
+
+export default function CloudConnections(props: CloudProps) {
+  const service = useService();
+  if (!service?.ownerCosts || props.route) return <DemoConnections {...props}/>;
+  return <AWSConnection csrf={service.session.csrf} l={props.l} onState={props.onState}/>;
+}
+
+function DemoConnections({ l, route, params, onState, existing }: CloudProps) {
   const api = useAdminClient();
   const client = useMemo(() => setupClient(api), [api]);
   const [live, say] = useLive();
@@ -297,7 +310,7 @@ export default function CloudConnections({ l, route, params, onState, existing }
   }, [kind, onState]);
   const hub = useHub(client);
   const connClient = useMemo(() => connectionClient(api), [api]);
-  const { conns, reload } = useConnections(connClient);
+  const { conns, reload } = useConnections(connClient, route?.kind === "detail" ? route.id : kind);
   const [pollRound, setPollRound] = useState(0);
   const [pollStopped, setPollStopped] = useState(false);
   const recheck = useCallback(() => {
@@ -306,7 +319,12 @@ export default function CloudConnections({ l, route, params, onState, existing }
     reload();
   }, [reload]);
   const check = useCheck(connClient, conns, recheck, say, l);
-  const watched = route?.kind === "wizard" && conns.status === "ready" ? conns.data.bySetup.get(route.id) : undefined;
+  useEffect(() => {
+    if (!pollRound) return;
+    const timer = setTimeout(reload, 1200);
+    return () => clearTimeout(timer);
+  }, [pollRound, reload]);
+  const watched = (route?.kind === "wizard" || route?.kind === "detail") && conns.status === "ready" ? conns.data.bySetup.get(route.id) : undefined;
   const waiting = !!watched && watched.readerConfigured && !watched.stopped && connStateOf(watched) === "waitingAccess";
   useEffect(() => {
     if (!waiting) return;
@@ -368,7 +386,11 @@ export default function CloudConnections({ l, route, params, onState, existing }
         )}
       </div>
       <LiveRegion message={live} />
-      {!selected && <div className="section-rule cloud-rest" data-layout="containers">{existing(merged)}</div>}
+      {!selected && <InternalMonths l={l} />}
+      {!selected && <details className="section-rule cloud-rest" data-layout="containers" open={params.has("view") || params.has("connection") || undefined}>
+        <summary>{t(l, "conn.sources")}</summary>
+        {existing(merged)}
+      </details>}
     </div>
   );
 }

@@ -250,7 +250,6 @@ try {
   await page.getByRole("button", { name: "Set password", exact: true }).click();
   await page.locator("a.service-button-link").waitFor();
   await page.goto(base + "?service=api&lang=en");
-  await page.locator("#signin-workspace").fill(workspace);
   await page.locator("#signin-email").fill(login);
   await page.locator("#signin-password").fill(password);
   await page.locator("form button[type=submit]").click();

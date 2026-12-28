@@ -30,7 +30,7 @@ try {
   await page.locator("#link-new").fill(password); await page.locator("#link-confirm").fill(password);
   await page.locator("form button[type=submit]").click(); await page.locator("a.service-button-link").waitFor();
   await page.goto(`${base}/?service=api&lang=en`);
-  await page.locator("#signin-workspace").fill("sample-workspace"); await page.locator("#signin-email").fill("admin@example.invalid");
+  await page.locator("#signin-email").fill("admin@example.invalid");
   await page.locator("#signin-password").fill(password); await page.locator("form button[type=submit]").click();
   await page.locator(".service-session").waitFor();
   let asked = [], refused = [], stated = null;

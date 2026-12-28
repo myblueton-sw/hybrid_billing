@@ -1,3 +1,4 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import { CommandPanel } from "../../../../shared/preservation/CommandPanel";
@@ -30,7 +31,7 @@ export function Mappings({ ctx }: { ctx: NormalizeContext }) {
     <section className="pv-section" aria-labelledby="nz-mappings">
       <h3 id="nz-mappings">{nc.mappings(l)}</h3>
       <p className="pv-note">{nc.mappingsLead(l)}</p>
-      <form className="list-filters" noValidate onSubmit={submit}>
+      <LiveFilterForm className="list-filters ik-subject" noValidate onSubmit={submit}>
         {error && <p className="service-field-error" role="alert">{pc.field.invalid(l)}</p>}
         <div className="list-filter-grid">
           {(["provider", "source_version"] as const).map((name) => (
@@ -40,8 +41,7 @@ export function Mappings({ ctx }: { ctx: NormalizeContext }) {
             </div>
           ))}
         </div>
-        <div className="live-buttons"><Button type="submit">{nc.show(l)}</Button></div>
-      </form>
+      </LiveFilterForm>
       {key && <AdoptionView ctx={ctx} k={key} key={key.provider + "|" + key.source_version + "|" + ctx.generation} />}
     </section>
   );
@@ -66,7 +66,7 @@ function AdoptionView({ ctx, k }: { ctx: NormalizeContext; k: Key }) {
       {(a) => (
         <>
           <dl className="pv-facts nz-facts">
-            <div><dt>{nc.target(l)}</dt><dd>{nc.syntheticTarget(l)}<TechnicalRef l={l} code={a.target} /></dd></div>
+            <div><dt>{nc.target(l)}</dt><dd>{a.target === "focus-1.5-subset" ? <bdi>FOCUS 1.5 · Usage</bdi> : a.target === "focus-1.2-subset" ? <bdi>FOCUS 1.2</bdi> : nc.syntheticTarget(l)}<TechnicalRef l={l} code={a.target} /></dd></div>
             <div><dt>{nc.declared(l)}</dt><dd>{a.declared ? <Mono v={String(a.declared)} /> : nc.none(l)}</dd></div>
             <div><dt>{nc.adopted(l)}</dt><dd><Entry l={l} a={a.adopted} /></dd></div>
             <div><dt>{nc.pending(l)}</dt><dd><Entry l={l} a={a.pending} /></dd></div>
@@ -90,7 +90,7 @@ function Actions({ ctx, k, a }: { ctx: NormalizeContext; k: Key; a: Adoptions })
   return (
     <>
       <div className="live-buttons nz-actions">
-        {k.source_version === declarableSourceVersion && <Button aria-expanded={open === "declare"} onClick={() => toggle("declare")}>{nc.declare(l)}</Button>}
+        {(k.source_version === declarableSourceVersion || (k.source_version === "focus-1.5-usage" && a.target === "focus-1.5-subset")) && <Button aria-expanded={open === "declare"} onClick={() => toggle("declare")}>{nc.declare(l)}</Button>}
         {canPropose && <Button aria-expanded={open === "propose"} onClick={() => toggle("propose")}>{nc.proposeAdopt(l)}</Button>}
         {pending && !mine && <Button aria-expanded={open === "approve"} onClick={() => toggle("approve")}>{nc.approveAdopt(l)}</Button>}
         {pending && mine && <Button aria-expanded={open === "withdraw"} onClick={() => toggle("withdraw")}>{nc.withdrawProposal(l)}</Button>}

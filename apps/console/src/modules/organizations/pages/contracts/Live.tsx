@@ -1,3 +1,4 @@
+import { useNarrowList } from "../../../../shared/narrow-list";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { diagnosticCopy } from "../../../../service/diagnostic-copy";
 import type { Locale } from "../../../../shared/types";
@@ -10,6 +11,7 @@ import { useWide } from "../../../identity/pages/users/Live";
 import { k } from "./live-copy";
 import { activeFilters, countText, filtersOf, forget, legalEntities, merged, paths, periodOf, queryOf, setScope, settlements, states, validDay, type Filters } from "./live-model";
 import { ScanRange } from "../../../../shared/list/ListParts";
+import { Documents } from "./setup/Documents";
 import { Detail, Settlement } from "./LiveDetail";
 import { NotStarted } from "./LiveStart";
 import { forgetTerms } from "./start-model";
@@ -20,7 +22,7 @@ import "../../../identity/pages/users/live.css";
 import "./live.css";
 import { Denied } from "../../../../shared/state-view/SignedOut";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 type Props = {
@@ -186,6 +188,14 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
     await Promise.all([load(), loadDetail()]);
   };
 
+  if (denied && !signedOut && loadError instanceof AdminError && loadError.failure === "denied" &&
+    view === "documents" && params.get("part") === "changes" && on && onValid &&
+    /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(selectedId)) {
+    return <div className="o03-live live-users" data-layout="containers">
+      <Documents key={selectedId + "/" + on} l={l} session={session} contract={selectedId} on={on} parties={[]}
+        part="changes" changesOnly onPart={() => undefined} onSignedOut={() => setSignedOut(true)} />
+    </div>;
+  }
   if (denied) {
     return (
       <div className="o03-live live-users" data-layout="containers">
@@ -222,7 +232,6 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
 
   const list = (
     <div className="live-list o03-list" aria-busy={busy || undefined}>
-      <FilterPanel l={l} filters={filters} rows={rows} buyers={page?.buyers ?? null} parties={parties} wide={wide} rail={split} onParams={onParams} />
       {page && total && <p className="live-counter">{k.matching(l, total.n, total.exact)}{page.next ? " · " + k.shownOf(l, rows.length) : ""}</p>}
       {status === "loading" && !page && <p className="live-meta" role="status">{k.loading(l)}</p>}
       {page && rows.length === 0 && !page.next && activeFilters(filters) === 0 && <p className="live-empty">{k.emptyAll(l)}</p>}
@@ -232,7 +241,7 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
           <Button type="button" onClick={() => onParams({ state: null, settlement: null, path: null, buyer: null })}>{k.clearFilters(l)}</Button>
         </p>
       )}
-      {shown.length > 0 && (split ? <Rail l={l} rows={shown} parties={parties} selected={selectedId} onSelect={select} /> : <Table l={l} rows={shown} parties={parties} on={page?.on ?? ""} selected={selectedId} onSelect={select} />)}
+      {shown.length > 0 && (split ? <Rail l={l} rows={shown} parties={parties} selected={selectedId} onSelect={select} /> : <Table l={l} rows={shown} parties={parties} on={page?.on ?? ""} showDate={!onValid || page?.on !== (on || page?.today)} selected={selectedId} onSelect={select} />)}
       {page?.next && (
         <div className="o03-more">
           {page.scan_stopped && <ScanRange l={l} checked={page.scan_budget} />}
@@ -250,14 +259,15 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
     <div className="o03-live" data-layout="containers" data-live={view}>
       <div className="o03-scope">
         <OnField l={l} value={on || page?.today || ""} valid={onValid} onChange={(v) => onParams({ on: v || null })} />
-        <dl className="o03-scope-facts">
-          <div><dt>{k.today(l)}</dt><dd>{page ? day(l, page.today) : "—"}</dd></div>
-          <div><dt>{k.revision(l)}</dt><dd>{page ? ltr(page.revision) : "—"}</dd></div>
-          <div><dt>{k.contractsCount(l)}</dt><dd>{page && total ? (total.exact ? total.n : k.atLeast(l, total.n)) : "—"}</dd></div>
-        </dl>
-        <Button type="button" className="o03-reload" onClick={() => void reloadAll()}>{k.reload(l)}</Button>
+        {!stepped && (<FilterPanel l={l} filters={filters} rows={rows} buyers={page?.buyers ?? null} parties={parties} onParams={onParams} />)}
+        <RefreshButton type="button" className="o03-reload" onClick={() => void reloadAll()}>{k.reload(l)}</RefreshButton>
+        <details className="audit-fold">
+          <summary>{l==="ko"?"계약 조회 기준":l==="ar"?"نطاق عرض العقود":"Contract view scope"}</summary>
+          <p>{k.today(l)} · {page ? day(l, page.today) : "—"}</p>
+          <p>{k.revision(l)} · {page ? ltr(page.revision) : "—"}</p>
+          <p className="live-note-rule o03-impact-note"><strong>{k.impactLead(l)}</strong> {impactKnown ? k.impactBody(l) : k.impactUnknown(l)}</p>
+        </details>
       </div>
-      <p className="live-note-rule o03-impact-note"><strong>{k.impactLead(l)}</strong> {impactKnown ? k.impactBody(l) : k.impactUnknown(l)}</p>
       {notice && <div id="o03-notice" className="service-status" tabIndex={-1} role="status"><p>{notice}</p></div>}
       {status === "error" && (
         <div className="live-error o03-failure" role="alert">
@@ -268,7 +278,7 @@ export default function LiveContracts({ locale: l, view, params, session, onSign
         </div>
       )}
       <p className="visually-hidden" role="status">{placeNote}</p>
-      <div className="live-toolbar"><h2 id="o03-view-title" tabIndex={-1}>{k.viewTitle(l, view)}</h2></div>
+      <div className="o03-list-heading"><h2 id="o03-view-title" className="visually-hidden" tabIndex={-1}>{k.viewTitle(l, view)}</h2></div>
       <div className="live-users o03-open" data-wide={split ? "true" : "false"}>
         {!stepped && list}
         {selectedId && (
@@ -314,10 +324,10 @@ function OnField({ l, value, valid, onChange }: { l: Locale; value: string; vali
   return (
     <div className="service-field o03-on">
       <label htmlFor="o03-on">{k.stateOn(l)}</label>
-      <p className="service-hint" id="o03-on-hint">{k.stateOnHint(l)}</p>
+      <p className="service-hint visually-hidden" id="o03-on-hint">{k.stateOnHint(l)}</p>
       {(bad || !valid) && <p className="service-field-error" id="o03-on-error">{k.onInvalid(l)}</p>}
       <input
-        id="o03-on" type="date" className="o03-date" value={draft} aria-invalid={bad || !valid || undefined}
+        id="o03-on" title={k.stateOnHint(l)} type="date" className="o03-date" value={draft} aria-invalid={bad || !valid || undefined}
         aria-describedby={["o03-on-hint", bad || !valid ? "o03-on-error" : ""].filter(Boolean).join(" ")}
         onChange={(e) => { setDraft(e.target.value); if (e.target.value === "" || validDay(e.target.value)) onChange(e.target.value); }}
       />
@@ -325,31 +335,50 @@ function OnField({ l, value, valid, onChange }: { l: Locale; value: string; vali
   );
 }
 
-function FilterPanel({ l, filters, rows, buyers: listed, parties, wide, rail, onParams }: {
-  l: Locale; filters: Filters; rows: ContractRow[]; buyers: string[] | null; parties: OrgParty[]; wide: boolean; rail: boolean; onParams: (extra: Record<string, string | null>) => void;
+function FilterPanel({ l, filters, rows, buyers: listed, parties, onParams }: {
+  l: Locale; filters: Filters; rows: ContractRow[]; buyers: string[] | null; parties: OrgParty[]; onParams: (extra: Record<string, string | null>) => void;
 }) {
   const n = activeFilters(filters);
   const buyers = legalEntities(rows, filters.buyer ? [...(listed ?? []), filters.buyer] : listed);
-  const select = (id: string, label: string, value: string, options: [string, string][], key: string) => (
-    <div className="service-field">
-      <label htmlFor={id}>{label}</label>
-      <select id={id} className="live-select o03-filter" value={value} onChange={(e) => onParams({ [key]: e.target.value || null })}>
-        <option value="">{k.any(l)}</option>
-        {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
-      </select>
-    </div>
-  );
+  const fields: {key: keyof Filters; label: string; values: string[]; text: (v: string) => string}[] = [
+    {key: "state", label: k.contractState(l), values: states, text: v => k.state(l, v)},
+    {key: "settlement", label: k.finalSettlement(l), values: settlements, text: v => k.settlement(l, v)},
+    {key: "path", label: k.colPath(l), values: paths, text: v => k.path(l, v)},
+    {key: "buyer", label: k.colBuyer(l), values: buyers, text: v => nameOf(v, parties)},
+  ];
+  const toggle = useRef<HTMLElement>(null);
   return (
-    <details className="o03-filter-fold" open={(wide && !rail) || n > 0 || undefined}>
-      <summary>{k.filters(l, n)}</summary>
-      <div className="o03-filters">
-        {select("o03-f-state", k.contractState(l), filters.state, states.map((s) => [s, k.state(l, s)]), "state")}
-        {select("o03-f-settlement", k.finalSettlement(l), filters.settlement, settlements.map((s) => [s, k.settlement(l, s)]), "settlement")}
-        {select("o03-f-path", k.colPath(l), filters.path, paths.map((s) => [s, k.path(l, s)]), "path")}
-        {select("o03-f-buyer", k.colBuyer(l), filters.buyer, buyers.map((b) => [b, nameOf(b, parties)]), "buyer")}
-        {n > 0 && <Button type="button" onClick={() => onParams({ state: null, settlement: null, path: null, buyer: null })}>{k.clearFilters(l)}</Button>}
-      </div>
-    </details>
+    <div className="o03-filter-tools">
+      <details className="o03-filter-fold">
+        <summary ref={toggle}>{k.filters(l, n)}</summary>
+        <div className="o03-filters">
+          {fields.map(({key, label, values, text}) => (
+            <div key={key} className="service-field">
+              <label htmlFor={`o03-f-${key}`}>{label}</label>
+              <select id={`o03-f-${key}`} className="live-select o03-filter" value={filters[key]}
+                onChange={e => onParams({ [key]: e.target.value || null })}>
+                <option value="">{k.any(l)}</option>
+                {values.map(v => <option key={v} value={v}>{text(v)}</option>)}
+              </select>
+            </div>
+          ))}
+        </div>
+      </details>
+      {n > 0 && <div className="o03-applied">
+        {fields.filter(({key}) => filters[key]).map(({key, label, text}) => {
+          const value = text(filters[key]);
+          return <button type="button" key={key} title={label + " · " + value}
+            aria-label={[k.clearFilters(l), label, value].join(" · ")}
+            onClick={() => { toggle.current?.focus(); onParams({[key]: null}); }}>
+            <bdi>{value}</bdi><span aria-hidden="true">×</span>
+          </button>;
+        })}
+        <button type="button" className="o03-reset" onClick={() => {
+          toggle.current?.focus();
+          onParams({ state: null, settlement: null, path: null, buyer: null });
+        }}>{k.clearFilters(l)}</button>
+      </div>}
+    </div>
   );
 }
 
@@ -372,9 +401,30 @@ function Rail({ l, rows, parties, selected, onSelect }: { l: Locale; rows: Contr
   );
 }
 
-function Table({ l, rows, parties, on, selected, onSelect }: {
+function Table({ l, rows, parties, on, showDate, selected, onSelect }: {
+  showDate: boolean;
   l: Locale; rows: ContractRow[]; parties: OrgParty[]; on: string; selected: string; onSelect: (id: string) => void;
 }) {
+  if (useNarrowList()) return <ul className="compact-records">
+    {rows.map(r=><li key={r.id} data-place={r.id} aria-current={r.id===selected || undefined}>
+      <div>
+        <button type="button" className="live-open" title={r.id} onClick={()=>onSelect(r.id)}><bdi>{r.name || r.id}</bdi></button>
+        <StatusBadge className="o03-tag">{k.state(l,r.state)}</StatusBadge>
+      </div>
+      <span>{k.colGaps(l)} · {r.open_gaps===null?k.unknown(l):r.open_gaps===0?k.none(l):r.open_gaps}</span>
+      <details>
+        <summary>{k.colBuyer(l)} · <bdi>{nameOf(r.buyer,parties)||k.notRecorded(l)}</bdi></summary>
+        <dl>
+          <dt>{k.colContract(l)}</dt><dd>{ltr(r.id)}</dd>
+          <dt>{k.colStateOnLabel(l)}</dt><dd>{day(l,on)}</dd>
+          <dt>{k.colPayer(l)}</dt><dd>{nameOf(r.payer,parties)||k.notRecorded(l)}</dd>
+          <dt>{k.colPath(l)}</dt><dd>{k.path(l,r.path)}</dd>
+          <dt>{k.colPeriod(l)}</dt><dd>{r.start?day(l,r.start):k.notRecorded(l)} – {r.end?day(l,r.end):k.noEnd(l)}</dd>
+          <dt>{k.colSettlement(l)}</dt><dd><Settlement l={l} value={r.settlement}/></dd>
+        </dl>
+      </details>
+    </li>)}
+  </ul>;
   return (
     <div className="live-table">
       <table className="o03-table">
@@ -385,15 +435,15 @@ function Table({ l, rows, parties, on, selected, onSelect }: {
         <thead>
           <tr>
             <th scope="col">{k.colContract(l)}</th><th scope="col">{k.colBuyer(l)}</th><th scope="col">{k.colPayer(l)}</th><th scope="col">{k.colPath(l)}</th>
-            <th scope="col">{k.colPeriod(l)}</th><th scope="col">{k.colStateOnLabel(l)} <span className="o03-nowrap">{"\u2068" + day(l, on) + "\u2069"}</span></th><th scope="col">{k.colSettlement(l)}</th><th scope="col">{k.colGaps(l)}</th>
+            <th scope="col">{k.colPeriod(l)}</th><th scope="col">{k.contractState(l)} {showDate && <span className="o03-nowrap">{"\u2068" + day(l, on) + "\u2069"}</span>}</th><th scope="col">{k.colSettlement(l)}</th><th scope="col">{k.colGaps(l)}</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.id} data-place={r.id} className={r.id === selected ? "live-selected" : undefined} aria-current={r.id === selected || undefined}>
               <td>
-                <button type="button" className="live-open" onClick={() => onSelect(r.id)}><bdi>{r.name || r.id}</bdi></button>
-                <span className="live-sub live-mono">{ltr(r.id)}</span>
+                <button type="button" className="live-open" title={r.id} onClick={() => onSelect(r.id)}><bdi>{r.name || r.id}</bdi></button>
+                <span className="visually-hidden">{ltr(r.id)}</span>
               </td>
               <td data-label={k.colBuyer(l)}><bdi>{nameOf(r.buyer, parties) || k.notRecorded(l)}</bdi></td>
               <td data-label={k.colPayer(l)}><bdi>{nameOf(r.payer, parties) || k.notRecorded(l)}</bdi></td>

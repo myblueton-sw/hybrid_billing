@@ -73,8 +73,8 @@ function PointFold({ l, row, open }: { l: Locale; row: SetRow; open: boolean }) 
         <div>
           <dl className="p03-point-facts">
             <div><dt>{k.phase(l)}</dt><dd><Code l={l} value={r.phase} say={k.phaseWord} /></dd></div>
-            <div><dt>{k.backup(l)}</dt><dd>{noRestorePoint(row) ? k.noPoint(l) : <Known l={l} value={r.backup_reference} wrap />}</dd></div>
-            <div><dt>{k.manifest(l)}</dt><dd>{noRestorePoint(row) ? k.noPoint(l) : <Known l={l} value={r.manifest_digest} wrap />}</dd></div>
+            <div><dt>{k.backup(l)}</dt><dd>{noRestorePoint(row) ? k.noPoint(l) : <details className="audit-fold"><summary>{l==="ko"?"감사 상세":l==="ar"?"تفاصيل التدقيق":"Audit details"}</summary><Known l={l} value={r.backup_reference} wrap /></details>}</dd></div>
+            <div><dt>{k.manifest(l)}</dt><dd>{noRestorePoint(row) ? k.noPoint(l) : <details className="audit-fold"><summary>{l==="ko"?"감사 상세":l==="ar"?"تفاصيل التدقيق":"Audit details"}</summary><Known l={l} value={r.manifest_digest} wrap /></details>}</dd></div>
           </dl>
           <p className="p03-small live-quiet">{k.noChecksums(l)}</p>
         </div>
@@ -130,7 +130,7 @@ function History({ l, row, shared }: { l: Locale; row: SetRow; shared: Shared })
                 {list.map((h, n) => (
                   <tr key={h.recovery || n}>
                     <td className="p03-first"><Known l={l} value={h.recovery} /></td>
-                    <td data-label={k.manifest(l)} className="p03-wrap"><Known l={l} value={h.manifest_digest} wrap /></td>
+                    <td data-label={k.manifest(l)} className="p03-wrap"><details className="audit-fold"><summary>{l==="ko"?"감사 상세":l==="ar"?"تفاصيل التدقيق":"Audit details"}</summary><Known l={l} value={h.manifest_digest} wrap /></details></td>
                     <td data-label={k.colGeneration(l)} className="p03-num"><Num l={l} n={h.generation} /></td>
                     <td data-label={k.colOutcome(l)}><StatusBadge className="p03-tag"><Code l={l} value={h.outcome} say={k.outcome} /></StatusBadge></td>
                     <td data-label={k.colLost(l)} className="p03-num"><Num l={l} n={h.lost_count} /></td>

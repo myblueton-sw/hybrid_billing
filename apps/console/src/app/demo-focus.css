@@ -1,0 +1,418 @@
+.df-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+  background: var(--surface-base);
+  color: var(--text-body);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.df-shell h2 {
+  font-size: var(--text-20);
+  margin: 0;
+}
+.df-shell p {
+  margin: var(--space-4) 0 0;
+  color: var(--text-muted);
+}
+.df-line,
+.df-links,
+.df-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-16);
+}
+.df-line {
+  justify-content: space-between;
+}
+.df-line > * {
+  min-inline-size: 0;
+}
+.df-links a,
+.df-shortcut,
+.df-shell summary {
+  color: var(--text-link);
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+.df-shortcut {
+  display: inline-block;
+  margin-block-end: var(--space-12);
+}
+.df-storage {
+  padding: var(--space-12) var(--space-16);
+  background: var(--surface-base);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-24);
+}
+.df-storage .df-line {
+  justify-content: flex-start;
+  flex: 1 1 auto;
+}
+.df-storage progress {
+  flex: 1 1 7rem;
+  min-inline-size: 6rem;
+  max-inline-size: 18rem;
+}
+.df-storage details[open],
+.df-storage p {
+  flex-basis: 100%;
+}
+.df-tools {
+  align-items: end;
+  margin-block: var(--space-12);
+}
+.df-tools label:not(.df-check) {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+.df-tools input:not([type="checkbox"]),
+.df-tools select {
+  min-inline-size: 0;
+  min-block-size: var(--control-h);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-sm);
+  background: var(--surface-base);
+  color: var(--text-body);
+  font: inherit;
+  padding-inline: var(--space-8);
+}
+.df-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-block-size: var(--control-h);
+}
+.df-shell table {
+  border-collapse: collapse;
+  inline-size: 100%;
+  text-align: start;
+}
+.df-shell :is(th, td) {
+  border-block-end: 1px solid var(--border-divider);
+  text-align: start;
+  padding: var(--space-8) var(--space-12);
+  font-size: var(--text-14);
+}
+.df-shell thead th {
+  background: var(--surface-base);
+  color: var(--text-muted);
+  font-weight: var(--weight-strong);
+}
+.df-shell .df-number {
+  text-align: end;
+}
+.df-number > span {
+  display: none;
+}
+.df-chosen,
+.df-table > tbody > tr[data-provider]:hover {
+  background: var(--surface-base);
+}
+.df-name {
+  background: none;
+  border: 0;
+  color: var(--text-link);
+  cursor: pointer;
+  padding: 0;
+  display: inline-flex;
+  gap: var(--space-8);
+  align-items: center;
+  text-align: start;
+  font: inherit;
+  font-weight: var(--weight-strong);
+  min-block-size: var(--space-32);
+}
+.df-name small {
+  color: var(--text-muted);
+  font-size: var(--text-13);
+  font-weight: var(--weight-regular);
+}
+.df-expanded > td {
+  padding: 0;
+}
+.df-fields {
+  padding: var(--space-16);
+}
+.df-dictionary {
+  table-layout: fixed;
+}
+.df-dictionary th[scope="row"] {
+  font-weight: var(--weight-strong);
+}
+@media (max-width: 940px) {
+  .df-fields {
+    padding: var(--space-8) 0;
+  }
+  .df-shell table,
+  .df-shell tbody,
+  .df-expanded,
+  .df-expanded > td {
+    display: block;
+  }
+  .df-shell thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .df-table > tbody > tr[data-provider],
+  .df-dictionary tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-4) var(--space-8);
+    padding-block: var(--space-12);
+    align-items: center;
+    border-block-end: 1px solid var(--border-divider);
+  }
+  .df-shell :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+  .df-table > tbody > tr[data-provider] > td:nth-child(2) {
+    grid-column: 1;
+  }
+  .df-table > tbody > tr[data-provider] > td:nth-child(3) {
+    grid-column: 1;
+    text-align: start;
+    color: var(--text-muted);
+  }
+  .df-table > tbody > tr[data-provider] > td:nth-child(4) {
+    grid-area: 3 / 2;
+    color: var(--text-muted);
+  }
+  .df-table > tbody > tr[data-provider] > td:nth-child(5) {
+    grid-area: 2 / 2;
+  }
+  .df-table > tbody > tr[data-provider] > td:nth-child(6) {
+    grid-area: 1 / 2;
+  }
+  .df-number > span {
+    display: inline;
+  }
+  .df-dictionary tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .df-dictionary td:nth-child(2),
+  .df-dictionary td:nth-child(3) {
+    color: var(--text-muted);
+    font-size: var(--text-13);
+  }
+  .df-shell button,
+  .df-shell summary {
+    min-block-size: var(--space-40);
+  }
+}
+#main #content .df-shell :is(table, tr, th, td) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  block-size: auto;
+  height: auto;
+  position: static;
+}
+#main #content .df-shell tbody th,
+#main #content .df-shell .df-name {
+  background-color: transparent;
+  border-inline: 0;
+}
+#main #content .df-shell button {
+  border-radius: 0;
+}
+#main #content .df-shell .df-name {
+  white-space: normal;
+}
+#main #content .df-shell td.df-number {
+  text-align: end;
+}
+#main #content .df-shell .df-number small {
+  display: block;
+  font-size: var(--text-13);
+}
+#main #content .df-shell .df-fields {
+  overflow: visible;
+}
+#main #content .df-shell .df-pager {
+  margin-block-start: var(--space-8);
+}
+@media (min-width: 941px) {
+  #main #content .df-shell .df-table > tbody > tr[data-provider] > :is(td, th) {
+    padding-block: var(--space-4);
+  }
+  #main #content .df-shell .button[data-size="compact"] {
+    min-block-size: var(--space-32);
+  }
+}
+@media (max-width: 940px) {
+  #main
+    #content
+    .df-shell
+    .df-table
+    > tbody
+    > tr[data-provider]
+    > td:nth-child(3) {
+    text-align: start;
+  }
+  #main #content .df-shell :is(td, th) {
+    padding: 0;
+    border: 0;
+  }
+  #main
+    #content
+    .df-shell
+    :is(.df-chosen, .df-expanded, .df-dictionary tr):is(:hover, :focus-within) {
+    background: var(--surface-base);
+  }
+  #main #content .df-shell .df-table > tbody > tr[data-provider] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+  }
+  #main
+    #content
+    .df-shell
+    .df-table
+    > tbody
+    > tr[data-provider]
+    > td:nth-child(5) {
+    max-inline-size: 10rem;
+  }
+}
+#main #content .df-shell .df-storage {
+  padding: var(--space-8) 0;
+  border-block: 1px solid var(--border-divider);
+}
+#main
+  #content
+  .df-shell
+  .df-table
+  tbody
+  tr[data-provider]:not(:hover)
+  > :is(th, td) {
+  background: var(--surface-base);
+}
+#main #content .df-shell .df-table thead th {
+  background: var(--surface-canvas);
+}
+.df-choose.df-tools {
+  margin: 0;
+}
+.df-choose label {
+  inline-size: min(100%, 22rem);
+}
+.df-access {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+  padding-block-end: var(--space-16);
+  border-block-end: 1px solid var(--border-divider);
+}
+.df-access a {
+  color: var(--text-link);
+}
+.df-stages {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-24);
+}
+.df-stages p {
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+.df-access .df-tools {
+  margin: 0;
+}
+.df-shell .df-storage progress {
+  block-size: var(--space-8);
+}
+@media (max-width: 940px) {
+  .df-stages {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-12);
+  }
+  .df-access .df-tools > * {
+    inline-size: 100%;
+  }
+  #main
+    #content
+    .df-shell
+    .df-table
+    tr[data-provider]
+    > td:last-child:nth-child(6):not(:empty) {
+    grid-area: 4 / 1 / auto / -1;
+  }
+  #main #content .df-shell .df-table td:nth-child(6) button {
+    inline-size: 100%;
+    min-block-size: var(--space-40);
+  }
+  body:has(.df-shell)
+    .service-shell
+    .shell-header
+    .account-menu-button
+    .account-menu-text {
+    max-inline-size: none;
+  }
+  body:has(.df-shell)
+    .service-shell
+    .shell-header
+    .account-menu-button
+    .account-menu-text
+    > bdi {
+    display: none;
+  }
+  body:has(.df-shell)
+    .service-shell
+    .shell-header
+    .account-menu-button
+    .button-icon {
+    display: block;
+  }
+}
+@media (max-width: 940px) {
+  body:has(.df-shell) .shell-header .account-menu-text::before {
+    content: attr(data-short);
+  }
+}
+@media (max-width: 940px) {
+  #main #content .df-shell .df-dictionary tbody tr > :is(td, th) {
+    background: transparent;
+  }
+  #main #content .df-shell .df-dictionary tbody tr:is(:hover, :focus-within) {
+    background: var(--surface-canvas);
+  }
+  .df-dictionary td[data-title]::before {
+    content: attr(data-title);
+    font-weight: var(--weight-strong);
+    margin-inline-end: var(--space-8);
+    color: var(--text-muted);
+  }
+}
+.df-tools label:has([data-focus-row]) {
+  flex: 1 1 20rem;
+  max-inline-size: 100%;
+}
+.df-tools [data-focus-row] {
+  inline-size: 100%;
+  text-overflow: ellipsis;
+}
+.df-example {
+  color: var(--text-muted);
+  font-size: var(--text-13);
+  margin-block-start: var(--space-4);
+}
+.df-account {
+  white-space: nowrap;
+}
+.df-tools [data-focus-row],
+.df-tools [data-focus-row] option {
+  unicode-bidi: isolate;
+}
+@media (max-width: 940px) {
+  .df-tools [data-focus-row] {
+    font-size: var(--text-13);
+  }
+}

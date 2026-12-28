@@ -1,0 +1,57 @@
+.pf-review {
+  padding: var(--space-24);
+}
+.pf-review .pf-list {
+  padding: var(--space-20);
+}
+.pf-review .pf-row + .pf-row {
+  padding-block-start: var(--space-16);
+  border-block-start: 1px solid var(--border-divider);
+}
+.pf .pf-adjust {
+  border-block-start: 1px solid var(--border-divider);
+  margin: 0;
+}
+.pf .pf-adjust:not(details) {
+  display: grid;
+  gap: var(--space-8);
+  padding-block: var(--space-12);
+}
+#main #content .pf .pf-adjust summary {
+  margin: 0;
+  padding-block: var(--space-12);
+  min-block-size: 2.75rem;
+  cursor: pointer;
+  color: var(--text-link);
+  font-weight: var(--weight-strong);
+}
+#main #content .pf .pf-adjust .pf-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-12);
+  margin-block: 0 var(--space-12);
+  align-items: end;
+}
+#main #content .pf .pf-adjust .pf-tools label {
+  display: grid;
+  gap: var(--space-4);
+}
+#main #content .pf .pf-adjust .pf-tools :is(input, select) {
+  inline-size: 100%;
+}
+.pf .pf-adjust #adjust-help,
+.pf .pf-adjust button[data-action="correct"] {
+  grid-column: 1/-1;
+}
+@media (max-width: 46rem) {
+  .pf-review,
+  .pf-review .pf-list {
+    padding: var(--space-12);
+  }
+  .pf-review button {
+    min-block-size: 2.75rem;
+  }
+  #main #content .pf .pf-adjust .pf-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,3 +1,6 @@
+import { operationsSuffix } from "../../../../shared/scope-query";
+import { CasePanel } from "../../../customer-portal/pages/workspace/CasePanel";
+import { useService } from "../../../../service/context";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import { Button } from "../../../../shared/controls/Button";
@@ -12,7 +15,7 @@ import { CustomerHeader, HeaderFacts, SummaryBody } from "./Summary";
 import { NextLink, Status } from "./Parts";
 import { PageHeader } from "../../../../shared/page-header/PageHeader";
 import { useSelectedTabInView } from "../../../../shared/tabs/selected-tab";
-import { AccountsTab, ApprovalsTab, ChargesTab, InterimTab } from "./DetailTabs";
+import { AccountsTab, ApprovalsTab, ChargesTab } from "./DetailTabs";
 
 export type DetailPhase = { kind: "loading" } | { kind: "loaded"; detail: Detail } | { kind: "problem"; problem: Problem };
 
@@ -88,6 +91,7 @@ export function DetailPage({ l, reader, id, query, narrow, onPhase }: {
   l: Locale; reader: Reader; id: string; query: URLSearchParams; narrow: boolean; onPhase: (p: DetailPhase, tab: Tab) => void;
 }) {
   const { t, tabLabel } = useHubCopy();
+  const session=useService()?.session;
   const [turn, setTurn] = useState(0);
   const period = listScope(query).period;
   const phase = useDetail(reader, id, period, turn);
@@ -105,20 +109,30 @@ export function DetailPage({ l, reader, id, query, narrow, onPhase }: {
   if (phase.kind === "loading") return <div className="o04-detail"><DetailHead l={l} id={id} query={query} detail={null} /><StateView l={l} evidence={{ kind: "loading" }} note={t(l, "loadingOne")} /></div>;
   if (phase.kind === "problem") return <div className="o04-detail"><DetailHead l={l} id={id} query={query} detail={null} /><DetailProblem l={l} problem={phase.problem} query={query} onRetry={() => setTurn((n) => n + 1)} /></div>;
   const d = phase.detail;
+  const docs = "#/invoices?"+new URLSearchParams({customer:id,period:d.period,lang:l}) + operationsSuffix(query);
   const body: Record<Tab, ReactNode> = {
     summary: <SummaryBody l={l} detail={d} query={query} />,
     accounts: <AccountsTab l={l} detail={d} narrow={narrow} />,
     charges: <ChargesTab l={l} detail={d} query={query} names={names} narrow={narrow} />,
     approvals: <ApprovalsTab l={l} detail={d} query={query} narrow={narrow} />,
-    invoices: <InterimTab l={l} which="invoices" state={d.invoices} query={query} />,
-    inquiries: <InterimTab l={l} which="inquiries" state={d.inquiries} query={query} />,
+    invoices: <div className="o04-tab-body customer-task">
+      <bdi>{d.header.name || id} · {d.period}</bdi>
+      <a href={docs}>{l==="ko"?"이 고객의 청구 예정액과 발행 문서 확인":l==="ar"?"عرض الرسوم والفواتير لهذا العميل":"View this customer’s charges and invoices"}</a>
+    </div>,
+    inquiries: <div className="o04-tab-body customer-task">
+      {session?.role==="administrator" && d.header.id===id && id && d.period && (!period || period===d.period) ?
+        <CasePanel key={JSON.stringify([id,d.period])} session={session} locale={l} scope={{customer:id,period:d.period}}/> :
+        <p role="status">{l==="ko"?"문의 조회 권한과 청구 월을 확인하세요.":l==="ar"?"تحقق من صلاحية الاستفسارات وشهر الفاتورة.":"Check inquiry access and billing month."}</p>}
+      <a href={docs}>{l==="ko"?"이 고객의 문서 확인":l==="ar"?"عرض مستندات العميل":"Check this customer’s documents"}</a>
+    </div>,
   };
   return (
     <div className="o04-detail" data-o04-tab={landing.tab}>
       <DetailHead l={l} id={id} query={query} detail={d} />
-      <div className="o04-block o04-head-block">
+      <details className="o04-block o04-head-block">
+        <summary>{l==="ko"?"청구 프로필과 통화":l==="ar"?"ملف الفوترة والعملة":"Billing profile and currency"}</summary>
         <HeaderFacts l={l} header={d.header} />
-      </div>
+      </details>
       <TabNav l={l} id={id} query={query} current={landing.tab} />
       <section className="o04-tab" aria-labelledby={`o04-tab-title-${landing.tab}`}>
         <h2 id={`o04-tab-title-${landing.tab}`} className="sr-only">{tabLabel(l, landing.tab)}</h2>

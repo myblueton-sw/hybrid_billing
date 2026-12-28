@@ -126,7 +126,7 @@ test("owned record scalars require exact canonical bounded decimal strings", () 
   const cases: [string, unknown[]][] = [
     ["registered_domains", [0, "0", "01", "10001", "1.0", "-1", null]],
     ["allowed_lateness_seconds", [0, "00", "604801", "1e3", "-1", null]],
-    ["replacement_limit", [1, "0", "11", "01", "1.5", null]],
+    ["replacement_limit", [1, "0", "101", "01", "1.5", null]],
     [
       "connection",
       ["", "UPPER", "a".repeat(65), "source/secret", "account@example.com"],

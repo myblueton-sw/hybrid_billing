@@ -110,6 +110,7 @@ export function ChannelSteps({ l, session, store, statements, page, row, onRowDo
   </form> : form === "register" ? <form className="o03-setup-form" noValidate onSubmit={e => { e.preventDefault(); prepare(registerStep, "invalid_setup_request"); }}>
    <h5>{c(l, "actRegister")}</h5>
    <fieldset><legend>{c(l, "fieldSubject")}</legend>{(["customer", "entity", "document_kind"] as const).map(key => <label className="live-check" key={key}><input type="radio" name="o03-channel-subject" checked={register.subject === key} onChange={() => edit(registerName, { subject: key, reference: "" })} />{c(l, key)}</label>)}</fieldset>
+   {register.subject && <>
    <fieldset><legend>{c(l, "fieldKind")}</legend>{(["email", "phone", "portal", "postal"] as const).map(key => <label className="live-check" key={key}><input type="radio" name="o03-channel-kind" checked={register.kind === key} onChange={() => edit(registerName, { kind: key })} />{c(l, key)}</label>)}</fieldset>
    <fieldset><legend>{c(l, "fieldReference")}</legend><p className="live-sub">{c(l, "sampleOnly")}</p>
     {samples.error ? <p role="alert">{text(l, "failed")} <span className="live-mono">{ltr(samples.error)}</span></p> : !samples.value ? <p role="status">{text(l, "loading")}</p> : !register.subject ? <p>{c(l, "subjectFirst")}</p> : options.map(option => <label className="live-check" key={option.code}><input type="radio" name="o03-channel-reference" checked={register.reference === option.code} onChange={() => edit(registerName, { reference: option.code })} />{sampleLabel(l, option)}</label>)}
@@ -117,7 +118,8 @@ export function ChannelSteps({ l, session, store, statements, page, row, onRowDo
    <label htmlFor="o03-register-reason">{c(l, "fieldReason")}</label><textarea id="o03-register-reason" maxLength={2000} aria-invalid={error === "invalid_setup_request" || undefined} value={register.reason ?? ""} onChange={e => edit(registerName, { reason: e.target.value })} />
    {keptRegister ? kept(keptRegister) : <StatementFields l={l} id="o03-register" draft={register} invalid={error === "invalid_setup_request"} onEdit={patch => edit(registerName, patch)} />}
    <p><strong>{st(l, "noticeUsed")}</strong></p>
-   <div className="o03-docs-pages"><Button type="submit" variant="primary" blocked={blocked || !samples.value} aria-describedby={describe}>{t(l, "review")}</Button><Button type="button" onClick={close}>{t(l, "cancel")}</Button></div>
+   </>}
+   <div className="o03-docs-pages"><Button type="submit" variant="primary" blocked={blocked || !register.subject || !samples.value} aria-describedby={describe}>{t(l, "review")}</Button><Button type="button" onClick={close}>{t(l, "cancel")}</Button></div>
   </form> : <div className="o03-docs-pages"><Button type="button" blocked={blocked} aria-describedby={describe} onClick={() => setForm("register")}>{c(l, "actRegister")}</Button></div>}
  </div>;
 }

@@ -1,0 +1,420 @@
+#main #content .pf-workspace {
+  gap: var(--space-16);
+  font-variant-numeric: tabular-nums;
+}
+#main #content .pf-workspace .pf-heading {
+  display: flex;
+  gap: var(--space-16);
+  align-items: center;
+  flex-wrap: wrap;
+}
+#main #content .pf-workspace .pf-tenant {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+#main #content .pf-workspace .pf-top {
+  padding-block-end: var(--space-12);
+}
+.pf-workspace .pf-customer h2 small {
+  margin-inline-start: var(--space-8);
+}
+.pf-workspace .pf-measures {
+  display: grid;
+  grid-template-columns: 1.35fr repeat(3, 1fr);
+  padding: var(--space-16) 0;
+  margin: 0;
+  border-block-end: 1px solid var(--border-divider);
+}
+.pf-measures > div {
+  min-inline-size: 0;
+  padding-inline: var(--space-20);
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}
+.pf-measures > div + div {
+  border-inline-start: 1px solid var(--border-divider);
+}
+.pf-measures > div:first-child {
+  padding-inline-start: 0;
+}
+.pf-measures dt {
+  color: var(--text-muted);
+  font-weight: var(--weight-strong);
+  font-size: var(--text-14);
+}
+.pf-measures dd {
+  margin: 0;
+  font-weight: var(--weight-strong);
+  font-size: var(--text-20);
+  line-height: var(--text-28-lh);
+}
+.pf-measures > div:first-child dd {
+  font-size: var(--text-24);
+  color: var(--text-heading, var(--text-body));
+}
+.pf-measures dd small {
+  margin-inline-start: var(--space-8);
+  font-size: var(--text-13);
+}
+.pf-workspace .pf-report-query,
+.pf-workspace .pf-report-more:not([hidden]),
+#main #content .pf-workspace .pf-query[data-compact="true"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+  align-items: end;
+  min-inline-size: 0;
+  margin: 0;
+}
+#main
+  #content
+  .pf-workspace
+  :is(.pf-query[data-compact="true"], .pf-report-query)
+  label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+  inline-size: auto;
+  align-items: end;
+  font-size: var(--text-13);
+  color: var(--text-muted);
+}
+#main
+  #content
+  .pf-workspace
+  :is(.pf-report-query, .pf-query[data-compact="true"])
+  label:has(input) {
+  flex-grow: 1.25;
+}
+#main
+  #content
+  .pf-workspace
+  :is(.pf-query, .pf-report-query, .pf-drawer)
+  :is(input, select) {
+  inline-size: 100%;
+  box-sizing: border-box;
+  min-inline-size: 0;
+}
+#main
+  #content
+  .pf-workspace
+  :is(.pf-report-query, .pf-query, .pf-tools, .pf-allocate)
+  :is(select, input, button:not([data-group])) {
+  min-block-size: var(--space-40);
+  max-block-size: none;
+  block-size: auto;
+  font-size: var(--text-14);
+}
+#main #content .pf-workspace .pf-query-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+}
+.pf-report-more,
+.pf-query-note {
+  flex-basis: 100%;
+}
+.pf-report-more[hidden] {
+  display: none;
+}
+.pf-workspace .pf-report-more label {
+  max-inline-size: 20rem;
+}
+#main #content .pf-workspace .pf-list {
+  gap: var(--space-12);
+  padding-block-start: var(--space-12);
+}
+.pf-workspace .pf-table-heading + .pf-row {
+  margin-block-start: calc(-1 * var(--space-8));
+}
+#main #content .pf-workspace .pf-grid :is(th, td) {
+  padding-block: var(--space-12);
+}
+#main #content .pf-workspace .pf-grid thead th {
+  font-size: var(--text-13);
+  white-space: normal;
+}
+#main #content .pf-workspace .pf-grid td .pf-num {
+  font-variant-numeric: tabular-nums;
+}
+#main #content .pf-workspace .pf-grid .pf-link {
+  font: inherit;
+  font-weight: var(--weight-strong);
+  color: var(--text-link);
+  text-align: start;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+  block-size: auto;
+  min-block-size: 2rem;
+  white-space: normal;
+  background: transparent;
+  cursor: pointer;
+}
+.pf-workspace .pf-link:hover {
+  text-decoration: underline;
+}
+.pf-workspace .pf-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-weight: var(--weight-strong);
+  line-height: var(--text-16-lh);
+  border-radius: var(--radius-sm);
+}
+.pf-workspace .pf-state[data-state="reissued"],
+.pf-workspace .pf-state[data-state="pending"] {
+  color: var(--text-link);
+  background: var(--surface-active);
+}
+.pf-workspace .pf-state[data-state="reissued"]::before {
+  content: "↻";
+}
+#main #content .pf-workspace .pf-contract-set summary {
+  display: flex;
+  inline-size: 100%;
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--space-12);
+  padding-inline: var(--space-12);
+  min-block-size: 2.75rem;
+  background: var(--surface-muted);
+  font-size: var(--text-14);
+  color: var(--text-body);
+}
+.pf-workspace .pf-contract-set summary > bdi {
+  margin-inline-start: auto;
+  color: var(--text-body);
+  font-weight: var(--weight-strong);
+}
+.pf-workspace .pf-contract-set table {
+  table-layout: fixed;
+}
+.pf-workspace .pf-contract-set th:first-child {
+  inline-size: 26%;
+}
+#main #content .pf-workspace .pf-contract-set thead th {
+  background: var(--surface-base);
+}
+#main #content .pf-workspace .pf-grid .pf-link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: var(--space-2);
+}
+.pf-workspace .pf-month-bar,
+.pf-month-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-16);
+}
+.pf-workspace .pf-month-bar {
+  justify-content: space-between;
+  background: var(--surface-muted);
+  padding: var(--space-16);
+  border-radius: var(--radius-sm);
+}
+.pf-month-bar > div:first-child {
+  display: grid;
+  gap: var(--space-4);
+}
+.pf-month-main > bdi {
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
+}
+.pf-month-bar .pf-state {
+  background: var(--surface-base);
+}
+.pf-workspace .pf-month-bar + .pf-measures {
+  padding-block-start: 0;
+}
+#main #content .pf-workspace .pf-switch {
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+}
+#main #content .pf-workspace .pf-switch [data-group] {
+  white-space: normal;
+  block-size: auto;
+  min-block-size: var(--space-40);
+}
+.pf .pf-drawer {
+  position: fixed;
+  inset-block: 0;
+  inset-inline: auto 0;
+  inline-size: min(100%, 31rem);
+  max-inline-size: 100%;
+  max-block-size: 100dvh;
+  block-size: 100dvh;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  border: none;
+  border-inline-start: 1px solid var(--border-divider);
+  color: var(--text-body);
+  background: var(--surface-base);
+  font: inherit;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.pf .pf-drawer::backdrop {
+  background: var(--text-body);
+  opacity: 0.28;
+}
+.pf .pf-drawer > header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  background: var(--surface-base);
+  padding: var(--space-16) var(--space-20);
+  border-block-end: 1px solid var(--border-divider);
+}
+.pf .pf-drawer-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
+  padding: var(--space-20);
+  overflow-wrap: anywhere;
+}
+.pf .pf-drawer-amount {
+  font-size: var(--text-24);
+  line-height: var(--text-28-lh);
+}
+.pf .pf-drawer h3 {
+  margin: var(--space-12) 0 0;
+  font-size: var(--text-16);
+}
+.pf .pf-breakdown {
+  margin: 0;
+}
+.pf .pf-breakdown div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-12);
+  padding-block: var(--space-8);
+  border-block-end: 1px solid var(--border-divider);
+}
+.pf .pf-breakdown dd {
+  margin: 0;
+}
+.pf .pf-breakdown div:last-child {
+  font-weight: var(--weight-strong);
+}
+#main #content .pf-workspace .pf-drawer .pf-allocate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
+}
+#main #content .pf-workspace .pf-allocate label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  inline-size: 100%;
+  gap: var(--space-4);
+}
+.pf-workspace .pf-drawer .pf-fact {
+  display: grid;
+  gap: var(--space-4);
+  padding-block-start: var(--space-12);
+  border-block-start: 1px solid var(--border-divider);
+}
+@media (max-width: 70rem) {
+  .pf-workspace .pf-measures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: var(--space-16);
+  }
+  .pf-measures > div:nth-child(odd) {
+    padding-inline-start: 0;
+    border-inline-start: none;
+  }
+  .pf-measures > div:nth-child(even) {
+    padding-inline-end: 0;
+  }
+}
+@media (max-width: 48rem) {
+  #main
+    #content
+    .pf-workspace
+    :is(.pf-report-query, .pf-query[data-compact="true"]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-8);
+  }
+  #main
+    #content
+    .pf-workspace
+    :is(.pf-report-query, .pf-query[data-compact="true"])
+    :is(input, select, button) {
+    min-block-size: 2.75rem;
+  }
+  #main #content .pf-workspace .pf-top .pf-tools > button:last-child {
+    grid-column: 1 / -1;
+    inline-size: 100%;
+  }
+  #main
+    #content
+    .pf-workspace
+    .pf-query[data-compact="true"]
+    :is(.pf-reveal, [data-reset]) {
+    inline-size: 100%;
+  }
+  #main #content .pf-workspace .pf-query[data-compact="true"] .pf-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pf-workspace .pf-report-more,
+  .pf-workspace .pf-query-actions {
+    grid-column: 1/-1;
+  }
+  .pf-workspace .pf-report-query .pf-query-actions button {
+    flex: 1 1 auto;
+  }
+  .pf-workspace .pf-query-note {
+    grid-column: 1/-1;
+  }
+  .pf-workspace .pf-measures {
+    padding-block: var(--space-8) var(--space-16);
+  }
+  .pf-workspace .pf-measures > div {
+    padding-inline: var(--space-8);
+  }
+  .pf-workspace .pf-measures dd,
+  .pf-workspace .pf-measures > div:first-child dd {
+    font-size: var(--text-16);
+    line-height: var(--text-20-lh);
+  }
+  .pf-workspace .pf-measures dd small {
+    font-size: var(--text-13);
+    margin-inline-start: var(--space-4);
+  }
+  #main #content .pf-workspace .pf-grid tbody :is(th, td) {
+    padding-block: var(--space-4);
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-8);
+  }
+  #main #content .pf-workspace .pf-grid tbody th {
+    inline-size: auto;
+    font-weight: var(--weight-strong);
+  }
+  #main #content .pf-workspace .pf-grid .pf-link {
+    min-block-size: 2.75rem;
+  }
+  #main #content .pf-workspace .pf-contract-set summary {
+    flex-wrap: wrap;
+    gap: var(--space-8);
+    padding-inline: var(--space-8);
+  }
+  .pf-workspace .pf-month-bar {
+    padding: var(--space-12);
+  }
+  #main #content .pf-workspace .pf-switch [data-group] {
+    min-block-size: 2.75rem;
+  }
+}

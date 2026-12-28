@@ -1,3 +1,4 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
 import { useEffect, useState, type FormEvent } from "react";
 import { ListRestart, ScanRange } from "../../../../shared/list/ListParts";
 import type { Locale } from "../../../../shared/types";
@@ -10,7 +11,7 @@ import { p } from "./period-copy";
 import { fc, type AuthMethods } from "./filter-copy";
 import { appliedKeys, choices, cursorUser, validSearch, type FilterKey, type UserFilters } from "./filter-model";
 import { fill } from "./Stamp";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 
 export function optionName(l: Locale, key: FilterKey, value: string, days: number): string {
   if (key === "st") return accountName(l, value);
@@ -54,15 +55,14 @@ function SearchForm({ l, value, onSearch }: { l: Locale; value: string; onSearch
     onSearch(q);
   };
   return (
-    <form role="search" className="service-field m01-search" onSubmit={submit} noValidate>
+    <LiveFilterForm role="search" className="service-field m01-search" onSubmit={submit} noValidate>
       <label htmlFor="m01-q">{fc.search(l)}</label>
       {error && <p className="service-field-error" id="m01-q-error">{fc.searchTooLong(l)}</p>}
       <div className="m01-search-row">
         <input id="m01-q" type="search" dir="auto" autoComplete="off" value={draft} aria-invalid={error || undefined} aria-describedby={error ? "m01-q-error" : undefined}
           onChange={(e) => setDraft(e.target.value)} />
-        <Button type="submit">{fc.searchButton(l)}</Button>
       </div>
-    </form>
+    </LiveFilterForm>
   );
 }
 
@@ -157,7 +157,7 @@ export function PagingArea({ l, next, nextLogin, stopped, checked = 0, paging, c
       {changed && (
         <div className="m01-listnote" role="status">
           <p>{fc.changed(l).map((s, i) => <span key={i} className={i === 0 ? "live-strong" : undefined}>{i ? " " : ""}{s}</span>)}</p>
-          <Button type="button" className="m01-more-button" onClick={onReload}>{w.reload(l)}</Button>
+          <RefreshButton type="button" className="m01-more-button" onClick={onReload}>{w.reload(l)}</RefreshButton>
         </div>
       )}
       {paging === "restart" ? (

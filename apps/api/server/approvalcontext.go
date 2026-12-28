@@ -16,6 +16,7 @@ type approvalPrevious struct {
 }
 
 type approvalChargeFact struct {
+	request    string
 	customer   string
 	contract   string
 	provider   string
@@ -114,4 +115,25 @@ func approvalWithPrevious(rows []approvalRow, facts map[string]approvalChargeFac
 		rows[i].Previous = previous
 	}
 	return nil
+}
+
+func (s *Server) finalApprovalContext(ws string, c financialFinalCandidate, facts map[string]approvalChargeFact) (approvalChargeFact, bool) {
+	if s.documentERP == nil {
+		return approvalChargeFact{}, false
+	}
+	_, result, err := s.documentERP.resultRecord(ws, c.ResultID, c.ResultDigest)
+	if err != nil || result.Document.Workspace != ws {
+		return approvalChargeFact{}, false
+	}
+	doc := result.Document
+	charge, ok := s.financialCharges[doc.Request]
+	fact, found := facts[doc.Request]
+	if !ok || !found || !fact.approved || charge.Workspace != ws || charge.Digest != doc.RequestDigest || charge.Candidate != doc.Candidate || charge.CandidateDigest != doc.CandidateDigest || fact.customer == "" || fact.customer != result.Packet.Customer || fact.period == "" || fact.period != result.Packet.Period {
+		return approvalChargeFact{}, false
+	}
+	candidate, err := s.chargeProducer.candidates.read(ws, doc.Candidate)
+	if err == nil && candidate.Digest == doc.CandidateDigest && fact.contract != "" && candidate.Envelope.Input.Normalized.Binding.Contract == fact.contract && s.adjustmentDocumentCurrent(doc, candidate) {
+		fact.request = doc.Request
+	}
+	return fact, true
 }

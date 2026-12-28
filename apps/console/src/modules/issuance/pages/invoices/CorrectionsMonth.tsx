@@ -1,6 +1,7 @@
+import { PeriodPicker } from "../../../../shared/controls/PeriodPicker";
 import { useEffect, useRef, useState } from "react";
 import type { Locale } from "../../../../shared/types";
-import { Button } from "../../../../shared/controls/Button";
+import { RefreshButton } from "../../../../shared/controls/Button";
 import { StateView } from "../../../../shared/state-view/StateView";
 import { loadDocuments, loadRunRows, problemOf, type Documents, type DraftReader, type Reader, type RunRead } from "./api";
 import { loadCorrections, type CorrectionRead } from "./corrections-api";
@@ -21,14 +22,12 @@ export function MonthBody({ l, docs, run, corrections, period, query, onRefresh,
   const scope = (
     <div className="i01-scope" role="group" aria-label={c(l, "monthScope")}>
       {periods.length > 0 && (
-        <label className="i01-field">
+        <div className="i01-field">
           <span>{c(l, "month")}</span>
-          <select value={period} onChange={(e) => go(e.target.value)}>
-            {periods.map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
-        </label>
+          <PeriodPicker l={l} label={c(l, "month")} value={period} periods={periods} onChange={go} />
+        </div>
       )}
-      {onRefresh && <div className="i01-scope-end"><Button onClick={onRefresh} busy={busy}>{c(l, "refresh")}</Button></div>}
+      {onRefresh && <div className="i01-scope-end"><RefreshButton onClick={onRefresh} busy={busy}>{c(l, "refresh")}</RefreshButton></div>}
     </div>
   );
   if (!period) return <>{scope}<section className="i01-block"><p className="i01-text">{c(l, "monthNoDocuments")}</p></section></>;

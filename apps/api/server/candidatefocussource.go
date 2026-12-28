@@ -8,15 +8,18 @@ import (
 )
 
 func (p *normalizedCharges) runSource(workspace, id string, run normalize.RunView, cost string) (candidateSource, error) {
-	if run.Spec.Mapping.SourceVersion != focusExport {
+	if !focusVersion(run.Spec.Mapping.SourceVersion) {
 		return p.sourceForRun(workspace, id, run.Spec)
 	}
 	return p.focusSource(workspace, run, cost)
 }
 
 func (p *normalizedCharges) focusSource(workspace string, run normalize.RunView, cost string) (candidateSource, error) {
+	version := run.Spec.Mapping.SourceVersion
+	profileForRun, _ := p.profileFor(version)
+	target := p.targetFor(version)
 	number := run.Spec.Input.Manifest
-	if run.Spec.WorkspaceID != workspace || run.ProfileID != p.focus.profile.ID() || number == 0 {
+	if run.Spec.WorkspaceID != workspace || run.Spec.Mapping.Target != target.ID || run.ProfileID != profileForRun.ID() || number == 0 {
 		return candidateSource{}, errCandidateInvalid
 	}
 	subject := intake.Subject{WorkspaceID: workspace, Provider: run.Spec.Mapping.Provider, Scope: run.Spec.Input.Scope, Period: run.Spec.Input.Period}
@@ -41,7 +44,7 @@ func (p *normalizedCharges) focusSource(workspace string, run normalize.RunView,
 	if manifest.Subject != subject || manifest.Number != number || manifest.Records != run.Spec.Rows {
 		return candidateSource{}, errCandidateInvalid
 	}
-	out := candidateSource{Workspace: workspace, Provider: subject.Provider, Scope: subject.Scope, Period: subject.Period, Version: focusExport, CostField: cost, Currency: p.focus.target.CostCurrency,
+	out := candidateSource{Workspace: workspace, Provider: subject.Provider, Scope: subject.Scope, Period: subject.Period, Version: version, CostField: cost, Currency: target.CostCurrency,
 		Manifest: manifest.Number, Content: manifest.Content, Attribution: manifest.Attribution, Admission: admission, Rows: []candidateSourceRow{}}
 	var records []intake.ManifestRecord
 	for after := 0; after < manifest.Records; {
@@ -56,7 +59,7 @@ func (p *normalizedCharges) focusSource(workspace string, run normalize.RunView,
 		after += len(page)
 	}
 	profile, err := p.artifactProfile(workspace, records)
-	if err != nil || profile.ID() != p.focus.profile.ID() {
+	if err != nil || profile.ID() != profileForRun.ID() {
 		return candidateSource{}, errCandidateInvalid
 	}
 	for _, record := range records {
@@ -66,7 +69,7 @@ func (p *normalizedCharges) focusSource(workspace string, run normalize.RunView,
 }
 
 func focusUnitsFollowCost(sourceVersion, cost, quantity string) bool {
-	if sourceVersion != focusExport || strings.Trim(quantity, "-0.") == "" {
+	if !focusVersion(sourceVersion) || strings.Trim(quantity, "-0.") == "" {
 		return true
 	}
 	return strings.HasPrefix(cost, "-") == strings.HasPrefix(quantity, "-")

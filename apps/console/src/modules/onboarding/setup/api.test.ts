@@ -87,6 +87,7 @@ test("commands carry the R2b names, targets and fields", () => {
   });
   assert.deepEqual(commandOf({ kind: "answer", id: "setup-2", seq: 4, answer: { values: { aws_account_id: "123456789012" } } }).fields, { expected: "4", values: '{"aws_account_id":"123456789012"}' });
   assert.deepEqual(commandOf({ kind: "exit", id: "setup-2", seq: 5, exit: "go_back" }).fields, { expected: "5", exit: "go_back" });
+  assert.deepEqual(commandOf({ kind: "register", id: "setup-2", seq: 6 }), { id: "onboarding.connection_register", target: "setup-2", fields: { expected: "6" } });
   assert.deepEqual(commandOf({ kind: "retire", id: "setup-2", seq: 6 }), { id: "onboarding.setup_retire", target: "setup-2", fields: { expected: "6" } });
 });
 

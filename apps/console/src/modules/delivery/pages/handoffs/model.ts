@@ -1,3 +1,4 @@
+import { operationsQuery } from "../../../../shared/scope-query";
 import type { DocumentState, ExportRow, ExportState } from "./api";
 
 export type Scope = { period: string; customer: string };
@@ -12,7 +13,7 @@ export function scopeOf(query: URLSearchParams): Scope {
 }
 
 export function carried(query: URLSearchParams): URLSearchParams {
-  const next = new URLSearchParams();
+  const next = operationsQuery(query);
   for (const k of ["lang", "service", "review"]) {
     const v = query.get(k);
     if (v !== null) next.set(k, v);
@@ -39,10 +40,11 @@ export type FileTab = "files" | "reconciliation";
 
 export const fileHref = (id: string, query: URLSearchParams, tab: FileTab = "files") => withQuery(`/handoffs/${encodeURIComponent(id)}/${tab}`, scoped(query));
 
-export const invoicesHref = (query: URLSearchParams) => withQuery("/invoices", scoped(query, { customer: null }));
+export const invoicesHref = (query: URLSearchParams) => withQuery("/invoices", scoped(query));
 
 export function chosenPeriod(scope: Scope, periods: readonly string[]): string {
-  return scope.period && periods.includes(scope.period) ? scope.period : (periods[0] ?? "");
+  if (!scope.period) return periods[0] ?? "";
+  return periods.includes(scope.period) ? scope.period : "";
 }
 
 export type FileRole = "xlsx" | "detail" | "machine";

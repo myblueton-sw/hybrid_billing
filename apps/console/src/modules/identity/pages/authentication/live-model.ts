@@ -26,6 +26,7 @@ export const defaultStepUp = 900;
 
 export function stepText(l: Locale, r: RevisionRow): string {
   const step = policyStep(r);
+  if (step > defaultStepUp) return p.cappedStep(l, duration(l, step), duration(l, defaultStepUp));
   return step ? p.within(l, duration(l, step)) : p.stepDefault(l, duration(l, defaultStepUp));
 }
 

@@ -1,3 +1,4 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import { AdminError, type AdminClient, type OrgMember, type OrgPage, type OrgParty, type OrgProfile, type OrgQuery, type OrgTargetRow, type OrgTreeNode, type OrgTreePage, type OrgTreeQuery, type RelationKind, type TargetsPage, type TargetsQuery } from "../../../../service/admin";
@@ -22,7 +23,7 @@ import "../../../identity/pages/users/live.css";
 import "./live.css";
 import { Denied } from "../../../../shared/state-view/SignedOut";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 
 const listPage = 50;
 const searchPage = 10;
@@ -453,14 +454,13 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
     onView("history", { on, member, from: "link" });
   };
   const scopeForm = (
-    <form className="o01-scope" onSubmit={submit} noValidate>
+    <LiveFilterForm className="o01-scope" onSubmit={submit} noValidate>
       <div className="service-field">
         <label htmlFor="o01-on">{o.asOf(l)}</label>
         {dateError && <p className="service-field-error" id="o01-on-error">{dateError}</p>}
-        <input id="o01-on" type="date" value={draft} aria-invalid={dateError ? true : undefined} aria-describedby={dateError ? "o01-on-error" : undefined} onChange={(e) => setDraft(e.target.value)} />
+        <input id="o01-on" type="date" disabled={status === "loading"} value={draft} aria-invalid={dateError ? true : undefined} aria-describedby={dateError ? "o01-on-error" : undefined} onChange={(e) => setDraft(e.target.value)} />
       </div>
       <div className="live-buttons o01-scope-buttons">
-        <Button type="submit" variant="primary" blocked={status === "loading"}>{o.show(l)}</Button>
         <Button type="button" blocked={status === "loading"} onClick={() => { if (status === "loading") return; const d = todayUTC(new Date()); setDraft(d); setDateError(""); if (d !== on) { onParams({ on: d, revision: null }); setOn(d); } }}>{o.today(l)}</Button>
       </div>
       {base && (
@@ -469,8 +469,8 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
           <div><dt>{o.workspace(l)}</dt><dd><span className="live-mono">{ltr(base.workspace.id)}</span> · {base.workspace.profile}</dd></div>
         </dl>
       )}
-      <Button type="button" className="o01-reload" onClick={() => { store.setNotice(""); store.reset(); }}>{o.reload(l)}</Button>
-    </form>
+      <RefreshButton type="button" className="o01-reload" onClick={() => { store.setNotice(""); store.reset(); }}>{o.reload(l)}</RefreshButton>
+    </LiveFilterForm>
   );
   const notices = (
     <>
@@ -479,7 +479,7 @@ export default function LiveOrganizations({ locale: l, view, params, session, on
       {store.inconsistent && (
         <div className="o01-newer" role="status">
           <p>{o.inconsistent(l)}</p>
-          <Button type="button" onClick={() => { store.reset(); }}>{o.reload(l)}</Button>
+          <RefreshButton type="button" onClick={() => { store.reset(); }}>{o.reload(l)}</RefreshButton>
         </div>
       )}
       {base && newest > base.revision && (

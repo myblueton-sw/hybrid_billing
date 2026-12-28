@@ -1,0 +1,25 @@
+.im-panel { background:var(--surface-base); padding:clamp(14px,2vw,24px); margin-block:var(--space-16); min-width:0; border:1px solid var(--border-divider); overflow-wrap:anywhere }
+.im-panel h2,.im-panel h3 { font-size:var(--text-18); margin:0 }
+.im-panel h3 { margin-block-start:var(--space-24) }
+.im-panel p { color:var(--text-muted); margin-block:var(--space-8) var(--space-12) }
+.im-panel p:empty { display:none }
+.im-panel summary { cursor:pointer; color:var(--text-link); font-weight:var(--weight-strong)}
+.im-panel form { display:flex; gap:var(--space-12); align-items:end; flex-wrap:wrap; margin-block:var(--space-16) }
+.im-panel label { display:grid; gap:var(--space-4); min-width:0; font-size:var(--text-14); font-weight:var(--weight-strong)}
+.im-panel input,.im-panel select { height:40px; font:inherit; min-width:0; max-width:100%; padding:var(--space-4) var(--space-8); border:1px solid var(--border-input); background:var(--surface-base); color:inherit }
+.im-panel form a { padding-block:var(--space-8) }
+.im-scroll { max-width:100%;overflow:auto; margin-block:var(--space-12) }
+.im-scroll table { width:100%; border-collapse:collapse; min-width:670px; font-variant-numeric:tabular-nums }
+.im-scroll th,.im-scroll td { text-align:start; padding:var(--space-8) var(--space-12); border-bottom:1px solid var(--border-divider); font-size:var(--text-14)}
+.im-scroll th { background:var(--surface-muted) }
+.im-scroll tr>:nth-last-child(-n+3) { text-align:end }
+@media(max-width:600px){.im-panel form>* { width:100% }}
+.im-panel {container-type:inline-size}
+@container (max-width:720px) {
+  .im-scroll table, .im-scroll tbody, .im-scroll tr { display:block; min-width:0 }
+  .im-scroll thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+  .im-scroll tr { border-top:1px solid var(--border-divider); padding-block:var(--space-12) }
+  .im-scroll td { display:flex; align-items:baseline; justify-content:space-between; gap:var(--space-8); padding:var(--space-4) 0; border:none; text-align:end }
+  .im-scroll td::before { content:attr(data-title); flex:none; font-size:var(--text-13); color:var(--text-muted) }
+  .im-scroll strong { font-size:var(--text-16)}
+}

@@ -83,7 +83,9 @@ export default function RemainingScreens(props: Props) {
   const context = JSON.stringify([
     props.screenId,
     props.locale,
-    props.view,
+    props.screenId === "S03" && props.params.get("source") !== "receipts"
+      ? ["intake", props.params.get("provider")]
+      : props.view,
     props.audience,
     ...["scope", "customer", "contract", "period", "le", "ccy", "asof"].map(
       (k) => props.params.get(k),

@@ -27,7 +27,7 @@ try {
   await page.getByText("synthetic-account-a", { exact: true }).waitFor();
   const revision = String(Date.now()),
     submit = page.getByRole("button", {
-      name: "Receive and validate",
+      name: "Review file",
       exact: true,
     });
   await page.getByLabel("Source revision", { exact: true }).fill(revision);
@@ -87,6 +87,7 @@ try {
     .getByRole("button", { name: "Confirm reception", exact: true })
     .click();
   await page.getByRole("alert").waitFor();
+  await page.getByRole("alert").locator("summary").click();
   assert.match(await page.getByRole("alert").innerText(), /revision_conflict/);
   await page.locator(".live-imports tbody tr").first().waitFor();
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));

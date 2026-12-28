@@ -51,7 +51,7 @@ func registerDelivery(t *testing.T, st *Store, c Check) {
 func TestRegistrationDerivesTheRecordAndRefusesOverlap(t *testing.T) {
 	st := New()
 	c := registered(t, st, request("111122223333", ScopeAccount))
-	if c.ID != "conn-1" || c.Grain != GrainMonth || c.WindowStart != "2026-11" || c.Lateness != 604800 || c.Replacements != 10 ||
+	if c.ID != "conn-1" || c.Grain != GrainMonth || c.WindowStart != "2026-11" || c.Lateness != 604800 || c.Replacements != 100 ||
 		len(c.Domains) != 1 || c.Domains[0] != "aws:account:111122223333" || c.State != StateActive {
 		t.Fatalf("%+v", c)
 	}
@@ -200,14 +200,14 @@ func TestDeliveriesSupersedeAndDuplicatesAreNoOps(t *testing.T) {
 	}
 }
 
-func TestTheReplacementLimitHoldsTheTwelfthRevision(t *testing.T) {
+func TestReplacementLimitHoldsNextRevision(t *testing.T) {
 	st := New()
 	registered(t, st, request("111122223333", ScopeAccount))
 	at := registeredAt.Add(time.Minute)
 	for n := 1; n <= ReplacementLimit+1; n++ {
-		registerDelivery(t, st, complete(at.Add(time.Duration(n)*time.Hour), n, "exec-"+strings.Repeat("x", n), fmt.Sprintf("%064x", n), 3))
+		registerDelivery(t, st, complete(at.Add(time.Duration(n)*time.Hour), n, fmt.Sprintf("exec-%d", n), fmt.Sprintf("%064x", n), 3))
 	}
-	planned, register := st.Plan("ws-one", "conn-1", complete(at.Add(20*time.Hour), 12, "exec-12", strings.Repeat("9", 64), 3))
+	planned, register := st.Plan("ws-one", "conn-1", complete(at.Add(110*time.Hour), ReplacementLimit+2, "exec-over", strings.Repeat("9", 64), 3))
 	if register || planned.Outcome != Held || planned.Reason != ReasonReplacementLimit {
 		t.Errorf("%+v", planned)
 	}

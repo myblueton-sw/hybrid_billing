@@ -383,3 +383,14 @@
 .pricing-input:has(input:disabled) {
   background: var(--n-fill-disabled);
 }
+.pricing-route {
+  padding-block: var(--space-12);
+  border-block: 1px solid var(--border-divider);
+  column-gap: var(--space-24);
+}
+.pricing-editor .pricing-fields {
+  max-inline-size: 31rem;
+}
+.pricing-editor .pricing-wide .pricing-input {
+  max-inline-size: 30rem;
+}

@@ -46,13 +46,13 @@ export function ProposeForm({ l, page, revise, initial, onReview, onCancel }: {
   const minutesField = (id: string, label: string, value: string, set: (v: string) => void, hint: string) => (
     <div className="service-field live-minutes">
       <label htmlFor={id}>{label}</label>
-      <p className="service-hint" id={id + "-hint"}>{hint}</p>
-      {field(id) && <p className="service-field-error" id={id + "-error"}><span className="visually-hidden">{c.errorPrefix(l)} </span>{field(id)}</p>}
       <span className="live-unit">
         <input id={id} inputMode="numeric" dir="ltr" value={value} aria-invalid={field(id) ? true : undefined}
           aria-describedby={[id + "-hint", field(id) ? id + "-error" : ""].filter(Boolean).join(" ")} onChange={(e) => { setTouched(true); set(e.target.value); }} />
         <span>{p.minutes(l)}</span>
       </span>
+      <p className="service-hint" id={id + "-hint"}>{hint}</p>
+      {field(id) && <p className="service-field-error" id={id + "-error"}><span className="visually-hidden">{c.errorPrefix(l)} </span>{field(id)}</p>}
     </div>
   );
   return (

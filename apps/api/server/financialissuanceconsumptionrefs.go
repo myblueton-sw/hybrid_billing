@@ -42,7 +42,7 @@ func (a *financialIssuance) ownedChangeForConsumption(workspace, id string) (fin
 }
 
 func (a *financialIssuance) draftReferences(current financialIssuanceProfile, at time.Time) ([]issuance.Reference, error) {
-	if current.Spec.Mode != "erp_issuance" || current.Spec.Profile != "synthetic_erp_document_v1" || current.Kind.Class != issuance.ClassERP || current.Kind.Credit || current.Kind.Statutory || at.IsZero() {
+	if !documentClassMatches(current.Spec.Mode, current.Spec.Profile, current.Kind.Class) || current.Kind.Credit || current.Kind.Statutory || at.IsZero() {
 		return nil, commands.Fail(commands.UnsupportedCapability)
 	}
 	workspace := current.Source.Basis.Workspace

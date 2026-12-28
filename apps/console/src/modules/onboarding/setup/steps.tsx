@@ -4,7 +4,7 @@ import { setupCopy } from "./copy";
 import { accountProblem, detectedValue, extractAccountId, optionNotes, optionOf, questionOf, type Entry } from "./model";
 import type { OptionState } from "./rules";
 import { t } from "./screen-copy";
-import { CopyButton, Ltr, type Say, type Write } from "./parts";
+import { clipboardWrite, copyValue, type Write } from "./parts";
 import { Button } from "../../../shared/controls/Button";
 
 export const optionLabel = (l: Locale, cloud: string, question: string, option: string) => {
@@ -161,24 +161,42 @@ export function useAccountDraft(initial: string) {
   };
 }
 
-export function WhoStep({ l, link, onMine, say, write }: { l: Locale; link: string; onMine: () => void; say: Say; write?: Write }) {
+export function WhoStep({ l, link, onMine, write = clipboardWrite }: { l: Locale; link: string; onMine: () => void; write?: Write }) {
+  const [sharing, setSharing] = useState(false);
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const localOnly = link && /^(localhost|127\..*|\[::1\])$/.test(new URL(link).hostname);
   return (
     <div className="cloud-who">
       <div className="cloud-actions">
-        <Button variant="primary" onClick={onMine}>
-          {t(l, "who.me")}
-        </Button>
-        {link && <CopyButton l={l} value={link} name={t(l, "who.link")} text={t(l, "detail.copyLink")} say={say} success="copy.linkCopied" write={write} />}
+        <Button variant="primary" onClick={onMine}>{t(l, "who.me")}</Button>
+        {link && (
+          <Button aria-expanded={sharing} aria-controls="cloud-handoff" onClick={() => {
+            setCopied(null);
+            setSharing(!sharing);
+          }}>{t(l, "who.request")}</Button>
+        )}
       </div>
-      {link && (
-        <p className="cloud-link-value">
-          <span className="cloud-note">{t(l, "who.link")}</span> <Ltr mono>{link}</Ltr>
-        </p>
-      )}
-      <p>{t(l, "who.note")}</p>
-      <p className="cloud-links">
-        <a href="#/users">{t(l, "who.invite")}</a> <a href="#/access">{t(l, "who.access")}</a>
-      </p>
+      <div id="cloud-handoff" hidden={!sharing}>
+        {sharing && (
+          <div className="cloud-handoff">
+            <p>{t(l, "who.share")}</p>
+            {localOnly && <p className="cloud-note">{t(l, "who.local")}</p>}
+            <div className="cloud-actions">
+              <Button onClick={() => void copyValue(write, link, setCopied)}>{t(l, "who.copy")}</Button>
+              <span role="status">{copied === null ? "" : t(l, copied ? "copy.linkCopied" : "copy.failed")}</span>
+            </div>
+            {copied === false && <input aria-label={t(l, "who.link")} dir="ltr" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />}
+            <details className="cloud-fold">
+              <summary>{t(l, "who.permissions")}</summary>
+              <p>{t(l, "who.note")}</p>
+              <div className="cloud-actions">
+                <a href="#/users">{t(l, "who.invite")}</a>
+                <a href="#/access">{t(l, "who.access")}</a>
+              </div>
+            </details>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

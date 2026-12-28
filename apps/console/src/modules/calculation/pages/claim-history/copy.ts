@@ -76,9 +76,9 @@ export const c = {
   rights: (l: Locale) =>
     t(
       l,
-      "You can view this trace. Coverage is applied and reversed by bill runs and approvals, not on this page.",
-      "이 추적은 조회만 할 수 있습니다. 반영과 취소는 이 화면이 아니라 청구 실행과 승인에서 이루어집니다.",
-      "يمكنك عرض هذا التتبّع فقط. تُطبَّق التغطية وتُعكس من تشغيلات الفوترة والموافقات، لا من هذه الصفحة.",
+      "Read only. Bill runs and approvals apply or reverse coverage.",
+      "조회 전용입니다. 청구 실행과 승인에서 반영하거나 취소할 수 있습니다.",
+      "للعرض فقط. تُطبّق التغطية أو تُعكس في تشغيل الفوترة والموافقات.",
     ),
   customer: (l: Locale) => t(l, "Customer", "고객", "العميل"),
   allCustomers: (l: Locale) => t(l, "All customers", "전체 고객", "جميع العملاء"),

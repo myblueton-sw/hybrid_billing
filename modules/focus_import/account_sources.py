@@ -1,9 +1,20 @@
+import hashlib
 import os
+import stat
 import re
 from datetime import datetime, timezone
 from secrets import token_hex
 
-from .first_read import Hold, bounded, decode, identifier, put_once, require, timestamp
+from .first_read import (
+    Hold,
+    bounded,
+    canonical,
+    decode,
+    identifier,
+    put_once,
+    require,
+    timestamp,
+)
 
 
 def provider(key):
@@ -73,6 +84,7 @@ def sources(base, catalog, owner, workspace):
 def window(c, period=None):
     cfg = dict(c)
     cfg.pop("autoStart", None)
+    cfg.pop("credentialFile", None)
     local = cfg.pop("localDelivery", False)
     if cfg.pop("monthly", False):
         require(
@@ -152,3 +164,73 @@ def installation(folder):
     value = path.read_text()
     require(re.fullmatch("[a-f0-9]{32}", value), "scope")
     return value
+
+
+AUTH = {
+    "atlas": ("CLIENT_ID CLIENT_SECRET", "TOKEN"),
+    "pinecone": ("CLIENT_ID CLIENT_SECRET", "TOKEN"),
+    "redis": ("ACCOUNT_KEY USER_KEY",),
+    "ibm": ("API_KEY", "TOKEN"),
+    **{
+        p: ("ACCESS_ID SECRET",)
+        for p in "alibaba huawei nebius ovh stackit tencent".split()
+    },
+    **{
+        p: ("TOKEN",)
+        for p in "azure cloudflare coreweave databricks grafana magalu snowflake vercel".split()
+    },
+}
+
+
+def credential_binding(base, key, owner, config):
+    instance = installation(base / "focus-schedule")
+    return hashlib.sha256(canonical([instance, owner, key, config])).hexdigest()
+
+
+def mounted_credentials(base, key, owner, config):
+    base = base.absolute()
+    directory = base.with_name(base.name + "-focus-credentials")
+    path = directory / (key + ".json")
+    try:
+        private(directory)
+        require(os.name == "nt" or directory.stat().st_uid == os.geteuid(), "identity")
+        private(path)
+        before = path.lstat()
+        require(stat.S_ISREG(before.st_mode), "identity")
+        with path.open("rb") as stream:
+            info = os.fstat(stream.fileno())
+            require(
+                os.path.samestat(info, before)
+                and info.st_nlink == 1
+                and (
+                    os.name == "nt"
+                    or (info.st_uid == os.geteuid() and not info.st_mode & 0o077)
+                ),
+                "identity",
+            )
+            bundle = decode(bounded(stream, 65536))
+        require(isinstance(bundle, dict) and set(bundle) == {"binding", "credentials"})
+        require(bundle["binding"] == credential_binding(base, key, owner, config))
+        values = bundle["credentials"]
+        require(
+            isinstance(values, dict)
+            and any(
+                set(values) == set(group.split()) for group in AUTH[config["provider"]]
+            )
+        )
+        require(
+            all(
+                isinstance(v, str)
+                and v.strip()
+                and not any(ch in v for ch in "\x00\r\n")
+                for v in values.values()
+            )
+        )
+        return {
+            "HB_FOCUS_WORKSPACE": config["workspace"],
+            **{"HB_FOCUS_" + name: value for name, value in values.items()},
+        }
+    except FileNotFoundError:
+        raise Hold("awaiting_credentials") from None
+    except (Hold, KeyError, ValueError, OSError, TypeError, RecursionError):
+        raise Hold("identity") from None

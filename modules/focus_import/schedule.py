@@ -265,7 +265,11 @@ class Schedule:
                 cfg = sample_window(cfg, index)
                 rows = month_rows(cfg, rows, index)
             return SampleRead(cfg, self.root, rows, s["scenario"])
-        w = FirstRead(cfg, self.root, connections.credentials(p, self.workspace))
+        if c.get("credentialFile"):
+            secret = connections.mounted_credentials(self.base, p, self.primary, c)
+        else:
+            secret = connections.credentials(p, self.workspace)
+        w = FirstRead(cfg, self.root, secret)
         w.local_delivery = c.get("localDelivery") is True
         return w
 
@@ -360,7 +364,11 @@ class Schedule:
             intact = verified(out, result)
             state = "success"
         except Hold as e:
-            state = str(e) if str(e) in STATES | {"approval"} else "invalid_delivery"
+            state = (
+                str(e)
+                if str(e) in STATES | {"approval", "awaiting_credentials"}
+                else "invalid_delivery"
+            )
         except ImportError:
             state = "sdk"
         except Exception:
@@ -375,6 +383,15 @@ class Schedule:
                     state = "approval"
             except Exception:
                 state = "approval"
+            if state == "success" and c.get("credentialFile"):
+                try:
+                    if (
+                        connections.mounted_credentials(self.base, p, self.primary, c)
+                        != w.secret
+                    ):
+                        state = "identity"
+                except Hold:
+                    state = "identity"
             if state == "success":
                 projection = result.pop("projection")
                 old = s.get("receipt", {})
@@ -418,6 +435,13 @@ class Schedule:
                 s["receipt"] = result
                 s.update(failures=0, polls=0, exhausted=False)
                 s.pop("generation", None)
+            elif state == "awaiting_credentials":
+                state = "identity"
+                if "generation" not in s:
+                    s.pop("period", None)
+            elif state == "waiting" and not self.demo and "generation" not in s:
+                s.pop("period", None)
+                s.update(failures=0, exhausted=False)
             elif state == "approval":
                 s["enabled"] = False
             else:

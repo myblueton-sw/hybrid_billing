@@ -2,6 +2,136 @@ import hashlib
 import re
 
 
+def export_manifest(c, check):
+    from .first_read import timestamp
+
+    name = c["awsExport"]
+    check(
+        isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", name), "scope"
+    )
+    start = timestamp(c["start"])
+    check(
+        start == start.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        and timestamp(c["end"])
+        == start.replace(
+            year=start.year + int(start.month == 12), month=start.month % 12 + 1
+        ),
+        "period",
+    )
+    prefix = c["prefix"]
+    partition = prefix.rstrip("/").split("/")[-1]
+    check(
+        partition
+        in (
+            "BILLING_PERIOD=" + start.strftime("%Y-%m"),
+            "billing_period=" + start.strftime("%Y-%m"),
+        ),
+        "scope",
+    )
+    tail = name + "/data/" + partition + "/"
+    check(
+        prefix.endswith(tail)
+        and (prefix == tail or prefix.endswith("/" + tail))
+        and not prefix.startswith("/")
+        and ".." not in prefix
+        and "//" not in prefix
+        and "\\" not in prefix,
+        "scope",
+    )
+    check(
+        re.fullmatch(
+            r"arn:aws:bcm-data-exports:[a-z0-9-]+:[0-9]{12}:export/"
+            + re.escape(name)
+            + r"-[a-zA-Z0-9-]+",
+            c["exportArn"],
+        ),
+        "scope",
+    )
+    return (
+        prefix[: -len(tail)]
+        + name
+        + "/metadata/"
+        + partition
+        + "/"
+        + name
+        + "-Manifest.json"
+    )
+
+
+def export_listing(worker, client, check, bounded):
+    from botocore.exceptions import ClientError
+    from .first_read import Hold, decode
+
+    c = worker.c
+    manifest = export_manifest(c, check)
+
+    def get(key, limit):
+        try:
+            response = client.get_object(Bucket=c["bucket"], Key=key)
+        except ClientError as exc:
+            code = exc.response.get("Error", {}).get("Code")
+            if code in ("NoSuchKey", "404"):
+                raise Hold("waiting" if key == manifest else "partial") from None
+            if code == "AccessDenied":
+                raise Hold("permission") from None
+            raise
+        stream = response["Body"]
+        try:
+            return bounded(stream, limit, response.get("ContentLength"))
+        finally:
+            stream.close()
+
+    raw = get(manifest, 1 << 20)
+    info = decode(raw)
+    check(
+        isinstance(info, dict)
+        and info.get("exportArn") == c["exportArn"]
+        and isinstance(info.get("executionId"), str)
+        and re.fullmatch(r"[A-Za-z0-9_-]{1,256}", info["executionId"]),
+        "scope",
+    )
+    count = info["additionalInfo"]["rowCount"]
+    check(
+        type(count) in (str, int) and re.fullmatch("[0-9]{1,12}", str(count)), "partial"
+    )
+    worker.expected_rows = int(count)
+    uris = info["dataFiles"]
+    base = "s3://" + c["bucket"] + "/"
+    check(
+        isinstance(uris, list)
+        and 0 < len(uris) <= 127
+        and all(
+            isinstance(k, str)
+            and k.startswith(base + c["prefix"])
+            and k.lower().endswith((".csv.gz", ".parquet"))
+            for k in uris
+        ),
+        "scope",
+    )
+    names = [uri[len(base) :] for uri in uris]
+    folders = {k[len(c["prefix"]) :].rpartition("/")[0] for k in names}
+    check(len(folders) == 1, "scope")
+    folder = folders.pop()
+    if folder:
+        check(
+            re.fullmatch(
+                r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:[.][0-9]+)?Z-"
+                + re.escape(info["executionId"]),
+                folder,
+            ),
+            "scope",
+        )
+    marker = c["prefix"] + "Manifest.json"
+
+    def read(key, limit):
+        if key == marker:
+            return raw
+        check(key in names, "scope")
+        return get(key, limit)
+
+    return [*names, marker], read
+
+
 def bucket_reader(worker, check, identifier, bounded):
     p, c = worker.p, worker.c
     bucket = identifier(c["bucket"])
@@ -130,6 +260,8 @@ def bucket_reader(worker, check, identifier, bounded):
             aws_secret_access_key=worker.key("SECRET"),
         )
     client = session.client("s3", **options)
+    if p == "aws" and "awsExport" in c:
+        return export_listing(worker, client, check, bounded)
     page = client.list_objects_v2(Bucket=bucket, Prefix=prefix, MaxKeys=129)
     check(not page["IsTruncated"], "partial")
     return [item["Key"] for item in page.get("Contents", [])], lambda name, n: bounded(

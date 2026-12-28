@@ -175,7 +175,7 @@ class FirstRead:
         self.secret = secret
         require(
             not set(config).difference(
-                "provider account workspace start end approved inventory closedPrefix exportArn download_host org invoice team enterprise bucket region prefix tenant client storage profile principal project location view max_bytes user org_account role warehouse host".split()
+                "provider account workspace start end approved inventory closedPrefix awsExport exportArn download_host org invoice team enterprise bucket region prefix tenant client storage profile principal project location view max_bytes user org_account role warehouse host".split()
             ),
             "configuration",
         )

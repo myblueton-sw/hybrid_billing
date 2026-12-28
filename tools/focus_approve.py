@@ -41,15 +41,6 @@ FIELDS = {
     "tencent": "",
     "huawei": "",
 }
-AUTH = {
-    "aws": "",
-    "oci": "",
-    "gcp": "CREDENTIALS",
-    "atlas": "CLIENT_ID CLIENT_SECRET",
-    "pinecone": "CLIENT_ID CLIENT_SECRET",
-    "redis": "ACCOUNT_KEY USER_KEY",
-    "ibm": "API_KEY",
-}
 
 
 def fields(provider, local):
@@ -74,23 +65,45 @@ def approve(base, key, c, primary=""):
         needed <= c.keys()
         and not set(c)
         - needed
-        - {"localDelivery", "monthly", "start", "end", "inventory", "closedPrefix"},
+        - {
+            "localDelivery",
+            "monthly",
+            "start",
+            "end",
+            "inventory",
+            "closedPrefix",
+            "credentialFile",
+            "awsExport",
+        },
         "configuration",
     )
     require(all(c[k] for k in needed), "configuration")
     require(
         all(
             type(c[k]) is bool
-            for k in ["localDelivery", "monthly", "closedPrefix"]
+            for k in ["localDelivery", "monthly", "closedPrefix", "credentialFile"]
             if k in c
         ),
         "configuration",
     )
+    if "credentialFile" in c:
+        require(c["credentialFile"] and p in sources.AUTH, "configuration")
+    if "awsExport" in c:
+        require(
+            p == "aws" and not c.get("localDelivery") and not c.get("inventory"),
+            "configuration",
+        )
     cfg = dict(c, approved=True, autoStart=True, provider=p, workspace="workspace")
     folder = secure_dir(base / "focus-schedule")
     owner = primary or sources.installation(folder)
     effective = sources.window(cfg)
     FirstRead(effective, folder, {"HB_FOCUS_WORKSPACE": "workspace"})
+    if cfg.get("credentialFile"):
+        binding = sources.credential_binding(base, key, owner, cfg)
+    if "awsExport" in c:
+        from modules.focus_import.first_read_sources import export_manifest
+
+        export_manifest(effective, require)
     approved = secure_dir(base / "focus-approved")
     with exclusive_lock(folder / "approve.lock"):
         active = sources.keys(base, FIELDS)
@@ -102,6 +115,8 @@ def approve(base, key, c, primary=""):
         payload = canonical(dict(cfg, connection=key, ownerAccount=owner))
         require(len(payload) <= 131072, "too_large")
         put_once(approved / (key + ".json"), payload)
+    if cfg.get("credentialFile"):
+        return binding
 
 
 def main():
@@ -111,6 +126,15 @@ def main():
     ap.add_argument("--connection", required=True)
     ap.add_argument("--approve", action="store_true", required=True)
     ap.add_argument("--paired", action="store_true")
+    ap.add_argument(
+        "--credential-file",
+        action="store_true",
+        help="Read rotating credentials from the private sibling directory DATA-focus-credentials",
+    )
+    ap.add_argument(
+        "--aws-export",
+        help="Name of the AWS Data Export for the approved monthly data prefix",
+    )
     args = ap.parse_args()
     key = args.connection
     p = sources.provider(key)
@@ -133,8 +157,20 @@ def main():
     primary = c.pop("ownerAccount") if args.paired else ""
     if args.paired:
         require(re.fullmatch("[0-9]{12}", primary), "scope")
-    approve(args.data, key, c, primary)
-    auth = AUTH.get(p, "ACCESS_ID SECRET" if p in OBJECTS and p != "azure" else "TOKEN")
+    if args.credential_file:
+        c["credentialFile"] = True
+    if args.aws_export:
+        c["awsExport"] = args.aws_export
+    binding = approve(args.data, key, c, primary)
+    if binding:
+        print("Credential file:", key + ".json", "binding:", binding)
+        print("Credential fields:", " or ".join(sources.AUTH[p]))
+        return
+    auth = (
+        sources.AUTH[p][0]
+        if p in sources.AUTH
+        else ("CREDENTIALS" if p == "gcp" else "")
+    )
     if auth and not c.get("localDelivery"):
         print(
             "Worker environment:",

@@ -2,13 +2,12 @@ import csv
 import gzip
 import hashlib
 import io
-import json
 import tempfile
 from pathlib import PurePosixPath
 
 import ijson
 
-from .first_read import Hold, canonical, decode, require
+from .first_read import canonical, decode, require
 from .first_read_sources import bucket_reader
 
 MIB = 1 << 20
@@ -194,6 +193,7 @@ def stream_objects(worker, listing=None):
             require(serialized, "partial")
             remaining -= max(charge[0], serialized, len(raw))
             require(remaining >= 0, "too_large")
+    require(count == getattr(worker, "expected_rows", count), "partial")
     names, read = scan()
     require(inventory(worker, names, read) == original, "changed_delivery")
     for k in keys:

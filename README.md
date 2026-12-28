@@ -83,7 +83,11 @@ The [operations and contract-pricing study](docs/reviews/HB-38-billing-operation
 
 ## License and commercial inquiries
 
-The current project-authored original material is offered under the [PolyForm Noncommercial License 1.0.0](LICENSE), with the applicability described in [LICENSING.md](LICENSING.md). It is source-available, not an OSI open-source license. Commercial-purpose use outside the license's permitted purposes requires a separate agreement; contact [myblueton@gmail.com](mailto:myblueton@gmail.com).
+The current project-authored original material is offered under the [PolyForm Noncommercial License 1.0.0](LICENSE), with the applicability described in [LICENSING.md](LICENSING.md). It is source-available, not an OSI open-source license.
+
+**For-profit companies must contact [myblueton@gmail.com](mailto:myblueton@gmail.com) and sign a separate agreement before using Hybrid Billing for commercial purposes, even if they use it only for internal operations** such as tracking cloud costs or allocating costs across departments. An inquiry alone does not grant permission.
+
+**Exception for corporate sponsors and contributors.** Corporate sponsors of Hybrid Billing and project contributors may use [project-owned material](LICENSING.md#internal-business-use) for their own internal operations without contacting the owner or signing a separate agreement. This exception does not cover resale or services provided to customers.
 
 The owner reports sole development and no external distribution or downloads; this has not been independently audited. Any rights already obtained for earlier MIT copies remain unaffected, with the [historical license and notice](LICENSES/MIT-legacy.txt) preserved for that scope. They do not offer the current revision under MIT. Third-party rights and external-contributor commercial permissions remain separate. See the [owner's transition decision](docs/licensing/source-available-adoption.md), [current policy](docs/licensing/product-policy.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 

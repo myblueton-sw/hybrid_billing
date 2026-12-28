@@ -21,6 +21,7 @@ type postedLine struct {
 	Cost, Charge                          int64
 }
 type ledgerCommand struct {
+	PolicyScope                                                                         string
 	Policy                                                                              string
 	Rate                                                                                *int
 	Action, Version, Month, Account, Customer, Service, Contract, Topic, Number, Digest string
@@ -75,6 +76,10 @@ func rateLine(profile string, cost int64, owner string) portfolioMoney {
 }
 func (s *sampleLedger) freeze(h int, now time.Time) (frozenMonth, error) {
 	f := frozenMonth{At: now.UTC()}
+	plan, err := s.sharesThrough(h)
+	if err != nil {
+		return f, err
+	}
 	by := map[string]*sampleBill{}
 	seen := map[string]bool{}
 	var raw, posted int64
@@ -85,7 +90,7 @@ func (s *sampleLedger) freeze(h int, now time.Time) (frozenMonth, error) {
 			continue
 		}
 		a := s.assignment(r, h, portfolioMapping{})
-		r, v, _ := s.evaluate(r, h, a)
+		r, v, _ := s.evaluate(r, h, a, plan)
 		if !a.valid() || seen[r.References[h]] || r.Cost[h] <= 0 {
 			return f, errSimulation
 		}
@@ -139,6 +144,9 @@ func (s *sampleLedger) change(cmd ledgerCommand, now time.Time) error {
 	}
 	h := slices.Index(portfolioPeriods, cmd.Month)
 	if h < 0 {
+		return errSimulation
+	}
+	if cmd.PolicyScope != "" && cmd.Action != "pricing" {
 		return errSimulation
 	}
 	scheduled := s.export.Origin != ""

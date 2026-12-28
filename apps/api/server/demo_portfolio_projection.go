@@ -28,7 +28,8 @@ type portfolioInvoiceRow struct {
 	Pending                                                                                 bool
 }
 type portfolioReport struct {
-	Policy                                      string `json:",omitempty"`
+	Overrides                                   map[string]string `json:",omitempty"`
+	Policy                                      string            `json:",omitempty"`
 	Direct, Shared                              int64
 	Evidence                                    map[string]allocationEvidence `json:",omitempty"`
 	ContractRates                               map[string]int                `json:",omitempty"`
@@ -120,6 +121,7 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 		if l.export.Origin != "" {
 			v.SourceAccounts = map[string]string{}
 			v.Policy = l.policy(q.Month)
+			v.Overrides = l.state.Overrides[q.Month]
 			v.ContractRates = map[string]int{}
 			v.Evidence = map[string]allocationEvidence{}
 			v.Locked = close.Locked != nil
@@ -164,6 +166,10 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 	matches := func(s *sampleReceipt, a customerAssignment) bool {
 		return !sliced || providerOK(s.Provider) && (accountOK(s.Account) || s.Parent != "" && accountOK(s.Parent)) && serviceOK(a.Service) && (customerOK(a.Customer) || searchName && strings.Contains(strings.ToLower(rows[a.Customer].Name), name))
 	}
+	plan, err := l.sharesThrough(h)
+	if err != nil {
+		return v, err
+	}
 	numbers := map[string][]string{}
 	providers := map[string]portfolioService{}
 	apps := map[string]portfolioService{}
@@ -177,7 +183,7 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 		}
 		a := l.assignment(s, h, m)
 		r := rows[a.Customer]
-		s, money, evidence := l.evaluate(s, h, a)
+		s, money, evidence := l.evaluate(s, h, a, plan)
 		if s.Meters != nil && r != nil && matches(s, a) && (q.ID == "" || q.ID == a.Customer) {
 			v.Direct += evidence.Direct
 			v.Shared += evidence.Shared
@@ -267,7 +273,11 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 						fact.Tags = maps.Clone(fact.Tags)
 						delete(fact.Tags, "cost-center")
 					}
-					v.Analysis.record(fact)
+					if s.Meters != nil {
+						v.Analysis.recordMapped(fact, assignment.Service == "AI", s.Account)
+					} else {
+						v.Analysis.record(fact)
+					}
 				}
 			}
 		}

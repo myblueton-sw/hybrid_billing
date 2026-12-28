@@ -22,7 +22,7 @@ import { screenTabText } from "./ScreenTabLabel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Mode } from "../shared/types";
 import { localeOf, shellLocale } from "../service/helpers";
-import { billingContext, serviceQuery } from "./service-navigation";
+import { billingContext, collectionScope, serviceQuery } from "./service-navigation";
 import ServiceNavigation from "./ServiceNavigation";
 import { parentFor, sectionLabelFor, relatedScreens, screenLabel } from "./service-ia";
 import { interimScreen, interimTab } from "./interim-panels";
@@ -197,6 +197,8 @@ export default function App() {
   const backToOverview = <a className="df-shortcut" href={"#/home?lang="+l+"&portfolio="+profile+(returnMonth?"&cycle-month="+returnMonth:"")}>{local(l,["운영 홈으로","Operations home","الرئيسية"])}</a>;
   const directoryMode=demoFocusAccess && !!screen && !route.objectId && !route.cloud && !route.tab && !route.step && !params.get("view") && !["practice","exercise","schedule","collected","setup","bill-month","demoFocus","showback"].some(k=>params.has(k)) && Object.values(menus).some(list=>list.includes(screen.id));
   const cycle = !directoryMode && demoFocusAccess && !!screen && Object.hasOwn(cyclePaths,screen.id) && !route.objectId && !route.cloud && !route.tab && !route.step && !params.get("view") && !params.has("practice") && !params.has("schedule") && !params.has("collected") && !params.has("setup") && !params.has("bill-month");
+  const nativeCollector = !privateAdmin && !demoServer && activeSession?.role==="administrator" && activeSession.user==="admin" && audience==="admin" && !developer;
+  const collector = (demoFocusAccess || privateAdmin || nativeCollector) && !!screen && ["S02","S04","B08"].includes(screen.id) && !route.cloud && !route.objectId;
   const focusDemo = demoFocusAccess && (live.cloudOnboarding && params.get("setup")!=="manual" || screen?.id==="S04" && params.get("demoFocus")==="1");
   const sbDemo=screen?.id==="B03"&&!privateAdmin&&audience==="admin"&&(!serviceSession&&mode==="synthetic"||demoServer);
   const sbOpen=sbDemo&&params.get("showback")==="1";
@@ -360,6 +362,7 @@ export default function App() {
         searching={!!search.trim()}
         active={navigationId}
         query={serviceQuery(params, screen?.id ?? "")}
+        collection={collector ? params : undefined}
         onNavigate={navigate}
         developer={developer}
         mode={operating}
@@ -562,6 +565,7 @@ export default function App() {
             if (!target) return [];
             const { suffix, changes } = billingContext(screen.id, id, params, route.objectId);
             const path = target.path + suffix;
+            if (collector) Object.assign(changes, collectionScope(params, path));
             return [{ id, label: local(l, screenLabel(id, operating.profile)), href: planningUrl(path, serviceQuery(params, screen.id), changes), onGo: () => navigate(path, changes) }];
           })
       : [];
@@ -573,6 +577,7 @@ export default function App() {
         const period=query.get("period");
         const {suffix,changes}=billingContext(screen.id,id,params,route.objectId);
         const path=target.path+(suffix || (id==="B08" && period && /^\d{4}-(0[1-9]|1[0-2])$/.test(period) ? "/"+period : ""));
+        if (collector) Object.assign(changes, collectionScope(params, path));
         if (screen.id==="B08" && id==="I01" && route.objectId && /^\d{4}-(0[1-9]|1[0-2])$/.test(route.objectId)) changes.period=route.objectId;
         const label=suffix ? local(l,["월별 청구로 돌아가기","Return to monthly billing","العودة للفوترة الشهرية"])+" · "+suffix.slice(1) : local(l,screenLabel(id,operating.profile));
         return [{id,label,href:planningUrl(path,query,changes),onGo:()=>navigate(path,changes)}];
@@ -908,7 +913,7 @@ export default function App() {
           />
         )}
         <main data-operations={demoFocusAccess && params.get("practice")==="1" || undefined} data-page={developer ? undefined : screen?.id} id="main" tabIndex={-1} className="planning-main">
-          {!privateAdmin && (directoryMode || cycle || focusDemo ? <div hidden>{demoData}</div> : demoData)}
+          {!privateAdmin && (directoryMode || cycle || focusDemo || (collector && params.has("schedule")) ? <div hidden>{demoData}</div> : demoData)}
           {demoFocusAccess && !directoryMode && !cycle && backToOverview}
           {directoryMode && screen && activeSession ? <Portfolio key={activeSession.csrf+portfolioKey} profile={profile} admin={activeSession.user==="sample-admin"} params={params} csrf={activeSession.csrf} l={l} screen={screen.id}/> : !privateAdmin && route.tool ? (
             <>
@@ -1150,7 +1155,7 @@ export default function App() {
               <div
                 id="content" data-workspace-page={screen.id}
                 key={
-                  liveReadWorkbench || remaining
+                  liveReadWorkbench || remaining || (collector && params.get("schedule")==="1")
                     ? screen.id + ":" + l
                     : screenKey + ":" + tab + (liveService ? ":" + l : "")
                 }
@@ -1158,12 +1163,12 @@ export default function App() {
                 {cycle&&<div className="fc-heading"><h1>{pageTitle}</h1>{backToOverview}</div>}
                 {!cycle&&sbDemo&&<a href={"#/allocations?lang="+l+toolsContext+(sbOpen?"":"&showback=1")}>{sbOpen?local(l,["배분 정책으로 돌아가기","Allocation policies","سياسات التوزيع"]):local(l,["서비스별 비용 · Showback","Service costs · Showback","تكاليف الخدمات · Showback"])}</a>}
                 <PageChrome.Provider value={holdChrome}>
-                  {!cycle && demoFocusAccess && !focusDemo && ["S01","S02","S03","S04"].includes(screen.id) && !route.objectId && !route.cloud &&
+                  {!cycle && !params.has("schedule") && demoFocusAccess && !focusDemo && ["S01","S02","S03","S04"].includes(screen.id) && !route.objectId && !route.cloud &&
                     <a className="df-shortcut" href={(screen.id==="S04"?"#/source-data?demoFocus=1&":"#/onboarding?exercise=1&")+"lang="+l+toolsContext}>
                       {screen.id==="S04"?local(l,["FOCUS 데모 비용 보기","View FOCUS demo costs","عرض تكاليف FOCUS التجريبية"]):local(l,["FOCUS 데모 연결 및 수집 내역","FOCUS demo connections and deliveries","اتصالات FOCUS التجريبية والدفعات"])}
                     </a>}
-                  {!cycle && screen.id==="S02" && serviceSession && (focusDemo||privateAdmin) && !route.cloud && !route.objectId && <a className="df-shortcut" href={"#/onboarding?lang="+l+toolsContext+(params.get("schedule")==="1"?"":"&schedule=1")}>{params.get("schedule")==="1"?local(l,["서비스 설정으로 돌아가기","Back to service setup","العودة إلى إعداد الخدمة"]):local(l,["자동 수집 관리","Manage automatic collection","إدارة الجمع التلقائي"])}</a>}
-                  {cycle && serviceSession ? <FocusCycle key={serviceSession.session.csrf + screen.id + params.get("cycle-month")} l={l} csrf={serviceSession.session.csrf} screen={screen.id} params={params} onState={onState}/> : screen.id==="S02" && serviceSession && (focusDemo||privateAdmin) && !route.cloud && !route.objectId && params.get("schedule")==="1" ? <CollectionSchedule key={serviceSession.session.csrf} l={l} csrf={serviceSession.session.csrf} demo={!privateAdmin} onState={onState}/> : focusDemo && serviceSession ? <DemoFocus toolsContext={toolsContext} key={serviceSession.session.csrf+screen.id+params.get("collected")} collected={params.get("collected")==="1"} l={l} costs={screen.id==="S04"} csrf={serviceSession.session.csrf} onState={onState}/> : sbOpen?<DemoPanel l={l}/>:privateAdmin && serviceSession ? <OwnerWorkspace ledger={ownerBook} id={screen.id} hash={hash} l={l} csrf={serviceSession.session.csrf} onState={onState}/> : caseQueue && serviceSession ? <CasePanel demoQueue={demoServer} session={serviceSession.session} locale={l}/> : <ScreenBody live={live} screen={screen} l={l} params={route.subjectId ? new URLSearchParams([...[...params].filter(([k]) => k !== "charge"), ["charge", route.subjectId]]) : params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
+                  {!cycle && collector && serviceSession && (screen.id==="S02" || !params.has("schedule")) && <a className="df-shortcut" href={"#/onboarding?lang="+l+toolsContext+(params.get("schedule")==="1"?"":"&schedule=1")}>{params.get("schedule")==="1"?local(l,["서비스 설정으로 돌아가기","Back to service setup","العودة إلى إعداد الخدمة"]):local(l,["자동 수집 관리","Manage automatic collection","إدارة الجمع التلقائي"])}</a>}
+                  {cycle && serviceSession ? <FocusCycle key={serviceSession.session.csrf + screen.id + params.get("cycle-month")} l={l} csrf={serviceSession.session.csrf} screen={screen.id} params={params} onState={onState}/> : collector && serviceSession && params.get("schedule")==="1" ? <CollectionSchedule key={serviceSession.session.csrf+screen.id} initial={params.get("connection")??""} screen={screen.id} native={nativeCollector} l={l} csrf={serviceSession.session.csrf} demo={demoFocusAccess} onState={onState}/> : focusDemo && serviceSession ? <DemoFocus toolsContext={toolsContext} key={serviceSession.session.csrf+screen.id+params.get("collected")} collected={params.get("collected")==="1"} l={l} costs={screen.id==="S04"} csrf={serviceSession.session.csrf} onState={onState}/> : sbOpen?<DemoPanel l={l}/>:privateAdmin && serviceSession ? <OwnerWorkspace ledger={ownerBook} id={screen.id} hash={hash} l={l} csrf={serviceSession.session.csrf} onState={onState}/> : caseQueue && serviceSession ? <CasePanel demoQueue={demoServer} session={serviceSession.session} locale={l}/> : <ScreenBody live={live} screen={screen} l={l} params={route.subjectId ? new URLSearchParams([...[...params].filter(([k]) => k !== "charge"), ["charge", route.subjectId]]) : params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
                     objectId={route.objectId} cloud={route.cloud} serviceSession={serviceSession} onState={onState} setDirty={setDirty} canLeave={canLeave} />}
                 </PageChrome.Provider>
               </div>

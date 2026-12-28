@@ -60,3 +60,32 @@ func TestScheduleOwnerBinding(t *testing.T) {
 		t.Fatal("revoked")
 	}
 }
+
+func TestScheduleWithoutAWS(t *testing.T) {
+	f := setup(t, SeedNone).ready()
+	login := "first@example.invalid"
+	if got := f.auth("redeem", activationBody(f.links()[""], login), f.pre()); got.status != 204 {
+		t.Fatal(got.status)
+	}
+	cookie, csrf, v, err := f.s.openSession(LoginTriple(login), EmptyWorkspace, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest(http.MethodGet, "/api/v1/focus-schedule/costs", nil)
+	r.Header.Set(clientHeader, ConsoleClient)
+	r.Header.Set("Sec-Fetch-Site", "same-origin")
+	r.Header.Set(csrfHeader, csrf)
+	r.AddCookie(cookie)
+	if !f.s.scheduleAuthorized(r) {
+		t.Fatal("boot admin")
+	}
+	r.Header.Set(csrfHeader, "other")
+	if f.s.scheduleAuthorized(r) {
+		t.Fatal("csrf")
+	}
+	f.s.dropSession(v, "")
+	r.Header.Set(csrfHeader, csrf)
+	if f.s.scheduleAuthorized(r) {
+		t.Fatal("expired")
+	}
+}

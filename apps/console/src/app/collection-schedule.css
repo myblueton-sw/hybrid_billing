@@ -19,7 +19,7 @@
 }
 .fs-bar {
   display: grid;
-  grid-template-columns: 1.3fr 0.7fr 1.2fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: var(--space-16);
   border-block: 1px solid var(--border-divider);
   padding-block: var(--space-16);
@@ -148,4 +148,38 @@
     border-block-end: 1px solid var(--border-divider);
     padding-block-end: var(--space-12);
   }
+}
+.fs-schedule .fs-meta {
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+.fs-schedule .fs-amount {
+  font-size: var(--text-20);
+  font-weight: var(--weight-strong);
+  color: var(--text-body);
+}
+.fs-schedule .fs-controls a {
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
+}
+#main #content .fs-schedule .fs-cost :is(td, th):last-child {
+  text-align: end;
+}
+.fs-cost-head > button {
+  margin-inline-start: auto;
+}
+.fs-cost-filters select:disabled {
+  color: var(--text-muted);
+  opacity: 1;
+}
+@media (min-width: 1100px) {
+  .fs-cost-filters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: end;
+  }
+}
+.fs-schedule .fs-cost-filters + p > bdi {
+  direction: ltr;
+  display: inline-block;
+  white-space: nowrap;
 }

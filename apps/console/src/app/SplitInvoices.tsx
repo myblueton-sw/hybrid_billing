@@ -10,6 +10,7 @@ import type { InvoiceRow } from "./portfolio-model";
 import { useEffect, useState } from "react";
 import { Button } from "../shared/controls/Button";
 import type { Locale } from "../shared/types";
+import { MeterDetails } from "./PortfolioMeter";
 import { Command, InvoiceQuestion, type FlowProps } from "./PortfolioFlow";
 import {
   clearScope,
@@ -187,7 +188,13 @@ export function InvoiceFilters({ p }: { p: FlowProps }) {
   }
   const customers=new Map(choices.map(x=>[x.Owner,x.Customer]));
   const services=new Map(choices.map(x=>[x.Service,x.Service]));
-  const accounts=new Map(choices.filter(x=>inScope(f.provider,x.Provider)).map(x=>[x.Account,x.Account]));
+  const accounts=new Map<string,string>();
+  for (const x of choices) {
+    if (!inScope(f.provider,x.Provider)) continue;
+    const source=d.SourceAccounts?.[x.Account] ?? x.Account;
+    accounts.set(source,source);
+    if (source!==x.Account && f.account && inScope(f.account,x.Account)) accounts.set(x.Account,x.Account);
+  }
   const all = t("All", "전체", "الكل");
   const labels = stateLabels(t);
   const selected = Object.entries(initial)
@@ -341,7 +348,7 @@ export function SplitInvoices(p: FlowProps) {
   const filtered = rows.filter(
     (r) =>
       inScope(find("provider"),r.Provider) &&
-      inScope(find("account"),r.Account) &&
+      (inScope(find("account"),r.Account) || inScope(find("account"),d.SourceAccounts?.[r.Account] ?? "")) &&
       inScope(find("business"),r.Service) &&
       (!find("manager") || r.Manager.toLowerCase() === find("manager")) &&
       (!find("invoice-state") || lifecycle(r) === find("invoice-state")) &&
@@ -375,7 +382,7 @@ export function SplitInvoices(p: FlowProps) {
   const number = t("Invoice number", "청구서 번호", "رقم الفاتورة");
   const client = t("Customer", "고객", "العميل");
   const provider = t("Provider", "공급사", "المزوّد");
-  const account = t("Account", "청구 계정", "الحساب");
+  const account = d.SourceAccounts ? t("Allocation ID", "배분 ID", "معرّف التوزيع") : t("Account", "청구 계정", "الحساب");
   const service = t("Business service", "업무 서비스", "خدمة الأعمال");
   const status = t("Status", "상태", "الحالة");
   const doc = current && d.Invoices?.find((v) => v.Account === current.Account);
@@ -537,7 +544,7 @@ export function SplitInvoices(p: FlowProps) {
                   cells: [
                     <>
                       <bdi>{r.Name}</bdi>
-                      <small>{r.Account}</small>
+                      <small>{d.SourceAccounts?.[r.Account] ?? r.Account}</small>
                     </>,
                     r.Service,
                     <button
@@ -584,7 +591,7 @@ export function SplitInvoices(p: FlowProps) {
             {current.Client} · {current.Contract}
           </span>
           <span>
-            {current.Name} · {current.Service} · {current.Account}
+            {current.Name} · {current.Service} · {d.SourceAccounts && d.SourceAccounts[current.Account]+" · "}{current.Account}
           </span>
           <small>
             {d.Published && current.Customer === "C0001"
@@ -596,6 +603,7 @@ export function SplitInvoices(p: FlowProps) {
               : t("Internal only", "내부 조회 전용", "للاستخدام الداخلي")}
           </small>
           <h3>{t("Charge calculation", "청구액 계산 근거", "حساب الرسوم")}</h3>
+          <MeterDetails p={p} account={current.Account} />
           <dl className="pf-breakdown">
             <div>
               <dt>{t("Supplier cost", "공급 원가", "تكلفة المزوّد")}</dt>
@@ -603,7 +611,7 @@ export function SplitInvoices(p: FlowProps) {
             </div>
             <div>
               <dt>
-                {t("Markup", "가산액", "الزيادة")} ({d.Detail?.Rate}%)
+                {t("Markup", "가산액", "الزيادة")} ({d.Evidence?.[current.Account]?.Rate ?? d.Detail?.Rate}%)
               </dt>
               <dd>{num(current.Base - current.Cost, true)}</dd>
             </div>

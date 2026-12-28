@@ -14,7 +14,12 @@ def main():
     logging.disable(logging.CRITICAL)
     os.umask(0o077)
     request = decode(sys.stdin.buffer.read())
+    request["multiple"] = True
+    request["history"] = request["demo"]
     schedule = Schedule(request)
+    if request["action"] in ("costs", "portfolio"):
+        print(json.dumps(schedule.costs(request["action"] == "portfolio")))
+        return
     if request["action"] == "tick":
         schedule.tick()
         return

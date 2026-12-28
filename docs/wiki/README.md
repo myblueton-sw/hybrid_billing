@@ -19,6 +19,8 @@ The [React and TypeScript console](../../apps/console/package.json) presents wor
 
 A supplier cost can enter through [FOCUS import](../../modules/focus_import/). [Normalization](../../modules/normalize/) maps input data, and [reconciliation](../../modules/reconcile/) compares records. [Allocation](../../modules/allocation/) splits costs. [Rating](../../modules/rating/) applies pricing to derive charges. A cost, a customer charge and an issued invoice answer different questions. Check [issuance](../../modules/issuance/) for a document and [ERP observations](../../modules/erpledger/) for downstream results. These are investigation paths. A given deployment may use only some of them.
 
+With the scheduler enabled, the [primary MSP demo](menus.md#msp-billing-from-scheduled-demo-deliveries) uses four months of verified sample deliveries. The [scheduled account view](../../apps/console/src/app/CollectedCosts.tsx) shows provider costs. The [pricing preview](../../apps/console/src/app/PortfolioMeter.tsx) compares estimated charges before settlement. The local demo ledger stores saved pricing and issued documents. A fresh checkout does not include the operator’s saved months.
+
 ## Trace a monthly bill
 
 | Question | Console path | Implementation |

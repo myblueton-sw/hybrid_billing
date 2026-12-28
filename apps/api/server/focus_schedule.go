@@ -39,7 +39,7 @@ func scheduleConfig(c Config) bool {
 	if c.SchedulePython == "" && c.ScheduleScript == "" {
 		return true
 	}
-	return filepath.IsAbs(c.SchedulePython) && filepath.IsAbs(c.ScheduleScript) && (c.Seed == SeedSample || c.AWSCostAccount != "")
+	return filepath.IsAbs(c.SchedulePython) && filepath.IsAbs(c.ScheduleScript) && (c.Seed == SeedSample || c.Seed == SeedNone)
 }
 
 func (s *Server) scheduleCommand(ctx context.Context, a scheduleAction) ([]byte, error) {
@@ -108,6 +108,11 @@ func (s *Server) startSchedule() {
 				return
 			}
 			if _, err := os.Stat(filepath.Join(s.cfg.Data, "focus-schedule")); err != nil {
+				if _, err := os.Stat(filepath.Join(s.cfg.Data, "focus-approved")); err != nil {
+					return
+				}
+			}
+			if ctx.Err() != nil {
 				return
 			}
 			run, end := context.WithTimeout(ctx, 8*time.Minute)
@@ -145,7 +150,7 @@ func (s *Server) scheduleAuthorized(r *http.Request) bool {
 		r = r.Clone(r.Context())
 		r.Header.Del("Cookie")
 		r.AddCookie(&http.Cookie{Name: CookieName, Value: owner.Value})
-	} else if !s.demoSignIn() {
+	} else if s.cfg.Seed != SeedNone && !s.demoSignIn() {
 		return false
 	}
 	s.domain.RLock()
@@ -158,17 +163,24 @@ func (s *Server) scheduleAuthorized(r *http.Request) bool {
 		if paired == "" || found.sampleBinding != verifierOf([]byte(paired)) {
 			return false
 		}
-	} else if !found.directDemo || !sameToken(found.csrf, token) || found.workspace != SampleWorkspace {
+	} else if s.cfg.Seed == SeedNone {
+		if found.directDemo || found.workspace != EmptyWorkspace || !sameToken(found.csrf, token) {
+			return false
+		}
+	} else if found.alternateSample || !found.directDemo || !sameToken(found.csrf, token) || found.workspace != SampleWorkspace {
 		return false
 	}
 	answer, code := s.access(found)
-	return code == "" && answer.Workspace() == s.bootWorkspace && answer.Role() == identity.Administrator && (s.cfg.Seed == SeedSample || answer.User() == s.bootUser)
+	return code == "" && answer.Workspace() == s.bootWorkspace && answer.Role() == identity.Administrator && ((s.cfg.Seed == SeedSample && answer.User() == SampleAdmin) || (s.cfg.Seed != SeedSample && answer.User() == s.bootUser))
 }
 
 func (s *Server) focusSchedule(w http.ResponseWriter, r *http.Request) {
 	req := r.Header.Get("X-Request-Id")
 	w.Header().Set("Cache-Control", "no-store")
 	a := scheduleAction{Action: "view"}
+	if strings.HasSuffix(r.URL.Path, "/costs") {
+		a.Action = "costs"
+	}
 	if r.Method == http.MethodPost {
 		b, err := io.ReadAll(io.LimitReader(r.Body, 513))
 		dec := json.NewDecoder(bytes.NewReader(b))
@@ -176,7 +188,11 @@ func (s *Server) focusSchedule(w http.ResponseWriter, r *http.Request) {
 			fail(w, 400, "request_invalid", req)
 			return
 		}
-		_, known := sourceProfile(a.Provider)
+		provider, alias, named := strings.Cut(a.Provider, "--")
+		_, known := sourceProfile(provider)
+		if named && (alias == "" || len(alias) > 32 || strings.Trim(alias, "abcdefghijklmnopqrstuvwxyz0123456789") != "") {
+			known = false
+		}
 		if !known || a.Revision == nil || *a.Revision < 0 || len(a.Pin) != 64 || strings.Trim(a.Pin, "0123456789abcdef") != "" || !(a.Action == "start" || a.Action == "run" || a.Action == "pause" || s.cfg.Seed == SeedSample && (a.Action == "partial" || a.Action == "large")) {
 			fail(w, 400, "request_invalid", req)
 			return
@@ -200,7 +216,7 @@ func (s *Server) focusSchedule(w http.ResponseWriter, r *http.Request) {
 	ctx, stop := context.WithTimeout(r.Context(), 10*time.Second)
 	defer stop()
 	data, err := s.scheduleCommand(ctx, a)
-	if err != nil || !json.Valid(data) || len(data) > 65536 {
+	if err != nil || !json.Valid(data) || len(data) > 8<<20 {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && exit.ExitCode() == 3 {
 			fail(w, 409, "state_changed", req)

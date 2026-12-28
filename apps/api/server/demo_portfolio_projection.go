@@ -28,7 +28,13 @@ type portfolioInvoiceRow struct {
 	Pending                                                                                 bool
 }
 type portfolioReport struct {
-	InvoiceIndex                                []portfolioInvoiceRow `json:",omitempty"`
+	Policy                                      string `json:",omitempty"`
+	Direct, Shared                              int64
+	Evidence                                    map[string]allocationEvidence `json:",omitempty"`
+	ContractRates                               map[string]int                `json:",omitempty"`
+	SourceAccounts                              map[string]string             `json:",omitempty"`
+	Locked                                      bool                          `json:",omitempty"`
+	InvoiceIndex                                []portfolioInvoiceRow         `json:",omitempty"`
 	Training, Split, Final, Published           bool
 	Invoices                                    []ledgerInvoice `json:",omitempty"`
 	InvoiceCount, PortalCount                   int
@@ -111,6 +117,13 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 	}
 	close, closed := l.state.Months[q.Month]
 	if msp {
+		if l.export.Origin != "" {
+			v.SourceAccounts = map[string]string{}
+			v.Policy = l.policy(q.Month)
+			v.ContractRates = map[string]int{}
+			v.Evidence = map[string]allocationEvidence{}
+			v.Locked = close.Locked != nil
+		}
 		v.Phase = "open"
 		if closed {
 			v.Phase = "settled"
@@ -149,7 +162,7 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 	name := strings.ToLower(strings.TrimSpace(q.Customer))
 	searchName := name != "" && !strings.Contains(name, "|") && !(len(name) == 5 && name[0] == 'c' && customerNumber(strings.ToUpper(name)) > 0)
 	matches := func(s *sampleReceipt, a customerAssignment) bool {
-		return !sliced || providerOK(s.Provider) && accountOK(s.Account) && serviceOK(a.Service) && (customerOK(a.Customer) || searchName && strings.Contains(strings.ToLower(rows[a.Customer].Name), name))
+		return !sliced || providerOK(s.Provider) && (accountOK(s.Account) || s.Parent != "" && accountOK(s.Parent)) && serviceOK(a.Service) && (customerOK(a.Customer) || searchName && strings.Contains(strings.ToLower(rows[a.Customer].Name), name))
 	}
 	numbers := map[string][]string{}
 	providers := map[string]portfolioService{}
@@ -159,9 +172,19 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 		if s.Profile != q.Profile {
 			continue
 		}
+		if s.Parent != "" && v.SourceAccounts != nil {
+			v.SourceAccounts[s.Account] = s.Parent
+		}
 		a := l.assignment(s, h, m)
 		r := rows[a.Customer]
-		money := rateLine(q.Profile, s.Cost[h], a.Customer)
+		s, money, evidence := l.evaluate(s, h, a)
+		if s.Meters != nil && r != nil && matches(s, a) && (q.ID == "" || q.ID == a.Customer) {
+			v.Direct += evidence.Direct
+			v.Shared += evidence.Shared
+			if q.Sources || q.ID != "" {
+				v.Evidence[s.Account] = evidence
+			}
+		}
 		if msp && close.Split {
 			if a.Customer == portalCustomer {
 				v.PortalCount++
@@ -226,7 +249,11 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 				v.Analysis.addSeries("provider", s.Provider, j, s.Cost[j])
 			}
 			if multiAccount {
-				v.Analysis.addSeries("account", s.Account, j, s.Cost[j])
+				account := s.Account
+				if s.Parent != "" && accountOK(s.Parent) {
+					account = s.Parent
+				}
+				v.Analysis.addSeries("account", account, j, s.Cost[j])
 			}
 			if multiService {
 				v.Analysis.addSeries("service", assignment.Service, j, s.Cost[j])
@@ -284,7 +311,7 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 					}
 					v.Lines = append(v.Lines, portfolioService{money, key, name, a.Customer, s.Provider, s.Account, a.Contract})
 				}
-				if q.Sources && providerOK(s.Provider) && accountOK(s.Account) && serviceOK(a.Service) {
+				if q.Sources && providerOK(s.Provider) && (accountOK(s.Account) || s.Parent != "" && accountOK(s.Parent)) && serviceOK(a.Service) {
 					x := sampleAccount{money, s.Account, s.Provider, s.Name, a.Customer, r.Name, a.Contract, a.Service, s.References[h], s.Version, s.Facts[h]}
 					if role != "all" {
 						x.Facts = slices.Clone(s.Facts[h])
@@ -332,6 +359,12 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 			continue
 		}
 		if msp {
+			if v.Policy != "" {
+				for i := 1; i <= r.Contracts; i++ {
+					id := fmt.Sprintf("%s-%02d", u.ID, i)
+					v.ContractRates[id] = l.percent(q.Month, id)
+				}
+			}
 			if list := numbers[u.ID]; len(list) > 0 {
 				r.Document = strings.Join(list, ", ")
 				r.Status = "issued"

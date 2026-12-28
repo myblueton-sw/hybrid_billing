@@ -21,6 +21,8 @@ type postedLine struct {
 	Cost, Charge                          int64
 }
 type ledgerCommand struct {
+	Policy                                                                              string
+	Rate                                                                                *int
 	Action, Version, Month, Account, Customer, Service, Contract, Topic, Number, Digest string
 	Delta                                                                               int64
 }
@@ -83,6 +85,7 @@ func (s *sampleLedger) freeze(h int, now time.Time) (frozenMonth, error) {
 			continue
 		}
 		a := s.assignment(r, h, portfolioMapping{})
+		r, v, _ := s.evaluate(r, h, a)
 		if !a.valid() || seen[r.References[h]] || r.Cost[h] <= 0 {
 			return f, errSimulation
 		}
@@ -92,7 +95,7 @@ func (s *sampleLedger) freeze(h int, now time.Time) (frozenMonth, error) {
 			by[a.Customer] = &sampleBill{Customer: a.Customer}
 		}
 		b := by[a.Customer]
-		v := rateLine("msp", r.Cost[h], a.Customer)
+
 		b.Cost += v.Cost
 		b.Charge += v.Charge
 		b.Lines = append(b.Lines, postedLine{r.Account, r.References[h], a.Contract, a.Service, v.Cost, v.Charge})
@@ -138,10 +141,27 @@ func (s *sampleLedger) change(cmd ledgerCommand, now time.Time) error {
 	if h < 0 {
 		return errSimulation
 	}
+	scheduled := s.export.Origin != ""
+	if scheduled && !s.validInput() {
+		return errSimulationConflict
+	}
 	next := s.state
 	f, closed := next.Months[cmd.Month]
 	next.Months = maps.Clone(next.Months)
 	switch cmd.Action {
+	case "pricing":
+		draft, err := s.pricingDraft(cmd)
+		if err != nil {
+			return err
+		}
+		next = draft
+	case "policy", "rate":
+		if closed {
+			return errSimulationConflict
+		}
+		if err := s.configure(&next, cmd); err != nil {
+			return err
+		}
 	case "map":
 		a := customerAssignment{cmd.Customer, cmd.Service, cmd.Contract}
 		if closed {
@@ -152,6 +172,12 @@ func (s *sampleLedger) change(cmd ledgerCommand, now time.Time) error {
 		}
 		next.Assignments = maps.Clone(next.Assignments)
 		next.Assignments[cmd.Month+"/"+cmd.Account] = a
+		if scheduled {
+			check := sampleLedger{state: next, export: s.export}
+			if !check.validSettings() {
+				return errSimulation
+			}
+		}
 	case "settle":
 		if closed {
 			return errSimulationConflict
@@ -162,6 +188,9 @@ func (s *sampleLedger) change(cmd ledgerCommand, now time.Time) error {
 		}
 		next.Months[cmd.Month] = result
 	case "issue", "split":
+		if scheduled && (cmd.Action != "split" || f.Locked == nil || now.Before(*f.Locked)) {
+			return errSimulationConflict
+		}
 		if !closed || len(f.Documents) > 0 || now.Before(f.At) {
 			return errSimulationConflict
 		}
@@ -170,6 +199,10 @@ func (s *sampleLedger) change(cmd ledgerCommand, now time.Time) error {
 			return errSimulation
 		}
 		if cmd.Action == "split" {
+			if scheduled {
+				at := now.UTC()
+				f.Final = &at
+			}
 			if e := s.splitMonth(&f, h, now, true); e != nil {
 				return e
 			}
@@ -191,6 +224,19 @@ func (s *sampleLedger) change(cmd ledgerCommand, now time.Time) error {
 		}
 		next.Months[cmd.Month] = f
 	case "close", "publish":
+		if scheduled && cmd.Action == "close" {
+			if !closed || f.Locked != nil || f.Split || now.Before(f.At) {
+				return errSimulationConflict
+			}
+			check, e := s.freeze(h, now)
+			if e != nil || check.Digest != f.Digest || cycleDigest(f.Bills) != f.Digest {
+				return errSimulation
+			}
+			at := now.UTC()
+			f.Locked = &at
+			next.Months[cmd.Month] = f
+			break
+		}
 		if !f.Split || now.Before(f.At) {
 			return errSimulationConflict
 		}

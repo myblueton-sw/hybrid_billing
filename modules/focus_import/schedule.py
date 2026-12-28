@@ -6,6 +6,8 @@ import time
 import zlib
 from pathlib import Path
 
+from . import account_sources as connections
+from .cost_inputs import CostInputs
 from .delivery_stream import TOTAL, ROWS, stream_objects
 from .first_read import FirstRead, Hold, canonical, decode, identifier, require
 
@@ -51,16 +53,19 @@ class Schedule:
     def __init__(self, request):
         self.request = request
         self.demo = request["demo"]
+        self.history = self.demo and request.get("history") is True
         self.workspace = identifier(request["workspace"])
         self.primary = request["primary"]
         require(
             (self.demo and self.workspace == "sample-workspace" and not self.primary)
-            or (not self.demo and self.workspace == "workspace" and self.primary),
+            or (not self.demo and self.workspace == "workspace"),
             "scope",
         )
         self.catalog = request["catalog"]
         self.base = Path(request["data"])
         self.folder = secure_dir(self.base / "focus-schedule")
+        if not self.demo and not self.primary:
+            self.primary = connections.installation(self.folder)
         binding = digest(canonical([self.workspace, self.primary]))
         self.root = secure_dir(self.folder / binding)
         self.db = sqlite3.connect(
@@ -74,10 +79,32 @@ class Schedule:
         )
         self.db.execute("PRAGMA synchronous=FULL")
 
-    def profile(self, p):
-        require(p in self.catalog, "scope")
+        self.db.execute(
+            "CREATE TABLE IF NOT EXISTS cost_inputs(provider TEXT, pin TEXT, start TEXT, revision INTEGER, body BLOB NOT NULL, PRIMARY KEY(provider,pin,start))"
+        )
+        self.keys = list(self.catalog)
         if self.demo:
-            acct = "demo-" + p + "-01"
+            if request.get("multiple"):
+                self.keys.extend(k + "--second" for k in self.catalog)
+        else:
+            named = set(connections.keys(self.base, self.catalog))
+            named.update(
+                k
+                for (k,) in self.db.execute("SELECT provider FROM schedule")
+                if connections.provider(k) in self.catalog
+            )
+            self.keys.extend(sorted(named.difference(self.catalog)))
+
+    def approved(self):
+        return connections.sources(
+            self.base, self.catalog, self.primary, self.workspace
+        )
+
+    def profile(self, key):
+        require(key in self.keys, "scope")
+        p = connections.provider(key)
+        if self.demo:
+            acct = "demo-" + p + ("-02" if "--" in key else "-01")
             c = dict(
                 provider=p,
                 account=acct,
@@ -95,26 +122,8 @@ class Schedule:
                 download_host="reports.invalid",
             )
             return c
-        folder = self.base / "focus-approved"
-        path = folder / (p + ".json")
-        require(
-            not folder.is_symlink() and not path.is_symlink() and path.is_file(),
-            "approval",
-        )
-        require(
-            os.name == "nt"
-            or not (path.stat().st_mode | folder.stat().st_mode) & 0o077,
-            "approval",
-        )
-        require(path.stat().st_size <= 131072, "approval")
-        c = decode(path.read_bytes())
-        require(
-            c.pop("ownerAccount") == self.primary
-            and c["workspace"] == self.workspace
-            and c["provider"] == p
-            and c["approved"] is True,
-            "approval",
-        )
+        c = self.approved().get(key)
+        require(c is not None, "approval")
         return c
 
     def get(self, p):
@@ -142,25 +151,45 @@ class Schedule:
 
     def view(self):
         out = []
-        for p in self.catalog:
+        approved = {} if self.demo else self.approved()
+        for p in self.keys:
             s = self.get(p)
             summary = {
                 k: s[k] for k in ("status", "revision", "next", "enabled", "attempts")
             }
             try:
-                c = self.profile(p)
+                c = self.profile(p) if self.demo else approved[p]
+                cfg = connections.window(c, s.get("period"))
+                if self.history:
+                    from .schedule_sample import sample_window
+
+                    cfg = sample_window(cfg, s.get("sampleIndex", 0))
+                    if s.get("receipt"):
+                        cfg.update(
+                            {
+                                k: s["receipt"][k]
+                                for k in ("start", "end")
+                                if k in s["receipt"]
+                            }
+                        )
                 pin = digest(canonical(c))
                 summary.update(
-                    start=c["start"][:10],
-                    end=c["end"][:10],
+                    start=cfg["start"][:10],
+                    end=cfg["end"][:10],
                     account=identifier(c["account"])[-4:],
                     pin=pin,
                 )
+                if c.get("autoStart") is True and not s["revision"]:
+                    summary.update(status="queued")
                 if s.get("pin", pin) != pin:
                     summary.update(status="reapprove", next=0, attempts=0)
                 else:
                     summary.update(
-                        {k: v for k, v in s.get("receipt", {}).items() if k != "digest"}
+                        {
+                            k: v
+                            for k, v in s.get("receipt", {}).items()
+                            if k in ("parts", "rows", "bytes", "manifest", "last")
+                        }
                     )
                     summary["exhausted"] = s.get("exhausted", False)
             except Exception:
@@ -172,13 +201,12 @@ class Schedule:
         if self.demo:
             return 30
         return {"15m": 900, "hourly": 3600, "6h": 21600, "daily": 86400}[
-            self.catalog[p]
+            self.catalog[connections.provider(p)]
         ]
 
     def change(self, p, action, revision, displayed):
         require(
-            p in self.catalog
-            and action in ("start", "pause", "run", "partial", "large"),
+            p in self.keys and action in ("start", "pause", "run", "partial", "large"),
             "command",
         )
         self.db.execute("BEGIN IMMEDIATE")
@@ -199,7 +227,7 @@ class Schedule:
                     s.update(failures=0, polls=0, exhausted=False)
 
                 if action in ("partial", "large"):
-                    require(self.demo and p in OBJECTS, "command")
+                    require(self.demo and connections.provider(p) in OBJECTS, "command")
                 elif action == "start":
                     require(not s["enabled"], "command")
                 elif action == "run":
@@ -222,22 +250,35 @@ class Schedule:
             raise
 
     def worker(self, p, s, c):
+        cfg = connections.window(c, s.get("period"))
         if self.demo:
-            from .schedule_sample import SampleRead
+            from .schedule_sample import SampleRead, account_rows
 
-            return SampleRead(c, self.root, self.request["rows"][p], s["scenario"])
-        tag = "HB_SCHEDULE_" + p.upper() + "_"
-        secret = {
-            "HB_FOCUS_" + k[len(tag) :]: v
-            for k, v in os.environ.items()
-            if k.startswith(tag)
-        }
-        secret["HB_FOCUS_WORKSPACE"] = self.workspace
-        return FirstRead(c, self.root, secret)
+            base = connections.provider(p)
+            rows = self.request["rows"][base]
+            if self.request.get("multiple"):
+                rows = account_rows(cfg, rows)
+            if self.history:
+                from .schedule_sample import month_rows, sample_window
+
+                index = s.get("sampleIndex", 0)
+                cfg = sample_window(cfg, index)
+                rows = month_rows(cfg, rows, index)
+            return SampleRead(cfg, self.root, rows, s["scenario"])
+        w = FirstRead(cfg, self.root, connections.credentials(p, self.workspace))
+        w.local_delivery = c.get("localDelivery") is True
+        return w
 
     def release(self, p, w, folder):
-        if p in OBJECTS:
-            rows = stream_objects(w, w.sample_listing() if self.demo else None)
+        inputs = CostInputs(w)
+        if w.p in OBJECTS:
+            listing = w.sample_listing() if self.demo else None
+            if not self.demo and w.local_delivery:
+
+                def listing():
+                    return connections.approved_listing(self.base, p, w.c)
+
+            rows = stream_objects(w, listing)
         else:
             rows = w.fetch()
         count = 0
@@ -247,6 +288,7 @@ class Schedule:
             with gzip.GzipFile(fileobj=file, mode="wb", mtime=0) as z:
                 for r in rows:
                     w.validate_row(r)
+                    inputs.add(r)
                     line = canonical(r) + b"\n"
                     count += 1
                     size += len(line)
@@ -258,6 +300,9 @@ class Schedule:
         require(count, "waiting")
         return dict(
             rows=count,
+            projection=inputs.data(),
+            start=w.c["start"],
+            end=w.c["end"],
             bytes=size,
             parts=getattr(w, "parts", 1),
             manifest=getattr(w, "manifest", False),
@@ -292,7 +337,13 @@ class Schedule:
             attempts=s["attempts"] + 1,
             revision=s["revision"] + 1,
         )
-        if p in ("redis", "pinecone", "atlas"):
+        if not self.demo and "period" not in s:
+            try:
+                if self.profile(p).get("monthly"):
+                    s["period"] = time.strftime("%Y-%m", time.gmtime())
+            except Exception:
+                pass
+        if connections.provider(p) in ("redis", "pinecone", "atlas"):
             s.setdefault("generation", s["revision"])
         self.put(p, s)
         folder = secure_dir(self.root / p)
@@ -325,10 +376,22 @@ class Schedule:
             except Exception:
                 state = "approval"
             if state == "success":
+                projection = result.pop("projection")
                 old = s.get("receipt", {})
                 if not intact:
                     os.replace(stage, out)
-                if old.get("digest") == result["digest"] and intact:
+                projection_bytes = canonical(projection)
+                result["projectionHash"] = digest(projection_bytes)
+                result["archiveSize"] = out.stat().st_size
+                result["modified"] = out.stat().st_mtime_ns
+                if (
+                    old.get("projectionHash") == result["projectionHash"]
+                    and old.get("modified") == result["modified"]
+                    and old.get("digest") == result["digest"]
+                    and intact
+                    and old.get("start") == result["start"]
+                    and old.get("end") == result["end"]
+                ):
                     state = "unchanged"
                 else:
                     self.db.execute(
@@ -337,9 +400,21 @@ class Schedule:
                             p,
                             s["pin"],
                             s["revision"],
-                            canonical(dict(result, start=c["start"], end=c["end"])),
+                            canonical(result),
                         ),
                     )
+                if state == "success" and s["scenario"] != "large":
+                    self.db.execute(
+                        "INSERT OR REPLACE INTO cost_inputs VALUES(?,?,?,?,?)",
+                        (
+                            p,
+                            s["pin"],
+                            result["start"],
+                            s["revision"],
+                            projection_bytes,
+                        ),
+                    )
+                s.pop("period", None)
                 s["receipt"] = result
                 s.update(failures=0, polls=0, exhausted=False)
                 s.pop("generation", None)
@@ -358,6 +433,8 @@ class Schedule:
                     or state == "reconcile_submission"
                 ):
                     s.update(enabled=False, exhausted=True)
+            if not s["enabled"] and "generation" not in s:
+                s.pop("period", None)
             if s["scenario"] == "large":
                 s.update(enabled=False, scenario="normal")
             delay = (
@@ -365,6 +442,12 @@ class Schedule:
                 if state == "report_pending"
                 else self.interval(p)
             )
+            if self.history and state in ("success", "unchanged") and s["enabled"]:
+                from .schedule_sample import SAMPLE_MONTHS
+
+                if s.get("sampleIndex", 0) < len(SAMPLE_MONTHS) - 1:
+                    s["sampleIndex"] = s.get("sampleIndex", 0) + 1
+                    delay = 1
             s.update(
                 status=state,
                 next=int(time.time()) + delay if s["enabled"] else 0,
@@ -375,9 +458,74 @@ class Schedule:
             self.db.rollback()
             stage.unlink(missing_ok=True)
 
+    def costs(self, portfolio=False):
+        if portfolio:
+            require(self.history, "scope")
+        entries = []
+        budget = 7 * 1024 * 1024
+        approved = {} if self.demo else self.approved()
+        for key, pin, revision, body, receipt in self.db.execute(
+            "SELECT c.provider,c.pin,c.revision,c.body,r.body FROM cost_inputs c JOIN receipts r USING(provider,pin,revision) JOIN schedule s ON c.provider=s.provider ORDER BY c.start DESC,c.provider"
+        ):
+            if key not in self.keys:
+                continue
+            c = self.profile(key) if self.demo else approved.get(key)
+            if not c or digest(canonical(c)) != pin or self.get(key).get("pin") != pin:
+                continue
+            r = decode(receipt)
+            path = self.root / key / pin / (r["digest"] + ".jsonl.gz")
+            if (
+                path.is_symlink()
+                or not path.is_file()
+                or r.get("projectionHash") != digest(body)
+                or path.stat().st_size != r.get("archiveSize")
+                or path.stat().st_mtime_ns != r.get("modified")
+            ):
+                continue
+            budget -= len(body) + 512
+            require(budget >= 0, "too_large")
+            if portfolio:
+                from .schedule_portfolio import allocation_input
+
+                entries.append(allocation_input(path, r, c, body))
+                continue
+            entries.append(
+                dict(
+                    decode(body),
+                    id=key,
+                    revision=revision,
+                    account=c["account"][-4:],
+                    start=r["start"],
+                    end=r["end"],
+                    rows=r["rows"],
+                    last=r["last"],
+                )
+            )
+        return {"entries": entries}
+
     def tick(self):
         from .file_lock import exclusive_lock
 
         with exclusive_lock(self.root / "worker.lock"):
-            for p in sorted(self.catalog, key=lambda k: self.get(k)["next"]):
+            if self.history:
+                for key in self.keys:
+                    if not self.get(key)["revision"]:
+                        try:
+                            self.change(
+                                key, "start", 0, digest(canonical(self.profile(key)))
+                            )
+                        except Hold:
+                            continue
+            if not self.demo:
+                for key, c in self.approved().items():
+                    if (
+                        key in self.keys
+                        and c.get("autoStart") is True
+                        and self.get(key)["revision"] == 0
+                    ):
+                        try:
+                            self.change(key, "start", 0, digest(canonical(c)))
+                        except Hold:
+                            continue
+            for p in sorted(self.keys, key=lambda k: self.get(k)["next"]):
                 self.process(p)

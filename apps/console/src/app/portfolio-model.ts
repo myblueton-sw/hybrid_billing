@@ -60,6 +60,15 @@ export const clearScope = {
   business: "",
 };
 export type View = {
+  Policy?: string;
+  ContractRates?: Record<string, number>;
+  Evidence?: Record<string, {
+    Linked: string; Tag: string; Product: string; Unit: string;
+    Used: number; SharedUnits: number; Direct: number; Shared: number;
+    Rate: number; Manual: boolean;
+  }>;
+  SourceAccounts?: Record<string, string>;
+  Locked?: boolean;
   Supplemental?: Pick<Account, "Provider" | "Account" | "Name">[];
   Choices?: Pick<
     Account,

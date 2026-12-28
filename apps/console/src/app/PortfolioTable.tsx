@@ -109,6 +109,14 @@ export function download(
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+function contractRates(d: Panel["data"], r: { ID: string; Contracts: number; Rate: number }) {
+  if (!d.ContractRates) return r.Rate + "%";
+  return Array.from({ length: r.Contracts }, (_, i) => {
+    const id = r.ID + "-0" + (i + 1);
+    return <bdi dir="ltr" key={id}>{i > 0 && " · "}{id} {d.ContractRates?.[id]}%</bdi>;
+  });
+}
+
 export function PortfolioTable(p: Panel) {
   const { data: d, t, names, screen, params, href } = p;
   const home = screen === "U01",
@@ -247,7 +255,7 @@ export function PortfolioTable(p: Panel) {
                   ...(m ? [num(r.Charge)] : []),
                 ]
               : contracts
-                ? [r.Contracts, r.Rate + "%", num(r.Cost), num(r.Charge)]
+                ? [r.Contracts, contractRates(d, r), num(r.Cost), num(r.Charge)]
                 : m
                   ? [
                       closing ? (
@@ -603,7 +611,7 @@ export function PortfolioDetails(p: Panel) {
             {t("Supplier cost", "공급 원가", "تكلفة المورد")}
             <bdi dir="ltr">
               {format(r.Cost)} USD · {t("Markup", "가산율", "نسبة الزيادة")}{" "}
-              {r.Rate}%
+              {contractRates(d, r)}
             </bdi>
           </div>
         )}

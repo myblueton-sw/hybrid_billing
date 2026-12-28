@@ -12,9 +12,9 @@ export function inScope(value: string, id: string) {
   return !value || value.toLowerCase().split("|").includes(id.toLowerCase());
 }
 
-export function PortfolioMulti({field, label, value, options, change, t, first=false}: {
+export function PortfolioMulti({field, label, value, options, change, t, first=false, single=false}: {
   field: string; label:string; value:string; options:Map<string,string>;
-  change:(next:string)=>void; t: Translator; first?:boolean;
+  change:(next:string)=>void; t: Translator; first?:boolean; single?:boolean;
 }) {
   const id=useId();
   const trigger=useRef<HTMLButtonElement>(null);
@@ -39,11 +39,11 @@ export function PortfolioMulti({field, label, value, options, change, t, first=f
         onChange={e=>{e.stopPropagation();search(e.target.value);show(50)}}
         onCompositionStart={e=>e.stopPropagation()} onCompositionEnd={e=>e.stopPropagation()}
         onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();if(!e.nativeEvent.isComposing&&results.length===1)e.currentTarget.parentElement?.querySelector<HTMLInputElement>('input[data-choice]')?.click()}}}/>
-      <label><input type="checkbox" checked={!value} onChange={()=>change("")}/>{all}</label>
+      {!single && <label><input type="checkbox" checked={!value} onChange={()=>change("")}/>{all}</label>}
       {picked.length>=32&&<span role="status">{t("Up to 32 selections","최대 32개 선택","حتى 32 اختيارًا")}</span>}
       {results.slice(0,limit).map(([k,v])=><label key={k}>
-        <input type="checkbox" data-choice={k} checked={picked.includes(k)} disabled={picked.length>=32&&!picked.includes(k)}
-          onChange={e=>change((e.target.checked?[...picked,k]:picked.filter(x=>x!==k)).join("|"))}/>
+        <input type={single ? "radio" : "checkbox"} name={single ? id : undefined} data-choice={k} checked={picked.includes(k)} disabled={picked.length>=32&&!picked.includes(k)}
+          onChange={e=>{if(single){change(k);close();trigger.current?.focus();return}change((e.target.checked?[...picked,k]:picked.filter(x=>x!==k)).join("|"))}}/>
         <span>{v}{field==="customer"&&v!==k&&<small> · <bdi>{k}</bdi></small>}</span>
       </label>)}
       {!results.length&&<span role="status">{t("No matches","일치하는 항목 없음","لا توجد نتائج")}</span>}

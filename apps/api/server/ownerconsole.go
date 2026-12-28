@@ -115,6 +115,7 @@ func (s *Server) ownerHandler() http.Handler {
 	mux.HandleFunc("POST /api/owner/v1/auth/redeem", s.redeem)
 	mux.HandleFunc("POST /api/owner/v1/auth/login", s.login)
 	mux.HandleFunc("GET /api/owner/focus-schedule", s.focusSchedule)
+	mux.HandleFunc("GET /api/owner/focus-schedule/costs", s.focusSchedule)
 	mux.HandleFunc("POST /api/owner/focus-schedule", s.focusSchedule)
 	mux.HandleFunc("GET /api/owner/costs", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")

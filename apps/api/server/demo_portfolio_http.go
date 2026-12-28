@@ -207,7 +207,11 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 			err = errPortfolioDenied
 			return
 		}
-		ledger, loadErr := sim.ledger(active, s.clock())
+		viewSim := sim
+		if sim.fixtures != nil && !active.alternateSample && ((!post && q.Profile != "msp") || (post && (cmd.Action == "" || cmd.Action == "switch" && cmd.Version != "" && sim.fixtures.ledgers[0] != nil && cmd.Version == sim.fixtures.ledgers[0].version()))) {
+			viewSim = sim.fixtures
+		}
+		ledger, loadErr := viewSim.ledger(active, s.clock())
 		if loadErr != nil {
 			err = loadErr
 			return
@@ -242,6 +246,10 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 			default:
 				if (cmd.Action == "publish" || cmd.Action == "correct") && (!s.trainingPortal() || active.alternateSample) || !s.sampleWriteAllowed(answer) || cmd.Action == "inquire" && (s.cfg.PortalPublication != "" || s.closingReadAllowed(answer) != "") {
 					err = errPortfolioDenied
+					return
+				}
+				if cmd.Action == "preview-pricing" {
+					out, err = ledger.previewPricing(cmd)
 					return
 				}
 				err = ledger.change(cmd, s.clock())

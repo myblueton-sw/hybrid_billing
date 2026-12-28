@@ -802,3 +802,16 @@
     white-space: normal;
   }
 }
+
+.service-shell .service-navigation .service-business .service-more > summary::before {
+  content: none;
+}
+.service-shell .service-navigation .service-business .service-more > summary {
+  min-block-size: var(--nav-child-h);
+  padding-inline-start: calc(var(--space-40) + var(--space-2));
+  font-weight: var(--weight-regular);
+  color: var(--text-muted);
+}
+.service-shell .service-navigation .service-business .service-more > a {
+  padding-inline-start: var(--space-64);
+}

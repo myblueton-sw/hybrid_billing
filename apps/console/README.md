@@ -1,24 +1,17 @@
-# React console — HB-67
+# Hybrid Billing console
 
-Corrected implementation increment: baseline six-domain shell and all 112 navigation identities, with thirteen distinct React screen bodies: six entry screens (`entry-start`, `entry-login`, `entry-bootstrap`, `entry-invite`, `entry-challenge`, `entry-scope`) plus `contents`, `index-intake`, `operations`, `core-index-close`, `my-tasks`, `customer-detail` and `review-issue`. Other destinations explicitly show implementation pending. The remaining screens stay in the HB-63 design baseline. No production API, identity, billing calculation or financial operation is connected.
+The React and TypeScript console connects to the local Go API for cost exploration, customer contracts and monthly billing reviews.
 
 ## Install and operate
 
-Use Node.js >=22.12 and npm. From this directory, run each command separately:
+Follow the [installation and build guide](../../docs/wiki/install-and-build.md) for prerequisites, the API, the sample loader and sign-in. Run the following commands from `apps/console` to build just the frontend.
 
 ```sh
-npm ci --ignore-scripts
+npm ci --ignore-scripts --no-audit --no-fund --prefer-offline
 npm run build
-node tools/verify-build.mjs
-npm test
-npm start
 ```
 
-Open http://127.0.0.1:8787/#entry-start?lang=ko. The default is service entry with a separate pre-workspace layout; append `&mode=unconnected` to inspect the disconnected boundary. Stop with Ctrl+C. Restart with `npm start`. For source development use `npm run dev`. Installation needs registry access or a populated package cache. A built `dist` uses local assets/fonts and can operate without external requests. Serve it over loopback HTTP or HTTPS; review hashing requires a secure browser context. Do not open index.html through file URLs. Vite preview is a local review server, not a production hosting architecture.
-
-`dist` is generated and replaced on build; keep no manual files there. Preserve exported review evidence before changing browser profiles or clearing storage. Install/build errors must be corrected before serving a stale build. Review save failures are visible and do not establish FIX.
-
-OS-neutral npm/Node entry points use relative paths. Verified on macOS arm64, Node 26.7.0, npm 11.19.0, Chromium 153.0.8010.12. Windows, Linux, Node 22 and other browsers remain unverified targets.
+The build runs the TypeScript checker and writes generated assets to `dist/`. Keep manual files outside that directory. For a local preview of the compiled assets, run `npm start` and open [the preview](http://127.0.0.1:8787/). To use the API from preview, allow that exact console origin when starting the API. The linked guide uses the development server on port 8831.
 
 ## Structure
 

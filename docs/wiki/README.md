@@ -4,10 +4,12 @@ title: Hybrid Billing source wiki
 description: Technical overview, document guide and source paths for console and API contributors.
 status: draft
 ticket: HYB-539
-updated: 2026-12-22
+updated: 2026-12-28
 ---
 
 # Hybrid Billing source wiki
+
+New to the repository? [Build the application and run the local demo](install-and-build.md), then [follow a sample charge](../../README.md#review-a-customer-bill).
 
 Start with the [menu reference](menus.md) to find a screen by its Korean or English name. Use the [module index](modules.md) to locate the code for a business rule. This wiki covers the tracked source tree on `origin/main` at the revision below, including supporting tools. It groups files by responsibility.
 

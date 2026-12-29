@@ -1,7 +1,7 @@
 import { operationsSuffix } from "../shared/scope-query";
 import {Portfolio} from "./Portfolio";
 import {PortfolioNav} from "./PortfolioNav";
-import {portfolioProfile,periods,menus,labels as portfolioLabels,tr as portfolioText} from "./portfolio-model";
+import {inspectionParams,portfolioProfile,periods,menus,labels as portfolioLabels,tr as portfolioText} from "./portfolio-model";
 import { CollectionSchedule } from "./CollectionSchedule";
 import {FocusCycle, cyclePaths} from "./FocusCycle";
 import {DemoFocus} from "./DemoFocus";
@@ -247,13 +247,16 @@ export default function App() {
   function changeScope(changes: Record<string, string>) {
     if (!canLeave()) return;
     setDirty(false);
-    const next = new URLSearchParams(params);
+    const keys = Object.keys(changes);
+    const languageOnly = keys.length === 1 && keys[0] === "lang";
+    const next = languageOnly && directoryMode && location.hash.split("?")[0] === "#" + route.path
+      ? inspectionParams()
+      : new URLSearchParams(params);
     if (connectionInspection)
       for (const key of [...next.keys()])
         if (key.startsWith("connection-")) next.delete(key);
     const url = planningUrl(route.path, next, { ...changes, view: tab });
-    const keys = Object.keys(changes);
-    if (keys.length > 0 && keys.every((k) => k === "lang")) {
+    if (languageOnly) {
       history.replaceState(history.state, "", url);
       window.dispatchEvent(new HashChangeEvent("hashchange"));
       return;

@@ -5,12 +5,12 @@ import {
   useFilterDraft,
 } from "../shared/controls/LiveFilterForm";
 import { Grid, download, num } from "./PortfolioTable";
-import { Measures, DetailDrawer, Pager } from "./PortfolioWorkspace";
+import { Measures, DetailButton, DetailAmounts, DetailDrawer, Pager } from "./PortfolioWorkspace";
 import type { InvoiceRow } from "./portfolio-model";
 import { useEffect, useState } from "react";
 import { Button } from "../shared/controls/Button";
 import type { Locale } from "../shared/types";
-import { MeterDetails } from "./PortfolioMeter";
+import { CostEvidence } from "./PortfolioEvidence";
 import { Command, InvoiceQuestion, type FlowProps } from "./PortfolioFlow";
 import {
   clearScope,
@@ -385,6 +385,7 @@ export function SplitInvoices(p: FlowProps) {
   const account = d.SourceAccounts ? t("Allocation ID", "배분 ID", "معرّف التوزيع") : t("Account", "청구 계정", "الحساب");
   const service = t("Business service", "업무 서비스", "خدمة الأعمال");
   const status = t("Status", "상태", "الحالة");
+  const rate = current && (d.Evidence?.[current.Account]?.Rate ?? d.ContractRates?.[current.Contract]);
   const doc = current && d.Invoices?.find((v) => v.Account === current.Account);
   const badge = (s: string, entries?: InvoiceRow[]) => (
     <span className="pf-state" data-state={s}>
@@ -419,6 +420,7 @@ export function SplitInvoices(p: FlowProps) {
           [change, adjustment(filtered), "change"],
         ]}
       />
+      <div className="pf-inspect pf-invoice-list">
       <section className="pf-list">
         <div className="pf-row">
           <h2>
@@ -547,14 +549,12 @@ export function SplitInvoices(p: FlowProps) {
                       <small>{d.SourceAccounts?.[r.Account] ?? r.Account}</small>
                     </>,
                     r.Service,
-                    <button
-                      type="button"
-                      className="pf-link"
-                      aria-haspopup="dialog"
-                      onClick={() => choose(r)}
+                    <DetailButton
+                      active={current?.Account === r.Account}
+                      select={() => choose(current?.Account === r.Account ? undefined : r)}
                     >
-                      {r.Number} ›
-                    </button>,
+                      <bdi>{r.Number}</bdi>
+                    </DetailButton>,
                     badge(lifecycle(r)),
                     num(r.Total),
                   ],
@@ -576,23 +576,17 @@ export function SplitInvoices(p: FlowProps) {
       </section>
       {current && doc && (
         <DetailDrawer
-          title={current.Number}
+          key={current.Account}
+          title={current.Client}
+          subtitle={<><bdi>{current.Name}</bdi> · <bdi>{current.Service}</bdi> · <bdi>{d.Month}</bdi></>}
           close={() => choose(undefined)}
           t={t}
         >
           <div className="pf-row">
+            <strong><bdi>{current.Number}</bdi></strong>
             {badge(lifecycle(current))}
-            <bdi>{d.Month}</bdi>
           </div>
-          <strong className="pf-drawer-amount" dir="ltr">
-            {format(current.Total)} USD
-          </strong>
-          <span>
-            {current.Client} · {current.Contract}
-          </span>
-          <span>
-            {current.Name} · {current.Service} · {d.SourceAccounts && d.SourceAccounts[current.Account]+" · "}{current.Account}
-          </span>
+          <DetailAmounts items={[[money, current.Total]]} />
           <small>
             {d.Published && current.Customer === "C0001"
               ? t(
@@ -603,7 +597,6 @@ export function SplitInvoices(p: FlowProps) {
               : t("Internal only", "내부 조회 전용", "للاستخدام الداخلي")}
           </small>
           <h3>{t("Charge calculation", "청구액 계산 근거", "حساب الرسوم")}</h3>
-          <MeterDetails p={p} account={current.Account} />
           <dl className="pf-breakdown">
             <div>
               <dt>{t("Supplier cost", "공급 원가", "تكلفة المزوّد")}</dt>
@@ -611,7 +604,7 @@ export function SplitInvoices(p: FlowProps) {
             </div>
             <div>
               <dt>
-                {t("Markup", "가산액", "الزيادة")} ({d.Evidence?.[current.Account]?.Rate ?? d.Detail?.Rate}%)
+                {t("Markup", "가산액", "الزيادة")}{rate != null && <bdi dir="ltr"> ({rate}%)</bdi>}
               </dt>
               <dd>{num(current.Base - current.Cost, true)}</dd>
             </div>
@@ -628,6 +621,7 @@ export function SplitInvoices(p: FlowProps) {
               <dd>{num(current.Total)}</dd>
             </div>
           </dl>
+          <CostEvidence p={p} row={current} />
           <h3>{t("Issue history", "발행 이력", "سجل الإصدار")}</h3>
           <p>
             <bdi>{current.Original}</bdi> ·{" "}
@@ -658,6 +652,7 @@ export function SplitInvoices(p: FlowProps) {
           )}
         </DetailDrawer>
       )}
+      </div>
     </>
   );
 }

@@ -1,11 +1,12 @@
-import { Pricing, MeterDetails } from "./PortfolioMeter";
+import { AllocationAmounts, CostEvidence } from "./PortfolioEvidence";
+import { Pricing } from "./PortfolioMeter";
 import {inScope} from "./PortfolioMulti";
 import { useState } from "react";
 import { Button } from "../shared/controls/Button";
 import { format, type Account } from "./portfolio-model";
 import { Lead, Ratio } from "./PortfolioFacts";
 import { Grid, num, download } from "./PortfolioTable";
-import { DetailDrawer, Measures } from "./PortfolioWorkspace";
+import { DetailButton, DetailDrawer, Measures } from "./PortfolioWorkspace";
 import { Command, type FlowProps } from "./PortfolioFlow";
 
 function Allocate({ p, r }: { p: FlowProps; r: Account }) {
@@ -102,87 +103,64 @@ function Allocate({ p, r }: { p: FlowProps; r: Account }) {
   );
 }
 
-function RecordDetails({
-  p,
-  r,
-  drawer = false,
-}: {
-  p: FlowProps;
-  r: Account;
-  drawer?: boolean;
-}) {
-  const { data: d, t, screen, href } = p;
-  const body = (
+function RecordDetails({ p, r }: { p: FlowProps; r: Account }) {
+  const { data: d, t, screen, href, names } = p;
+  return (
     <>
-      {drawer && (
+      <AllocationAmounts p={p} row={r} />
+      <CostEvidence p={p} row={r}>
+        <dl className="pf-attributes">
+          <div><dt>FOCUS</dt><dd><bdi>{r.Version}</bdi></dd></div>
+          <div><dt>{t("Receipt", "수집 근거", "مرجع الجمع")}</dt><dd><bdi>{r.Reference}</bdi></dd></div>
+        </dl>
+        {r.Facts.map((f, i) => (
+          <div key={i} className="pf-fact">
+            <strong>
+              {f.ServiceName || r.Name} ·{" "}
+              <bdi dir="ltr">{format(f.BilledCost)} USD</bdi>
+            </strong>
+            <small>
+              {[
+                f.ServiceCategory,
+                f.SkuId,
+                f.ResourceId,
+                !d.Policy && f.ConsumedUnit &&
+                  f.ConsumedQuantity.toLocaleString() + " " + f.ConsumedUnit,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </small>
+            <small>
+              {f.Tags === null
+                ? t("Tags unavailable", "태그 정보 미제공", "الوسوم غير متاحة")
+                : Object.entries(f.Tags)
+                    .map(([k, v]) => k + "=" + v)
+                    .join(" · ") || t("Untagged", "태그 없음", "بلا وسوم")}
+            </small>
+          </div>
+        ))}
+      </CostEvidence>
+      {d.Profile === "msp" && (
         <>
-          <strong className="pf-drawer-amount" dir="ltr">
-            {format(r.Cost)} USD
-          </strong>
-          <span>
-            {r.Customer} · {r.Service} {r.Contract}
-          </span>
-        </>
-      )}
-      <p>
-        {r.Name} · {r.Version} · {d.Month}
-        {d.SourceAccounts && <> · <bdi>{d.SourceAccounts[r.Account]}</bdi></>}
-      </p>
-      <small>
-        {t("Receipt", "수집 근거", "مرجع الجمع")}{" "}
-        <bdi title={r.Reference}>{r.Reference.slice(0, 12)}…</bdi>
-      </small>
-      <MeterDetails p={p} account={r.Account} />
-      {d.Evidence?.[r.Account] && <small>{t("Contract markup", "계약 가산율", "نسبة الزيادة التعاقدية")} · {r.Contract} · {d.Evidence[r.Account].Rate}%</small>}
-      {d.Profile === "msp" &&
-        (screen === "B03" ? (
-          d.Phase === "open" ? (
-            <Allocate p={p} r={r} />
+          <div className="pf-tools">
+            {screen !== "B03" && (
+              <a href={href("B03", { account: r.Account, area: "", customer: r.Owner })}>
+                {names.B03} ›
+              </a>
+            )}
+            <a href={href("B08", { unit: r.Owner, area: "" })}>{names.B08} ›</a>
+          </div>
+          {screen === "B03" && (d.Phase === "open" ? (
+            <details className="pf-evidence">
+              <summary>{t("Edit allocation", "배분 변경", "تعديل التوزيع")}</summary>
+              <Allocate p={p} r={r} />
+            </details>
           ) : (
             <small>{t("Settled month", "정산 확정 월", "تم تأكيد التسوية")}</small>
-          )
-        ) : (
-          <a href={href("B03", { account: r.Account, area: "" })}>
-            {p.names.B03} ›
-          </a>
-        ))}
-      {r.Facts.map((f, i) => (
-        <div key={i} className="pf-fact">
-          <strong>
-            {f.ServiceName || r.Name} ·{" "}
-            <bdi dir="ltr">{format(f.BilledCost)} USD</bdi>
-          </strong>
-          <small>
-            {[
-              f.ServiceCategory,
-              f.SkuId,
-              f.ResourceId,
-              !d.Policy && f.ConsumedUnit &&
-                f.ConsumedQuantity.toLocaleString() + " " + f.ConsumedUnit,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </small>
-          <small>
-            {f.Tags === null
-              ? t("Tags unavailable", "태그 정보 미제공", "الوسوم غير متاحة")
-              : Object.entries(f.Tags)
-                  .map(([k, v]) => k + "=" + v)
-                  .join(" · ") || t("Untagged", "태그 없음", "بلا وسوم")}
-          </small>
-        </div>
-      ))}
+          ))}
+        </>
+      )}
     </>
-  );
-  return drawer ? (
-    body
-  ) : (
-    <details className="pf-record">
-      <summary>
-        <bdi>{r.Account}</bdi>
-      </summary>
-      {body}
-    </details>
   );
 }
 export function Sources(p: FlowProps) {
@@ -199,7 +177,7 @@ export function Sources(p: FlowProps) {
     service = params.get("business") ?? "",
     accountID = params.get("account") ?? "";
   const [page, go] = useState(0);
-  const [selected, pick] = useState<Account>();
+  const [selectedID, pick] = useState<string>();
   const group = map
     ? params.get("group") === "customers"
       ? "customers"
@@ -302,6 +280,8 @@ export function Sources(p: FlowProps) {
   const aggregate = map && group !== "accounts";
   const size = 20;
   const start = page * size;
+  const visible = filtered.slice(start, start + size);
+  const selected = visible.find((r) => r.Account === selectedID);
   const pageCount = Math.ceil(
     (aggregate ? totals.size : filtered.length) / size,
   );
@@ -622,15 +602,7 @@ export function Sources(p: FlowProps) {
           </Lead>
         )
       )}
-      {selected && (
-        <DetailDrawer
-          title={selected.Account}
-          close={() => pick(undefined)}
-          t={t}
-        >
-          <RecordDetails p={p} r={selected} drawer />
-        </DetailDrawer>
-      )}
+      <div className="pf-inspect pf-source-list" data-map={map} data-cost-parts={map && !!d.Policy}>
       <section className="pf-list">
         {!onlyExtra && (
           <>
@@ -724,21 +696,15 @@ export function Sources(p: FlowProps) {
                     ? [charge + " USD"]
                     : [prior, t("Change", "증감", "الفرق")]),
                 ]}
-                rows={filtered.slice(start, start + size).map((r) => ({
+                rows={visible.map((r) => ({
                   id: r.Account,
                   cells: [
-                    source ? (
-                      <RecordDetails p={p} r={r} />
-                    ) : (
-                      <button
-                        className="pf-link"
-                        aria-haspopup="dialog"
-                        type="button"
-                        onClick={() => pick(r)}
-                      >
-                        {r.Account} ›
-                      </button>
-                    ),
+                    <DetailButton
+                      active={selected === r}
+                      select={() => pick(selected === r ? undefined : r.Account)}
+                    >
+                      <bdi>{r.Account}</bdi>
+                    </DetailButton>,
                     <>
                       {r.Service}
                       <small>
@@ -775,7 +741,7 @@ export function Sources(p: FlowProps) {
                 <Button
                   size="compact"
                   blocked={!page}
-                  onClick={() => go(page - 1)}
+                  onClick={() => { pick(undefined); go(page - 1); }}
                 >
                   {t("Previous", "이전", "السابق")}
                 </Button>
@@ -785,7 +751,7 @@ export function Sources(p: FlowProps) {
                 <Button
                   size="compact"
                   blocked={page + 1 >= pageCount}
-                  onClick={() => go(page + 1)}
+                  onClick={() => { pick(undefined); go(page + 1); }}
                 >
                   {t("Next", "다음", "التالي")}
                 </Button>
@@ -848,6 +814,18 @@ export function Sources(p: FlowProps) {
           </details>
         )}
       </section>
+      {selected && (
+        <DetailDrawer
+          key={selected.Account}
+          title={selected.Customer || selected.Account}
+          subtitle={<><bdi>{selected.Name}</bdi> · <bdi>{selected.Service}</bdi> · <bdi>{d.Month}</bdi></>}
+          close={() => pick(undefined)}
+          t={t}
+        >
+          <RecordDetails p={p} r={selected} />
+        </DetailDrawer>
+      )}
+      </div>
     </>
   );
 }

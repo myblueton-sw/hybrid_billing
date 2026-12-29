@@ -1,5 +1,7 @@
 import { isValidElement, useState, type ReactNode } from "react";
-import { Lead, Ratio } from "./PortfolioFacts";
+import { DetailAmounts, DetailButton, DetailDrawer } from "./PortfolioWorkspace";
+import { AllocationAmounts, CostEvidence } from "./PortfolioEvidence";
+import { Ratio } from "./PortfolioFacts";
 import { Button } from "../shared/controls/Button";
 import {
   directory,
@@ -495,6 +497,14 @@ export function PortfolioDetails(p: Panel) {
   );
   const provider = (v: Line) =>
     d.Providers?.find((x) => x.ID === v.Provider)?.Name ?? v.Provider;
+  const [account, select] = useState<string>();
+  const selected = lines.find((line) => line.Account === account);
+  const amounts: [string, number][] = [[
+    m ? t("Supplier cost", "공급 원가", "تكلفة المورد") : t("Service cost", "서비스 비용", "تكلفة الخدمة"), r.Cost,
+  ]];
+  if (m) amounts.push([
+    d.Phase === "issued" ? t("Customer charges", "고객 청구액", "رسوم العميل") : t("Calculated charges", "계산된 청구액", "الرسوم المحسوبة"), r.Charge,
+  ]);
   const head = [
     e ? t("Service", "서비스", "الخدمة") : t("Provider", "공급사", "المزوّد"),
     t("Account", "계정", "الحساب"),
@@ -513,16 +523,12 @@ export function PortfolioDetails(p: Panel) {
       ) : (
         v.Name
       ),
-      <a
-        href={href("S04", {
-          area: r.ID,
-          business: "",
-          provider: v.Provider,
-          account: v.Account,
-        })}
+      <DetailButton
+        active={selected === v}
+        select={() => select(selected === v ? undefined : v.Account)}
       >
         <bdi>{v.Account}</bdi>
-      </a>,
+      </DetailButton>,
       ...(m ? [v.Contract] : []),
       num(v.Cost),
       ...(m ? [num(v.Charge)] : []),
@@ -576,46 +582,20 @@ export function PortfolioDetails(p: Panel) {
           {t("Download CSV", "CSV 다운로드", "تنزيل CSV")}
         </Button>
       </div>
-      <Lead
-        label={
-          m
-            ? t("Customer charges", "고객 청구액", "رسوم العميل")
-            : t("Service cost", "서비스 비용", "تكلفة الخدمة")
-        }
-        value={format(m ? r.Charge : r.Cost)}
-        hint={
-          <>
-            <bdi>{d.Month}</bdi> ·{" "}
-            {r.Document ? (
-              <bdi>{invoiceLabel(r.Document, t)}</bdi>
-            ) : bills ? (
-              t("Provisional", "잠정 명세", "كشف مؤقت")
-            ) : (
-              names[screen]
-            )}
-          </>
-        }
-      >
-        <div>
-          <strong>
-            <bdi>{r.Name}</bdi>
-          </strong>
-          <bdi>{r.ID}</bdi>
-        </div>
-        <div>
-          {m ? r.Manager : (names[r.Division] ?? r.Division)}
+      <div className="pf-row pf-customer">
+        <h2><bdi>{r.Name}</bdi> <small><bdi>{r.ID}</bdi></small></h2>
+        <div className="pf-tools">
+          <bdi>{d.Month}</bdi>
+          {r.Document ? <bdi>{invoiceLabel(r.Document, t)}</bdi> :
+            bills ? t("Provisional", "잠정 명세", "كشف مؤقت") : names[screen]}
           {state(r.Status, p)}
         </div>
-        {m && (
-          <div>
-            {t("Supplier cost", "공급 원가", "تكلفة المورد")}
-            <bdi dir="ltr">
-              {format(r.Cost)} USD · {t("Markup", "가산율", "نسبة الزيادة")}{" "}
-              {contractRates(d, r)}
-            </bdi>
-          </div>
-        )}
-      </Lead>
+      </div>
+      <DetailAmounts items={amounts} />
+      <div className="pf-tools">
+        <bdi>{m ? r.Manager : (names[r.Division] ?? r.Division)}</bdi>
+        {m && <span>{t("Contract markup", "계약 가산율", "نسبة الزيادة التعاقدية")} {contractRates(d, r)}</span>}
+      </div>
       {m && reasons[r.Status] && <p>{reasons[r.Status]}</p>}
       {bills && (
         <small>
@@ -652,17 +632,35 @@ export function PortfolioDetails(p: Panel) {
           {e && <a href={href("B03", { area: r.ID })}>{names.B03}</a>}
         </div>
       </div>
-      <Grid
-        title={r.Name}
-        head={[
-          ...head,
-          m
-            ? t("Charge share", "청구액 비중", "حصة الرسوم")
-            : t("Cost share", "비용 비중", "حصة التكلفة"),
-        ]}
-        rows={rows}
-        t={t}
-      />
+      <div className="pf-inspect pf-line-list">
+        <Grid
+          title={r.Name}
+          head={[
+            ...head.map((label, i) => i === 1 && d.SourceAccounts ? t("Allocation ID", "배분 ID", "معرّف التوزيع") : label),
+            m
+              ? t("Charge share", "청구액 비중", "حصة الرسوم")
+              : t("Cost share", "비용 비중", "حصة التكلفة"),
+          ]}
+          rows={rows}
+          t={t}
+        />
+        {selected && (
+          <DetailDrawer
+            key={selected.Account}
+            title={r.Name}
+            subtitle={<><bdi>{selected.Name}</bdi>{e && <> · <bdi>{provider(selected)}</bdi></>} · <bdi>{d.Month}</bdi></>}
+            close={() => select(undefined)}
+            t={t}
+          >
+            <AllocationAmounts p={p} row={selected} />
+            <CostEvidence p={p} row={selected} />
+            <div className="pf-tools">
+              <a href={href("S04", { area: r.ID, business: "", provider: selected.Provider, account: selected.Account })}>{names.S04} ›</a>
+              {m && <a href={href("B03", { area: r.ID, business: "", provider: selected.Provider, account: selected.Account })}>{names.B03} ›</a>}
+            </div>
+          </DetailDrawer>
+        )}
+      </div>
       {d.Analysis.History.length > 1 && (
         <details className="pf-more">
           <summary>

@@ -324,16 +324,6 @@
   padding-block: var(--space-12);
   border-block-start: 1px solid var(--border-divider);
 }
-.pf .pf-record[open] {
-  max-inline-size: 24rem;
-  min-inline-size: min(15rem, 65vw);
-}
-.pf .pf-record summary {
-  cursor: pointer;
-}
-.pf .pf-record small {
-  overflow-wrap: anywhere;
-}
 #main #content .pf .pf-allocate label {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -341,12 +331,6 @@
 }
 #main #content .pf .pf-allocate :is(input, select) {
   inline-size: 100%;
-}
-#main #content .pf-grid tr:has(.pf-record[open]) :is(td, th) {
-  vertical-align: top;
-}
-#main #content .pf-grid:has(.pf-record[open]) {
-  max-block-size: none;
 }
 @media (max-width: 72rem) {
   .pf .pf-close {
@@ -360,16 +344,6 @@
 @media (max-width: 48rem) {
   .pf .pf-close .pf-lead {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .pf .pf-record {
-    inline-size: 100%;
-  }
-  .pf .pf-record[open] {
-    max-inline-size: 100%;
-  }
-  .pf .pf-record small {
-    display: block;
-    margin: 0;
   }
   .pf .pf-switch {
     max-inline-size: 100%;

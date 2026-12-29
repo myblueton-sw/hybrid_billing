@@ -1,4 +1,11 @@
-import { useEffect, useRef, useId, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useId,
+  useLayoutEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import { Button } from "../shared/controls/Button";
 import { format, type Translator } from "./portfolio-model";
 
@@ -26,56 +33,139 @@ export function Measures({
   );
 }
 
+export function DetailButton({
+  active,
+  select,
+  children,
+}: {
+  active: boolean;
+  select: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      className="pf-link"
+      type="button"
+      aria-expanded={active}
+      onClick={(event) => {
+        event.currentTarget.focus({ preventScroll: true });
+        select();
+      }}
+    >
+      {children} <span aria-hidden="true">{active ? "✓" : "›"}</span>
+    </button>
+  );
+}
+
 export function DetailDrawer({
   title,
+  subtitle,
   close,
   t,
   children,
 }: {
   title: string;
+  subtitle: ReactNode;
   close: () => void;
   t: Translator;
   children: ReactNode;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const [wide, setWide] = useState(
+    () => window.matchMedia("(min-width: 64rem)").matches,
+  );
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLElement>(null);
   const id = useId();
   useEffect(() => {
-    const node = ref.current!;
-    const back = document.activeElement;
-    node.showModal();
+    const media = window.matchMedia("(min-width: 64rem)");
+    const update = () => setWide(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  useLayoutEffect(() => {
+    const back = heading.current
+      ?.closest(".pf-inspect")
+      ?.querySelector(".pf-link[aria-expanded=true]");
+    const node = dialog.current;
+    if (node) node.showModal();
+    else {
+      const header = heading.current!;
+      header.querySelector("button")?.focus({ preventScroll: true });
+      const top = header.getBoundingClientRect().top;
+      if (top < 80 || top > window.innerHeight / 2)
+        header.scrollIntoView({ block: "start" });
+    }
     return () => {
-      node.close();
+      node?.close();
       if (back instanceof HTMLElement && back.isConnected)
         back.focus({ preventScroll: true });
     };
-  }, []);
-  return (
-    <dialog
-      className="pf-drawer"
-      aria-labelledby={id}
-      ref={ref}
-      onCancel={(e) => {
-        if (e.target !== e.currentTarget) return;
-        e.preventDefault();
+  }, [wide]);
+  useEffect(() => {
+    if (!wide) return;
+    function dismiss(event: KeyboardEvent) {
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        event.target instanceof Element &&
+        event.target.closest(".pf-inspect") &&
+        !event.target.closest("dialog, [aria-expanded=true][role=combobox]")
+      )
         close();
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          const box = e.currentTarget.getBoundingClientRect();
-          if (e.clientX < box.left || e.clientX > box.right) close();
-        }
-      }}
-    >
-      <header>
-        <h2 id={id}>
-          <bdi>{title}</bdi>
-        </h2>
+    }
+    document.addEventListener("keydown", dismiss);
+    return () => document.removeEventListener("keydown", dismiss);
+  }, [wide, close]);
+  const content = (
+    <>
+      <header ref={heading}>
+        <div>
+          <h2 id={id}>
+            <bdi>{title}</bdi>
+          </h2>
+          <small>{subtitle}</small>
+        </div>
         <Button size="compact" onClick={close}>
           {t("Close", "닫기", "إغلاق")}
         </Button>
       </header>
       <div className="pf-drawer-content">{children}</div>
+    </>
+  );
+  return wide ? (
+    <aside className="pf-drawer" aria-labelledby={id}>
+      {content}
+    </aside>
+  ) : (
+    <dialog
+      className="pf-drawer"
+      aria-labelledby={id}
+      ref={dialog}
+      onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        close();
+      }}
+    >
+      {content}
     </dialog>
+  );
+}
+
+export function DetailAmounts({ items }: { items: [string, number][] }) {
+  return (
+    <dl className="pf-detail-amounts">
+      {items.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>
+            <bdi dir="ltr">
+              {format(value)} <small>USD</small>
+            </bdi>
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

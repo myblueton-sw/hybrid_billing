@@ -4,24 +4,8 @@ import { useToast } from "../shared/toast/Toast";
 import { Command, type FlowProps } from "./PortfolioFlow";
 import { PortfolioMulti } from "./PortfolioMulti";
 import { Grid, num } from "./PortfolioTable";
-import { format, portfolioHeaders, type Account, type Translator } from "./portfolio-model";
-
-function policyName(t: Translator, key: string) {
-  if (key === "inherit") return t("Inherit", "상위 정책 따르기", "وراثة السياسة");
-  return key === "equal"
-    ? t("Equal per customer", "고객별 균등", "بالتساوي بين العملاء")
-    : t("By usage", "사용량 비례", "حسب الاستهلاك");
-}
-
-function scopeLabels(t: Translator): Record<string, string> {
-  return {
-    line: t("Service in contract", "계약 내 서비스", "خدمة ضمن العقد"),
-    contract: t("Contract", "계약", "العقد"),
-    customer: t("Customer", "고객", "العميل"),
-    service: t("Service across customers", "업무 서비스별 전체 고객", "الخدمة لجميع العملاء"),
-    month: t("Monthly default", "월 기본값", "الافتراضي الشهري"),
-  };
-}
+import { portfolioHeaders, type Account } from "./portfolio-model";
+import { policyName, scopeLabels } from "./PortfolioEvidence";
 
 type Totals = Record<"Service" | "Contract" | "Customer" | "Month", number>;
 type Comparison = { Before: Totals; After: Totals; Scope: string; Method: string; OtherCustomers: number };
@@ -217,32 +201,5 @@ function PricingForm({ p, customers, contracts, services, monthly, rates, initia
         </Command>
       </div>
     </section>
-  );
-}
-
-export function MeterDetails({ p, account }: { p: FlowProps; account: string }) {
-  const { data: d, t } = p;
-  const x = d.Evidence?.[account];
-  if (!x) return null;
-  const units = (v: number) => (v / 1000).toLocaleString("en-US", { maximumFractionDigits: 3 }) + " " + x.Unit;
-  return (
-    <>
-      <small>
-        {t("Demo meter", "데모 사용량", "عداد تجريبي")} · <bdi>{x.Product}</bdi>
-        {x.Linked && <> · <bdi>{x.Linked}</bdi></>}
-        {x.Tag && <> · <bdi>customer={x.Tag}</bdi></>}
-        {x.Manual && <> · {t("Manual mapping", "수동 매핑", "ربط يدوي")}</>}
-      </small>
-      <dl className="pf-breakdown">
-        <div>
-          <dt>{t("Direct cost", "직접 원가", "التكلفة المباشرة")} · <bdi>{units(x.Used)}</bdi></dt>
-          <dd><bdi>{format(x.Direct)} USD</bdi></dd>
-        </div>
-        <div>
-          <dt>{t("Shared cost", "공통 비용", "التكلفة المشتركة")} · {scopeLabels(t)[x.Scope ?? "month"]} · {policyName(t, x.Method ?? d.Policy ?? "usage")}<br /><bdi>{units(x.SharedUnits)}</bdi></dt>
-          <dd><bdi>{format(x.Shared)} USD</bdi></dd>
-        </div>
-      </dl>
-    </>
   );
 }

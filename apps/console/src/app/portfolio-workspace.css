@@ -545,3 +545,68 @@
     min-block-size: 2.75rem;
   }
 }
+
+.pf-month-actions {
+  border-block-end: 1px solid var(--border-divider);
+  padding-block-end: var(--space-12);
+}
+.pf-month-actions > summary {
+  cursor: pointer;
+  padding-block: var(--space-8);
+}
+.pf-month-actions > summary > span {
+  display: inline-block;
+  margin-inline-end: var(--space-12);
+}
+.pf-month-actions > summary > span:last-child {
+  font-size: var(--text-13);
+  color: var(--text-muted);
+}
+.pf-month-actions[open] > summary {
+  margin-block-end: var(--space-8);
+}
+.pf-ai-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 36%);
+  gap: var(--space-24);
+}
+.pf-ai-layout > section {
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-12);
+}
+#main #content .pf .pf-ai-layout h2 {
+  margin: 0;
+  font-size: var(--text-16);
+  line-height: var(--text-20-lh);
+}
+.pf-ai-layout p {
+  color: var(--text-muted);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+}
+.pf-ai-layout details p {
+  margin-block: var(--space-8);
+}
+.pf-ai-layout .pf-grid table {
+  table-layout: auto;
+}
+@media (min-width: 75rem) {
+  .pf-ai-layout > section + section {
+    border-inline-start: 1px solid var(--border-divider);
+    padding-inline-start: var(--space-24);
+  }
+}
+@media (max-width: 74.99rem) {
+  .pf-ai-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 48rem) {
+  #main #content .pf-workspace:is([data-menu-page="B08"], [data-menu-page="I01"], [data-menu-page="R01"]),
+  #main #content .pf-workspace:is([data-menu-page="B08"], [data-menu-page="I01"], [data-menu-page="R01"]) :is(.pf-top, .pf-heading) {
+    gap: var(--space-8);
+  }
+}

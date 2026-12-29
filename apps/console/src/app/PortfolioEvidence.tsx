@@ -28,9 +28,11 @@ type Entry = { Account: string; Contract: string; Cost: number };
 export function AllocationAmounts({
   p,
   row,
+  base,
 }: {
   p: Panel;
   row: Entry & { Charge: number };
+  base?: number;
 }) {
   const { data: d, t } = p;
   const x = d.Evidence?.[row.Account];
@@ -40,7 +42,9 @@ export function AllocationAmounts({
   const cost = d.SourceAccounts
     ? t("Allocated cost", "배분 원가", "التكلفة الموزعة")
     : t("Cost", "원가", "التكلفة");
-  const markup = issued
+  const before = base ?? row.Charge;
+  const combined = issued && base == null;
+  const markup = combined
     ? t("Markup and corrections", "가산·정정 합계", "الزيادة والتصحيحات")
     : t("Contract markup", "계약 가산액", "الزيادة التعاقدية");
   return (
@@ -73,7 +77,7 @@ export function AllocationAmounts({
             <div>
               <dt>
                 {markup}
-                {!issued && rate != null && (
+                {!combined && rate != null && (
                   <>
                     {" "}
                     <bdi dir="ltr">({rate}%)</bdi>
@@ -81,10 +85,20 @@ export function AllocationAmounts({
                 )}
               </dt>
               <dd dir="ltr">
-                {row.Charge > row.Cost && "+"}
-                {format(row.Charge - row.Cost)}
+                {before > row.Cost && "+"}
+                {format(before - row.Cost)}
               </dd>
             </div>
+            {base != null && base !== row.Charge && <>
+              <div className="pf-subtotal">
+                <dt>{t("Original charge", "최초 청구액", "المبلغ الأصلي")}</dt>
+                <dd dir="ltr">{format(base)}</dd>
+              </div>
+              <div>
+                <dt>{t("Applied correction", "반영된 정정액", "التصحيح المطبّق")}</dt>
+                <dd dir="ltr">{row.Charge > base && "+"}{format(row.Charge - base)}</dd>
+              </div>
+            </>}
             <div>
               <dt>
                 {issued
@@ -104,12 +118,10 @@ export function CostEvidence({
   p,
   row,
   children,
-  invoice,
 }: {
   p: Panel;
   row: Entry;
   children?: ReactNode;
-  invoice?: boolean;
 }) {
   const { data: d, t } = p;
   const x = d.Evidence?.[row.Account];
@@ -131,34 +143,6 @@ export function CostEvidence({
     x?.Unit;
   return (
     <>
-      {invoice && x && (
-        <section>
-          <h3>
-            {t("Cost breakdown", "원가 구성", "تفاصيل التكلفة")}{" "}
-            <small>USD</small>
-          </h3>
-          <dl className="pf-breakdown">
-            <div>
-              <dt>{t("Direct cost", "직접 원가", "التكلفة المباشرة")}</dt>
-              <dd>
-                <bdi dir="ltr">{format(x.Direct)}</bdi>
-              </dd>
-            </div>
-            <div>
-              <dt>{t("Shared cost", "공통 비용", "التكلفة المشتركة")}</dt>
-              <dd>
-                <bdi dir="ltr">{format(x.Shared)}</bdi>
-              </dd>
-            </div>
-            <div>
-              <dt>{t("Total cost", "원가 합계", "إجمالي التكلفة")}</dt>
-              <dd>
-                <bdi dir="ltr">{format(row.Cost)}</bdi>
-              </dd>
-            </div>
-          </dl>
-        </section>
-      )}
       <details className="pf-evidence">
         <summary>
           {t(
@@ -176,7 +160,7 @@ export function CostEvidence({
               </dd>
             </div>
           )}
-          {(invoice || d.Phase === "issued") && rate != null && (
+          {d.Phase === "issued" && rate != null && (
             <div>
               <dt>
                 {t("Contract markup", "계약 가산율", "نسبة الزيادة التعاقدية")}

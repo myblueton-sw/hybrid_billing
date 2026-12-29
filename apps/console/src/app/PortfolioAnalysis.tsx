@@ -187,11 +187,10 @@ function Changes(p: Panel) {
 function AI({ data: d, t, href }: Panel) {
   const a = d.Analysis,
     n = titles(t);
-  const cols = [
-    t("Category", "분류", "الفئة"),
-    t("Share of AI cost", "AI 비용 비중", "نسبة التكلفة"),
-    "USD",
-  ];
+  const category = t("Category", "분류", "الفئة");
+  const services = t("Costs by service and SKU", "서비스·SKU별 비용", "التكاليف حسب الخدمة ورمز الصنف");
+  const classes = ["model", "serverless", "training", "inference", "support", "accelerator", "mapped"]
+    .filter(k => a.Categories[k]).sort((x,y) => a.Categories[y].Cost - a.Categories[x].Cost);
   const pending = Object.entries(a.Usage).filter(([k]) =>
     k.startsWith("pending/"),
   );
@@ -199,31 +198,55 @@ function AI({ data: d, t, href }: Panel) {
     .filter(([k]) => !k.startsWith("pending/"))
     .sort(([, x], [, y]) => y.BilledCost - x.BilledCost);
   return (
-    <section className="pf-list">
-      <Lead
-        label={n.ai}
-        value={format(a.AI)}
-        hint={<a href={href("R01", { analysis: "gpu" })}>{n.gpu} ›</a>}
-      >
+    <>
+      <dl className="pf-measures">
+        <div><dt>{n.ai}</dt><dd><bdi dir="ltr">{format(a.AI)}<small>USD</small></bdi></dd></div>
         <div>
-          {t(
-            "Share of total cost",
-            "전체 비용 중 AI 비중",
-            "حصة الذكاء الاصطناعي من الإجمالي",
-          )}
-          <Ratio value={a.AI} total={d.Summary.Cost} />
+          <dt>{t("AI share of filtered cost", "조회 원가 중 AI 비중", "نسبة الذكاء الاصطناعي من التكلفة المحددة")}</dt>
+          <dd><bdi dir="ltr">{share(a.AI, d.Summary.Cost)}</bdi></dd>
         </div>
         <div>
-          {n.pending} ·{" "}
-          {t(
-            "Excluded from AI costs only",
-            "AI 비용에서만 제외",
-            "مستبعد من تكاليف الذكاء الاصطناعي فقط",
-          )}
-          <bdi dir="ltr">{format(a.Unattributed)} USD</bdi>
+          <dt>{t("Unconfirmed use · excluded", "AI 용도 미확인 · 제외", "استخدام غير مؤكد · مستبعد")}</dt>
+          <dd><bdi dir="ltr">{format(a.Unattributed)}<small>USD</small></bdi></dd>
         </div>
-      </Lead>
-      <details>
+        <div>
+          <dt>{t("Usage groups", "사용량 집계 항목", "مجموعات الاستخدام")}</dt>
+          <dd>{count(rows.length)}</dd>
+        </div>
+      </dl>
+      <div className="pf-ai-layout">
+        <section>
+          <div className="pf-row">
+            <h2>{services}</h2>
+            <a href={href("R01", { analysis: "gpu" })}>{n.gpu} ›</a>
+          </div>
+          <Grid t={t} title={services}
+            head={[t("Service", "서비스", "الخدمة") + " · SKU", category, t("Usage", "사용량", "الاستهلاك"), "USD"]}
+            rows={rows.map(([k,x]) => ({
+              id:k,
+              cells:[
+                <><bdi>{x.ServiceProviderName} · {x.ServiceName}</bdi><small><bdi>{x.SkuId}</bdi></small></>,
+                n[k.split("/")[0]],
+                <bdi dir="ltr" className="pf-num">{count(x.ConsumedQuantity)} {x.ConsumedUnit}</bdi>,
+                num(x.BilledCost),
+              ],
+            }))}
+          />
+        </section>
+        <section>
+          <h2>{t("AI cost composition", "AI 비용 구성", "توزيع تكاليف الذكاء الاصطناعي")}</h2>
+          {classes.length > 0 && <Grid t={t} title={n.ai}
+            head={[category, t("Share", "비중", "الحصة"), "USD"]}
+            rows={classes.map(k => ({
+              id:k, cells:[n[k], <bdi dir="ltr" className="pf-num">{share(a.Categories[k].Cost, a.AI)}</bdi>, num(a.Categories[k].Cost)]
+            }))}
+          />}
+          {a.Categories.mapped && <p>{t(
+            "Mapped costs are assigned to AI workloads through allocation. They are included once in AI costs.",
+            "업무 서비스가 AI로 지정돼 포함된 비용은 ‘AI 업무 서비스 배분’으로 구분합니다. AI 비용 합계에 이미 포함된 금액입니다.",
+            "تشمل تكاليف الذكاء الاصطناعي المبالغ المخصصة لأعبائه مرة واحدة فقط.",
+          )}</p>}
+      <details className="pf-evidence">
         <summary>
           {t(
             "How AI costs are classified",
@@ -246,63 +269,7 @@ function AI({ data: d, t, href }: Panel) {
           ServiceName · SkuId · ConsumedQuantity · BilledCost
         </small>
       </details>
-      <Grid
-        t={t}
-        title={n.ai}
-        head={cols}
-        rows={["model", "serverless", "training", "inference", "support", "accelerator", "mapped"]
-          .filter((k) => a.Categories[k])
-          .sort(
-            (x, y) =>
-              (a.Categories[y]?.Cost ?? 0) - (a.Categories[x]?.Cost ?? 0),
-          )
-          .map((k) => {
-            const v = a.Categories[k];
-            return {
-              id: k,
-              cells: [
-                n[k],
-                v ? <Ratio value={v.Cost} total={a.AI} /> : num(null),
-                num(v?.Cost ?? null),
-              ],
-            };
-          })}
-      />
-      <details className="pf-more" open={!!d.Policy}>
-        <summary>
-          {t(
-            "Costs by service and SKU",
-            "서비스·SKU별 비용",
-            "التكاليف حسب الخدمة ورمز الصنف",
-          )}
-        </summary>
-        <Grid
-          t={t}
-          title="SKU"
-          head={[
-            cols[0],
-            t("Service", "서비스", "الخدمة"),
-            "SKU",
-            t("Usage", "사용량", "الاستهلاك"),
-            "USD",
-          ]}
-          rows={rows.map(([k, x]) => ({
-            id: k,
-            cells: [
-              n[k.split("/")[0]],
-              <>
-                {x.ServiceProviderName} · {x.ServiceName}
-              </>,
-              x.SkuId,
-              <bdi className="pf-num">
-                {count(x.ConsumedQuantity)} {x.ConsumedUnit}
-              </bdi>,
-              num(x.BilledCost),
-            ],
-          }))}
-        />
-      </details>
-      <details className="pf-more">
+      {pending.length > 0 && (<details className="pf-more">
         <summary>
           {n.pending} ·{" "}
           {t(
@@ -325,10 +292,13 @@ function AI({ data: d, t, href }: Panel) {
             ],
           }))}
         />
-      </details>
-    </section>
+      </details>)}
+        </section>
+      </div>
+    </>
   );
 }
+
 function GPU({ data: d, t }: Panel) {
   const [filters, set] = useState<Record<string, string>>({});
   const [page, go] = useState(1);

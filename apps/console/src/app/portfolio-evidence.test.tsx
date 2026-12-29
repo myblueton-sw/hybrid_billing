@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AllocationAmounts, CostEvidence } from "./PortfolioEvidence";
-import type { Panel, View } from "./portfolio-model";
+import { invoiceForLine, type Line, type Panel, type View } from "./portfolio-model";
 
 const row = { Account: "a", Contract: "c", Cost: 50553, Charge: 57125 };
 const meter = {
@@ -17,7 +17,7 @@ const meter = {
   SharedUnits: 19348,
   Manual: false,
 };
-function render(extra: Partial<View>) {
+function render(extra: Partial<View>, base?: number) {
   const p: Panel = {
     names: {},
     params: new URLSearchParams(),
@@ -28,7 +28,7 @@ function render(extra: Partial<View>) {
   };
   return renderToStaticMarkup(
     <>
-      <AllocationAmounts p={p} row={row} />
+      <AllocationAmounts p={p} row={row} base={base} />
       <CostEvidence p={p} row={row} />
     </>,
   );
@@ -81,4 +81,25 @@ test("the allocation calculation shows each total once and treats issued adjustm
   const issued = render({ ...data, Phase: "issued" });
   assert.match(issued, /Markup and corrections.*\+65\.72/);
   assert.doesNotMatch(issued, /Calculated charges/);
+});
+
+test("only the issued base and applied total determine the displayed correction", () => {
+  const data = { Phase: "issued", Evidence: { a: meter } };
+  assert.match(render(data, 57225), /Original charge.*572.25.*Applied correction.*−1.00.*571.25/);
+  assert.doesNotMatch(render(data, row.Charge), /Applied correction|Original charge/);
+});
+
+test("one contract with multiple invoices binds only the matching settlement line", () => {
+  const line = { ...row, ID: "AI", Owner: "customer" } as Line;
+  const doc = { Month: "2026-01", Account: row.Account, Contract: row.Contract,
+    Customer: line.Owner, Number: "doc-a", Digest: "a", Service: line.ID, Total: row.Charge };
+  const view = { Month: doc.Month, Detail: { ID: line.Owner }, Invoices: [
+    { ...doc, Account: "b", Number: "doc-b" }, doc
+  ] } as View;
+  assert.equal(invoiceForLine(view, line)?.Number, "doc-a");
+  assert.equal(invoiceForLine(view, { ...line, Account: "b" })?.Number, "doc-b");
+  for (const change of [{ Owner: "other" }, { ID: "GPU" }, { Contract: "other" }, { Charge: 300 }])
+    assert.equal(invoiceForLine(view, { ...line, ...change }), undefined);
+  assert.equal(invoiceForLine({ ...view, Month: "2026-02" }, line), undefined);
+  assert.equal(invoiceForLine({ ...view, Invoices: [...view.Invoices!, ...view.Invoices!] }, line), undefined);
 });

@@ -3,7 +3,7 @@ import { Pricing } from "./PortfolioMeter";
 import {inScope} from "./PortfolioMulti";
 import { useState } from "react";
 import { Button } from "../shared/controls/Button";
-import { format, type Account } from "./portfolio-model";
+import { format, inspectionParams, updateInspection, type Account } from "./portfolio-model";
 import { Lead, Ratio } from "./PortfolioFacts";
 import { Grid, num, download } from "./PortfolioTable";
 import { DetailButton, DetailDrawer, Measures } from "./PortfolioWorkspace";
@@ -153,7 +153,7 @@ function RecordDetails({ p, r }: { p: FlowProps; r: Account }) {
               </a>
             )}
             {screen === "B03" && <Pricing p={p} row={r} />}
-            <a href={href("B08", { unit: r.Owner, area: "" })}>{names.B08} ›</a>
+            <a href={href("B08", { unit: r.Owner, area: "", inspect: r.Account, contract: r.Contract })}>{names.B08} ›</a>
           </div>
           {screen === "B03" && (d.Phase === "open" ? (
             <details className="pf-evidence">
@@ -181,16 +181,10 @@ export function Sources(p: FlowProps) {
     text = params.get("keyword") ?? "",
     service = params.get("business") ?? "",
     accountID = params.get("account") ?? "";
-  const [selectedID, setSelected] = useState(params.get("inspect") ?? undefined);
+  const [selectedID, setSelected] = useState(() => inspectionParams().get("inspect") ?? undefined);
   function pick(id?: string) {
     setSelected(id);
-    const url = new URL(window.location.href);
-    const [path, query] = url.hash.split("?");
-    const scope = new URLSearchParams(query);
-    if (id) scope.set("inspect", id);
-    else scope.delete("inspect");
-    url.hash = path + "?" + scope;
-    history.replaceState(history.state, "", url);
+    updateInspection({ inspect: id });
   }
   const group = map
     ? params.get("group") === "customers"

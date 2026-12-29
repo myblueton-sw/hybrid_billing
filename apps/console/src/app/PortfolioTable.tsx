@@ -5,6 +5,9 @@ import { Ratio } from "./PortfolioFacts";
 import { Button } from "../shared/controls/Button";
 import {
   directory,
+  invoiceForLine,
+  inspectionParams,
+  updateInspection,
   format,
   type Panel,
   type Translator,
@@ -497,8 +500,24 @@ export function PortfolioDetails(p: Panel) {
   );
   const provider = (v: Line) =>
     d.Providers?.find((x) => x.ID === v.Provider)?.Name ?? v.Provider;
-  const [account, select] = useState<string>();
+  const settlement = m && screen === "B08";
+  const [account, setAccount] = useState(() => {
+    if (!settlement) return;
+    const target = inspectionParams();
+    return lines.find(line => line.Account === target.get("inspect") &&
+      line.Contract === target.get("contract"))?.Account;
+  });
+  function select(line?: Line) {
+    setAccount(line?.Account);
+    if (settlement) updateInspection({ inspect: line?.Account, contract: line?.Contract });
+  }
   const selected = lines.find((line) => line.Account === account);
+  const invoice = selected && invoiceForLine(d, selected);
+  const allocation = selected && {
+    area: "", customer: r.ID, provider: selected.Provider,
+    account: d.SourceAccounts?.[selected.Account] ?? selected.Account,
+    business: m ? selected.ID : "", inspect: selected.Account,
+  };
   const amounts: [string, number][] = [[
     m ? t("Supplier cost", "공급 원가", "تكلفة المورد") : t("Service cost", "서비스 비용", "تكلفة الخدمة"), r.Cost,
   ]];
@@ -507,7 +526,7 @@ export function PortfolioDetails(p: Panel) {
   ]);
   const head = [
     e ? t("Service", "서비스", "الخدمة") : t("Provider", "공급사", "المزوّد"),
-    t("Account", "계정", "الحساب"),
+    d.SourceAccounts ? t("Allocation ID", "배분 ID", "معرّف التوزيع") : t("Account", "계정", "الحساب"),
     ...(m ? [t("Contract", "계약", "العقد")] : []),
     t("Cost", "비용", "التكلفة"),
     ...(m ? [t("Charges", "청구액", "الرسوم")] : []),
@@ -520,12 +539,14 @@ export function PortfolioDetails(p: Panel) {
           {v.Name}
           <small>{provider(v)}</small>
         </>
+      ) : settlement ? (
+        <><bdi>{v.Name}</bdi><small>{v.ID}</small></>
       ) : (
         v.Name
       ),
       <DetailButton
         active={selected === v}
-        select={() => select(selected === v ? undefined : v.Account)}
+        select={() => select(selected === v ? undefined : v)}
       >
         <bdi>{v.Account}</bdi>
       </DetailButton>,
@@ -586,16 +607,16 @@ export function PortfolioDetails(p: Panel) {
         <h2><bdi>{r.Name}</bdi> <small><bdi>{r.ID}</bdi></small></h2>
         <div className="pf-tools">
           <bdi>{d.Month}</bdi>
-          {r.Document ? <bdi>{invoiceLabel(r.Document, t)}</bdi> :
+          {settlement && d.Split ? <bdi>{(d.Invoices ?? []).length} {t("invoices", "건 발행", "فاتورة")}</bdi> : r.Document ? <bdi>{invoiceLabel(r.Document, t)}</bdi> :
             bills ? t("Provisional", "잠정 명세", "كشف مؤقت") : names[screen]}
           {state(r.Status, p)}
         </div>
       </div>
       <DetailAmounts items={amounts} />
-      <div className="pf-tools">
+      {!settlement && <div className="pf-tools">
         <bdi>{m ? r.Manager : (names[r.Division] ?? r.Division)}</bdi>
         {m && <span>{t("Contract markup", "계약 가산율", "نسبة الزيادة التعاقدية")} {contractRates(d, r)}</span>}
-      </div>
+      </div>}
       {m && reasons[r.Status] && <p>{reasons[r.Status]}</p>}
       {bills && (
         <small>
@@ -612,10 +633,10 @@ export function PortfolioDetails(p: Panel) {
         </h2>
         <div className="pf-tools">
           {" "}
-          {!bills && (!m || r.Document) && (
+          {!bills && (!m || r.Document) && !(settlement && selected) && (
             <a href={href("I01", { unit: r.ID })}>{names.I01}</a>
           )}
-          {m && screen !== "O03" && (
+          {m && !settlement && screen !== "O03" && (
             <a href={href("O03", { unit: r.ID })}>{names.O03}</a>
           )}
           <a
@@ -636,7 +657,7 @@ export function PortfolioDetails(p: Panel) {
         <Grid
           title={r.Name}
           head={[
-            ...head.map((label, i) => i === 1 && d.SourceAccounts ? t("Allocation ID", "배분 ID", "معرّف التوزيع") : label),
+            ...head,
             m
               ? t("Charge share", "청구액 비중", "حصة الرسوم")
               : t("Cost share", "비용 비중", "حصة التكلفة"),
@@ -644,19 +665,23 @@ export function PortfolioDetails(p: Panel) {
           rows={rows}
           t={t}
         />
-        {selected && (
+        {selected && allocation && (
           <DetailDrawer
             key={selected.Account}
             title={r.Name}
-            subtitle={<><bdi>{selected.Name}</bdi>{e && <> · <bdi>{provider(selected)}</bdi></>} · <bdi>{d.Month}</bdi></>}
+            subtitle={<><bdi>{selected.Name}</bdi>{m && <> · <bdi>{selected.ID}</bdi> · <bdi>{selected.Contract}</bdi></>}{e && <> · <bdi>{provider(selected)}</bdi></>} · <bdi>{d.Month}</bdi></>}
             close={() => select(undefined)}
             t={t}
           >
-            <AllocationAmounts p={p} row={selected} />
+            <AllocationAmounts p={p} row={selected} base={invoice?.Base} />
             <CostEvidence p={p} row={selected} />
             <div className="pf-tools">
-              <a href={href("S04", { area: r.ID, business: "", provider: selected.Provider, account: selected.Account })}>{names.S04} ›</a>
-              {m && <a href={href("B03", { area: r.ID, business: "", provider: selected.Provider, account: selected.Account })}>{names.B03} ›</a>}
+              {invoice && <a href={href("I01", {
+                unit: r.ID, area: "", customer: "", provider: "", account: "", business: "",
+                contract: invoice.Contract, inspect: invoice.Account, document: invoice.Number,
+              })}>{names.I01} · <bdi>{invoice.Number}</bdi> ›</a>}
+              <a href={href("S04", m ? allocation : { area: r.ID, business: "", provider: selected.Provider, account: selected.Account })}>{names.S04} ›</a>
+              {m && <a href={href("B03", { ...allocation, group: "accounts" })}>{names.B03} ›</a>}
             </div>
           </DetailDrawer>
         )}

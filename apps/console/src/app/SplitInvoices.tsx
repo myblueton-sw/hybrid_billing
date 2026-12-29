@@ -5,15 +5,18 @@ import {
   useFilterDraft,
 } from "../shared/controls/LiveFilterForm";
 import { Grid, download, num } from "./PortfolioTable";
-import { Measures, DetailButton, DetailAmounts, DetailDrawer, Pager } from "./PortfolioWorkspace";
+import { Measures, DetailButton, DetailDrawer, Pager } from "./PortfolioWorkspace";
 import type { InvoiceRow } from "./portfolio-model";
 import { useEffect, useState } from "react";
 import { Button } from "../shared/controls/Button";
 import type { Locale } from "../shared/types";
-import { CostEvidence } from "./PortfolioEvidence";
-import { Command, InvoiceQuestion, type FlowProps } from "./PortfolioFlow";
+import { AllocationAmounts, CostEvidence } from "./PortfolioEvidence";
+import { Command, InvoiceQuestion, InvoiceTarget, type FlowProps } from "./PortfolioFlow";
 import {
   clearScope,
+  invoiceForLine,
+  inspectionParams,
+  updateInspection,
   format,
   portfolioHeaders,
   tr,
@@ -118,9 +121,8 @@ function Correction({ p, row }: { p: FlowProps; row: TrainingInvoice }) {
             Topic: topic,
           }}
         >
-          <p>
-            {row.Number} · {reasons(t)[topic]}
-          </p>
+          <InvoiceTarget p={p} invoice={row} />
+          <span>{reasons(t)[topic]} · <bdi dir="ltr">{format(delta)} USD</bdi></span>
           <strong dir="ltr">
             {format(row.Total)} → {format(row.Total + delta)} USD
           </strong>
@@ -130,7 +132,7 @@ function Correction({ p, row }: { p: FlowProps; row: TrainingInvoice }) {
   );
 }
 
-function lifecycle(row: InvoiceRow) {
+function lifecycle(row: InvoiceEntry) {
   return row.Pending
     ? "pending"
     : row.Number !== row.Original
@@ -144,16 +146,17 @@ function stateLabels(t: Translator): Record<string, string> {
     reissued: t("Reissued", "재발행", "أعيد الإصدار"),
   };
 }
+type InvoiceEntry = Omit<InvoiceRow, "Cost">;
+
 function invoiceRows(d: FlowProps["data"]) {
   const lines = new Map((d.Lines ?? []).map((x) => [x.Account, x]));
-  const rows: InvoiceRow[] = d.Detail
+  const rows: InvoiceEntry[] = d.Detail
     ? (d.Invoices ?? []).map((v) => {
-        const x = lines.get(v.Account)!;
+        const x = lines.get(v.Account);
         return {
           ...v,
-          Provider: x.Provider,
-          Name: x.Name,
-          Cost: x.Cost,
+          Provider: x?.Provider ?? "",
+          Name: x?.Name ?? "—",
           Manager: d.Detail!.Manager,
           Client: d.Detail!.Name,
         };
@@ -342,7 +345,25 @@ export function InvoiceFilters({ p }: { p: FlowProps }) {
 
 export function SplitInvoices(p: FlowProps) {
   const { data: d, href, t, params } = p;
-  const [current, choose] = useState<InvoiceRow>();
+  const identity = (v: Pick<InvoiceRow, "Customer" | "Contract" | "Service" | "Account" | "Number">) =>
+    JSON.stringify([v.Customer, v.Contract, v.Service, v.Account, v.Number]);
+  const [selection, setSelection] = useState(() => {
+    if (!d.Detail) return;
+    const scope = inspectionParams();
+    const contract = scope.get("inspect-contract") ?? scope.get("contract");
+    const target = d.Invoices?.find(v =>
+      v.Account === scope.get("inspect") && v.Contract === contract &&
+      v.Number === scope.get("document"));
+    return target ? identity(target) : undefined;
+  });
+  function choose(row?: InvoiceEntry) {
+    setSelection(row && identity(row));
+    updateInspection({
+      inspect: row?.Account,
+      "inspect-contract": row?.Contract === params.get("contract") ? undefined : row?.Contract,
+      document: row?.Number,
+    });
+  }
   const rows = invoiceRows(d);
   const find = (key: string) => (params.get(key) ?? "").trim().toLowerCase();
   const filtered = rows.filter(
@@ -357,7 +378,7 @@ export function SplitInvoices(p: FlowProps) {
         v.toLowerCase().includes(find("q")),
       ),
   );
-  const groups = new Map<string, InvoiceRow[]>();
+  const groups = new Map<string, InvoiceEntry[]>();
   for (const r of filtered) {
     const key = d.Detail ? r.Contract : r.Customer;
     const group = groups.get(key) ?? [];
@@ -370,9 +391,9 @@ export function SplitInvoices(p: FlowProps) {
     1,
     Math.min(pages, parseInt(find("invoice-page")) || 1),
   );
-  const total = (entries: InvoiceRow[]) =>
+  const total = (entries: InvoiceEntry[]) =>
     entries.reduce((sum, row) => sum + row.Total, 0);
-  const adjustment = (entries: InvoiceRow[]) =>
+  const adjustment = (entries: InvoiceEntry[]) =>
     entries.reduce((sum, row) => sum + row.Total - row.Base, 0);
   const labels = stateLabels(t);
   const money = t("Charges", "청구액", "الرسوم");
@@ -385,9 +406,10 @@ export function SplitInvoices(p: FlowProps) {
   const account = d.SourceAccounts ? t("Allocation ID", "배분 ID", "معرّف التوزيع") : t("Account", "청구 계정", "الحساب");
   const service = t("Business service", "업무 서비스", "خدمة الأعمال");
   const status = t("Status", "상태", "الحالة");
-  const rate = current && (d.Evidence?.[current.Account]?.Rate ?? d.ContractRates?.[current.Contract]);
-  const doc = current && d.Invoices?.find((v) => v.Account === current.Account);
-  const badge = (s: string, entries?: InvoiceRow[]) => (
+  const current = d.Detail && filtered.find(r => identity(r) === selection);
+  const line = current && d.Lines?.find(x => x.Account === current.Account);
+  const doc = line && invoiceForLine(d, line);
+  const badge = (s: string, entries?: InvoiceEntry[]) => (
     <span className="pf-state" data-state={s}>
       {labels[s]}
       {entries &&
@@ -526,7 +548,10 @@ export function SplitInvoices(p: FlowProps) {
           </p>
         ) : (
           sorted.map(([key, group]) => (
-            <details className="pf-contract-set" open key={key}>
+            <details className="pf-contract-set" open key={key}
+              onToggle={e => {
+                if (!e.currentTarget.open && current?.Contract === key) choose(undefined);
+              }}>
               <summary>
                 <strong>
                   {contract} <bdi>{key}</bdi>
@@ -550,8 +575,8 @@ export function SplitInvoices(p: FlowProps) {
                     </>,
                     r.Service,
                     <DetailButton
-                      active={current?.Account === r.Account}
-                      select={() => choose(current?.Account === r.Account ? undefined : r)}
+                      active={current === r}
+                      select={() => choose(current === r ? undefined : r)}
                     >
                       <bdi>{r.Number}</bdi>
                     </DetailButton>,
@@ -574,19 +599,20 @@ export function SplitInvoices(p: FlowProps) {
           />
         )}
       </section>
-      {current && doc && (
+      {current && (!doc || doc.Number !== current.Number) && (
+        <p role="alert">{t("Invoice and settlement do not match. Refresh to check the document.", "청구서와 정산 내역이 일치하지 않습니다. 새로 고침 후 확인하세요.", "الفاتورة لا تطابق التسوية. حدّث الصفحة للتحقق.")}</p>
+      )}
+      {current && doc && line && doc.Number === current.Number && (
         <DetailDrawer
-          key={current.Account}
+          key={identity(current)}
           title={current.Client}
-          subtitle={<><bdi>{current.Name}</bdi> · <bdi>{current.Service}</bdi> · <bdi>{d.Month}</bdi></>}
+          subtitle={<><bdi>{current.Name}</bdi> · <bdi>{current.Service}</bdi> · <bdi>{d.Month}</bdi> · <bdi>{current.Contract}</bdi></>}
           close={() => choose(undefined)}
           t={t}
         >
           <div className="pf-row">
             <strong><bdi>{current.Number}</bdi></strong>
             {badge(lifecycle(current))}
-          </div>
-          <DetailAmounts items={[[money, current.Total]]} />
           <small>
             {d.Published && current.Customer === "C0001"
               ? t(
@@ -596,37 +622,17 @@ export function SplitInvoices(p: FlowProps) {
                 )
               : t("Internal only", "내부 조회 전용", "للاستخدام الداخلي")}
           </small>
-          <h3>{t("Charge calculation", "청구액 계산 근거", "حساب الرسوم")}</h3>
-          <dl className="pf-breakdown">
-            <div>
-              <dt>{t("Supplier cost", "공급 원가", "تكلفة المزوّد")}</dt>
-              <dd>{num(current.Cost)}</dd>
-            </div>
-            <div>
-              <dt>
-                {t("Markup", "가산액", "الزيادة")}{rate != null && <bdi dir="ltr"> ({rate}%)</bdi>}
-              </dt>
-              <dd>{num(current.Base - current.Cost, true)}</dd>
-            </div>
-            <div>
-              <dt>{t("Original charge", "최초 청구액", "المبلغ الأصلي")}</dt>
-              <dd>{num(current.Base)}</dd>
-            </div>
-            <div>
-              <dt>{change}</dt>
-              <dd>{num(current.Total - current.Base, true)}</dd>
-            </div>
-            <div>
-              <dt>{money} (USD)</dt>
-              <dd>{num(current.Total)}</dd>
-            </div>
-          </dl>
-          <CostEvidence p={p} row={current} invoice />
-          <h3>{t("Issue history", "발행 이력", "سجل الإصدار")}</h3>
-          <p>
-            <bdi>{current.Original}</bdi> ·{" "}
-            <bdi>{d.IssuedAt.slice(0, 16).replace("T", " ")} UTC</bdi>
-          </p>
+          </div>
+          <AllocationAmounts p={p} row={line} base={doc.Base} />
+          <CostEvidence p={p} row={line} />
+          <details className="pf-evidence">
+            <summary>{t("Issue history", "발행 이력", "سجل الإصدار")}</summary>
+            <p>
+              <bdi>{current.Original}</bdi> ·{" "}
+              <bdi>{d.IssuedAt.slice(0, 16).replace("T", " ")} UTC</bdi>
+            </p>
+            {current.Original !== current.Number && <p>{labels.reissued} · <bdi>{current.Number}</bdi></p>}
+          </details>
           {d.Training && d.Final && <Correction p={p} row={doc} />}
           {!d.Final && (
             <a href={href("B08", { unit: "" })}>
@@ -647,7 +653,7 @@ export function SplitInvoices(p: FlowProps) {
                   "تسجيل استفسار تجريبي",
                 )}
               </summary>
-              <InvoiceQuestion {...p} number={current.Number} />
+              <InvoiceQuestion {...p} invoice={doc} />
             </details>
           )}
         </DetailDrawer>

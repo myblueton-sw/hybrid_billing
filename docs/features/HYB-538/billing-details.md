@@ -35,3 +35,15 @@ The common S04 panel was also inspected in English and Arabic at 1280 and 390 pi
 - **Medium priority.** The selected demo record repeats the 543.58 USD cost and shows 592.50 USD calculated charges without identifying the 48.92 USD difference. Keep direct cost, shared cost, markup and any corrections in one aligned calculation. Keep identifiers secondary. Restore the selected record when returning from Showback.
 
 Verification used browser row and link clicks, tab changes, browser Back, screenshots and rendered position checks, plus source inspection with `git diff --stat origin/main...HEAD` and `nl -ba` on the two components. Corrective implementation and owner acceptance are pending.
+
+## Read-first correction
+
+Use one calculation with ledger amounts, a single currency label and secondary source evidence. For issued items without an invoice base, name the difference as combined markup and corrections. Show the matching totals above the group tabs. Distinguish the filtered Showback route from the selected allocation, retain the actual billing account filter and restore the row on Back. Open a scoped editor from the selected allocation only in an open MSP month. Keep the customer, contract and service fixed through preview and confirmation. Reset drafts on dismissal or identity and version changes. Verify the original Vercel example, switching records, a closed month and narrow layouts without closing February.
+
+### Verification of the correction
+
+On the local demo with the separate sign-in fix from #962, Cost explorer showed 494.17 direct plus 49.41 shared, 543.58 allocated, 48.92 markup and 592.50 calculated in USD. The selected Showback link retained vercel-01 and C0947-03. Back restored C0947-vercel. The results link showed Vercel service totals. Customer and allocation views retained 314 items with 66,215.00 allocated and 73,154.69 calculated.
+
+In February, the 9% to 10% preview and confirmation targeted C0947-03. The service amount changed from 592.50 to 597.94 and the contract total from 616.35 to 622.01. After cancellation C0582-01 opened at 8% with saving disabled. The mobile service policy preview showed 564.39 for equal sharing. January was read-only. No changes were submitted. February remains open.
+
+Checked Korean desktop and 390px mobile layouts, English and Arabic desktop details, scoped TypeScript compilation, calculation rendering and style tokens. The financial reviewer passed the design and implementation. Claude CLI authentication expired during the follow-up, so independent rendered comparison and owner acceptance remain pending.

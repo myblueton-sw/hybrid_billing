@@ -144,10 +144,15 @@ function RecordDetails({ p, r }: { p: FlowProps; r: Account }) {
         <>
           <div className="pf-tools">
             {screen !== "B03" && (
-              <a href={href("B03", { account: r.Account, area: "", customer: r.Owner })}>
-                {names.B03} ›
+              <a href={href("B03", {
+                account: d.SourceAccounts?.[r.Account] ?? r.Account,
+                area: "", customer: r.Owner, provider: r.Provider,
+                business: r.Service, group: "accounts", inspect: r.Account,
+              })}>
+                {t("Showback for this allocation", "이 항목 Showback", "عرض تكلفة هذا التوزيع")} ›
               </a>
             )}
+            {screen === "B03" && <Pricing p={p} row={r} />}
             <a href={href("B08", { unit: r.Owner, area: "" })}>{names.B08} ›</a>
           </div>
           {screen === "B03" && (d.Phase === "open" ? (
@@ -176,8 +181,17 @@ export function Sources(p: FlowProps) {
     text = params.get("keyword") ?? "",
     service = params.get("business") ?? "",
     accountID = params.get("account") ?? "";
-  const [page, go] = useState(0);
-  const [selectedID, pick] = useState<string>();
+  const [selectedID, setSelected] = useState(params.get("inspect") ?? undefined);
+  function pick(id?: string) {
+    setSelected(id);
+    const url = new URL(window.location.href);
+    const [path, query] = url.hash.split("?");
+    const scope = new URLSearchParams(query);
+    if (id) scope.set("inspect", id);
+    else scope.delete("inspect");
+    url.hash = path + "?" + scope;
+    history.replaceState(history.state, "", url);
+  }
   const group = map
     ? params.get("group") === "customers"
       ? "customers"
@@ -279,9 +293,13 @@ export function Sources(p: FlowProps) {
     }
   const aggregate = map && group !== "accounts";
   const size = 20;
+  const [page, go] = useState(() => {
+    if (!selectedID || aggregate || overview) return 0;
+    return Math.max(0, Math.floor(filtered.findIndex(r => r.Account === selectedID) / size));
+  });
   const start = page * size;
   const visible = filtered.slice(start, start + size);
-  const selected = visible.find((r) => r.Account === selectedID);
+  const selected = !aggregate && !overview && visible.find((r) => r.Account === selectedID);
   const pageCount = Math.ceil(
     (aggregate ? totals.size : filtered.length) / size,
   );
@@ -301,6 +319,9 @@ export function Sources(p: FlowProps) {
   }
   const priorSum = filtered.reduce((v, r) => v + r.Prior, 0);
   const activeCost = filtered.length > 0 ? costs : 0;
+  const hasParts = !!d.Policy && filtered.every(r => d.Evidence?.[r.Account] != null);
+  const billingLabel = d.Phase === "issued" ? charge :
+    t("Calculated charges", "계산된 청구액", "الرسوم المحسوبة");
   const customers = new Set(filtered.map((x) => x.Owner)).size;
   const providersInScope = new Set(filtered.map((x) => x.Provider)).size;
   const badge = d.SourceAccounts ? t("Allocations", "배분 항목", "التوزيعات") : t("Accounts", "계정 수", "الحسابات");
@@ -316,13 +337,9 @@ export function Sources(p: FlowProps) {
                     activeCost,
                     "USD",
                   ],
-                  [customer, customers, "count"],
-                  [
-                    title,
-                    new Set(filtered.map((x) => x.Service)).size,
-                    "count",
-                  ],
-                  [badge, filtered.length, "count"],
+                  hasParts ? [shared, costs - directCost, "USD"] : [customer, customers, "count"],
+                  [billingLabel, charges, "USD"],
+                  [t("Margin", "마진", "الهامش"), charges - activeCost, "USD"],
                 ]
               : [
                   [
@@ -347,8 +364,6 @@ export function Sources(p: FlowProps) {
           }
         />
       )}
-      {map && d.Policy && d.Phase === "open" &&
-        <Pricing p={p} rows={filtered} key={d.Version} />}
       {!source && (
         <div className="pf-row pf-table-heading">
           {map ? (
@@ -376,7 +391,7 @@ export function Sources(p: FlowProps) {
                         "고객별 Showback",
                         "عرض حسب العميل",
                       ),
-                      t("Allocate accounts", "계정 배분", "توزيع الحسابات"),
+                      t("Allocation details", "배분 상세", "تفاصيل التوزيع"),
                     ][i]
                   }
                 </button>
@@ -407,12 +422,22 @@ export function Sources(p: FlowProps) {
       {d.SourceAccounts && !onlyExtra && (
         <div className="pf-result">
           <span>{t("Billing accounts", "청구 계정", "حسابات الفوترة")} <strong>{new Set(filtered.map(r=>d.SourceAccounts?.[r.Account])).size + supplemental.length}</strong></span>
-          {d.Policy && <>
-            {map && d.Phase !== "open" && <span>{t("Settled", "정산 확정", "تمت التسوية")} · {t("Monthly default", "월 기본값", "الافتراضي الشهري")} · {d.Policy === "equal" ? t("Equal per customer", "고객별 균등", "بالتساوي بين العملاء") : t("By usage", "사용량 비례", "حسب الاستهلاك")}</span>}
-            <span>{direct} <strong dir="ltr">{format(directCost)} USD</strong></span>
-            <span>{shared} <strong dir="ltr">{format(costs - directCost)} USD</strong></span>
+          {map && <>
+            <span>{customer} <strong>{customers.toLocaleString()}</strong></span>
+            <span>{badge} <strong>{filtered.length.toLocaleString()}</strong></span>
           </>}
-          <a href={href(map ? "B08" : source ? "S04" : "B03",{})}>{names[map ? "B08" : source ? "S04" : "B03"]} ›</a>
+          {hasParts && <>
+            {map && d.Phase !== "open" && <span>{t("Settled", "정산 확정", "تمت التسوية")} · {t("Monthly default", "월 기본값", "الافتراضي الشهري")} · {d.Policy === "equal" ? t("Equal per customer", "고객별 균등", "بالتساوي بين العملاء") : t("By usage", "사용량 비례", "حسب الاستهلاك")}</span>}
+            {!map && <><span>{direct} <strong dir="ltr">{format(directCost)} USD</strong></span>
+            <span>{shared} <strong dir="ltr">{format(costs - directCost)} USD</strong></span></>}
+          </>}
+          {map || source ? (
+            <a href={href(map ? "B08" : "S04", {})}>{names[map ? "B08" : "S04"]} ›</a>
+          ) : (
+            <a href={href("B03", { group: "services", keyword: text })}>
+              {t("Showback for these results", "조회 범위 Showback", "عرض تكاليف هذه النتائج")} ›
+            </a>
+          )}
         </div>
       )}
       <div className="pf-row">
@@ -427,9 +452,9 @@ export function Sources(p: FlowProps) {
                 )
               ) : d.Phase === "open" ? (
                 t(
-                  "Choose a row to change the allocation.",
-                  "배분을 변경하려면 항목을 선택하세요.",
-                  "اختر صفًا لتعديل التوزيع.",
+                  "Select an item to review its cost and edit the contract markup or allocation.",
+                  "항목을 선택하면 원가를 확인하고 계약 요율이나 배분을 변경할 수 있습니다.",
+                  "اختر بندًا لمراجعة تكلفته وتعديل الزيادة التعاقدية أو التوزيع.",
                 )
               ) : (
                 t(
@@ -652,7 +677,7 @@ export function Sources(p: FlowProps) {
                   badge,
                   pct,
                   cost + " USD",
-                  t("After markup", "가산·정정 후 청구액", "رسوم بعد التعديل") +
+                  billingLabel +
                     " USD",
                 ]}
                 rows={[...totals.entries()]
@@ -691,9 +716,9 @@ export function Sources(p: FlowProps) {
                   title,
                   m ? customer : t("Assigned to", "배분 대상", "الجهة"),
                   ...(map && d.Policy ? [direct, shared] : [pct]),
-                  d.Month + " USD",
+                  (map ? cost : d.Month) + " USD",
                   ...(map
-                    ? [charge + " USD"]
+                    ? [billingLabel + " USD"]
                     : [prior, t("Change", "증감", "الفرق")]),
                 ]}
                 rows={visible.map((r) => ({
@@ -816,9 +841,9 @@ export function Sources(p: FlowProps) {
       </section>
       {selected && (
         <DetailDrawer
-          key={selected.Account}
+          key={JSON.stringify([d.Version, d.Month, selected.Account, selected.Owner, selected.Contract, selected.Service])}
           title={selected.Customer || selected.Account}
-          subtitle={<><bdi>{selected.Name}</bdi> · <bdi>{selected.Service}</bdi> · <bdi>{d.Month}</bdi></>}
+          subtitle={<><bdi>{selected.Name}</bdi> · <bdi>{selected.Service}</bdi> · <bdi>{d.Month}</bdi>{m && selected.Contract && <> · <bdi>{selected.Contract}</bdi></>}</>}
           close={() => pick(undefined)}
           t={t}
         >

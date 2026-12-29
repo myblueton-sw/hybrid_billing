@@ -621,7 +621,7 @@ export function SplitInvoices(p: FlowProps) {
               <dd>{num(current.Total)}</dd>
             </div>
           </dl>
-          <CostEvidence p={p} row={current} />
+          <CostEvidence p={p} row={current} invoice />
           <h3>{t("Issue history", "발행 이력", "سجل الإصدار")}</h3>
           <p>
             <bdi>{current.Original}</bdi> ·{" "}

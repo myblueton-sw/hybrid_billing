@@ -71,3 +71,14 @@ test("scoped evidence takes precedence and missing evidence is not inferred", ()
     /571.25|Calculated charges/,
   );
 });
+
+test("the allocation calculation shows each total once and treats issued adjustments separately", () => {
+  const data = { Evidence: { a: { ...meter, Rate: 13 } } };
+  const open = render(data);
+  assert.equal(open.split("505.53").length, 2);
+  assert.equal(open.split("571.25").length, 2);
+  assert.match(open, /Contract markup.*13%.*\+65\.72/);
+  const issued = render({ ...data, Phase: "issued" });
+  assert.match(issued, /Markup and corrections.*\+65\.72/);
+  assert.doesNotMatch(issued, /Calculated charges/);
+});

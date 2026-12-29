@@ -252,6 +252,10 @@
 .pf-inspect > * {
   min-inline-size: 0;
 }
+#main #content .pf-source-list tr:has(.pf-link[aria-expanded="true"]) td {
+  background: var(--surface-active);
+  font-weight: var(--weight-strong);
+}
 #main #content .pf-inspect tr:has(.pf-link[aria-expanded="true"]) {
   background: var(--surface-active);
 }
@@ -362,6 +366,30 @@
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
+.pf .pf-calculation .pf-breakdown .pf-subtotal {
+  font-weight: var(--weight-strong);
+  border-block-end: 0;
+}
+.pf .pf-calculation .pf-breakdown div:last-child {
+  background: var(--surface-muted);
+  padding: var(--space-12);
+  border-block-end: 0;
+  border-radius: var(--radius-sm);
+}
+.pf .pf-calculation .pf-breakdown div:last-child dd {
+  font-size: var(--text-20);
+  line-height: var(--text-20-lh);
+}
+.pf .pf-calculation h3 small {
+  font-weight: var(--weight-regular);
+  color: var(--text-muted);
+}
+.pf .pf-calculation ~ .pf-evidence {
+  margin-block-start: calc(-1 * var(--space-8));
+}
+.pf .pf-calculation + .pf-evidence {
+  border-block-start: 0;
+}
 .pf .pf-breakdown div:last-child {
   font-weight: var(--weight-strong);
 }
@@ -429,6 +457,16 @@
   }
 }
 @media (max-width: 48rem) {
+  #main #content .pf-workspace[data-menu-page="B03"][data-profile="msp"],
+  #main #content .pf-workspace[data-menu-page="B03"][data-profile="msp"] :is(.pf-top, .pf-heading) {
+    gap: var(--space-8);
+  }
+  .pf-workspace[data-menu-page="B03"][data-profile="msp"] > .pf-row > small {
+    flex: 1 1 10rem;
+  }
+  #main #content .pf-source-list[data-map="true"] > .pf-list {
+    padding-block-start: var(--space-4);
+  }
   #main
     #content
     .pf-workspace

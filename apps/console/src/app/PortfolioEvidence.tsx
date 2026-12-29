@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { format, type Panel, type Translator } from "./portfolio-model";
-import { DetailAmounts } from "./PortfolioWorkspace";
 
 export function policyName(t: Translator, key: string) {
   if (key === "inherit")
@@ -34,32 +33,83 @@ export function AllocationAmounts({
   row: Entry & { Charge: number };
 }) {
   const { data: d, t } = p;
-  const items: [string, number][] = [
-    [
-      d.SourceAccounts
-        ? t("Allocated cost", "배분 원가", "التكلفة الموزعة")
-        : t("Cost", "원가", "التكلفة"),
-      row.Cost,
-    ],
-  ];
-  if (d.Profile === "msp")
-    items.push([
-      d.Phase === "issued"
-        ? t("Charges", "청구액", "الرسوم")
-        : t("Calculated charges", "계산된 청구액", "الرسوم المحسوبة"),
-      row.Charge,
-    ]);
-  return <DetailAmounts items={items} />;
+  const x = d.Evidence?.[row.Account];
+  const msp = d.Profile === "msp";
+  const issued = d.Phase === "issued";
+  const rate = x?.Rate ?? d.ContractRates?.[row.Contract];
+  const cost = d.SourceAccounts
+    ? t("Allocated cost", "배분 원가", "التكلفة الموزعة")
+    : t("Cost", "원가", "التكلفة");
+  const markup = issued
+    ? t("Markup and corrections", "가산·정정 합계", "الزيادة والتصحيحات")
+    : t("Contract markup", "계약 가산액", "الزيادة التعاقدية");
+  return (
+    <section className="pf-calculation">
+      <h3>
+        {msp
+          ? t("Charge breakdown", "청구액 계산 내역", "تفاصيل الرسوم")
+          : t("Cost breakdown", "원가 구성", "تفاصيل التكلفة")}{" "}
+        <small>USD</small>
+      </h3>
+      <dl className="pf-breakdown">
+        {x && (
+          <>
+            <div>
+              <dt>{t("Direct cost", "직접 원가", "التكلفة المباشرة")}</dt>
+              <dd dir="ltr">{format(x.Direct)}</dd>
+            </div>
+            <div>
+              <dt>{t("Shared cost", "공통 비용", "التكلفة المشتركة")}</dt>
+              <dd dir="ltr">{format(x.Shared)}</dd>
+            </div>
+          </>
+        )}
+        <div className="pf-subtotal">
+          <dt>{cost}</dt>
+          <dd dir="ltr">{format(row.Cost)}</dd>
+        </div>
+        {msp && (
+          <>
+            <div>
+              <dt>
+                {markup}
+                {!issued && rate != null && (
+                  <>
+                    {" "}
+                    <bdi dir="ltr">({rate}%)</bdi>
+                  </>
+                )}
+              </dt>
+              <dd dir="ltr">
+                {row.Charge > row.Cost && "+"}
+                {format(row.Charge - row.Cost)}
+              </dd>
+            </div>
+            <div>
+              <dt>
+                {issued
+                  ? t("Charges", "청구액", "الرسوم")
+                  : t("Calculated charges", "계산된 청구액", "الرسوم المحسوبة")}
+              </dt>
+              <dd dir="ltr">{format(row.Charge)}</dd>
+            </div>
+          </>
+        )}
+      </dl>
+    </section>
+  );
 }
 
 export function CostEvidence({
   p,
   row,
   children,
+  invoice,
 }: {
   p: Panel;
   row: Entry;
   children?: ReactNode;
+  invoice?: boolean;
 }) {
   const { data: d, t } = p;
   const x = d.Evidence?.[row.Account];
@@ -81,7 +131,7 @@ export function CostEvidence({
     x?.Unit;
   return (
     <>
-      {x && (
+      {invoice && x && (
         <section>
           <h3>
             {t("Cost breakdown", "원가 구성", "تفاصيل التكلفة")}{" "}
@@ -109,55 +159,68 @@ export function CostEvidence({
           </dl>
         </section>
       )}
-      <dl className="pf-attributes">
-        {row.Contract && (
-          <div>
-            <dt>{t("Contract", "계약", "العقد")}</dt>
-            <dd>
-              <bdi>{row.Contract}</bdi>
-            </dd>
-          </div>
-        )}
-        {rate != null && (
+      <details className="pf-evidence">
+        <summary>
+          {t(
+            "Allocation and account details",
+            "배분 기준 및 계정 정보",
+            "أساس التوزيع وتفاصيل الحساب",
+          )}
+        </summary>
+        <dl className="pf-attributes">
+          {row.Contract && (
+            <div>
+              <dt>{t("Contract", "계약", "العقد")}</dt>
+              <dd>
+                <bdi>{row.Contract}</bdi>
+              </dd>
+            </div>
+          )}
+          {(invoice || d.Phase === "issued") && rate != null && (
+            <div>
+              <dt>
+                {t("Contract markup", "계약 가산율", "نسبة الزيادة التعاقدية")}
+              </dt>
+              <dd>
+                <bdi dir="ltr">{rate}%</bdi>
+              </dd>
+            </div>
+          )}
+          {policy && (
+            <div>
+              <dt>
+                {t(
+                  "Shared cost policy",
+                  "공통 비용 배분",
+                  "سياسة توزيع التكلفة",
+                )}
+              </dt>
+              <dd>
+                {policy}
+                {scope && <> · {scopeLabels(t)[scope] ?? scope}</>}
+              </dd>
+            </div>
+          )}
+          {source && (
+            <div>
+              <dt>{t("Billing account", "청구 계정", "حساب الفوترة")}</dt>
+              <dd>
+                <bdi>{source}</bdi>
+              </dd>
+            </div>
+          )}
           <div>
             <dt>
-              {t("Contract markup", "계약 가산율", "نسبة الزيادة التعاقدية")}
+              {source
+                ? t("Allocation ID", "배분 ID", "معرّف التوزيع")
+                : t("Account", "계정", "الحساب")}
             </dt>
             <dd>
-              <bdi dir="ltr">{rate}%</bdi>
+              <bdi>{row.Account}</bdi>
             </dd>
           </div>
-        )}
-        {policy && (
-          <div>
-            <dt>
-              {t("Shared cost policy", "공통 비용 배분", "سياسة توزيع التكلفة")}
-            </dt>
-            <dd>
-              {policy}
-              {scope && <> · {scopeLabels(t)[scope] ?? scope}</>}
-            </dd>
-          </div>
-        )}
-        {source && (
-          <div>
-            <dt>{t("Billing account", "청구 계정", "حساب الفوترة")}</dt>
-            <dd>
-              <bdi>{source}</bdi>
-            </dd>
-          </div>
-        )}
-        <div>
-          <dt>
-            {source
-              ? t("Allocation ID", "배분 ID", "معرّف التوزيع")
-              : t("Account", "계정", "الحساب")}
-          </dt>
-          <dd>
-            <bdi>{row.Account}</bdi>
-          </dd>
-        </div>
-      </dl>
+        </dl>
+      </details>
       {(x || children) && (
         <details className="pf-evidence">
           <summary>

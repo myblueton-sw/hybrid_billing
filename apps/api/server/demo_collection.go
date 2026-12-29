@@ -40,15 +40,17 @@ type simulationFile struct {
 	Check [32]byte
 }
 type focusSimulation struct {
-	inputs   func() ([]scheduledInput, error)
-	fixtures *focusSimulation
-	ledgers  [2]*sampleLedger
-	nextPoll time.Time
-	mu       sync.Mutex
-	cycle    *demoCycle
-	file     string
-	state    simulationState
-	failure  error
+	pollInputs func() ([]scheduledInput, error)
+	inputs     func() ([]scheduledInput, error)
+	fixtures   *focusSimulation
+	ledgers    [2]*sampleLedger
+	nextPoll   time.Time
+	background bool
+	mu         sync.Mutex
+	cycle      *demoCycle
+	file       string
+	state      simulationState
+	failure    error
 }
 type simulationCommand struct {
 	Action   string
@@ -258,8 +260,20 @@ func (m *focusSimulation) tick(now time.Time) {
 	m.mu.Lock()
 	if !now.Before(m.nextPoll) {
 		m.nextPoll = now.Add(time.Minute)
-		for i := range m.ledgers {
-			m.pollLedger(i, now)
+		if m.background {
+			m.mu.Unlock()
+			for i := range m.ledgers {
+				m.refreshLedger(i, now)
+			}
+			m.mu.Lock()
+			m.nextPoll = time.Now().Add(time.Minute)
+			if m.ledgers[0].failure != nil {
+				m.nextPoll = time.Now().Add(5 * time.Second)
+			}
+		} else {
+			for i := range m.ledgers {
+				m.pollLedger(i, now)
+			}
 		}
 	}
 	if m.cycle != nil && m.failure == nil {

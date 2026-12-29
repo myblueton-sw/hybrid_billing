@@ -204,27 +204,53 @@ func collectPortfolio(index int) (sampleExport, error) {
 	}
 	return out, nil
 }
+
+var errLedgerPending = errors.New("sample ledger pending")
+
+func (m *focusSimulation) refreshLedger(i int, now time.Time) {
+	m.mu.Lock()
+	prior := m.ledgers[i]
+	revision := 0
+	if prior != nil {
+		revision = prior.state.Revision
+	}
+	m.mu.Unlock()
+
+	candidate := m.readLedger(i, now, revision)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.ledgers[i] != prior || prior != nil && prior.state.Revision != revision {
+		return
+	}
+	m.ledgers[i] = candidate
+}
+
 func (m *focusSimulation) pollLedger(i int, now time.Time) {
+	revision := 0
+	if prior := m.ledgers[i]; prior != nil {
+		revision = prior.state.Revision
+	}
+	m.ledgers[i] = m.readLedger(i, now, revision)
+}
+
+func (m *focusSimulation) readLedger(i int, now time.Time, revision int) (l *sampleLedger) {
 	dir := filepath.Dir(m.file)
 	prefix := filepath.Join(dir, "portfolio-v1-"+ledgerNames[i])
 	scheduled := i == 0 && m.inputs != nil
 	if scheduled {
 		prefix = filepath.Join(dir, "portfolio-metered-v2-"+ledgerNames[i])
 	}
-	l := m.ledgers[i]
-	if l == nil {
-		l = &sampleLedger{file: prefix + "-state.json", orgFile: prefix + "-org.json"}
-		if i == 0 {
-			l.orgFile = filepath.Join(dir, "sample-organization-v1.json")
-		}
-		if scheduled {
-			l.inputs = m.inputs
-		}
-		m.ledgers[i] = l
+	l = &sampleLedger{file: prefix + "-state.json", orgFile: prefix + "-org.json", failure: errSimulation}
+	l.state.Revision = revision
+	if i == 0 {
+		l.orgFile = filepath.Join(dir, "sample-organization-v1.json")
 	}
-	l.failure = errSimulation
+	if scheduled {
+		l.inputs = m.inputs
+	}
 	fresh, e := m.collectLedger(i)
 	if e != nil {
+		l.failure = e
 		return
 	}
 	digest := cycleDigest(fresh)
@@ -321,13 +347,18 @@ func (m *focusSimulation) pollLedger(i int, now time.Time) {
 	l.state = state
 	l.failure = nil
 	l.checked = now.UTC()
+	return
 }
 func (m *focusSimulation) ledger(active session, now time.Time) (*sampleLedger, error) {
 	i := 0
 	if active.alternateSample {
 		i = 1
 	}
-	if m.ledgers[i] == nil || m.ledgers[i].failure != nil && i == 0 && m.inputs != nil {
+	if m.background {
+		if m.ledgers[i] == nil || m.ledgers[i].failure == errLedgerPending {
+			return nil, errLedgerPending
+		}
+	} else if m.ledgers[i] == nil || m.ledgers[i].failure != nil && i == 0 && m.inputs != nil {
 		m.pollLedger(i, now)
 	}
 	l := m.ledgers[i]

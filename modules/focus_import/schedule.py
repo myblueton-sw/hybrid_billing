@@ -503,9 +503,22 @@ class Schedule:
         entries = []
         budget = 7 * 1024 * 1024
         approved = {} if self.demo else self.approved()
-        for key, pin, revision, body, receipt in self.db.execute(
-            "SELECT c.provider,c.pin,c.revision,c.body,r.body FROM cost_inputs c JOIN receipts r USING(provider,pin,revision) JOIN schedule s ON c.provider=s.provider ORDER BY c.start DESC,c.provider"
-        ):
+        selected = []
+        cursor = self.db.execute(
+            "SELECT c.provider,c.pin,c.revision,c.body,r.body,s.body "
+            "FROM cost_inputs c JOIN receipts r USING(provider,pin,revision) "
+            "JOIN schedule s ON c.provider=s.provider ORDER BY c.start DESC,c.provider"
+        )
+        try:
+            for key, pin, revision, body, receipt, state in cursor:
+                if key not in self.keys or decode(state).get("pin") != pin:
+                    continue
+                budget -= len(body) + len(receipt) + 512
+                require(budget >= 0, "too_large")
+                selected.append((key, pin, revision, body, receipt))
+        finally:
+            cursor.close()
+        for key, pin, revision, body, receipt in selected:
             if key not in self.keys:
                 continue
             c = self.profile(key) if self.demo else approved.get(key)
@@ -521,8 +534,6 @@ class Schedule:
                 or path.stat().st_mtime_ns != r.get("modified")
             ):
                 continue
-            budget -= len(body) + 512
-            require(budget >= 0, "too_large")
             if portfolio:
                 from .schedule_portfolio import allocation_input
 
@@ -566,5 +577,7 @@ class Schedule:
                             self.change(key, "start", 0, digest(canonical(c)))
                         except Hold:
                             continue
-            for p in sorted(self.keys, key=lambda k: self.get(k)["next"]):
-                self.process(p)
+            pending = [(self.get(k), k) for k in self.keys]
+            for state, p in sorted(pending, key=lambda pair: pair[0]["next"]):
+                if state["enabled"] and state["next"] <= int(time.time()):
+                    self.process(p)

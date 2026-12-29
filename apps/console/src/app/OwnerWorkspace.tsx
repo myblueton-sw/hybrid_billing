@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import {PrivatePanel} from "./showback/Panel";
 import {OwnerSources} from "./OwnerSources";
 import { FocusPreview } from "./FocusPreview";
@@ -28,6 +29,11 @@ export function OwnerWorkspace({ledger,id,hash,l,csrf,onState}: Props) {
   const [path,query]=hash.split("?");
   const params=new URLSearchParams(query);
   const root=["#/customers","#/contracts","#/invoices"].includes(path) && [...params.keys()].every(k=>["lang","billing","focus-aws-month","service"].includes(k));
+  const needsBook=id==="B03"||id==="S01"||(root&&businessPage(id,params));
+  const reload=ledger?.reload;
+  useEffect(()=>{
+    if(needsBook&&reload&&!ledger?.ready&&!ledger?.busy&&!ledger?.error)void reload();
+  },[needsBook,reload,ledger?.ready,ledger?.busy,ledger?.error]);
   if(id==="B03"&&ledger)return ledger.ready?<PrivatePanel key={csrf} l={l} ledger={ledger} initial={params.get("source")??""}/>:<section className="owner-sheet"><LedgerStatus l={l} {...ledger}/></section>;
   if(root && ledger && businessPage(id,params))return !ledger.ready?<section className="owner-sheet"><LedgerStatus l={l} {...ledger}/></section>:<BusinessBook id={id} l={l} {...ledger}/>;
   if(ledger?.book.file && (["U01","S03","R01"].includes(id) || id==="S04" && ownerCostPage(hash) || root && id==="I01")) {

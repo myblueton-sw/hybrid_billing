@@ -17,7 +17,11 @@ type scheduledInput struct {
 }
 
 func (s *Server) sampleInputs() ([]scheduledInput, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	return s.readSampleInputs(12 * time.Second)
+}
+
+func (s *Server) readSampleInputs(timeout time.Duration) ([]scheduledInput, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	data, err := s.scheduleCommand(ctx, scheduleAction{Action: "portfolio"})
 	var result struct{ Entries []scheduledInput }
@@ -99,9 +103,16 @@ func (m *focusSimulation) collectLedger(i int) (sampleExport, error) {
 	if i != 0 || m.inputs == nil {
 		return collectPortfolio(i)
 	}
-	rows, err := m.inputs()
+	load := m.inputs
+	if m.background && m.pollInputs != nil {
+		load = m.pollInputs
+	}
+	rows, err := load()
 	if err != nil {
 		return sampleExport{}, err
+	}
+	if m.background && len(rows) < len(demoload.FocusProfiles())*2*len(portfolioPeriods) {
+		return sampleExport{}, errLedgerPending
 	}
 	return scheduledExport(rows)
 }

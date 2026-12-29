@@ -268,6 +268,9 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 		out, err = v, e
 	}()
 	switch {
+	case !post && strings.HasSuffix(r.URL.Path, "/query") && errors.Is(err, errLedgerPending):
+		w.Header().Set("Retry-After", "2")
+		writeJSON(w, http.StatusAccepted, req, map[string]bool{"pending": true})
 	case errors.Is(err, errPortfolioDenied):
 		failCode(w, commands.PermissionDenied, req)
 	case errors.Is(err, errSimulationConflict):

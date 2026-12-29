@@ -51,9 +51,10 @@ export function useOwnerBook(identity?:string) {
   },[identity]);
   const reload=useCallback(()=>call({op:"read"}).catch(()=>undefined),[call]);
   useEffect(()=>{
-    if(identity)void reload();
+    set(old=>old.identity===identity?old:{identity,book:empty,sources:[],ready:false,error:""});
+    setBusy(false);
     return ()=>{generation.current++};
-  },[identity,reload]);
+  },[identity]);
   const current=state.identity===identity;
   const book=current?state.book:empty;
   const save=async(op:string,fields:Record<string,string|number>={}):Promise<Result>=>{
@@ -79,3 +80,4 @@ export function bookError(l:Locale,e:unknown){
 }
 export const businessPage=(id:string,params:URLSearchParams)=>id==="O04" || id==="O03" || (id==="I01" || id==="S02") && params.get("billing")==="business";
 export const invoiceTitle=(l:Locale,business:boolean)=>business?t(l,"Invoice drafts","청구서 초안","مسودات الفواتير"):t(l,"My statements","내 비용 명세","كشوف تكاليفي");
+export const analysisTitle=(l:Locale)=>t(l,"Cost analysis","비용 분석","تحليل التكلفة");

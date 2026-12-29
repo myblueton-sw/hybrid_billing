@@ -224,6 +224,15 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
     setBusy(true);
     try {
       const issuer = unified && !sample ? ownerClient() : client;
+      if (sample) {
+        const current = await loadDemoSignIn();
+        const account = current?.accounts.find(a => a.login === login);
+        if (!current || current.workspace !== demo?.workspace || !account ||
+            portalRoute(location.hash) !== Object.hasOwn(portalAccounts, login)) {
+          throw new ServiceError("unavailable");
+        }
+        secret = account.password;
+      }
       const result = await issuer.login(login, secret);
       setPassword("");
       if ("workspaces" in result) {
@@ -238,14 +247,14 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
       setBusy(false);
     }
   };
-  const signInDemo = (login: string, secret: string) => {
+  const signInDemo = (login: string) => {
     if (!demo || busy) return;
     if(knownTraining && login==="invoice-reviewer@example.invalid" && location.hash.split("?")[0]==="#/home") history.replaceState(null,"","#/home?review=split&lang="+l);
     setEmail(login);
-    setPassword(secret);
+    setPassword("");
     setProblems([]);
     setMessage("");
-    void signInAs(login, secret, true);
+    void signInAs(login, "", true);
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -327,7 +336,7 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
             {demo && <p className="service-hint">{c.demoAccountsHint(l)}</p>}
             <div className="service-demo-accounts">
               {demo?.accounts.map((a) => (
-                <Button key={a.login} blocked={busy} onClick={() => signInDemo(a.login, a.password)}>
+                <Button key={a.login} blocked={busy} onClick={() => signInDemo(a.login)}>
                   <span className="sr-only">{c.signInAsDemo(l)} </span><span>{portalAccounts[a.login] ? (l==="ko"?"고객":l==="ar"?"عميل":"Customer") : a.login==="invoice-reviewer@example.invalid" ? (l==="ko"?"청구서 검토자":l==="ar"?"مراجع الفواتير":"Invoice reviewer") : (l==="ko"?"운영자":l==="ar"?"مشغّل":"Operator")} · <bdi dir="ltr">{a.login==="member@example.invalid" && knownTraining ? "Arbor Bay Retail · C0001" : portalAccounts[a.login] ?? a.login}</bdi></span><span className="entry-direction" aria-hidden="true" />
                 </Button>
               ))}

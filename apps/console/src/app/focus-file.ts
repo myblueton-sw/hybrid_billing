@@ -1,7 +1,7 @@
 import { billedScope, coefficient, type FocusQuery } from "../shared/focus-query";
 export type FileMonth={period:string;sum:bigint;rows:number;services:Map<string,bigint>;counts:Map<string,number>};
 export type FileSource={provider:string;serviceProvider:boolean;suffix:string;currency:string;months:FileMonth[]};
-export type FileView={collected?:string;checked?:string;sources:FileSource[];selection:number;period:string};
+export type FileView={search?:string;collected?:string;checked?:string;sources:FileSource[];selection:number;period:string};
 
 function invalid():never {throw new Error("invalid_focus_file");}
 

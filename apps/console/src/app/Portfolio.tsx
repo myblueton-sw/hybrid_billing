@@ -103,13 +103,21 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
     const ac = new AbortController();
 
     setError("");
-    void fetch(request, {
-      headers: portfolioHeaders(csrf),
-      cache: "no-store",
-      signal: ac.signal,
-      redirect: "error",
-    })
-      .then(async (res) => {
+    let timer: number | undefined;
+    const read = async (attempt: number) => {
+      try {
+        const res = await fetch(request, {
+          headers: portfolioHeaders(csrf),
+          cache: "no-store",
+          signal: ac.signal,
+          redirect: "error",
+        });
+        if (ac.signal.aborted) return;
+        if (res.status === 202) {
+          if (attempt >= 60) throw new Error("pending");
+          timer = window.setTimeout(() => void read(attempt + 1), 2000);
+          return;
+        }
         if (!res.ok) throw new Error(String(res.status));
         const v = portfolioQuery(await res.json());
         if (v.Month !== month || v.Profile !== profile)
@@ -124,11 +132,15 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
           return;
         }
         if (!ac.signal.aborted) setSnapshot({ request, refresh, data: v });
-      })
-      .catch((e) => {
-        if (!ac.signal.aborted) setError(String(e.message));
-      });
-    return () => ac.abort();
+      } catch (e) {
+        if (!ac.signal.aborted) setError(e instanceof Error ? e.message : "unavailable");
+      }
+    };
+    void read(0);
+    return () => {
+      ac.abort();
+      window.clearTimeout(timer);
+    };
   }, [request, csrf, refresh, month, profile, allowed]);
   const pending = snapshot?.request !== request || snapshot.refresh !== refresh;
   const p: Panel | undefined = data

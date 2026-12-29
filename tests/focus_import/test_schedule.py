@@ -450,3 +450,26 @@ def test_demo_calendar_replaces_day_and_preserves_pause(tmp_path, provider):
         assert a.get(provider)["receipt"]["rows"] == 50002
         assert not a.get(provider)["enabled"]
         assert [r for r in a.costs()["entries"] if r["id"] == provider] == selected
+
+
+def test_portfolio_archive_read_releases_sqlite_writer(tmp_path):
+    q = dict(request(tmp_path), multiple=True, history=True)
+    for row in q["rows"]["aws"]:
+        row.update(
+            BillingPeriodStart="2026-01-01T00:00:00Z",
+            BillingPeriodEnd="2026-02-01T00:00:00Z",
+            ServiceName="sample",
+        )
+    reader = Schedule(q)
+    reader.tick()
+    writer = Schedule(q)
+    writer.db.execute("PRAGMA busy_timeout=100")
+
+    def collect(path, receipt, config, body):
+        writer.put("aws", dict(writer.get("aws"), next=0))
+        return receipt["digest"]
+
+    with patch("modules.focus_import.schedule_portfolio.allocation_input", collect):
+        entries = reader.costs(portfolio=True)["entries"]
+    assert len(entries) == 2
+    assert writer.get("aws")["next"] == 0

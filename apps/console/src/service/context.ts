@@ -2,7 +2,9 @@ import { createContext, useContext, useMemo } from "react";
 import { adminClient, type AdminClient, type StepUp } from "./admin";
 import { operatingModeOf, type OperatingMode, type Session } from "./api";
 
-export type ServiceSession = { ownerCosts?: boolean; session: Session; signOut: () => void; endSession?: () => void; stepUp?: StepUp; client?: AdminClient };
+export type ServiceSession = {
+  portfolioResponse?: (response: Response, query: string, signal: AbortSignal) => Promise<boolean>;
+  ownerCosts?: boolean; session: Session; signOut: () => void; endSession?: () => void; stepUp?: StepUp; client?: AdminClient };
 
 export const ServiceContext = createContext<ServiceSession | null>(null);
 

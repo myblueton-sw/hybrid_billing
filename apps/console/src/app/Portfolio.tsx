@@ -36,8 +36,8 @@ type Props = {
   admin: boolean;
 };
 import { portfolioQuery } from "./portfolio-query";
-const endpoint = "/api/v1/demo/focus-schedule/query";
-import { portfolioHeaders } from "./portfolio-model";
+import { readPortfolio } from "./portfolio-session";
+import { useService } from "../service/context";
 export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
   const t = tr(l),
     names = labels(profile, t);
@@ -97,7 +97,8 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
     screen === "S03" ||
     (screen === "B03" && profile === "msp");
   if (sources) query.set("sources", "1");
-  const request = endpoint + "?" + query;
+  const request = query.toString();
+  const portfolioResponse = useService()?.portfolioResponse;
   useEffect(() => {
     if (!allowed) return;
     const ac = new AbortController();
@@ -106,12 +107,8 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
     let timer: number | undefined;
     const read = async (attempt: number) => {
       try {
-        const res = await fetch(request, {
-          headers: portfolioHeaders(csrf),
-          cache: "no-store",
-          signal: ac.signal,
-          redirect: "error",
-        });
+        const res = await readPortfolio(request, csrf, ac.signal);
+        if (await portfolioResponse?.(res, request, ac.signal)) return;
         if (ac.signal.aborted) return;
         if (res.status === 202) {
           if (attempt >= 60) throw new Error("pending");
@@ -141,7 +138,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
       ac.abort();
       window.clearTimeout(timer);
     };
-  }, [request, csrf, refresh, month, profile, allowed]);
+  }, [request, csrf, refresh, month, profile, allowed, portfolioResponse]);
   const pending = snapshot?.request !== request || snapshot.refresh !== refresh;
   const p: Panel | undefined = data
     ? { t, data, screen, params, names, href }

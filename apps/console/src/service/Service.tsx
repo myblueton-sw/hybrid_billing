@@ -1,3 +1,4 @@
+import { recoverPortfolio } from "../app/portfolio-session";
 import { CorrectionReview } from "../app/SplitInvoices";
 import { CustomerInvoices, portalRoute } from "../modules/customer-portal/pages/workspace/CustomerInvoices";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -502,7 +503,9 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
   const [ownerCosts, setOwnerCosts] = useState(false);
   const [session, setSessionState] = useState<Session | null | undefined>(undefined);
   const sessionRef = useRef<Session | null | undefined>(undefined);
-  const setSession = useCallback((next: Session | null | undefined) => {
+  const recovering = useRef(false);
+  const setSession = useCallback((next: Session | null | undefined, recovery = false) => {
+    recovering.current = recovery;
     if (identityChanged(sessionRef.current, next)) clearPlaces();
     sessionRef.current = next;
     setSessionState(next);
@@ -555,6 +558,22 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
     if (!current || current.csrf !== expected.csrf || current.user !== expected.user || current.workspace !== expected.workspace) return;
     setSession(null);setStatus("ended");setPrompt(null);gate.settle(false);
   }, [gate, setSession, setPrompt]);
+  const portfolioResponse = useCallback(async (response: Response, query: string, signal: AbortSignal) => {
+    if (!session || sessionRef.current !== session || signal.aborted) return true;
+    if (response.status === 200) recovering.current = false;
+    if (response.status !== 401 && response.status !== 403) return false;
+    const next = await recoverPortfolio(response, query, signal, session, client.current,
+      recovering.current || ownerConsole || ownerCosts);
+    if (signal.aborted || sessionRef.current !== session) return true;
+    if (next === undefined) return false;
+    if (!next) retireAuthentication(session);
+    else {
+      gate.settle(false);
+      setPrompt(null);
+      setSession(next, true);
+    }
+    return true;
+  }, [session, client, ownerCosts, retireAuthentication, gate, setPrompt, setSession]);
   useLayoutEffect(() => {
     if (!session || !authenticatedClient) return;
     return authenticatedClient.subscribeAuthenticationLoss(() => retireAuthentication(session));
@@ -621,7 +640,7 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
       return <CustomerInvoices key={hash} locale={shown} session={session} signOut={signOut} />;
     }
     return (
-      <ServiceContext.Provider value={{ session, ownerCosts, signOut, endSession: () => retireAuthentication(session), stepUp, client: authenticatedClient }}>
+      <ServiceContext.Provider value={{ session, ownerCosts, portfolioResponse, signOut, endSession: () => retireAuthentication(session), stepUp, client: authenticatedClient }}>
         <ServiceAccountRecoveryProvider client={authenticatedClient!} session={session} isCurrentSession={matchesSession}>
         {!ownerCosts && <div lang={shown} dir={shown === "ar" ? "rtl" : "ltr"}><Notice locale={shown} /></div>}
         {app}

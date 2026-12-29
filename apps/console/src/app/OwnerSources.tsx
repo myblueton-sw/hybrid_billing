@@ -65,10 +65,11 @@ export function OwnerSources({l,update,save,sources,busy,reload,setup,ready,prov
       groups.set(key,source);
      }
      let month=months.get(key+x.period);
-     if(!month){month={period:x.period,sum:0n,rows:0,services:new Map()};months.set(key+x.period,month);source.months.push(month)}
+     if(!month){month={period:x.period,sum:0n,rows:0,services:new Map(),counts:new Map()};months.set(key+x.period,month);source.months.push(month)}
      if(!/^-?\d{1,40}(?:\.\d{1,18})?$/.test(x.amount))throw Error();
      const [whole,fraction=""]=x.amount.split(".");
      const n=BigInt(whole+fraction.padEnd(18,"0"));
+     month.counts.set(x.service,(month.counts.get(x.service)??0)+1);
      month.sum+=n;month.rows++;month.services.set(x.service,(month.services.get(x.service)??0n)+n);
     }
     for(const source of groups.values())source.months.sort((a,b)=>b.period.localeCompare(a.period));

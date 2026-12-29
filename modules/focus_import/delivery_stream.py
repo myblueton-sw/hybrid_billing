@@ -2,14 +2,20 @@ import csv
 import gzip
 import hashlib
 import io
-import json
 import tempfile
 from pathlib import PurePosixPath
 
 import ijson
 
-from .first_read import Hold, canonical, decode, require
+from .first_read import canonical, decode, require
 from .first_read_sources import bucket_reader
+from .object_formats import (
+    azure_counts,
+    azure_run,
+    csv_members,
+    selected_parts,
+    source_row,
+)
 
 MIB = 1 << 20
 PART = 64 * MIB
@@ -82,7 +88,11 @@ def inventory(worker, names, read):
     )
     keys = [k for k in names if k != prefix]
     require(keys, "waiting")
-    require(len(keys) <= 128 and len(set(keys)) == len(keys), "partial")
+    require(
+        len(keys) <= (744 if worker.p == "ovh" else 128)
+        and len(set(keys)) == len(keys),
+        "partial",
+    )
     for k in keys:
         require(
             k.startswith(prefix)
@@ -92,6 +102,10 @@ def inventory(worker, names, read):
             "scope",
         )
     manifests = [k for k in keys if k.lower().endswith("/manifest.json")]
+    if worker.p == "azure" and len(manifests) > 1:
+        keys = azure_run(worker, keys, manifests, read, MIB)
+        require(len(keys) == len(set(keys)), "partial")
+        manifests = keys[:1]
     require(len(manifests) <= 1, "partial")
     files = sorted(set(keys) - set(manifests))
     require(
@@ -106,6 +120,7 @@ def inventory(worker, names, read):
                     ".jsonl",
                     ".jsonl.gz",
                     ".parquet",
+                    ".zip",
                 )
             )
             for k in files
@@ -115,6 +130,9 @@ def inventory(worker, names, read):
     body = b""
     expected = c.get("inventory")
     sizes = {}
+    counts = {}
+    if worker.p == "aws":
+        worker.aws_fields = None
     if manifests:
         body = read(manifests[0], MIB)
         require(len(body) <= MIB, "too_large")
@@ -129,12 +147,22 @@ def inventory(worker, names, read):
             )
             require(all(k.startswith(base) for k in info["dataFiles"]), "scope")
             declared = [k[len(base) :] for k in info["dataFiles"]]
+            if "columns" in info:
+                cols = [col["name"] for col in info["columns"]]
+                require(cols and len(set(cols)) == len(cols), "schema")
+                worker.aws_fields = set(cols)
+            if "additionalInfo" in info:
+                total = info["additionalInfo"]["rowCount"]
+                require(
+                    type(total) in (str, int)
+                    and str(total).isascii()
+                    and str(total).isdigit(),
+                    "partial",
+                )
+                worker.expected_rows = int(total)
         elif worker.p == "azure":
             declared = [x["blobName"] for x in info["blobs"]]
-            sizes = {
-                x["blobName"]: x["byteCount"] for x in info["blobs"] if "byteCount" in x
-            }
-            require(info.get("blobCount", len(declared)) == len(declared), "partial")
+            sizes, counts = azure_counts(info)
         else:
             entries = info["files"]
             declared = [e["key"] for e in entries]
@@ -146,9 +174,14 @@ def inventory(worker, names, read):
             or (worker.p not in ("aws", "azure") and c.get("closedPrefix") is True),
             "waiting",
         )
+    if worker.p == "nebius" and expected is None:
+        require(len(files) == 1, "partial")
+    current = selected_parts(worker, files)
+    require(not manifests or current == files, "partial")
     if expected is not None:
-        require(sorted(expected) == files, "partial")
-    return files, expected, sizes, hashlib.sha256(body).digest()
+        require(sorted(expected) == files == current, "partial")
+    require(len(current) <= 128, "partial")
+    return current, expected, sizes, counts, hashlib.sha256(body).digest()
 
 
 def stream_objects(worker, listing=None):
@@ -161,7 +194,7 @@ def stream_objects(worker, listing=None):
 
     names, read = scan()
     original = inventory(worker, names, read)
-    keys, expected, sizes, _ = original
+    keys, expected, sizes, counts, _ = original
     worker.parts = len(keys)
     worker.manifest = bool(original[-1] != hashlib.sha256(b"").digest())
     hashes = {}
@@ -175,25 +208,36 @@ def stream_objects(worker, listing=None):
         for pinned in (expected, worker.c.get("inventory")):
             if pinned is not None:
                 require(pinned.get(key) == hashes[key], "changed_delivery")
-        with tempfile.TemporaryFile(dir=worker.root) as staged:
-            source = io.BytesIO(raw)
-            if raw.startswith(b"\x1f\x8b"):
-                source = gzip.GzipFile(fileobj=source)
-            while block := source.read(65536):
-                require(staged.tell() + len(block) <= remaining, "too_large")
-                staged.write(block)
-            n = staged.tell()
-            staged.seek(0)
-            rows, charge = parse_part(staged, n, remaining)
-            serialized = 0
-            for row in rows:
-                serialized += len(canonical(row)) + 1
-                count += 1
-                require(count <= ROWS and serialized <= remaining, "too_large")
-                yield row
-            require(serialized, "partial")
-            remaining -= max(charge[0], serialized, len(raw))
-            require(remaining >= 0, "too_large")
+        before = remaining
+        start_count = count
+        zipped = key.lower().endswith(".zip")
+        members = csv_members(worker.p, raw, remaining) if zipped else (raw,)
+        for member in members:
+            with tempfile.TemporaryFile(dir=worker.root) as staged:
+                source = io.BytesIO(member)
+                if member.startswith(b"\x1f\x8b"):
+                    source = gzip.GzipFile(fileobj=source)
+                while block := source.read(65536):
+                    require(staged.tell() + len(block) <= remaining, "too_large")
+                    staged.write(block)
+                n = staged.tell()
+                staged.seek(0)
+                parquet = staged.read(4) == b"PAR1"
+                staged.seek(0)
+                rows, charge = parse_part(staged, n, remaining)
+                serialized = 0
+                for row in rows:
+                    row = source_row(worker, row, parquet)
+                    serialized += len(canonical(row)) + 1
+                    count += 1
+                    require(count <= ROWS and serialized <= remaining, "too_large")
+                    yield row
+                require(serialized, "partial")
+                remaining -= max(charge[0], serialized)
+                require(remaining >= 0, "too_large")
+        remaining = min(remaining, before - len(raw))
+        require(key not in counts or count - start_count == counts[key], "partial")
+    require(count == getattr(worker, "expected_rows", count), "partial")
     names, read = scan()
     require(inventory(worker, names, read) == original, "changed_delivery")
     for k in keys:

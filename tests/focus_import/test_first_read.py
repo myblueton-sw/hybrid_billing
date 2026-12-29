@@ -2,7 +2,6 @@ import csv
 import gzip
 import hashlib
 import io
-import json
 from unittest.mock import patch
 from zipfile import ZipFile
 
@@ -43,7 +42,7 @@ def worker(root, p, **overrides):
         end=END if p != "ibm" else "2026-02-01T00:00:00Z",
         approved=True,
         team="team",
-        org="example",
+        org="example" if p != "vercel" else "",
         enterprise="enterprise",
         invoice="bill",
         download_host="reports.invalid",
@@ -72,8 +71,15 @@ def test_api(tmp_path, p):
         ),
         "grafana": as_csv(),
         "ibm": gzip.compress(as_csv()),
-        "magalu": canonical(ROW),
-        "vercel": canonical(ROW) + b"\n",
+        "magalu": canonical(
+            dict(
+                start_date=START[:10],
+                end_date=END[:10],
+                results=[ROW],
+                meta=dict(page=dict(limit=150, offset=0, count=1, total=1)),
+            )
+        ),
+        "vercel": canonical(dict(ROW, SubAccountId="team")) + b"\n",
     }[p]
     with patch.object(w, "request", return_value=raw) as fetch:
         assert w.first()["rows"] == 1
@@ -122,28 +128,48 @@ def test_query_replay(tmp_path, p):
 
 @pytest.mark.parametrize("p", ["pinecone", "atlas", "redis"])
 def test_reports(tmp_path, p):
-    w = worker(tmp_path, p)
+    w = worker(tmp_path, p, end="2026-01-03T00:00:00Z" if p == "redis" else END)
     info = dict(id="job", reportId="job", taskId="job")
     url = "https://reports.invalid/file"
     report = as_csv()
     if p == "pinecone":
+        from modules.focus_import.report_contracts import PINECONE_FIELDS
+
+        text = io.StringIO()
+        writer = csv.DictWriter(text, fieldnames=PINECONE_FIELDS)
+        writer.writeheader()
+        writer.writerow(ROW)
         data = io.BytesIO()
         with ZipFile(data, "w") as z:
             z.writestr("manifest.json", canonical(dict(row_count=1)))
-            z.writestr("part.csv", report)
+            z.writestr("part-1-of-1.csv", text.getvalue().encode())
         report = data.getvalue()
         info.update(
             status="Completed",
+            format="zip",
+            size_bytes=len(report),
+            file_expired=False,
+            download_url_expires_at="2100-01-01T00:00:00Z",
+            data_available_through=START[:10],
             period_start=START[:10],
             period_end=END[:10],
             row_count=1,
             download_url=url,
         )
     elif p == "atlas":
-        info.update(invoiceId="bill", state="SUCCEEDED", downloadUrl=url)
+        info.update(
+            invoiceId="bill",
+            state="SUCCEEDED",
+            downloadUrl=url,
+            reportType="FOCUS",
+            reportFormat="CSV",
+            formatSpecVersion="1.3",
+            expiresAt="2100-01-01T00:00:00Z",
+        )
     else:
         info.update(
             status="processing-completed",
+            commandType="costReportCreateRequest",
             response=dict(resource=dict(costReportId="doc.json")),
         )
         report = canonical([ROW])
@@ -181,7 +207,9 @@ def test_reject(tmp_path):
         (dict(ROW, ChargePeriodEnd=START), "period"),
     ]:
         with (
-            patch.object(w, "request", return_value=canonical(row)),
+            patch.object(
+                w, "request", return_value=canonical(dict(row, SubAccountId="team"))
+            ),
             pytest.raises(Hold, match=reason),
         ):
             w.first()

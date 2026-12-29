@@ -3,7 +3,7 @@ import { text as t } from "../shared/copy";
 import type { Locale } from "../shared/types";
 import { Button } from "../shared/controls/Button";
 import { Money } from "../modules/sources/pages/cost-explorer/Sum";
-import { openFocus,type FileView } from "./focus-file";
+import { openFocus,queryFileMonth,type FileView } from "./focus-file";
 
 type PreviewProps={l:Locale;view?:FileView;update:(next?:FileView)=>void};
 
@@ -45,7 +45,7 @@ export function FocusPreview({l,view,update,id}:PreviewProps&{view:FileView;id:s
   const m=group.months.find(x=>x.period===view.period)!;
   const monthly=id==="S03"||id==="R01";
   const money=(value:bigint)=><Money locale={l} currency={group.currency} value={String(value)}/>;
-  const lines=[...m.services].filter(([name])=>name.toLowerCase().includes(q.trim().toLowerCase())).sort((a,b)=>a[1]===b[1]?a[0].localeCompare(b[0]):a[1]>b[1]?-1:1);
+  const {lines,rows,sum}=queryFileMonth(m,group.currency,id==="S04"?q:"");
   const periodLabel=t(l,"Billing month","청구 월","شهر الفوترة");
   const service=t(l,"Service","서비스","الخدمة");
   const rowLabel=view.collected?t(l,"Service groups","서비스 그룹","مجموعات الخدمات"):t(l,"Rows","행 수","الصفوف");
@@ -67,11 +67,11 @@ export function FocusPreview({l,view,update,id}:PreviewProps&{view:FileView;id:s
       {!monthly&&<label>{periodLabel}<select value={m.period} onChange={e=>{setQ("");setLimit(50);update({...view,period:e.target.value});}}>
         {group.months.map(x=><option key={x.period}>{x.period}</option>)}
       </select></label>}
-      {id==="S04"&&<label>{t(l,"Search services","서비스 검색","بحث الخدمات")}<input type="search" value={q} onChange={e=>setQ(e.target.value)}/></label>}
+      {id==="S04"&&<label>{t(l,"Search services","서비스 검색","بحث الخدمات")}<input type="search" value={q} onChange={e=>{setQ(e.target.value);setLimit(50);}}/></label>}
     </div>
     {!monthly&&<div className="statement-summary">
-      <div><h2><bdi>{group.provider}</bdi> · <bdi>{m.period}</bdi></h2><p>{rowLabel} {m.rows} · {service} {m.services.size}</p></div>
-      <strong className="owner-amount">{money(m.sum)}</strong>
+      <div><h2><bdi>{group.provider}</bdi> · <bdi>{m.period}</bdi></h2><p>{rowLabel} {rows} · {service} {lines.length}</p></div>
+      <strong className="owner-amount">{money(sum)}</strong>
     </div>}
     <table>
       <thead><tr><th scope="col">{monthly?periodLabel:service}</th>{monthly&&<th scope="col">{rowLabel}</th>}<th scope="col">{t(l,"Billed cost","청구 비용","التكلفة المفوترة")}</th></tr></thead>

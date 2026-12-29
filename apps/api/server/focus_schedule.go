@@ -19,13 +19,17 @@ import (
 )
 
 type scheduleAction struct {
-	Action   string `json:"action"`
-	Provider string `json:"provider"`
-	Revision *int   `json:"revision"`
-	Pin      string `json:"pin"`
+	Action   string          `json:"action"`
+	Provider string          `json:"provider"`
+	Revision *int            `json:"revision"`
+	Pin      string          `json:"pin"`
+	Query    json.RawMessage `json:"query,omitempty"`
 }
 
+const chargeProfileHash = "8243cfe430a06c19fd9a1cc555c6de94e1b4000ae3460ad14addfbafeca15b25"
+
 type scheduleJob struct {
+	Profiles string `json:"profiles"`
 	scheduleAction
 	Catalog   map[string]string              `json:"catalog"`
 	Rows      map[string][]map[string]string `json:"rows,omitempty"`
@@ -43,7 +47,7 @@ func scheduleConfig(c Config) bool {
 }
 
 func (s *Server) scheduleCommand(ctx context.Context, a scheduleAction) ([]byte, error) {
-	job := scheduleJob{scheduleAction: a, Data: s.cfg.Data, Workspace: s.bootWorkspace, Primary: s.cfg.AWSCostAccount, Demo: s.cfg.Seed == SeedSample, Catalog: map[string]string{}, Rows: map[string][]map[string]string{}}
+	job := scheduleJob{scheduleAction: a, Profiles: chargeProfileHash, Data: s.cfg.Data, Workspace: s.bootWorkspace, Primary: s.cfg.AWSCostAccount, Demo: s.cfg.Seed == SeedSample, Catalog: map[string]string{}, Rows: map[string][]map[string]string{}}
 	for _, p := range demoload.FocusProfiles() {
 		job.Catalog[p.ID] = p.Cadence
 		if !job.Demo || a.Action != "tick" {
@@ -181,10 +185,19 @@ func (s *Server) focusSchedule(w http.ResponseWriter, r *http.Request) {
 	if strings.HasSuffix(r.URL.Path, "/costs") {
 		a.Action = "costs"
 	}
-	if r.Method == http.MethodPost {
+	if strings.HasSuffix(r.URL.Path, "/query") {
+		b, err := io.ReadAll(io.LimitReader(r.Body, 16385))
+		dec := json.NewDecoder(bytes.NewReader(b))
+		if r.Method != http.MethodPost || err != nil || len(b) > 16384 || !uniqueJSONKeys(dec, 0) || dec.Decode(new(any)) != io.EOF || !bytes.HasPrefix(bytes.TrimSpace(b), []byte("{")) {
+			fail(w, 400, "request_invalid", req)
+			return
+		}
+		a.Action = "query"
+		a.Query = b
+	} else if r.Method == http.MethodPost {
 		b, err := io.ReadAll(io.LimitReader(r.Body, 513))
 		dec := json.NewDecoder(bytes.NewReader(b))
-		if err != nil || len(b) > 512 || !uniqueJSONKeys(dec, 0) || dec.Decode(new(any)) != io.EOF || strictDecode(b, &a) != nil {
+		if err != nil || len(b) > 512 || !uniqueJSONKeys(dec, 0) || dec.Decode(new(any)) != io.EOF || strictDecode(b, &a) != nil || a.Query != nil {
 			fail(w, 400, "request_invalid", req)
 			return
 		}
@@ -213,7 +226,11 @@ func (s *Server) focusSchedule(w http.ResponseWriter, r *http.Request) {
 		failCode(w, commands.DependencyUnavailable, req)
 		return
 	}
-	ctx, stop := context.WithTimeout(r.Context(), 10*time.Second)
+	timeout := 10 * time.Second
+	if a.Action == "query" {
+		timeout = 24 * time.Second
+	}
+	ctx, stop := context.WithTimeout(r.Context(), timeout)
 	defer stop()
 	data, err := s.scheduleCommand(ctx, a)
 	if err != nil || !json.Valid(data) || len(data) > 8<<20 {
@@ -227,6 +244,10 @@ func (s *Server) focusSchedule(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		failCode(w, commands.DependencyUnavailable, req)
+		return
+	}
+	if a.Action == "query" && !s.scheduleAuthorized(r) {
+		failCode(w, commands.PermissionDenied, req)
 		return
 	}
 	writeJSON(w, 200, req, json.RawMessage(data))

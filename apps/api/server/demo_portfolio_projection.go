@@ -28,6 +28,7 @@ type portfolioInvoiceRow struct {
 	Pending                                                                                 bool
 }
 type portfolioReport struct {
+	Focus                                       *focusQueryResult `json:"focusQuery,omitempty"`
 	Overrides                                   map[string]string `json:",omitempty"`
 	Policy                                      string            `json:",omitempty"`
 	Direct, Shared                              int64
@@ -107,6 +108,7 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 		v.Revision = m.Revision
 	}
 	v.Analysis = newPortfolioAnalysis(h)
+	assigned := assignedQuery{make([]assignedSum, h+1), map[string]assignedSum{}}
 	units := portfolioUnits(q.Profile, role)
 	enterprise := q.Profile == "single_enterprise"
 	msp := q.Profile == "msp"
@@ -250,7 +252,7 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 			if q.ID != "" && q.ID != owner {
 				continue
 			}
-			v.Analysis.History[j].Cost += s.Cost[j]
+			assigned.add(j, s.Provider, s.Cost[j])
 			if multiProvider {
 				v.Analysis.addSeries("provider", s.Provider, j, s.Cost[j])
 			}
@@ -414,6 +416,9 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 	slices.SortStableFunc(v.Providers, func(a, b portfolioService) int { return cmp.Compare(b.Cost, a.Cost) })
 	for _, id := range slices.Sorted(maps.Keys(apps)) {
 		v.Assignments = append(v.Assignments, apps[id])
+	}
+	if err := assigned.project(&v); err != nil {
+		return v, err
 	}
 	v.Analysis.finish()
 	v.paginate(q, results)

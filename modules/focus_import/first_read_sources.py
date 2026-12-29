@@ -1,6 +1,145 @@
 import hashlib
 import re
 
+from .object_formats import csv_members, selected_parts, source_row
+
+
+def export_manifest(c, check):
+    from .first_read import timestamp
+
+    name = c["awsExport"]
+    check(
+        isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", name), "scope"
+    )
+    start = timestamp(c["start"])
+    check(
+        start == start.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        and timestamp(c["end"])
+        == start.replace(
+            year=start.year + int(start.month == 12), month=start.month % 12 + 1
+        ),
+        "period",
+    )
+    prefix = c["prefix"]
+    partition = prefix.rstrip("/").split("/")[-1]
+    check(
+        partition
+        in (
+            "BILLING_PERIOD=" + start.strftime("%Y-%m"),
+            "billing_period=" + start.strftime("%Y-%m"),
+        ),
+        "scope",
+    )
+    tail = name + "/data/" + partition + "/"
+    check(
+        prefix.endswith(tail)
+        and (prefix == tail or prefix.endswith("/" + tail))
+        and not prefix.startswith("/")
+        and ".." not in prefix
+        and "//" not in prefix
+        and "\\" not in prefix,
+        "scope",
+    )
+    check(
+        re.fullmatch(
+            r"arn:aws:bcm-data-exports:[a-z0-9-]+:"
+            + re.escape(c["account"])
+            + r":export/[a-zA-Z0-9_-]{1,256}",
+            c["exportArn"],
+        )
+        and re.fullmatch("[0-9]{12}", c["account"]),
+        "scope",
+    )
+    return (
+        prefix[: -len(tail)]
+        + name
+        + "/metadata/"
+        + partition
+        + "/"
+        + name
+        + "-Manifest.json"
+    )
+
+
+def export_listing(worker, client, check, bounded):
+    from botocore.exceptions import ClientError
+    from .first_read import Hold, decode
+
+    c = worker.c
+    manifest = export_manifest(c, check)
+
+    def get(key, limit):
+        try:
+            response = client.get_object(Bucket=c["bucket"], Key=key)
+        except ClientError as exc:
+            code = exc.response.get("Error", {}).get("Code")
+            if code in ("NoSuchKey", "404"):
+                raise Hold("waiting" if key == manifest else "partial") from None
+            if code == "AccessDenied":
+                raise Hold("permission") from None
+            raise
+        stream = response["Body"]
+        try:
+            return bounded(stream, limit, response.get("ContentLength"))
+        finally:
+            stream.close()
+
+    try:
+        raw = get(manifest, 1 << 20)
+    except Hold as failure:
+        if str(failure) != "waiting":
+            raise
+        manifest = manifest.rsplit("/", 1)[0] + "/Manifest.json"
+        raw = get(manifest, 1 << 20)
+    info = decode(raw)
+    check(
+        isinstance(info, dict)
+        and info.get("exportArn") == c["exportArn"]
+        and isinstance(info.get("executionId"), str)
+        and re.fullmatch(r"[A-Za-z0-9_-]{1,256}", info["executionId"]),
+        "scope",
+    )
+    count = info["additionalInfo"]["rowCount"]
+    check(
+        type(count) in (str, int) and re.fullmatch("[0-9]{1,12}", str(count)), "partial"
+    )
+    worker.expected_rows = int(count)
+    uris = info["dataFiles"]
+    base = "s3://" + c["bucket"] + "/"
+    check(
+        isinstance(uris, list)
+        and 0 < len(uris) <= 127
+        and all(
+            isinstance(k, str)
+            and k.startswith(base + c["prefix"])
+            and k.lower().endswith((".csv.gz", ".parquet"))
+            for k in uris
+        ),
+        "scope",
+    )
+    names = [uri[len(base) :] for uri in uris]
+    folders = {k[len(c["prefix"]) :].rpartition("/")[0] for k in names}
+    check(len(folders) == 1, "scope")
+    folder = folders.pop()
+    if folder:
+        check(
+            re.fullmatch(
+                r"[0-9]{4}-?[0-9]{2}-?[0-9]{2}T[0-9]{2}:?[0-9]{2}:?[0-9]{2}(?:[.][0-9]+)?Z-"
+                + re.escape(info["executionId"]),
+                folder,
+            ),
+            "scope",
+        )
+    marker = c["prefix"] + "Manifest.json"
+
+    def read(key, limit):
+        if key == marker:
+            return raw
+        check(key in names, "scope")
+        return get(key, limit)
+
+    return [*names, marker], read
+
 
 def bucket_reader(worker, check, identifier, bounded):
     p, c = worker.p, worker.c
@@ -46,9 +185,8 @@ def bucket_reader(worker, check, identifier, bounded):
         import oci
 
         config = oci.config.from_file(profile_name=identifier(c["profile"]))
-        check(
-            config["tenancy"] == worker.account and region == config["region"], "scope"
-        )
+        check(config["tenancy"] == bucket and region == config["region"], "scope")
+        worker.report_tenancy = bucket
         client = oci.object_storage.ObjectStorageClient(config, timeout=(5, 30))
         page = client.list_objects("bling", bucket, prefix=prefix, limit=129).data
         check(not page.next_start_with, "partial")
@@ -130,7 +268,11 @@ def bucket_reader(worker, check, identifier, bounded):
             aws_secret_access_key=worker.key("SECRET"),
         )
     client = session.client("s3", **options)
-    page = client.list_objects_v2(Bucket=bucket, Prefix=prefix, MaxKeys=129)
+    if p == "aws" and "awsExport" in c:
+        return export_listing(worker, client, check, bounded)
+    page = client.list_objects_v2(
+        Bucket=bucket, Prefix=prefix, MaxKeys=746 if p == "ovh" else 129
+    )
     check(not page["IsTruncated"], "partial")
     return [item["Key"] for item in page.get("Contents", [])], lambda name, n: bounded(
         client.get_object(Bucket=bucket, Key=name)["Body"], n
@@ -148,38 +290,47 @@ def storage(worker, check, identifier, records, bounded, unpack, canonical):
     check(files, "waiting")
     check(files == sorted(inventory), "partial")
     rows = []
+    check(selected_parts(worker, files) == files, "partial")
     for k in files:
         check(
             k.startswith(prefix)
             and ".." not in k.split("/")
             and k.lower().endswith(
-                (".csv", ".csv.gz", ".parquet", ".jsonl", ".jsonl.gz")
+                (".csv", ".csv.gz", ".parquet", ".jsonl", ".jsonl.gz", ".zip")
             ),
             "invalid_partition",
         )
         raw = read(k, worker.budget)
         check(hashlib.sha256(raw).hexdigest() == inventory[k], "changed_delivery")
-        content = unpack(raw, worker.budget)
-        expanded = len(content)
-        if content.startswith(b"PAR1"):
-            import io
-            import pyarrow.parquet as pq
-
-            meta = pq.ParquetFile(io.BytesIO(content)).metadata
-            expanded = max(
-                expanded,
-                sum(
-                    meta.row_group(i).total_byte_size
-                    for i in range(meta.num_row_groups)
-                ),
-            )
-        part = records(content, 50000 - len(rows), worker.budget)
-        check(part, "partial")
-        worker.budget -= max(
-            len(raw), expanded, sum(len(canonical(row)) for row in part)
+        zipped = k.lower().endswith(".zip")
+        contents = (
+            csv_members(worker.p, raw, worker.budget)
+            if zipped
+            else [unpack(raw, worker.budget)]
         )
+        before = worker.budget
+        for content in contents:
+            expanded = len(content)
+            parquet = content.startswith(b"PAR1")
+            if parquet:
+                import io
+                import pyarrow.parquet as pq
+
+                meta = pq.ParquetFile(io.BytesIO(content)).metadata
+                expanded = max(
+                    expanded,
+                    sum(
+                        meta.row_group(i).total_byte_size
+                        for i in range(meta.num_row_groups)
+                    ),
+                )
+            part = records(content, 50000 - len(rows), worker.budget)
+            check(part, "partial")
+            worker.budget -= max(expanded, sum(len(canonical(row)) for row in part))
+            check(worker.budget >= 0, "too_large")
+            rows.extend(source_row(worker, row, parquet) for row in part)
+        worker.budget = min(worker.budget, before - len(raw))
         check(worker.budget >= 0, "too_large")
-        rows.extend(part)
     return rows
 
 
@@ -216,10 +367,27 @@ def query(worker, check, identifier, limit, materialize):
             ],
         )
         sql = f"SELECT * FROM `{table}` WHERE BillingAccountId=@account AND ChargePeriodStart>=@start AND ChargePeriodStart<@end ORDER BY ChargePeriodStart LIMIT {limit + 1}"
-        result = client.query(sql, job_config=cfg, timeout=30).result(
-            timeout=90, page_size=128
-        )
-        return materialize((dict(r.items()) for r in result))
+        try:
+            preview = bq.QueryJobConfig(
+                dry_run=True,
+                use_query_cache=False,
+                use_legacy_sql=False,
+                query_parameters=cfg.query_parameters,
+            )
+            estimate = client.query(
+                sql, job_config=preview, timeout=30
+            ).total_bytes_processed
+            check(
+                type(estimate) is int and 0 <= estimate <= int(c["max_bytes"]), "budget"
+            )
+            result = client.query(sql, job_config=cfg, timeout=30).result(
+                timeout=90, page_size=128
+            )
+            fields = [field.name for field in result.schema]
+            check(len(set(fields)) == len(fields))
+            return materialize((dict(r.items()) for r in result))
+        finally:
+            client.close()
     if worker.p == "snowflake":
         import snowflake.connector
 
@@ -233,7 +401,7 @@ def query(worker, check, identifier, limit, materialize):
             warehouse=identifier(c["warehouse"]),
             login_timeout=15,
             network_timeout=60,
-            session_parameters={"STATEMENT_TIMEOUT_IN_SECONDS": 60},
+            session_parameters={"STATEMENT_TIMEOUT_IN_SECONDS": 60, "TIMEZONE": "UTC"},
         )
         sql = (
             'SELECT * FROM SNOWFLAKE.BILLING.FOCUS_COST_USAGE_V1_3 WHERE "BillingAccountId"=%s AND "ChargePeriodStart">=%s AND "ChargePeriodStart"<%s ORDER BY "ChargePeriodStart" LIMIT '
@@ -247,13 +415,30 @@ def query(worker, check, identifier, limit, materialize):
             and re.fullmatch(r"[a-z0-9-]+\.cloud\.databricks\.com", c["host"]),
             "scope",
         )
+        from datetime import datetime, timedelta, timezone
+
+        epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+        step = timedelta(microseconds=1)
+        start, end = (start - epoch) // step, (end - epoch) // step
+        periods = (
+            "ChargePeriodStart",
+            "ChargePeriodEnd",
+            "BillingPeriodStart",
+            "BillingPeriodEnd",
+        )
+        converted = ", ".join(f"unix_micros({name}) AS {name}" for name in periods)
         conn = dbsql.connect(
             server_hostname=c["host"],
             http_path="/sql/1.0/warehouses/" + identifier(c["warehouse"]),
             access_token=worker.key(),
             _socket_timeout=60,
+            session_configuration={"TIMEZONE": "UTC"},
         )
-        sql = f"SELECT * FROM {c['view']} WHERE BillingAccountId=? AND ChargePeriodStart>=? AND ChargePeriodStart<? ORDER BY ChargePeriodStart LIMIT {limit + 1}"
+        sql = (
+            f"SELECT * EXCEPT ({', '.join(periods)}), {converted} FROM {c['view']} "
+            "WHERE BillingAccountId=? AND ChargePeriodStart>=timestamp_micros(?) "
+            f"AND ChargePeriodStart<timestamp_micros(?) ORDER BY ChargePeriodStart LIMIT {limit + 1}"
+        )
     try:
         with conn.cursor() as cursor:
             cursor.execute(sql, (worker.account, start, end))
@@ -263,7 +448,13 @@ def query(worker, check, identifier, limit, materialize):
             def results():
                 while batch := cursor.fetchmany(128):
                     for row in batch:
-                        yield dict(zip(keys, row, strict=True))
+                        item = dict(zip(keys, row, strict=True))
+                        if worker.p == "databricks":
+                            for name in periods:
+                                value = item[name]
+                                check(type(value) is int, "period")
+                                item[name] = epoch + step * value
+                        yield item
 
             return materialize(results())
     finally:

@@ -1,0 +1,226 @@
+Source key,Standard versions,1.5 type,1.5 level,1.5 nullable,Scheduled role,Scheduled cost UI,Separate import mapping,cloudflare,coreweave,grafana,ibm,magalu,vercel,atlas,pinecone,redis,aws,azure,oci,alibaba,huawei,nebius,ovh,stackit,tencent,gcp,snowflake,databricks
+AllocatedMethodDetails,1.3 / 1.4 / 1.5,Object,Recommended,yes,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-/g,-,-,-,Z/b,Z/g
+AllocatedMethodId,1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-/g,-,-,-,-,Z/g
+AllocatedResourceId,1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-/g,-,-,-,-,Z/g
+AllocatedResourceName,1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-/g,-,-,-,-,Z/g
+AllocatedServiceName,1.5,String,Conditional,yes,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+AllocatedTags,1.3 / 1.4 / 1.5,Object,Conditional,yes,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-/g,-,-,-,Z/b,Z/g
+AvailabilityZone,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Recommended,yes,No typed projection,No,-,-,D/g,-/g,D/g,E/g,-,-,-,-,D/g,-/g,D/g,D/g,D/g,-,-/g,H/g,D/g,D/g,-,Z/g
+BilledCost,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,Decimal,Mandatory,no,Sum except usage-only,Total and service sum,1.0 / 1.2 / 1.3,E/g,-,-/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,D/g,D/g,D/g,D/g,R/g,H/g,D/g,D/g,D/g,Q/g
+BillingAccountId,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Mandatory,no,Match approved scope,Connection and suffix,1.0 / 1.2 / 1.3,E/g,D/g,-/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,D/g,D/g,D/g,D/g,-/g,H/g,D/g,D/g,D/g,Q/g
+BillingAccountName,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Mandatory,yes,No typed projection,No,-,E/g,D/g,-/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,Z/g,D/g,D/g,D/g,R/g,H/g,D/g,-,D/g,Q/g
+BillingAccountType,1.2 / 1.3 / 1.4 / 1.5,String,Conditional,no,No typed projection,No,-,-,-,-/g,D/g,-,-,-,H/g,D/g,D/g,D/g,-,-,-,D/g,-/g,H/g,-,D/g,-,Z/g
+BillingCurrency,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Mandatory,no,Separate totals,Currency selector,1.0 / 1.2 / 1.3,E/g,-,-/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,D/g,D/g,D/g,D/g,-/g,H/g,D/g,D/g,D/g,Q/g
+BillingPeriodEnd,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,Date/Time,Mandatory,no,Derive billing month,Month only,1.0 / 1.2 / 1.3,E/g,D/g,-/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,D/g,D/g,D/g,D/g,-/g,H/g,D/g,D/g,D/g,Q/g
+BillingPeriodStart,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,Date/Time,Mandatory,no,Derive billing month,Month only,1.0 / 1.2 / 1.3,E/g,D/g,-/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,D/g,D/g,D/g,D/g,R/g,H/g,D/g,D/g,D/g,Q/g
+CapacityReservationId,1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,-,-,-/g,-,-,-,-,-,-,D/g,D/g,-,-,-,-,-/g,H/g,D,-,D/g,Z/g
+CapacityReservationStatus,1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,-,-,-/g,-,-,-,-,-,-,D/g,D/g,-,-,-,-,-/g,H/g,Z,-,D/g,Z/g
+ChargeCategory,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Mandatory,no,No typed projection,No,-,E/g,D/g,-/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,D/g,D/g,D/g,D/g,-/g,H/g,D/g,D/g,D/g,Q/g
+ChargeClass,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Mandatory,yes,No typed projection,No,-,E/g,Z/b,-/g,D/g,E/g,D/b,-,H/g,-,D/g,D/g,-,D/g,Z/g,D/g,-/g,H/g,D/g,D/g,D/g,Z/g
+ChargeDescription,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Mandatory,yes,No typed projection,No,-,E/g,Z/b,-/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,D/g,D/g,D/g,D/g,-/g,H/g,D/g,D/g,D/g,Q/g
+ChargeFrequency,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Recommended,no,No typed projection,No,-,E/g,D/g,-/g,D/g,E/g,-,-,H/g,D/g,D/g,D/g,D/g,D/g,D/g,D/g,-/g,H/g,D/g,-,D/g,Q/g
+ChargePeriodEnd,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,Date/Time,Mandatory,no,Validate window,No,1.0 / 1.2 / 1.3,E/g,D/g,R/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,D/g,D/g,D/g,D/g,-/g,H/g,D/g,D/g,D/g,Q/g
+ChargePeriodStart,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,Date/Time,Mandatory,no,Validate window,No,1.0 / 1.2 / 1.3,E/g,D/g,R/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,D/g,D/g,D/g,D/g,-/g,H/g,D/g,D/g,D/g,Q/g
+ChargeSubcategory,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,Z/b,-,-,-,-,-,-,-,-,-
+CommitmentDiscountCategory,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,-,-,-/g,D/g,E/g,-,-,-,-,D/g,D/g,Z/g,D/g,D/g,D/g,-/g,H/g,D/g,-,-,Z/g
+CommitmentDiscountID,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-
+CommitmentDiscountId,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,-,-,-/g,D/g,E/g,-,-,-,-,D/g,D/g,Z/g,D/g,-,D/g,-/g,H/g,D/g,-,-,Z/g
+CommitmentDiscountName,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,-,-,-/g,D/g,E/g,-,-,-,-,D/g,D/g,Z/g,D/g,D/g,D/g,-/g,H/g,D/g,-,-,Z/g
+CommitmentDiscountQuantity,1.1 / 1.2 / 1.3 / 1.4 / 1.5,Decimal,Conditional,yes,No typed projection,No,-,-,-,-/g,-,-,-,-,-,-,D/g,D/g,-,-,-,D/g,-/g,H/g,-,-,-,Z/g
+CommitmentDiscountStatus,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,-,-,-/g,-,E/g,-,-,-,-,D/g,D/g,-,D/g,D/g,D/g,-/g,H/g,D/g,-,-,Z/g
+CommitmentDiscountType,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,-,-,-/g,D/g,E/g,-,-,-,-,D/g,D/g,Z/g,D/g,D/g,D/g,-/g,H/g,U/g,-,-,Z/g
+CommitmentDiscountUnit,1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,-,-,-/g,D/g,-,-,-,-,-,D/g,D/g,-,-,-,D/g,-/g,H/g,-,-,-,Z/g
+CommitmentProgramEligibilityDetails,1.4 / 1.5,Object,Conditional,yes,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,Z/g
+ConsumedQuantity,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,Decimal,Conditional,yes,CoreWeave check,No,1.0 / 1.2 / 1.3,E/g,D/g,-/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,-,D/g,D/g,D/g,-/g,H/g,D/g,D/g,D/g,Q/g
+ConsumedUnit,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,CoreWeave check,No,1.0 / 1.2 / 1.3,E/g,D/g,-/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,-,D/g,D/g,D/g,-/g,H/g,D/g,D/g,D/g,Q/g
+ContractApplied,1.3 / 1.4 / 1.5,Object,Conditional,yes,No typed projection,No,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-/g,-,-,-,D/g,Z/g
+ContractApplied.x_BalanceSource,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-
+ContractApplied.x_ContractCommitCostBalance,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-
+ContractedCost,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,Decimal,Mandatory,no,No typed projection,No,1.0 / 1.2 / 1.3,E/g,-,-/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,-,D/g,D/g,D/g,-/g,H/g,D/g,D/g,D/g,Q/g
+ContractedUnitPrice,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,Decimal,Conditional,yes,No typed projection,No,1.0 / 1.2 / 1.3,E/g,-,-/g,D/g,E/g,-,D/g,H/g,D/g,D/g,D/g,-,D/g,Z/g,D/g,-/g,H/g,D/g,D/g,D/g,Q/g
+CredentialId,1.5,String,Conditional,yes,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+EffectiveCost,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,Decimal,Mandatory,no,No typed projection,No,1.0 / 1.2 / 1.3,E/g,-,-/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,D/g,D/g,D/g,D/g,-/g,H/g,Z/b,D/g,D/g,Q/g
+HostProviderName,1.3 / 1.4 / 1.5,String,Mandatory,yes,No typed projection,No,-,E/g,-,-,-,E,D/g,D/g,H/g,-,-,-,-,-,-,-,-/g,-,-,-,D/g,Q/g
+InvoiceDetailId,1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,Z/g
+InvoiceId,1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,Atlas check if present,No,-,-,-,-/g,-,-,-,-,H/g,-,D/g,D/g,-,-,-,-,-/g,H/g,-,-,D/g,Z/g
+InvoiceIssuer,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+InvoiceIssuerName,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Mandatory,no,No typed projection,No,-,E/g,D/g,-/g,D/g,E/g,D/g,-,H/g,-,D/g,D/g,D/g,D/g,Z/g,D/g,-/g,H/g,D/g,-,D/g,Q/g
+ListCost,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,Decimal,Mandatory,no,No typed projection,No,1.0 / 1.2 / 1.3,E/g,-,-/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,D/g,D/g,D/g,D/g,-/g,H/g,D/g,D/g,D/g,Q/g
+ListUnitPrice,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,Decimal,Conditional,yes,No typed projection,No,1.0 / 1.2 / 1.3,E/g,-,-/g,D/g,E/g,-,D/g,H/g,D/g,D/g,D/g,D/g,D/g,Z/g,D/g,-/g,H/g,D/g,D/g,D/g,Q/g
+PricingCategory,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,-,Z/b,-/g,D/g,E/g,D/g,-,H/g,D/g,D/g,D/g,Z/g,D/g,Z/g,D/g,-/g,H/g,D/g,D/g,D/g,Q/g
+PricingCurrency,1.2 / 1.3 / 1.4 / 1.5,String,Conditional,no,No typed projection,No,-,-,-,-/g,D/g,-,D/g,D/g,-,D/g,D/g,D/g,-,-,-,D/g,-/g,H/g,-,D/g,Z/g,Q/g
+PricingCurrencyContractedUnitPrice,1.2 / 1.3 / 1.4 / 1.5,Decimal,Conditional,yes,No typed projection,No,-,-,-,-/g,-,-,-,D/g,-,-,D/g,-,-,-,-,D/g,-/g,H/g,-,D/g,-,Q/g
+PricingCurrencyEffectiveCost,1.2 / 1.3 / 1.4 / 1.5,Decimal,Conditional,no,No typed projection,No,-,-,-,-/g,-,-,-,D/g,-,-,D/g,-,-,-,-,D/g,-/g,H/g,-,D/g,-,Q/g
+PricingCurrencyListUnitPrice,1.2 / 1.3 / 1.4 / 1.5,Decimal,Conditional,yes,No typed projection,No,-,-,-,-/g,-,-,-,D/g,-,-,D/g,-,-,-,-,D/g,-/g,H/g,-,D/g,-,Q/g
+PricingQuantity,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,Decimal,Mandatory,yes,No typed projection,No,1.0 / 1.2 / 1.3,E/g,D/g,-/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,D/g,D/g,Z/g,D/g,-/g,H/g,D/g,D/g,D/g,Q/g
+PricingUnit,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Mandatory,yes,No typed projection,No,1.0 / 1.2 / 1.3,E/g,D/g,-/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,D/g,D/g,Z/g,D/g,-/g,H/g,D/g,D/g,D/g,Q/g
+PrincipalId,1.5,String,Conditional,yes,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+ProviderName,1.0 / 1.1 / 1.2 / 1.3,-,-,-,No typed projection,No,1.0 / 1.2,-,D/g,-/g,D/g,E/g,D/g,-,-,-,D/g,D/g,D/g,D/g,D/g,D/g,-/g,H/g,D/g,D/g,-,-
+PublisherName,1.0 / 1.1 / 1.2 / 1.3,-,-,-,No typed projection,No,-,-,D/g,-/g,D/g,E/g,D/g,-,-,D/g,D/g,D/g,D/g,D/g,Z/g,D/g,-/g,H/g,D/g,D/g,-,-
+Region,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,D,-,-,-,-,-,-,-,-,-
+RegionId,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,E/g,D/g,-/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,-,D/g,D/g,D/g,-/g,H/g,D/g,D/g,D/g,Q/g
+RegionName,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,E/g,D/g,-/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,-,D/g,D/g,D/g,R/g,H/g,D/g,D/g,D/g,Q/g
+RequesterDetails,1.5,Array,Conditional,yes,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+ResourceId,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,-,-,-/g,D/g,E/g,-,-,H/g,D/g,D/g,D/g,D/g,D/g,D/g,D/g,R/g,H/g,D/g,D/g,Z/g,Q/g
+ResourceName,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,-,-,-/g,D/g,E/g,-,D/g,H/g,D/g,D/g,D/g,Z/g,D/g,D/g,D/g,-/g,H/g,D/g,D/g,-,Q/g
+ResourceType,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,-,Z/b,-/g,D/g,E/g,-,-,H/g,D/g,D/g,D/g,D/g,D/g,D/g,D/g,-/g,H/g,Z/b,-,-,Q/g
+ServiceCategory,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Mandatory,no,No typed projection,No,-,-/g,D/g,-/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,D/g,D/g,D/g,D/g,R/g,H/g,Z/b,-,D/g,Q/g
+ServiceName,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Mandatory,no,Group exact value,Service rows,1.0 / 1.2 / 1.3,-/g,D/g,-/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,D/g,D/g,D/g,D/g,-/g,H/g,D/g,D/g,D/g,Q/g
+ServiceProviderName,1.3 / 1.4 / 1.5,String,Mandatory,no,No typed projection,No,1.3,E/g,-,-,-,E,D/g,D/g,H/g,-,-,-,-,-,-,-,-/g,-,-,-,-,Q/g
+ServiceSubcategory,1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Recommended,no,No typed projection,No,-,-,-,-/g,D/g,-,-,-,H/g,D/g,D/g,D/g,-,-,-,-,R/g,H/g,D/g,-,-,Q/g
+SkuId,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,-/g,D/g,-/g,D/g,E/g,D/g,D/g,H/g,-,D/g,D/g,D/g,D/g,D/g,D/g,-/g,H/g,Z/b,D/g,-,Q/g
+SkuMeter,1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,-/g,-,-/g,D/g,-,-,D/g,H/g,-,D/g,D/g,-,-,-,D/g,-/g,H/g,-,-,-,Q/g
+SkuPriceDetails,1.1 / 1.2 / 1.3 / 1.4 / 1.5,Object,Conditional,yes,No typed projection,No,-,-,-,-/g,-,-,-,D/g,-,D/g,D/g,D/g,-,-,-,D/g,-/g,H/g,-,-,-,Q/g
+SkuPriceId,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,-,-,-/g,-,E/g,D/g,D/g,H/g,-,D/g,D/g,Z/g,D/g,Z/g,D/g,-/g,H/g,Z/b,D/g,-,Q/g
+SubAccountId,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,Check selected sources,No,1.0 / 1.2 / 1.3,E/g,-,-/g,-,E/g,D/g,D/g,H/g,-,D/g,D/g,D/g,D/g,D/g,-,-/g,H/g,D/g,D/g,D/g,Q/g
+SubAccountName,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,E/g,-,-/g,-,E/g,D/g,D/g,H/g,-,D/g,D/g,D/g,D/g,D/g,-,R/g,H/g,D/g,D/g,D/g,Q/g
+SubAccountType,1.2 / 1.3 / 1.4 / 1.5,String,Conditional,yes,No typed projection,No,-,-,-,-/g,-,-,D/g,-,H/g,-,D/g,D/g,-,-,-,-,-/g,H/g,-,-,D/g,Q/g
+Tags,1.0 / 1.1 / 1.2 / 1.3 / 1.4 / 1.5,Object,Conditional,yes,No typed projection,No,-,E/g,-,-/g,D/g,E/g,D/g,D/g,H/g,D/g,D/g,D/g,D/g,D/g,D/g,D/g,-/g,H/g,D/g,-/g,-,Q/g
+UsageQuantity,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-
+UsageUnit,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-
+X_BillingItemCode,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-
+X_BillingItemName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-
+X_CommodityCode,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-
+X_CommodityName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-
+X_InstanceID,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-
+x_AccountId,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_AccountName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_AccountOwnerId,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_AmortizationClass,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_AtlasSku,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_BillableMetricId,other,-,-,-,No typed projection,No,-,E/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_BillableMetricName,other,-,-,-,No typed projection,No,-,E/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_BilledCostInUsd,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_BilledDateEnd,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_BilledDateStart,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_BilledUnitPrice,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_BillingAccountId,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_BillingAccountName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_BillingExchangeRate,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_BillingExchangeRateDate,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_BillingProfileId,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_BillingProfileName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_CapacityPlan,other,-,-,-,No typed projection,No,-,-,Z/b,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_CloudId,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,H/g,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_ClusterId,other,-,-,-,No typed projection,No,-,-,D/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_ClusterName,other,-,-,-,No typed projection,No,-,-,D/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_ComponentName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-
+x_ComponentType,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-
+x_ConsumptionModelDescription,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-
+x_ConsumptionModelId,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-
+x_ContainerId,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-
+x_ContainerName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-
+x_ContractPriceId,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-
+x_ContractedCostInUsd,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_CostAllocationRuleName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_CostAtEffectivePriceDefault,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-
+x_CostAtListConsumptionModel,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-
+x_CostAttribution,other,-,-,-,No typed projection,No,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_CostCenter,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_CostType,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-
+x_CostUnit,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-
+x_Credits,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-
+x_Credits[].Amount,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_Credits[].FullName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_Credits[].Id,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_Credits[].Name,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_Credits[].Type,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_CurrencyConversionRate,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-
+x_CustomerAccountId,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,H/g,-,-,-,-
+x_CustomerAccountName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,H/g,-,-,-,-
+x_CustomerId,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_CustomerName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_DiscountId,other,-,-,-,No typed projection,No,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_DiscountName,other,-,-,-,No typed projection,No,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_DiscountQuantity,other,-,-,-,No typed projection,No,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_Discounts,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-,-
+x_EffectiveCostInUsd,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_EffectiveUnitPrice,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_EnterpriseId,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-
+x_EnterpriseName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-
+x_ExportTime,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,D/g,-,-
+x_InvoiceSectionId,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_InvoiceSectionName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_Labels,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-
+x_Labels[].Key,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_Labels[].Value,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_ListCostInUsd,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_Location,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-
+x_OfferCredit,other,-,-,-,No typed projection,No,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_OfferId,other,-,-,-,No typed projection,No,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_Operation,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-,-
+x_OrganizationId,other,-,-,-,Pinecone scope,No,-,-,-,-,-,-,-,-,H/g,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_OrganizationName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-
+x_OwnerAccountID,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-
+x_PartnerCreditApplied,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_PartnerCreditRate,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_PriceEffectivePriceDefault,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-
+x_PriceListPriceConsumptionModel,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-
+x_PricingBlockSize,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_PricingCurrency,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_PricingCurrencyRate,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_PricingSubcategory,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_PricingUnitDescription,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_ProductCategoryName,other,-,-,-,No typed projection,No,-,E/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_ProductFamily,other,-,-,-,No typed projection,No,-,-,D/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_ProductFamilyId,other,-,-,-,No typed projection,No,-,E/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_ProductFamilyName,other,-,-,-,No typed projection,No,-,E/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_Project,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-
+x_Project.Ancestors[],other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_Project.Ancestors[].DisplayName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_Project.Ancestors[].ResourceName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_Project.AncestryNumbers,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_Project.Id,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_Project.Name,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_Project.Number,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_ProjectId,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,H/g,-,-,-,-
+x_ProjectLabels,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-
+x_ProjectLabels[].Key,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_ProjectLabels[].Value,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_ProjectMetadata,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,H/g,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_ProjectName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,H/g,-,-,-,-
+x_PublisherCategory,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_PublisherId,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_ResellerId,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_ResellerName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_ResourceGroupName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_ResourceType,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_ServiceCategory,other,-,-,-,No typed projection,No,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_ServiceCode,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-,-
+x_ServiceId,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-
+x_ServiceLevel,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-
+x_ServiceModel,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_ServicePeriodEnd,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_ServicePeriodStart,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_SkuCategory,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_SkuDescription,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_SkuDetails,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_SkuIsCreditEligible,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_SkuMeterCategory,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_SkuMeterId,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_SkuMeterName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_SkuMeterSubcategory,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_SkuOfferId,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_SkuOrderId,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_SkuOrderName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_SkuPartNumber,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_SkuPlanName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_SkuRegion,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_SkuServiceFamily,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-,-,-,-
+x_SkuTier,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,D,-,-,-,-,-,-,-,-,-,-
+x_SplitItem,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-,-
+x_SubproductName,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,C/g,-,-,-
+x_SubscriptionInstanceId,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-
+x_SystemLabels,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-
+x_SystemLabels[].Key,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_SystemLabels[].Value,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_Tags,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-
+x_Tags[].Key,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_Tags[].Value,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_Tags[].x_Inherited,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_Tags[].x_Namespace,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,N,-,-
+x_TrialId,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-
+x_UpdatedAt,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-
+x_UsageBasedDiscountIds,other,-,-,-,No typed projection,No,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,D/g,-,-,-,-,-,-
+x_ZoneId,other,-,-,-,No typed projection,No,-,E/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+x_ZoneName,other,-,-,-,No typed projection,No,-,E/g,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-

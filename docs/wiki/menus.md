@@ -4,7 +4,7 @@ title: Console menu and action reference
 description: Screen names, routes, related work, profile differences and unavailable actions.
 status: draft
 ticket: HYB-539
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Console menu and action reference
@@ -92,7 +92,7 @@ Order for `single_enterprise` is B03 → S04 → B01 → B06 → B07.
 
 ## 데이터 수집 / Data collection
 
-Administrators can open **Automatic collection** at `#/onboarding?schedule=1`. Choose a service and billing account to check the last successful delivery, retry or pause that account. The cost and monthly billing links on the same row retain the connection. In the scheduled cost explorer, choose the provider, billing account, UTC collection window and billing month with currency. The end date is exclusive. The monthly input view retains these selections and excludes estimates and usage-only reports. Verified supplier costs remain provisional until close. The demo worker fills four months from November 2025 through February 2026 for two accounts per provider. The 50,002-row stress test stops collection for the selected account and leaves monthly costs unchanged. Resume collection to continue. See [provider permissions and scheduled collection](../features/HYB-538/focus-onboarding.md#scheduled-collection) for the installation steps and exclusions.
+Administrators can open **Automatic collection** at `#/onboarding?schedule=1`. Choose a service and billing account to check the last successful delivery, retry or pause that account. The cost and monthly billing links on the same row retain the connection. For server-managed credentials, the operator can [configure file rotation](../features/HYB-538/focus-onboarding.md#rotating-credentials) without entering secrets in the console. A connection waiting for its first file has no verified cost yet. In the scheduled cost explorer, choose the provider, billing account, UTC collection window and billing month with currency. The end date is exclusive. The monthly input view retains these selections and excludes estimates, usage-only reports and unassigned periods. The UTC dates can differ from the provider’s billing calendar. Check the [provider rules and examples](../features/HYB-538/provider-contracts.md) before comparing month totals. Verified supplier costs remain provisional until close. The demo worker fills four months from November 2025 through February 2026 for two accounts per provider. The 50,002-row stress test stops collection for the selected account and leaves monthly costs unchanged. Resume collection to continue. See [provider permissions and scheduled collection](../features/HYB-538/focus-onboarding.md#scheduled-collection) for the installation steps and exclusions.
 
 | Screen | Menu label | Route | Parent or audience | Task and availability |
 | --- | --- | --- | --- | --- |
@@ -139,6 +139,12 @@ Administrators can open **Automatic collection** at `#/onboarding?schedule=1`. C
 | [L03](../../apps/console/src/modules/identity/screens.json) | 계정 복구·긴급 접근 / Recovery and emergency access | `#/recover` | prelogin | Regain access after losing a sign-in method, or use approved emergency access. |
 
 Source snapshot [1be2e7a6](https://github.com/myblueton-sw/hybrid_billing/tree/1be2e7a6f51c8a25784eeb04063d5858545fd959) · [HYB-539](https://linear.app/myblueton/issue/HYB-539). Runtime behavior remains UNVERIFIED.
+
+### File and portfolio cost filters
+
+In **Cost explorer**, choose a provider, account, business service or customer. Multiple values within a field include any match. Choosing another field narrows the same set. **Cost analysis** uses those assigned costs for trends, changes, forecast inputs, AI, GPU and tags. Account search inside the selector only filters options. The customer list has separate controls for status and manager.
+
+In the private console, open **Another FOCUS file** under service setup. Choose a provider, masked billing account, currency and month. Service search updates the amount and matching row count before pagination. This preview stays in the tab. Use **Connections → Monthly settlement** for the separate contract check and explicit save of a supported internal file.
 
 ### MSP billing from scheduled demo deliveries
 

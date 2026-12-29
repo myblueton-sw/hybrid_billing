@@ -1,3 +1,4 @@
+import { billedScope, type FocusQuery } from "../../../shared/focus-query";
 import { useEffect, useState } from "react";
 import { useAdminClient } from "../../../service/context";
 import type { Locale } from "../../../shared/types";
@@ -9,6 +10,7 @@ type Line = {
   Contract:string; Customer:string; ContractName:string; CustomerName:string; Rows:number; Version:number;
 };
 type Answer = {
+  focusQuery:FocusQuery;
   Sample:boolean; Status:string; Preview:string; Line:Line; History:Line[]; Connections:string[];
   Examples:Record<string,string> | null;
 };
@@ -76,6 +78,12 @@ export function InternalMonths({l,history=false}:{l:Locale;history?:boolean}) {
       if(!input||(!input.File&&!input.Connection)){setStatus("invalid");return}
       const next=await api.internalMonths({...input,Preview:save?data.Preview:""}) as Answer;
       if(!Array.isArray(next.History))throw Error();
+      if(["preview","saved","existing"].includes(next.Status)){
+        const line=next.Line;
+        const part=billedScope(next.focusQuery,"supplier",line.Rows,line.Currency,line.Period);
+        if(!part||part.sum!==line.Amount||part.groups.length!==1||part.groups[0].key[0]!==line.Provider)throw Error();
+        next.Line={...line,Amount:part.sum,Rows:part.matched};
+      }
       setData(next);setStatus(next.Status);setPending(next.Status==="preview"?input:undefined);
     }catch{setStatus("error");setPending(undefined)}
     finally{setBusy(false)}

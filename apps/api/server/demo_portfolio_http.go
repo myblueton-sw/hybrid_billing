@@ -262,6 +262,9 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 		v, e := ledger.view(q, answer.User(), state)
 		v.Training = s.trainingPortal() && answer.User() == SampleAdmin && !active.alternateSample && s.sampleWriteAllowed(answer) && q.Profile == "msp"
 		v.CanInquire = s.closingReadAllowed(answer) == "" && s.cfg.PortalPublication == "" && answer.User() == SampleAdmin && s.sampleWriteAllowed(answer)
+		if !strings.HasSuffix(r.URL.Path, "/query") {
+			v.Focus = nil
+		}
 		out, err = v, e
 	}()
 	switch {

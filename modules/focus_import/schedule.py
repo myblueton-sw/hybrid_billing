@@ -8,6 +8,8 @@ from pathlib import Path
 
 from . import account_sources as connections
 from .cost_inputs import CostInputs
+from .charge_model import Controls
+from .provider_period import current_month
 from .delivery_stream import TOTAL, ROWS, stream_objects
 from .first_read import FirstRead, Hold, canonical, decode, identifier, require
 
@@ -255,6 +257,10 @@ class Schedule:
             from .schedule_sample import SampleRead, account_rows
 
             base = connections.provider(p)
+            if base == "vercel":
+                cfg.pop("org")
+            if base == "redis" and not self.history:
+                cfg["end"] = "2026-01-03T00:00:00Z"
             rows = self.request["rows"][base]
             if self.request.get("multiple"):
                 rows = account_rows(cfg, rows)
@@ -265,12 +271,17 @@ class Schedule:
                 cfg = sample_window(cfg, index)
                 rows = month_rows(cfg, rows, index)
             return SampleRead(cfg, self.root, rows, s["scenario"])
-        w = FirstRead(cfg, self.root, connections.credentials(p, self.workspace))
+        if c.get("credentialFile"):
+            secret = connections.mounted_credentials(self.base, p, self.primary, c)
+        else:
+            secret = connections.credentials(p, self.workspace)
+        w = FirstRead(cfg, self.root, secret)
         w.local_delivery = c.get("localDelivery") is True
         return w
 
     def release(self, p, w, folder):
         inputs = CostInputs(w)
+        controls = Controls(w.p)
         if w.p in OBJECTS:
             listing = w.sample_listing() if self.demo else None
             if not self.demo and w.local_delivery:
@@ -291,6 +302,8 @@ class Schedule:
                     inputs.add(r)
                     line = canonical(r) + b"\n"
                     count += 1
+                    require(len(line) <= 4 << 20, "too_large")
+                    controls.add(decode(line))
                     size += len(line)
                     require(size <= TOTAL and count <= ROWS, "too_large")
                     z.write(line)
@@ -301,6 +314,7 @@ class Schedule:
         return dict(
             rows=count,
             projection=inputs.data(),
+            detail=controls.seal(),
             start=w.c["start"],
             end=w.c["end"],
             bytes=size,
@@ -311,6 +325,7 @@ class Schedule:
         )
 
     def process(self, p):
+        retry_after = 0
         self.db.execute("BEGIN IMMEDIATE")
         s = self.get(p)
         now = int(time.time())
@@ -340,7 +355,7 @@ class Schedule:
         if not self.demo and "period" not in s:
             try:
                 if self.profile(p).get("monthly"):
-                    s["period"] = time.strftime("%Y-%m", time.gmtime())
+                    s["period"] = current_month(connections.provider(p))
             except Exception:
                 pass
         if connections.provider(p) in ("redis", "pinecone", "atlas"):
@@ -360,7 +375,12 @@ class Schedule:
             intact = verified(out, result)
             state = "success"
         except Hold as e:
-            state = str(e) if str(e) in STATES | {"approval"} else "invalid_delivery"
+            retry_after = getattr(e, "retry_after", 0)
+            state = (
+                str(e)
+                if str(e) in STATES | {"approval", "awaiting_credentials"}
+                else "invalid_delivery"
+            )
         except ImportError:
             state = "sdk"
         except Exception:
@@ -375,6 +395,15 @@ class Schedule:
                     state = "approval"
             except Exception:
                 state = "approval"
+            if state == "success" and c.get("credentialFile"):
+                try:
+                    if (
+                        connections.mounted_credentials(self.base, p, self.primary, c)
+                        != w.secret
+                    ):
+                        state = "identity"
+                except Hold:
+                    state = "identity"
             if state == "success":
                 projection = result.pop("projection")
                 old = s.get("receipt", {})
@@ -386,6 +415,7 @@ class Schedule:
                 result["modified"] = out.stat().st_mtime_ns
                 if (
                     old.get("projectionHash") == result["projectionHash"]
+                    and old.get("detail") == result["detail"]
                     and old.get("modified") == result["modified"]
                     and old.get("digest") == result["digest"]
                     and intact
@@ -409,7 +439,9 @@ class Schedule:
                         (
                             p,
                             s["pin"],
-                            result["start"],
+                            s["period"] + "-01T00:00:00Z"
+                            if c.get("monthly")
+                            else result["start"],
                             s["revision"],
                             projection_bytes,
                         ),
@@ -418,6 +450,13 @@ class Schedule:
                 s["receipt"] = result
                 s.update(failures=0, polls=0, exhausted=False)
                 s.pop("generation", None)
+            elif state == "awaiting_credentials":
+                state = "identity"
+                if "generation" not in s:
+                    s.pop("period", None)
+            elif state == "waiting" and not self.demo and "generation" not in s:
+                s.pop("period", None)
+                s.update(failures=0, exhausted=False)
             elif state == "approval":
                 s["enabled"] = False
             else:
@@ -450,7 +489,7 @@ class Schedule:
                     delay = 1
             s.update(
                 status=state,
-                next=int(time.time()) + delay if s["enabled"] else 0,
+                next=int(time.time()) + max(delay, retry_after) if s["enabled"] else 0,
                 revision=s["revision"] + 1,
             )
             self.put(p, s)

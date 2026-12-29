@@ -1,4 +1,5 @@
 import { AllocationAmounts, CostEvidence } from "./PortfolioEvidence";
+import { AccountCost } from "./PortfolioAccountCost";
 import { Pricing } from "./PortfolioMeter";
 import {inScope} from "./PortfolioMulti";
 import { useState } from "react";
@@ -294,6 +295,9 @@ export function Sources(p: FlowProps) {
   const start = page * size;
   const visible = filtered.slice(start, start + size);
   const selected = !aggregate && !overview && visible.find((r) => r.Account === selectedID);
+  const single = screen === "S04" && !m && !overview && !onlyExtra && !supplemental.length &&
+    !d.SourceAccounts && !d.Policy && filtered.length === 1 && !d.Evidence?.[filtered[0].Account]
+    ? filtered[0] : undefined;
   const pageCount = Math.ceil(
     (aggregate ? totals.size : filtered.length) / size,
   );
@@ -321,7 +325,7 @@ export function Sources(p: FlowProps) {
   const badge = d.SourceAccounts ? t("Allocations", "배분 항목", "التوزيعات") : t("Accounts", "계정 수", "الحسابات");
   return (
     <>
-      {!source && !onlyExtra && (
+      {!single && !source && !onlyExtra && (
         <Measures
           items={
             map
@@ -358,7 +362,7 @@ export function Sources(p: FlowProps) {
           }
         />
       )}
-      {!source && (
+      {!single && !source && (
         <div className="pf-row pf-table-heading">
           {map ? (
             <div className="pf-switch">
@@ -621,6 +625,9 @@ export function Sources(p: FlowProps) {
           </Lead>
         )
       )}
+      {single ? (
+        <AccountCost key={single.Account} row={single} t={t} month={d.Month} first={first} showProvider={provider !== single.Provider} />
+      ) : (
       <div className="pf-inspect pf-source-list" data-map={map} data-cost-parts={map && !!d.Policy}>
       <section className="pf-list">
         {!onlyExtra && (
@@ -845,6 +852,7 @@ export function Sources(p: FlowProps) {
         </DetailDrawer>
       )}
       </div>
+      )}
     </>
   );
 }

@@ -1356,6 +1356,8 @@ The list uses “Held revision” / “보류된 리비전 있음” / “مرا
 
 ## Operating portfolio analysis (HYB-538)
 
+In the [portfolio](../../../apps/console/src/app/portfolio-model.ts), “Monthly settlement” / “월 정산” / “التسوية الشهرية” shows “Not settled” / “정산 전” / “لم تتم التسوية” while the month is open. “Supplier cost” / “공급 원가” / “تكلفة المزوّد” describes the provider-side amount. “Allocated cost” / “배분 원가” / “التكلفة الموزعة” combines direct and assigned shared cost before markup. “Calculated charges in scope” / “계산된 청구액 (선택 범위)” / “الرسوم المحسوبة ضمن النطاق” describes the matching pre-issue charges. “Charges” / “청구액” / “الرسوم” on an issued document includes applied corrections. “Reassign team” / “배분 대상 변경” / “تغيير الفريق” opens the enterprise assignment editor.
+
 “GPU usage” / “GPU 사용량” / “استهلاك GPU” refers to billed GPU-hours. Utilization would require telemetry. “Unconfirmed AI use” / “AI 용도 미확인” / “استخدام غير مؤكد للذكاء الاصطناعي” excludes GPU and vector storage without evidence of an AI purpose from the AI total. “Untagged” / “태그 없음” / “بلا وسوم” means the available tag set contains no usable value. “Tags unavailable” / “태그 정보 미제공” / “بيانات الوسوم غير متاحة” means coverage cannot be determined. “Forecast” / “비용 예측” / “التوقعات” projects the daily mean of up to three available months across the following calendar month.
 
 “Total service cost” / “전체 서비스 비용” / “إجمالي تكلفة الخدمات” covers the consolidated service portfolio, including SaaS, AI and infrastructure. “Cost in scope” / “선택 범위 비용” / “التكلفة ضمن النطاق” identifies filtered or restricted totals. “My service costs” / “내 서비스 비용” / “تكاليف خدماتي” names the personal view. Supplier cost and customer charges retain their separate meanings.

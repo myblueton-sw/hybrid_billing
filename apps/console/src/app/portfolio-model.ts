@@ -160,6 +160,22 @@ export const menus: Record<Profile, string[]> = {
 export const paths = Object.fromEntries(
   planningScreens.map((x) => [x.id, x.path]),
 );
+export function chargeLabel(t: Translator, phase: string, scoped = false) {
+  if (phase === "issued") return scoped
+    ? t("Matching charges", "조회 청구액", "الرسوم المطابقة")
+    : t("Charges", "청구액", "الرسوم");
+  return scoped
+    ? t("Calculated charges in scope", "계산된 청구액 (선택 범위)", "الرسوم المحسوبة ضمن النطاق")
+    : t("Calculated charges", "계산된 청구액", "الرسوم المحسوبة");
+}
+
+export function portfolioCost(t: Translator, d: View) {
+  if (d.Profile !== "msp") return t("Cost", "비용", "التكلفة");
+  return d.SourceAccounts
+    ? t("Allocated cost", "배분 원가", "التكلفة الموزعة")
+    : t("Supplier cost", "공급 원가", "تكلفة المزوّد");
+}
+
 export function labels(p: Profile, t: Translator): Record<string, string> {
   const m = p === "msp",
     e = p === "single_enterprise",
@@ -183,12 +199,12 @@ export function labels(p: Profile, t: Translator): Record<string, string> {
         : t("Service mapping", "서비스 매핑", "ربط الخدمات"),
     S01: t("My accounts", "내 계정", "حساباتي"),
     S03: t("Automatic collection", "자동 수집", "الجمع التلقائي"),
-    open: t("Open", "정산 전", "مفتوح"),
+    open: t("Not settled", "정산 전", "لم تتم التسوية"),
     settled: t("Settled", "정산 확정", "تمت التسوية"),
     empty: t("No charges", "청구 대상 없음", "لا رسوم"),
     S04: t("Cost explorer", "비용 탐색기", "مستكشف التكاليف"),
     B08: m
-      ? t("Monthly billing", "월 정산", "الفوترة الشهرية")
+      ? t("Monthly settlement", "월 정산", "التسوية الشهرية")
       : e
         ? t("Team costs", "팀별 비용", "تكاليف الفرق")
         : t("Consolidated costs", "그룹 통합 비용", "التكاليف المجمعة"),

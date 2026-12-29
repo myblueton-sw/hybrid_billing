@@ -1,5 +1,5 @@
 import { PortfolioColumns } from "./PortfolioColumns";
-import { format, type Panel } from "./portfolio-model";
+import { chargeLabel, format, type Panel } from "./portfolio-model";
 import { PortfolioTable, Grid, num } from "./PortfolioTable";
 import "./portfolio-overview.css";
 
@@ -31,7 +31,7 @@ export function PortfolioOverview(p: Panel) {
           <div className="pf-row">
             <h2>
               {d.Profile === "msp"
-                ? t("Supplier cost", "공급 원가", "تكلفة المورد")
+                ? t("Supplier cost", "공급 원가", "تكلفة المزوّد")
                 : d.Profile === "group"
                   ? t("External cost", "외부 원가", "التكلفة الخارجية")
                   : params.get("area") || d.Role !== "all"
@@ -289,7 +289,7 @@ function FocusList({
               </a>
             ))}
           <p>
-            {t("Calculated charges", "계산된 청구액", "الرسوم المحسوبة")}{" "}
+            {chargeLabel(t, d.Phase)}{" "}
             {num(s.Charge)} USD
           </p>
         </div>

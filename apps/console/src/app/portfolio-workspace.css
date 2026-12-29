@@ -82,7 +82,7 @@
   inline-size: auto;
   align-items: end;
   font-size: var(--text-13);
-  color: var(--text-muted);
+  color: var(--text-body);
 }
 #main
   #content
@@ -115,6 +115,53 @@
   align-items: center;
   gap: var(--space-8);
   flex-wrap: wrap;
+}
+@supports selector(input::-webkit-calendar-picker-indicator) {
+  #main #content .pf-report-query input[data-contract] {
+    background-image: url("../../../../packages/design-system/assets/icons/chevron-down.svg");
+    background-position: right var(--space-12) center;
+    background-size: var(--space-16);
+    background-repeat: no-repeat;
+  }
+  #main #content .pf-report-query input[data-contract]:dir(rtl) {
+    background-position: left var(--space-12) center;
+  }
+  #main #content .pf-report-query [data-contract]::-webkit-calendar-picker-indicator {
+    opacity: 0;
+    cursor: pointer;
+  }
+}
+.pf .pf-query [data-reset],
+.pf .pf-query-actions button,
+.pf .pf-table-heading [data-export] {
+  white-space: nowrap;
+}
+@media (min-width: 48.01rem) {
+  .pf .pf-scope {
+    container-type: inline-size;
+  }
+  #main #content .pf .pf-scope .pf-query {
+    flex-wrap: nowrap;
+  }
+  #main #content .pf .pf-query .pf-fields > label {
+    flex: 1 1 9rem;
+    inline-size: auto;
+  }
+  @container (max-width: 54rem) {
+    #main #content .pf .pf-scope .pf-query {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    #main #content .pf .pf-query:has(.pf-fields > :nth-child(5)) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    #main #content .pf .pf-query .pf-multi {
+      inline-size: 100%;
+    }
+    .pf .pf-query [data-reset] {
+      justify-self: start;
+    }
+  }
 }
 .pf-report-more,
 .pf-query-note {
@@ -661,5 +708,89 @@
   }
   .pf-account-evidence details + details {
     border-block-start: 1px solid var(--border-divider);
+  }
+}
+.pf .pf-record {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-16) var(--space-24);
+  margin: 0;
+  padding-block: var(--space-16);
+  border-block: 1px solid var(--border-divider);
+}
+.pf .pf-record > div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.pf .pf-record dt {
+  color: var(--text-muted);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+}
+.pf .pf-record dd {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+.pf .pf-record dd > a {
+  display: block;
+}
+.pf .pf-record dd small {
+  display: block;
+  color: var(--text-muted);
+  font-weight: var(--weight-regular);
+}
+.pf .pf-record .pf-ratio {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.pf .pf-record .pf-ratio > span {
+  inline-size: 45%;
+}
+@media (min-width: 48.01rem) {
+  .pf .pf-record:has(> div:nth-child(5)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pf .pf-record:has(> div:nth-child(7)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.pf .pf-inline-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+  overflow-wrap: anywhere;
+}
+#main #content .pf-inline-detail h2 {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-20);
+  line-height: var(--text-28-lh);
+}
+#main #content .pf-inline-detail h3 {
+  margin: 0;
+  font-size: var(--text-16);
+}
+.pf .pf-inline-detail .pf-breakdown div:last-child {
+  padding-inline: 0;
+  background: transparent;
+}
+@media (max-width: 48rem) {
+  .pf .pf-record {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-12);
+  }
+  .pf .pf-record dd {
+    font-size: var(--text-14);
+    line-height: var(--text-14-lh);
+  }
+  .pf .pf-record .pf-ratio > span {
+    display: none;
+  }
+}
+@media (max-width: 22rem) {
+  .pf .pf-record {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

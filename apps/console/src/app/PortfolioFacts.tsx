@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { format, type Panel } from "./portfolio-model";
+import { chargeLabel, format, type Panel } from "./portfolio-model";
 export function Lead({
   label,
   value,
@@ -50,7 +50,7 @@ export function Summary({ data: d, t, screen, params, names }: Panel) {
     allocation = screen === "B03";
   const filtered = ["state", "q", "manager"].some((k) => params.get(k));
   const cost = m
-    ? t("Supplier cost", "공급 원가", "تكلفة المورد")
+    ? t("Supplier cost", "공급 원가", "تكلفة المزوّد")
     : g
       ? t("External cost", "외부 원가", "التكلفة الخارجية")
       : ["area", "business", "provider", "account"].some((k) =>
@@ -58,7 +58,7 @@ export function Summary({ data: d, t, screen, params, names }: Panel) {
           ) || d.Role !== "all"
         ? t("Cost in scope", "선택 범위 비용", "التكلفة ضمن النطاق")
         : t("Total service cost", "전체 서비스 비용", "إجمالي تكلفة الخدمات");
-  const billed = t("Calculated charges", "계산된 청구액", "الرسوم المحسوبة");
+  const billed = chargeLabel(t, d.Phase);
   const budget = t("Budget", "예산", "الميزانية");
   const internal = t(
     "Internal allocation within external cost",

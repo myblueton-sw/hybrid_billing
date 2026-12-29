@@ -4,7 +4,7 @@ import { Pricing } from "./PortfolioMeter";
 import {inScope} from "./PortfolioMulti";
 import { useState } from "react";
 import { Button } from "../shared/controls/Button";
-import { format, inspectionParams, updateInspection, type Account } from "./portfolio-model";
+import { chargeLabel, portfolioCost, format, inspectionParams, updateInspection, type Account } from "./portfolio-model";
 import { Lead, Ratio } from "./PortfolioFacts";
 import { Grid, num, download } from "./PortfolioTable";
 import { DetailButton, DetailDrawer, Measures } from "./PortfolioWorkspace";
@@ -248,7 +248,7 @@ export function Sources(p: FlowProps) {
   const prov = t("Provider", "공급사", "المزوّد");
   const title = t("Business service", "업무 서비스", "خدمة الأعمال");
   const customer = t("Customer", "고객", "العميل");
-  const cost = t("Cost", "원가", "التكلفة");
+  const cost = portfolioCost(t, d);
   const charge = t("Charges", "청구액", "الرسوم");
   const prior = t("Previous month", "전월", "الشهر السابق");
   const filterCount = [search, service, customerFilter, accountID].filter(
@@ -294,10 +294,10 @@ export function Sources(p: FlowProps) {
   });
   const start = page * size;
   const visible = filtered.slice(start, start + size);
-  const selected = !aggregate && !overview && visible.find((r) => r.Account === selectedID);
-  const single = screen === "S04" && !m && !overview && !onlyExtra && !supplemental.length &&
-    !d.SourceAccounts && !d.Policy && filtered.length === 1 && !d.Evidence?.[filtered[0].Account]
+  const lone = !aggregate && !overview && !onlyExtra && !supplemental.length && filtered.length === 1
     ? filtered[0] : undefined;
+  const single = lone && !m && !d.SourceAccounts && !d.Policy && !d.Evidence?.[lone.Account] ? lone : undefined;
+  const selected = lone ?? (!aggregate && !overview && visible.find((r) => r.Account === selectedID));
   const pageCount = Math.ceil(
     (aggregate ? totals.size : filtered.length) / size,
   );
@@ -318,20 +318,54 @@ export function Sources(p: FlowProps) {
   const priorSum = filtered.reduce((v, r) => v + r.Prior, 0);
   const activeCost = filtered.length > 0 ? costs : 0;
   const hasParts = !!d.Policy && filtered.every(r => d.Evidence?.[r.Account] != null);
-  const billingLabel = d.Phase === "issued" ? charge :
-    t("Calculated charges", "계산된 청구액", "الرسوم المحسوبة");
+  const exportButton = (
+    <Button
+      blocked={!filtered.length}
+      data-export=""
+      onClick={() =>
+        download(
+          [
+            prov,
+            account,
+            title,
+            customer,
+            "ID",
+            "Contract",
+            "USD",
+            ...(m ? [charge] : []),
+            "Receipt",
+          ],
+          filtered.map((r) => [
+            r.Name,
+            r.Account,
+            r.Service,
+            r.Customer,
+            r.Owner,
+            r.Contract,
+            format(r.Cost),
+            ...(m ? [format(r.Charge)] : []),
+            r.Reference,
+          ]),
+          d.Tenant + "-" + d.Month + "-USD",
+        )
+      }
+    >
+      {t("Download CSV", "CSV 다운로드", "تنزيل CSV")}
+    </Button>
+  );
+  const billingLabel = chargeLabel(t, d.Phase);
   const customers = new Set(filtered.map((x) => x.Owner)).size;
   const providersInScope = new Set(filtered.map((x) => x.Provider)).size;
   const badge = d.SourceAccounts ? t("Allocations", "배분 항목", "التوزيعات") : t("Accounts", "계정 수", "الحسابات");
   return (
     <>
-      {!single && !source && !onlyExtra && (
+      {!lone && !source && !onlyExtra && (
         <Measures
           items={
             map
               ? [
                   [
-                    t("Showback cost", "배분 원가", "تكلفة التوزيع"),
+                    portfolioCost(t, d),
                     activeCost,
                     "USD",
                   ],
@@ -362,7 +396,7 @@ export function Sources(p: FlowProps) {
           }
         />
       )}
-      {!single && !source && (
+      {(!lone || map) && !source && (
         <div className="pf-row pf-table-heading">
           {map ? (
             <div className="pf-switch">
@@ -415,9 +449,10 @@ export function Sources(p: FlowProps) {
               </small>
             </h2>
           )}
+          {map && lone && exportButton}
         </div>
       )}
-      {d.SourceAccounts && !onlyExtra && (
+      {d.SourceAccounts && !onlyExtra && !lone && (
         <div className="pf-result">
           <span>{t("Billing accounts", "청구 계정", "حسابات الفوترة")} <strong>{new Set(filtered.map(r=>d.SourceAccounts?.[r.Account])).size + supplemental.length}</strong></span>
           {map && <>
@@ -438,7 +473,7 @@ export function Sources(p: FlowProps) {
           )}
         </div>
       )}
-      <div className="pf-row">
+      {!(map && lone) && <div className="pf-row">
         {!source ? (
           <small>
             {map ? (
@@ -526,44 +561,10 @@ export function Sources(p: FlowProps) {
               </bdi>
             </small>
           )}
-          {map && !d.SourceAccounts && <a href={href("B08", { area: "" })}>{names.B08} ›</a>}
-          {!onlyExtra && (
-            <Button
-              blocked={!filtered.length}
-              data-export=""
-              onClick={() =>
-                download(
-                  [
-                    prov,
-                    account,
-                    title,
-                    customer,
-                    "ID",
-                    "Contract",
-                    "USD",
-                    ...(m ? [charge] : []),
-                    "Receipt",
-                  ],
-                  filtered.map((r) => [
-                    r.Name,
-                    r.Account,
-                    r.Service,
-                    r.Customer,
-                    r.Owner,
-                    r.Contract,
-                    format(r.Cost),
-                    ...(m ? [format(r.Charge)] : []),
-                    r.Reference,
-                  ]),
-                  d.Tenant + "-" + d.Month + "-USD",
-                )
-              }
-            >
-              {t("Download CSV", "CSV 다운로드", "تنزيل CSV")}
-            </Button>
-          )}
+          {map && !lone && !d.SourceAccounts && <a href={href("B08", { area: "" })}>{names.B08} ›</a>}
+          {!onlyExtra && exportButton}
         </div>
-      </div>
+      </div>}
       {excluded ? (
         <div className="pf-result">
           <strong>
@@ -576,7 +577,7 @@ export function Sources(p: FlowProps) {
           )}
         </div>
       ) : (
-        source && (
+        source && !lone && (
           <Lead
             label={
               item?.Name ??
@@ -625,36 +626,25 @@ export function Sources(p: FlowProps) {
           </Lead>
         )
       )}
+      {source && !onlyExtra && (
+        <div className="pf-result" role="status">
+          {(d.Role==="all" && d.Tenant==="Mirae") && <a href={"#/onboarding?schedule=1&lang="+(params.get("lang")||"en")+(d.SourceAccounts ? "&window="+d.Month+"-01T00:00:00Z"+(/^[a-z]+-0[12]$/.test(accountID) ? "&connection="+accountID.replace("-02","--second").replace("-01","") : "") : "")}>{t("Manage automatic collection","자동 수집 관리","إدارة الجمع التلقائي")}</a>}
+          {lone && <a href={href("S04", { provider: lone.Provider, account: lone.Account })}>{names.S04} ›</a>}
+          {!lone && <span>{badge} {filtered.length.toLocaleString()} / {d.WholeAccounts.toLocaleString()}</span>}
+          {!lone && m && <span>{billingLabel} <bdi dir="ltr">{format(charges)} USD</bdi></span>}
+          <span>
+            {t("All providers", "전체 공급사", "كل المزوّدين")} · {t("Total cost", "전체 원가", "إجمالي التكلفة")}{" "}
+            <bdi dir="ltr">{format(d.Whole.Cost)} USD</bdi>
+          </span>
+        </div>
+      )}
       {single ? (
         <AccountCost key={single.Account} row={single} t={t} month={d.Month} first={first} showProvider={provider !== single.Provider} />
       ) : (
       <div className="pf-inspect pf-source-list" data-map={map} data-cost-parts={map && !!d.Policy}>
-      <section className="pf-list">
+      {!lone && <section className="pf-list">
         {!onlyExtra && (
           <>
-            {source && (
-              <div className="pf-result" role="status">
-                {(d.Role==="all" && d.Tenant==="Mirae") && <a href={"#/onboarding?schedule=1&lang="+(params.get("lang")||"en")+(d.SourceAccounts ? "&window="+d.Month+"-01T00:00:00Z"+(/^[a-z]+-0[12]$/.test(accountID) ? "&connection="+accountID.replace("-02","--second").replace("-01","") : "") : "")}>{t("Manage automatic collection","자동 수집 관리","إدارة الجمع التلقائي")}</a>}
-                <span>
-                  {badge}{" "}
-                  {filtered.length.toLocaleString()} /{" "}
-                  {d.WholeAccounts.toLocaleString()}
-                </span>
-                <strong>
-                  {t(
-                    "Matching cost",
-                    "조회 원가 합계",
-                    "مجموع التكلفة المطابقة",
-                  )}{" "}
-                  <bdi dir="ltr">{format(costs)} USD</bdi>
-                </strong>
-                {m && (
-                  <span>
-                    {charge} <bdi dir="ltr">{format(charges)} USD</bdi>
-                  </span>
-                )}
-              </div>
-            )}
             {overview ? (
               <Grid
                 t={t}
@@ -673,6 +663,7 @@ export function Sources(p: FlowProps) {
               <Grid
                 t={t}
                 title="Showback"
+                total={totals.size}
                 head={[
                   group === "services" ? title : customer,
                   badge,
@@ -712,6 +703,7 @@ export function Sources(p: FlowProps) {
               <Grid
                 t={t}
                 title={account}
+                total={filtered.length}
                 head={[
                   account,
                   title,
@@ -783,23 +775,6 @@ export function Sources(p: FlowProps) {
                 </Button>
               </div>
             )}
-            {source && filtered.length > 0 && (
-              <div className="pf-result">
-                <strong>
-                  {t(
-                    "Matching cost",
-                    "조회 원가 합계",
-                    "مجموع التكلفة المطابقة",
-                  )}{" "}
-                  <bdi dir="ltr">{format(costs)} USD</bdi>
-                </strong>
-                <span>
-                  {t("All providers", "전체 공급사", "كل المزوّدين")} ·{" "}
-                  {t("Total cost", "전체 원가", "إجمالي التكلفة")}{" "}
-                  <bdi dir="ltr">{format(d.Whole.Cost)} USD</bdi>
-                </span>
-              </div>
-            )}
           </>
         )}
         {(supplemental.length > 0 || excluded) && (
@@ -839,15 +814,26 @@ export function Sources(p: FlowProps) {
             />
           </details>
         )}
-      </section>
+      </section>}
       {selected && (
         <DetailDrawer
           key={JSON.stringify([d.Version, d.Month, selected.Account, selected.Owner, selected.Contract, selected.Service])}
           title={selected.Customer || selected.Account}
-          subtitle={<><bdi>{selected.Name}</bdi> · <bdi>{selected.Service}</bdi> · <bdi>{d.Month}</bdi>{m && selected.Contract && <> · <bdi>{selected.Contract}</bdi></>}</>}
-          close={() => pick(undefined)}
+          subtitle={<><bdi>{selected.Name}</bdi> · <bdi>{selected.Service}</bdi> · <bdi>{d.Month}</bdi>{!lone && m && selected.Contract && <> · <bdi>{selected.Contract}</bdi></>}</>}
+          close={lone ? undefined : () => pick(undefined)}
           t={t}
         >
+          {lone && (
+            <dl className="pf-record">
+              <div><dt>{account}</dt><dd><bdi>{lone.Account}</bdi></dd></div>
+              <div><dt>{customer}</dt><dd><bdi>{lone.Owner}</bdi></dd></div>
+              {lone.Contract && <div><dt>{t("Contract", "계약", "العقد")}</dt><dd><bdi>{lone.Contract}</bdi></dd></div>}
+              {map ? <div><dt>{t("Margin", "마진", "الهامش")} · USD</dt><dd>{num(lone.Charge - lone.Cost)}</dd></div> : !first && <>
+                <div><dt>{prior} · USD</dt><dd>{num(lone.Prior)}</dd></div>
+                <div><dt>{t("Change", "증감", "الفرق")} · USD</dt><dd>{num(lone.Cost - lone.Prior, true)}</dd></div>
+              </>}
+            </dl>
+          )}
           <RecordDetails p={p} r={selected} />
         </DetailDrawer>
       )}

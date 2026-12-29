@@ -57,19 +57,34 @@ export function DetailButton({
   );
 }
 
-export function DetailDrawer({
+type DetailProps = {
+  title: string;
+  subtitle: ReactNode;
+  close?: () => void;
+  t: Translator;
+  children: ReactNode;
+};
+
+export function DetailDrawer(props: DetailProps) {
+  if (props.close) return <ComparisonDrawer {...props} close={props.close} />;
+  return (
+    <section className="pf-inline-detail">
+      <header>
+        <h2><bdi>{props.title}</bdi></h2>
+        <span className="pf-muted">{props.subtitle}</span>
+      </header>
+      {props.children}
+    </section>
+  );
+}
+
+function ComparisonDrawer({
   title,
   subtitle,
   close,
   t,
   children,
-}: {
-  title: string;
-  subtitle: ReactNode;
-  close: () => void;
-  t: Translator;
-  children: ReactNode;
-}) {
+}: Required<DetailProps>) {
   const [wide, setWide] = useState(
     () => window.matchMedia("(min-width: 64rem)").matches,
   );

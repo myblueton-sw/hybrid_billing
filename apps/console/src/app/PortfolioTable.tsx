@@ -4,6 +4,8 @@ import { AllocationAmounts, CostEvidence } from "./PortfolioEvidence";
 import { Ratio } from "./PortfolioFacts";
 import { Button } from "../shared/controls/Button";
 import {
+  chargeLabel,
+  portfolioCost,
   directory,
   invoiceForLine,
   inspectionParams,
@@ -20,11 +22,13 @@ export function Grid({
   title,
   head,
   rows,
+  total = rows.length,
   t,
 }: {
   title: string;
   head: string[];
   rows: GridRow[];
+  total?: number;
   t: Translator;
 }) {
   if (!rows.length)
@@ -37,6 +41,19 @@ export function Grid({
         )}
       </p>
     );
+  if (total === 1 && rows.length === 1) {
+    const row = rows[0];
+    return (
+      <dl className="pf-record" aria-label={title} data-record={row.id}>
+        {row.cells.map((cell, i) => (
+          <div key={i}>
+            <dt>{/^\d{4}-\d{2} USD$/.test(head[i]) ? <bdi dir="ltr">{head[i]}</bdi> : head[i]}</dt>
+            <dd>{cell}</dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
   return (
     <div className="pf-grid">
       <table aria-label={title}>
@@ -161,8 +178,7 @@ export function PortfolioTable(p: Panel) {
           : allocation
             ? t("Cost breakdown", "비용 내역", "تفاصيل التكلفة")
             : t("Results", "조회 결과", "النتائج");
-  const cost = t("Cost", "비용", "التكلفة"),
-    charge = t("Charges", "청구액", "الرسوم"),
+  const cost = portfolioCost(t, d),
     status = t("Status", "상태", "الحالة"),
     diff = t("Cost change", "원가 증감", "تغيّر التكلفة");
   const closing = m && screen === "B08";
@@ -171,9 +187,7 @@ export function PortfolioTable(p: Panel) {
   const scoped = ["customer", "provider", "account", "business"].some((k) =>
     params.get(k),
   );
-  const shownCharge = scoped
-    ? t("Matching charges", "조회 청구액", "الرسوم المطابقة")
-    : charge;
+  const shownCharge = chargeLabel(t, d.Phase, scoped);
 
   const head = [
     unit,
@@ -293,6 +307,18 @@ export function PortfolioTable(p: Panel) {
         ],
       };
     });
+  if (d.Matches === 1 && rows.length === 1 && m && (contracts || customers)) {
+    head.push(t("Margin", "마진", "الهامش"));
+    rows[0].cells.push(num(d.Rows[0].Margin));
+  }
+  if (work && !m && d.Matches === 1 && rows.length === 1) {
+    head.push(t("Billing accounts", "청구 계정", "حسابات الفوترة"));
+    rows[0].cells.push(d.Rows[0].Services);
+    if (bills) {
+      head.push(g ? t("Internal share", "내부 배분", "حصة داخلية") : t("Budget", "예산", "الميزانية"));
+      rows[0].cells.push(num(g ? d.Filtered.Transfer : d.Filtered.Budget));
+    }
+  }
   if (home) {
     const indices = m ? [0, 2, 3, 5] : [0, 1, 2, 4];
     const headings = indices.map((i) => head[i]);
@@ -372,7 +398,7 @@ export function PortfolioTable(p: Panel) {
           )}
         </p>
       )}
-      {!home && !work && d.Filtered && (
+      {!home && !work && d.Matches !== 1 && d.Filtered && (
         <div role="status" className="pf-result">
           <span>
             {t("Matches", "조회 결과", "مطابق")} {d.Matches.toLocaleString()} /{" "}
@@ -417,7 +443,7 @@ export function PortfolioTable(p: Panel) {
           )}
         </small>
       )}
-      <Grid title={title} t={t} rows={rows} head={head} />
+      <Grid title={title} t={t} rows={rows} total={d.Matches} head={head} />
       {!home && last > 1 && (
         <div className="pf-pages">
           {d.Page > 1 && (
@@ -511,7 +537,8 @@ export function PortfolioDetails(p: Panel) {
     setAccount(line?.Account);
     if (settlement) updateInspection({ inspect: line?.Account, contract: line?.Contract });
   }
-  const selected = lines.find((line) => line.Account === account);
+  const lone = lines.length === 1 ? lines[0] : undefined;
+  const selected = lone ?? lines.find((line) => line.Account === account);
   const invoice = selected && invoiceForLine(d, selected);
   const allocation = selected && {
     area: "", customer: r.ID, provider: selected.Provider,
@@ -519,17 +546,15 @@ export function PortfolioDetails(p: Panel) {
     business: m ? selected.ID : "", inspect: selected.Account,
   };
   const amounts: [string, number][] = [[
-    m ? t("Supplier cost", "공급 원가", "تكلفة المورد") : t("Service cost", "서비스 비용", "تكلفة الخدمة"), r.Cost,
+    m ? portfolioCost(t, d) : t("Service cost", "서비스 비용", "تكلفة الخدمة"), r.Cost,
   ]];
   if (m) amounts.push([
-    d.Phase === "issued" ? t("Customer charges", "고객 청구액", "رسوم العميل") : t("Calculated charges", "계산된 청구액", "الرسوم المحسوبة"), r.Charge,
+    chargeLabel(t, d.Phase), r.Charge,
   ]);
   const head = [
     e ? t("Service", "서비스", "الخدمة") : t("Provider", "공급사", "المزوّد"),
     d.SourceAccounts ? t("Allocation ID", "배분 ID", "معرّف التوزيع") : t("Account", "계정", "الحساب"),
     ...(m ? [t("Contract", "계약", "العقد")] : []),
-    t("Cost", "비용", "التكلفة"),
-    ...(m ? [t("Charges", "청구액", "الرسوم")] : []),
   ];
   const rows = lines.map((v, i) => ({
     id: v.ID + "-" + i,
@@ -588,7 +613,7 @@ export function PortfolioDetails(p: Panel) {
           size="compact"
           onClick={() =>
             download(
-              head,
+              [...head, t("Cost", "비용", "التكلفة"), ...(m ? [t("Charges", "청구액", "الرسوم")] : [])],
               lines.map((v) => [
                 v.Name,
                 v.Account,
@@ -612,7 +637,7 @@ export function PortfolioDetails(p: Panel) {
           {state(r.Status, p)}
         </div>
       </div>
-      <DetailAmounts items={amounts} />
+      {(!lone || lone.Cost !== r.Cost || (m && lone.Charge !== r.Charge)) && <DetailAmounts items={amounts} />}
       {!settlement && <div className="pf-tools">
         <bdi>{m ? r.Manager : (names[r.Division] ?? r.Division)}</bdi>
         {m && <span>{t("Contract markup", "계약 가산율", "نسبة الزيادة التعاقدية")} {contractRates(d, r)}</span>}
@@ -654,23 +679,25 @@ export function PortfolioDetails(p: Panel) {
         </div>
       </div>
       <div className="pf-inspect pf-line-list">
-        <Grid
+        {!lone && <Grid
           title={r.Name}
           head={[
             ...head,
+            portfolioCost(t, d),
+            ...(m ? [chargeLabel(t, d.Phase)] : []),
             m
               ? t("Charge share", "청구액 비중", "حصة الرسوم")
               : t("Cost share", "비용 비중", "حصة التكلفة"),
           ]}
           rows={rows}
           t={t}
-        />
+        />}
         {selected && allocation && (
           <DetailDrawer
             key={selected.Account}
-            title={r.Name}
+            title={lone ? selected.Account : r.Name}
             subtitle={<><bdi>{selected.Name}</bdi>{m && <> · <bdi>{selected.ID}</bdi> · <bdi>{selected.Contract}</bdi></>}{e && <> · <bdi>{provider(selected)}</bdi></>} · <bdi>{d.Month}</bdi></>}
-            close={() => select(undefined)}
+            close={lone ? undefined : () => select(undefined)}
             t={t}
           >
             <AllocationAmounts p={p} row={selected} base={invoice?.Base} />
@@ -749,7 +776,7 @@ export function OrgMapping({
     t("Assigned team", "배분 대상", "الفريق"),
     t("Cost", "비용", "التكلفة"),
     t("Share of scope cost", "조회 범위 내 비용 비중", "الحصة من تكلفة النطاق"),
-    ...(can ? [t("Action", "작업", "الإجراء")] : []),
+    ...(can ? [t("Service mapping", "서비스 매핑", "ربط الخدمات")] : []),
   ];
   const visible = (d.Assignments ?? [])
     .filter((x) =>
@@ -775,7 +802,7 @@ export function OrgMapping({
               <Button
                 size="compact"
                 aria-label={
-                  x.Name + " " + x.ID + " " + t("Reassign", "변경", "تغيير")
+                  x.Name + " " + x.ID + " " + t("Reassign team", "배분 대상 변경", "تغيير الفريق")
                 }
                 onClick={() => {
                   setEdit(x);
@@ -783,7 +810,7 @@ export function OrgMapping({
                   setError(false);
                 }}
               >
-                {t("Reassign", "변경", "تغيير")}
+                {t("Reassign team", "배분 대상 변경", "تغيير الفريق")}
               </Button>
             ) : (
               "—"

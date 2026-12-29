@@ -3,8 +3,8 @@ type: Reference
 title: Console menu and action reference
 description: Screen names, routes, related work, profile differences and unavailable actions.
 status: draft
-ticket: HYB-539
-updated: 2026-12-29
+ticket: HYB-557
+updated: 2026-12-30
 ---
 
 # Console menu and action reference
@@ -131,8 +131,8 @@ Administrators can open **Automatic collection** at `#/onboarding?schedule=1`. C
 | [A01](../../apps/console/src/modules/assistant/screens.json) | AI 업무 Assistant / AI work assistant | `#/assistant` | admin | **Page pending** → S04. Ask the assistant to plan work, then review its proposed steps and results. |
 | [M05](../../apps/console/src/modules/identity/screens.json) | 내 보안·로그인·알림 / My security and notifications | `#/my-security` | admin+portal | Manage your own sign-in methods, recovery options, sessions and notifications. |
 | [U03](../../apps/console/src/modules/operations/screens.json) | 내 작업·알림함 / My work and notifications | `#/tasks` | admin+portal | **Page pending** → B09 `pending`. See the tasks assigned to you and the notifications sent to you. |
-| [C01](../../apps/console/src/modules/customer-portal/screens.json) | 내 정산 홈 / My settlement home | `#/portal/overview` | portal | See current charges, usage and notices for your organization. |
-| [C02](../../apps/console/src/modules/customer-portal/screens.json) | 내 문서·사용량 / My documents and usage | `#/portal/documents` | portal | Find your invoices and statements, check their details and usage, and download them. |
+| [C01](../../apps/console/src/modules/customer-portal/screens.json) | 내 정산 홈 / My settlement home | `#/portal/overview` | portal | See current charges, usage and notices for your organization. Search by number or billing month when several current invoices are available. |
+| [C02](../../apps/console/src/modules/customer-portal/screens.json) | 내 문서·사용량 / My documents and usage | `#/portal/documents` | portal | Find your invoices and statements, check their details and usage, and download them. Filter multiple invoices by invoice number or billing month. Clearing the search restores the authorized list. |
 | [C03](../../apps/console/src/modules/customer-portal/screens.json) | 내 문의·답변 / My cases and replies | `#/portal/cases` | portal | Ask a billing question, follow the replies and see how it was resolved. |
 | [L01](../../apps/console/src/modules/identity/screens.json) | 로그인 / Sign in | `#/login` | prelogin | Sign in to your workspace and confirm your identity with a second factor. |
 | [L02](../../apps/console/src/modules/identity/screens.json) | 최초 등록·초대 수락 / Activation and invitations | `#/activate` | prelogin | Accept an invitation or activate a new workspace and set up how you sign in. |

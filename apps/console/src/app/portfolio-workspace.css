@@ -610,3 +610,56 @@
     gap: var(--space-8);
   }
 }
+.pf .pf-account-cost {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+}
+#main #content .pf-account-cost h2 {
+  font-size: var(--text-20);
+  line-height: var(--text-28-lh);
+  margin-block-end: var(--space-4);
+}
+.pf-account-cost h2 small {
+  margin-inline-start: var(--space-8);
+}
+.pf-account-cost .pf-measures {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  row-gap: var(--space-16);
+  padding-block-start: var(--space-8);
+}
+.pf-account-cost .pf-measures dd {
+  overflow-wrap: normal;
+}
+.pf-account-evidence {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-24);
+  align-items: start;
+}
+.pf-account-evidence details {
+  min-inline-size: 0;
+}
+#main #content .pf-account-evidence summary {
+  cursor: pointer;
+  padding-block: var(--space-12);
+}
+.pf-account-evidence details > bdi {
+  display: block;
+  max-inline-size: 72ch;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 70rem) {
+  .pf-account-cost .pf-measures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 48rem) {
+  .pf-account-evidence {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .pf-account-evidence details + details {
+    border-block-start: 1px solid var(--border-divider);
+  }
+}

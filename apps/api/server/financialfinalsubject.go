@@ -77,6 +77,18 @@ func (s *Server) financialFinalSubjectLocked(workspace, request, resultID, resul
 	if err != nil {
 		return financialFinalCandidate{}, err
 	}
+	if basis.Acceptance != "" {
+		if s.taxBook == nil || s.taxBook.stopped {
+			return fail(commands.EvidenceStale)
+		}
+		state := s.taxBook.sales[basis.Packet.Preparation]
+		if state.Held || state.External != basis.Packet.External || state.Revision != basis.Packet.Revision {
+			return fail(commands.EvidenceStale)
+		}
+		if state.Completion != app.receipt || state.Intent.Digest != resultDigest || state.Intent.Actor != app.actor || gross != basis.Document.TaxGross {
+			return fail(commands.EvidenceStale)
+		}
+	}
 	contributors := []string{record.review.Proposer, upstream.Author}
 	for _, id := range contributors {
 		if !validRequestID(id) {

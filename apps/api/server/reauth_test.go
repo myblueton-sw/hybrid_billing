@@ -9,6 +9,7 @@ import (
 	"go/token"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -465,7 +466,15 @@ func TestSourceStepUpRules(t *testing.T) {
 	if strings.Join(assigned, ",") != "sessions.put,sessions.reauthenticated" {
 		t.Errorf("authenticated assigned in %v", assigned)
 	}
-	if strings.Join(setter, ",") != "reauth.go:Server.commitReauth" || strings.Join(execute, ",") != "commands.go:Server.execute" {
+	sort.Strings(setter)
+	signIn, err := os.ReadFile("signin.go")
+	if err != nil || !strings.Contains(string(signIn), `err = s.loginPolicy(answer.User(), workspace, answer.Role(), at)
+		if err == nil && at.Before(now) {
+			s.sessions.reauthenticated(v, at)
+		}`) {
+		t.Fatal("sign-in must only backdate authentication after policy validation")
+	}
+	if strings.Join(setter, ",") != "reauth.go:Server.commitReauth,signin.go:Server.signInLocked" || strings.Join(execute, ",") != "commands.go:Server.execute" {
 		t.Errorf("setter %v execute %v", setter, execute)
 	}
 	if strings.Join(holder, ",") != "reauth.go:Server.reauthenticate" || !(positions["self"] < positions["reserve"] && positions["reserve"] < positions["holder"]) {

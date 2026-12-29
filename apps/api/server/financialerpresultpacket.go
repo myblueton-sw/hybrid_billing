@@ -23,6 +23,7 @@ type financialERPResultPacket struct {
 	Rows                                                                                                      []financialERPResultRow
 }
 type financialERPResultBasis struct {
+	Acceptance                                                string `json:",omitempty"`
 	Workspace, ID, SourceDigest, PacketDigest, DocumentDigest string
 	Packet                                                    financialERPResultPacket
 	Preparation                                               erpledger.SubmissionView
@@ -133,7 +134,7 @@ func (a *financialERP) resultHistoricalPreparation(workspace string, p financial
 	if !a.server.adjustmentDocumentCurrent(b, c) {
 		return fail()
 	}
-	sub, total, err := documentSubmission(b, a.server.replayERP(c), binding.Subject, p.Preparation)
+	sub, total, err := a.boundSubmission(b, a.server.replayERP(c), binding.Subject, p.Preparation)
 	if err != nil || !reflect.DeepEqual(sub, owner.submission) || total != owner.total {
 		return fail()
 	}
@@ -254,5 +255,9 @@ func (a *financialERP) buildResultBasis(workspace, id, raw string) (financialERP
 		return financialERPResultBasis{}, err
 	}
 	b := financialERPResultBasis{Workspace: workspace, ID: id, SourceDigest: resultSourceDigest(raw), PacketDigest: packetDigest, DocumentDigest: documentDigest, Packet: p, Preparation: preparation, Document: document, Comparison: comparison, Total: total}
+	b.Acceptance, err = a.acceptedResult(b, raw, a.server.answer.User())
+	if err != nil {
+		return financialERPResultBasis{}, err
+	}
 	return b, nil
 }

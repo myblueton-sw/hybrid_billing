@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/apps/api/demoload"
 )
@@ -17,11 +16,11 @@ type scheduledInput struct {
 }
 
 func (s *Server) sampleInputs() ([]scheduledInput, error) {
-	return s.readSampleInputs(12 * time.Second)
+	return s.readSampleInputs(scheduleRead)
 }
 
-func (s *Server) readSampleInputs(timeout time.Duration) ([]scheduledInput, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+func (s *Server) readSampleInputs(operation scheduleOperation) ([]scheduledInput, error) {
+	ctx, cancel := scheduleDeadline(context.Background(), operation)
 	defer cancel()
 	data, err := s.scheduleCommand(ctx, scheduleAction{Action: "portfolio"})
 	var result struct{ Entries []scheduledInput }

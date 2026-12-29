@@ -103,6 +103,12 @@ func TestClosingCatalogueRightsReasonsAndHoldRows(t *testing.T) {
 		case closingOpWaiverWithdraw, billRunOpWithdraw:
 			hold = holdRule{holdAllow, reasonPending}
 		}
+		switch kind {
+		case billRunOpPropose, billRunOpApprove:
+			reasons = append(slices.Clone(reasons), "adjustment_pending", "adjustment_superseded", "adjustment_missing")
+		case closingOpWaiverApprove:
+			reasons = append(slices.Clone(reasons), "adjustment_superseded")
+		}
 		if entry.Permission.Action != action || entry.Permission.Kind != gate.InstallationKind || !entry.Mutating || !entry.Rationale || entry.Approval || entry.Author ||
 			fmt.Sprint(entry.Refusals) != refusals || !slices.Equal(entry.Reasons, reasons) || !f.s.stepUp(entry.ID) {
 			t.Errorf("%s: %+v", entry.ID, entry)

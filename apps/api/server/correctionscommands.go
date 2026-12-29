@@ -214,8 +214,22 @@ func (h correctionHandler) request(ctx commands.Context, rec *correctionRecord) 
 			return nil, false, err
 		}
 		rec.Replacement = &replacement
+		if original.TaxBasis != nil {
+			st := host.space(ctx.Workspace).docs[original.Draft]
+			if st == nil {
+				st = newCorrectionDocState(original, original.Draft, 0)
+			}
+			rec.Reversal = st.creditReversal()
+		}
 	}
 	h.stamp(rec)
+	if original.TaxBasis != nil && original.TaxBasis.External != "" {
+		proof, ok := host.creditEvidence(*rec)
+		if !ok {
+			return nil, false, refuse(commands.EvidenceStale)
+		}
+		rec.ERPProof = &proof
+	}
 	if _, err := encodeCorrectionRecord(*rec); err != nil {
 		return nil, false, refuse(commands.InvalidRequest)
 	}

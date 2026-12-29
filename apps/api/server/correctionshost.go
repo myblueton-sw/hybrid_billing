@@ -81,6 +81,7 @@ type correctionDocLine struct {
 }
 
 type correctionDoc struct {
+	TaxBasis        *creditBasis        `json:"tax_basis,omitempty"`
 	Draft           string              `json:"draft"`
 	DraftDigest     string              `json:"draft_digest"`
 	Kind            string              `json:"kind"`
@@ -112,6 +113,8 @@ type correctionCredit struct {
 }
 
 type correctionRecord struct {
+	Reversal    []correctionLineRecord `json:"reversal,omitempty"`
+	ERPProof    *creditProof           `json:"erp_proof,omitempty"`
 	V           int                    `json:"v"`
 	Op          string                 `json:"op"`
 	Workspace   string                 `json:"workspace"`
@@ -165,13 +168,14 @@ type correctionSpace struct {
 }
 
 type correctionHost struct {
-	registry *corrections.Registry
-	journal  *appendjournal.Journal
-	at       time.Time
-	spaces   map[string]*correctionSpace
-	live     correctionLive
-	failed   bool
-	fault    func(string) bool
+	lookupCredit func(workspace, external, evidence, digest string) (creditProof, error)
+	registry     *corrections.Registry
+	journal      *appendjournal.Journal
+	at           time.Time
+	spaces       map[string]*correctionSpace
+	live         correctionLive
+	failed       bool
+	fault        func(string) bool
 }
 
 type correctionDocuments struct {
@@ -330,6 +334,9 @@ func validCorrectionDoc(d *correctionDoc) bool {
 }
 
 func correctionRequestDigest(workspace string, rec correctionRecord, moduleDigest string) (string, error) {
+	if rec.Original.TaxBasis != nil {
+		return creditDigest(rec, moduleDigest)
+	}
 	body, err := json.Marshal(struct {
 		Label, Workspace, Module, Kind, Original, Replacement, ReplacementDigest string
 		Lines                                                                    []correctionLineRecord
@@ -375,11 +382,13 @@ func (h *correctionHost) applyRequest(rec correctionRecord) (*correctionEntry, e
 		st = newCorrectionDocState(*rec.Original, rec.Original.Draft, 0)
 	}
 	switch {
+	case sp.replacements[st.doc.Draft] != "" && st.depth == 0:
+		return nil, correctionRefuse(reasonReplacementInUse)
 	case st.replacedBy != "":
 		return nil, correctionRefuse(reasonOriginalReplaced)
 	case st.open != "":
 		return nil, correctionRefuse(reasonCorrectionPending)
-	case rec.Kind == correctionKindCredit && st.creditUsed:
+	case rec.Kind == correctionKindCredit && st.creditUsed && st.doc.TaxBasis == nil:
 		return nil, correctionRefuse(reasonCreditUsed)
 	}
 	effective := st.effective()
@@ -420,6 +429,9 @@ func (h *correctionHost) applyRequest(rec correctionRecord) (*correctionEntry, e
 		target.SetInt64(0)
 	default:
 		return nil, refuse(commands.InvalidRequest, "kind")
+	}
+	if !validTaxCredit(sp, st, rec, false) {
+		return nil, refuse(commands.EvidenceStale)
 	}
 	e := &correctionEntry{request: rec, state: correctionStateRequested, requested: at}
 	fresh := sp.docs[st.doc.Draft] == nil
@@ -556,6 +568,9 @@ func (h *correctionHost) applyApprove(rec correctionRecord, replay bool) (*corre
 		return nil, refuse(commands.EvidenceStale)
 	}
 	st := sp.docs[e.request.Original.Draft]
+	if st == nil || st.open != rec.ID || !validTaxCredit(sp, st, e.request, true) || !replay && !h.currentCredit(e.request) {
+		return nil, refuse(commands.EvidenceStale)
+	}
 	credit := h.creditOf(e, st)
 	if replay {
 		recorded, _ := json.Marshal(rec.Credit)
@@ -575,6 +590,11 @@ func (h *correctionHost) applyApprove(rec correctionRecord, replay bool) (*corre
 		}
 		snap := correctionSnapshot(rec.Workspace, st.doc, st.doc.Draft)
 		snap.Draft.ID, snap.Draft.Total, snap.Approver, snap.Issuer, snap.IssuerKind = credit.ID, credit.Total, rec.Actor, rec.Actor, issuance.KindHuman
+		if st.doc.TaxBasis != nil {
+			for _, l := range credit.Lines {
+				snap.Draft.Lines = append(snap.Draft.Lines, issuance.Line{Amount: l.Amount, Tax: l.Tax})
+			}
+		}
 		sp.credits[credit.ID] = snap
 		st.credits = append(st.credits, credit.ID)
 		if err := h.applyFault(replay); err == nil {
@@ -655,6 +675,9 @@ func (h *correctionHost) apply(rec correctionRecord, replay bool) (*correctionEn
 	}
 	switch rec.Op {
 	case recordCorrectionRequest:
+		if !replay && !h.currentCredit(rec) {
+			return nil, refuse(commands.EvidenceStale)
+		}
 		return h.applyRequest(rec)
 	case recordCorrectionApprove:
 		return h.applyApprove(rec, replay)

@@ -91,7 +91,7 @@ func (a *financialERP) validateDocumentLocked(b financialDocumentBasis) (financi
 	if !a.server.adjustmentDocumentCurrent(b, c) {
 		return financialDocumentRecord{}, errCandidateConflict
 	}
-	if _, _, err = documentSubmission(b, a.server.replayERP(c), binding.Subject, b.ID); err != nil {
+	if _, _, err = a.boundSubmission(b, a.server.replayERP(c), binding.Subject, b.ID); err != nil {
 		return financialDocumentRecord{}, err
 	}
 	if err = a.currentDocumentERP(b); err != nil {
@@ -181,7 +181,12 @@ func (a *financialERP) prepareLocked(workspace, id, digest, key, consumer string
 	if a.server.selfConfiguration(workspace, candidate) || a.server.selfReserved(workspace, candidate) || !a.server.adjustmentDocumentCurrent(b, candidate) || a.server.pendingAdjustment(workspace, candidate.Envelope.Input.Normalized.Binding.Contract, candidate.Envelope.Input.Normalized.Binding.Period) {
 		return fail(commands.EvidenceStale)
 	}
-	sub, total, err := documentSubmission(b, a.server.replayERP(candidate), subject, key)
+	if a.server.taxBook != nil {
+		if _, retry := a.owners[[2]string{workspace, key}]; !retry && a.server.adjustmentPrepared(workspace, candidate) {
+			return fail(commands.EvidenceStale)
+		}
+	}
+	sub, total, err := a.boundSubmission(b, a.server.replayERP(candidate), subject, key)
 	if err != nil {
 		return fail(commands.EvidenceStale)
 	}
@@ -202,6 +207,11 @@ func (a *financialERP) prepareLocked(workspace, id, digest, key, consumer string
 	}
 	if !owned && lookup == nil {
 		return fail(commands.EvidenceStale)
+	}
+	if f := a.server.taxBook; f != nil && owned {
+		if f.reserveSale(b, candidate, old, true) != nil || lookup != nil && f.sales[key].Ready != "" {
+			return fail(commands.EvidenceStale)
+		}
 	}
 	if owned && lookup == nil {
 		return a.reconcile(ownerKey, old, actual)
@@ -225,7 +235,10 @@ func (a *financialERP) prepareLocked(workspace, id, digest, key, consumer string
 		if len(a.owners) >= financialDocumentLimit {
 			return fail(commands.PrerequisiteFailed)
 		}
-		old = financialERPOwnership{basis: digest, actor: consumer, submission: sub, total: total, mappings: append([]string(nil), checked.Mappings...)}
+		if f := a.server.taxBook; f != nil && f.reserveSale(b, candidate, prospective, false) != nil {
+			return fail(commands.EvidenceStale)
+		}
+		old = prospective
 		a.owners[ownerKey] = old
 	} else if !reflect.DeepEqual(old.mappings, checked.Mappings) {
 		return fail(commands.EvidenceStale)
@@ -244,6 +257,9 @@ func (a *financialERP) prepareLocked(workspace, id, digest, key, consumer string
 
 func (a *financialERP) reconcile(key [2]string, owner financialERPOwnership, v erpledger.SubmissionView) (erpledger.SubmissionView, error) {
 	if !matchingPreparation(owner, v) {
+		return erpledger.SubmissionView{}, errFinancialERPUncertain
+	}
+	if f := a.server.taxBook; f != nil && f.readySale(key[1], v.Digest) != nil {
 		return erpledger.SubmissionView{}, errFinancialERPUncertain
 	}
 	owner.receipt = v.Digest

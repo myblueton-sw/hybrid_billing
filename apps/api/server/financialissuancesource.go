@@ -10,6 +10,10 @@ import (
 )
 
 type financialIssuanceSource struct {
+	ERPExternal                                           string           `json:",omitempty"`
+	ERPAcceptance                                         string           `json:",omitempty"`
+	TaxApproval                                           string           `json:"tax_approval,omitempty"`
+	TaxGross                                              string           `json:"tax_gross,omitempty"`
 	Adjustment                                            *adjustmentProof `json:"adjustment,omitempty"`
 	Schema, Workspace, Profile, FinalRequest, FinalDigest string
 	Subject                                               approvals.Subject
@@ -82,6 +86,16 @@ func (s *Server) financialIssuanceSourceLocked(workspace, request, digest, consu
 		Candidate: input.ID, CandidateDigest: candidate.Digest, Customer: input.Customer, Period: result.Packet.Period,
 		Result: result.ID, ResultDigest: binding.Candidate.ResultDigest, ApplicationReceipt: app.receipt, Net: result.Total.Net, Tax: result.Total.Tax,
 		Scale: result.Document.Connection.Connection.Scale, Rows: slices.Clone(result.Packet.Rows), Contributors: slices.Clone(binding.Candidate.Contributors),
+	}
+	if result.Acceptance != "" {
+		if s.taxBook == nil || s.taxBook.stopped || result.Document.TaxGross != subject.Amount || result.Packet.External == "" {
+			return fail(commands.EvidenceStale)
+		}
+		state := s.taxBook.sales[result.Packet.Preparation]
+		if state.Held || state.Completion != app.receipt || state.External != result.Packet.External || state.Revision != result.Packet.Revision {
+			return fail(commands.EvidenceStale)
+		}
+		basis.ERPExternal, basis.ERPAcceptance = result.Packet.External, result.Acceptance
 	}
 	basis.Contract.Components = slices.Clone(contract.Components)
 	remaining := financialDocumentBytes

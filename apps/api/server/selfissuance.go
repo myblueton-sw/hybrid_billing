@@ -144,6 +144,9 @@ func (s *Server) selfChargeSource(ws, request, digest, actor string) (financialI
 		return bad()
 	}
 	basis := financialIssuanceSource{Schema: selfSchema, Workspace: ws, Profile: selfProfile, FinalRequest: request, FinalDigest: digest, Subject: sub, Decision: r.Decisions[0], Contract: o.Contract, BillingProfile: o.BillingProfile, BillingRevision: link.BillingRevision, Document: o.Document, Candidate: in.ID, CandidateDigest: c.Digest, Customer: in.Customer, Period: link.Period, Net: documentFixed(n, 2), Tax: "0.00", Scale: 2, Rows: rows, Contributors: contributors, Adjustment: proof}
+	if s.taxBook != nil && s.bindSelfTax(&basis, actor) != nil {
+		return bad()
+	}
 	hash, err := financialEvidenceDigest("issuance_source", basis)
 	if err != nil {
 		return bad()
@@ -172,6 +175,9 @@ func documentClassMatches(mode, profile, class string) bool {
 }
 
 func expectedDocumentAmount(b financialIssuanceSource) string {
+	if b.Schema == selfSchema && b.TaxApproval != "" {
+		return b.TaxGross
+	}
 	if b.Schema == selfSchema && b.Adjustment != nil {
 		return b.Adjustment.Total
 	}

@@ -104,6 +104,9 @@ func (a *financialERP) currentResultEvidence(b financialERPResultBasis, r financ
 	if r.review.State != "confirmed" || len(b.Comparison) != 0 {
 		return commands.Fail(commands.PrerequisiteFailed)
 	}
+	if err := a.currentAcceptance(b, r); err != nil {
+		return err
+	}
 	_, watermark, err := a.resultWatermark(b)
 	if err != nil {
 		return err
@@ -155,6 +158,9 @@ func (a *financialERP) applyResultLocked(workspace, id, digest, actor string) (f
 	}
 	intent := resultIntent(b, actor, digest)
 	app, owned := a.resultApplications[key]
+	if b.Acceptance != "" && (app.predecessor != "" || !owned && (a.resultExternals[external] != "" || a.resultPreparations[preparation] != "")) {
+		return fail(commands.Fail(commands.EvidenceStale))
+	}
 	if owned && app.predecessor != "" {
 		return a.applyReplacement(b, r, app, actor)
 	}
@@ -215,6 +221,9 @@ func (a *financialERP) applyResultLocked(workspace, id, digest, actor string) (f
 		}
 		return fail(commands.Fail(commands.EvidenceStale))
 	}
+	if b.Acceptance != "" && a.server.taxBook.beginApplication(b, actor, digest, owned) != nil {
+		return fail(commands.Fail(commands.EvidenceStale))
+	}
 	if !owned {
 		app = intent
 		a.resultApplications[key] = app
@@ -270,6 +279,9 @@ func (a *financialERP) applyResultLocked(workspace, id, digest, actor string) (f
 	app.receipt = receipt
 	app.after = cloneResultSnapshot(snapshot)
 	if _, err := resultRetainedSize(app); err != nil {
+		return fail(errFinancialERPResultUncertain)
+	}
+	if b.Acceptance != "" && a.server.taxBook.finishApplication(b, digest, receipt) != nil {
 		return fail(errFinancialERPResultUncertain)
 	}
 	a.resultApplications[key] = app

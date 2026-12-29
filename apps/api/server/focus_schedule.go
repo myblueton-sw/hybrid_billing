@@ -119,7 +119,7 @@ func (s *Server) startSchedule() {
 			if ctx.Err() != nil {
 				return
 			}
-			run, end := context.WithTimeout(ctx, 8*time.Minute)
+			run, end := scheduleDeadline(ctx, scheduleTick)
 			defer end()
 			if _, err := s.scheduleCommand(run, scheduleAction{Action: "tick"}); err != nil && ctx.Err() == nil {
 				s.log.Error("FOCUS schedule unavailable")
@@ -219,7 +219,7 @@ func (s *Server) focusSchedule(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, req, map[string]bool{"inactive": true})
 		return
 	}
-	ctx, stop := context.WithTimeout(r.Context(), 24*time.Second)
+	ctx, stop := scheduleDeadline(r.Context(), scheduleHTTP)
 	defer stop()
 	r = r.WithContext(ctx)
 	select {

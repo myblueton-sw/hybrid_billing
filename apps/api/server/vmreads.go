@@ -175,6 +175,10 @@ func vmSlice[T any](items []T, after, limit int) []T {
 	return items[head:min(head+limit, len(items))]
 }
 
+func restrictVMApproval(held map[string]bool, workspace, bootWorkspace string) {
+	held[string(gate.ApproveVMHistoryChanges)] = held[string(gate.ApproveVMHistoryChanges)] && workspace == bootWorkspace
+}
+
 func (s *Server) readVMSources(w http.ResponseWriter, r *http.Request) {
 	request := r.Header.Get("X-Request-Id")
 	s.domain.RLock()
@@ -188,7 +192,7 @@ func (s *Server) readVMSources(w http.ResponseWriter, r *http.Request) {
 		vmReadFailure(w, err, request)
 		return
 	}
-	held[string(gate.ApproveVMHistoryChanges)] = held[string(gate.ApproveVMHistoryChanges)] && workspace == s.bootWorkspace
+	restrictVMApproval(held, workspace, s.bootWorkspace)
 	zone, next, err := s.vmBillingZone(registry, workspace)
 	if err != nil {
 		vmReadFailure(w, err, request)

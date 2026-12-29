@@ -59,6 +59,11 @@ func (l serverCorrectionLive) document(workspace, actor, id string) (correctionD
 		}
 	}
 	issued := p.HasReview && p.Review.State == billRunIssuedReview && p.Module == billRunIssuedModule
+	if issued && (b.TaxApproval != "" || b.ERPAcceptance != "" || b.ERPExternal != "" || b.TaxGross != "") {
+		if !s.bindCreditBasis(b, &doc) {
+			return correctionDoc{}, false, refuse(commands.EvidenceStale)
+		}
+	}
 	return doc, issued, nil
 }
 

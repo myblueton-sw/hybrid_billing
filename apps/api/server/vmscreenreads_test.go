@@ -107,8 +107,11 @@ func TestTheSourcesReadNamesTheZoneSyntheticSourcesAndTheViewersRights(t *testin
 	}
 	f.code(t, "an administrator without either right", f.vmGet(c, "sources"), http.StatusForbidden, string(commands.PermissionDenied))
 	f.s.bootWorkspace = "other-ws"
-	if got := f.vmGet(a, "sources"); fmt.Sprint(got.body["rights"]) != "map[approve_vm_history_changes:false record_vm_billing:true]" {
-		t.Fatalf("a holder outside the installation workspace %s", got.raw)
+	f.code(t, "changed installation workspace", f.vmGet(a, "sources"), http.StatusUnauthorized, string(commands.Unauthenticated))
+	held := map[string]bool{string(gate.ApproveVMHistoryChanges): true, string(gate.RecordVMBilling): true}
+	restrictVMApproval(held, SampleWorkspace, f.s.bootWorkspace)
+	if held[string(gate.ApproveVMHistoryChanges)] || !held[string(gate.RecordVMBilling)] {
+		t.Fatal("incorrect cross-workspace VM rights")
 	}
 	f.s.bootWorkspace = SampleWorkspace
 	f.must(f.s.admin.RevokeGrant("vmhistory-"+string(gate.ApproveVMHistoryChanges)+"-"+SampleAdmin, 1))

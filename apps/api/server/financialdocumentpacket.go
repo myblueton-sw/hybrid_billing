@@ -140,6 +140,13 @@ func (a *financialERP) buildDocumentPacketLocked(workspace, id, actor, raw strin
 	if err != nil {
 		return bad(commands.Fail(commands.DependencyUnavailable))
 	}
+	if a.server.taxBook != nil {
+		r, e := a.erpTaxReceipt(b)
+		if e != nil {
+			return bad(commands.Fail(commands.EvidenceStale))
+		}
+		b.TaxApproval, b.TaxGross = r.Digest, selfAmount(r.Snapshot.Preview.Calculation.Total.Gross)
+	}
 	if _, err = a.validateDocumentLocked(b); err != nil {
 		return bad(financialChargeEvidenceError(err))
 	}

@@ -6,11 +6,24 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/draftauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
+	"slices"
 	"testing"
 	"time"
 )
 
 func TestSelfInvoiceFromApprovedCharge(t *testing.T) {
+	runSelfIssue(t, false, false)
+}
+
+func TestInvoiceTaxSelfIssue(t *testing.T) {
+	runSelfIssue(t, true, false)
+}
+func TestInvoiceTaxDiscountedSelfIssue(t *testing.T) {
+	runSelfIssue(t, true, true)
+}
+
+func runSelfIssue(t *testing.T, taxed, discount bool) {
+	t.Helper()
 	var j *journeySetup
 	f, requester, decider, digest := chargeWorld(t, func(f world) { j = completeJourneySetup(t, f, "", true) })
 	const id = "self-charge"
@@ -24,12 +37,39 @@ func TestSelfInvoiceFromApprovedCharge(t *testing.T) {
 		}
 	}
 	w := issuedWorld{f: f, j: j, reviewer: provisionJourneyDrafts(t, f, j), draft: "self-draft"}
+	gross, net, tax := "15", "13.64", "1.36"
+	if discount {
+		gross, net, tax = "13.5", "12.27", "1.23"
+	}
+	var h *taxFixture
+	if taxed {
+		h = prepareSelfTax(t, f, id, hash, discount)
+		f.must(inputAuthorityAs(f, f.as(MemberLogin), func() error {
+			ctx, err := f.s.financialIssuance.draftContextEvidence(SampleWorkspace, SampleMember, id, hash)
+			if err == nil && ctx.Fields["total"] != gross {
+				t.Errorf("context total %s", ctx.Fields["total"])
+			}
+			return err
+		}))
+	}
 	f.ok(t, "submit", draftRun(f, f.as(MemberLogin), "issuance_draft.submit", w.draft, journeySubmission(j.configuration, id, hash)), "submitted", "")
 	p := f.s.financialIssuance.drafts[w.draft]
 	src, err := draftOriginSource(p)
 	f.must(err)
-	if src.Basis.Result != "" || src.Basis.ApplicationReceipt != "" || src.Basis.Schema != selfSchema || p.Draft.Total != "15" {
+	if src.Basis.Result != "" || src.Basis.ApplicationReceipt != "" || src.Basis.Schema != selfSchema || p.Draft.Total != gross {
 		t.Fatal("incorrect self source")
+	}
+	if taxed {
+		d := p.Draft.Detail
+		if d == nil || d.Rows != 2 || d.Total != net || len(p.Draft.Lines) != 4 || src.Basis.Net != net || src.Basis.Tax != tax || src.Basis.TaxApproval != d.Artifact {
+			t.Fatal("net detail", d, src.Basis.Net, src.Basis.Tax)
+		}
+		if _, err := (taxDetails{f.s}).Detail("other", d.Artifact); err == nil {
+			t.Fatal("foreign detail")
+		}
+		if !slices.Contains(src.Basis.Contributors, SampleAdmin2) {
+			t.Fatal("missing preparer")
+		}
 	}
 	w.contract, w.period = src.Basis.Contract.ContractID, src.Basis.Period
 	closingCalendar(t, f)
@@ -54,11 +94,33 @@ func TestSelfInvoiceFromApprovedCharge(t *testing.T) {
 	valid := gate.Validity{NotBefore: now, NotAfter: now.Add(time.Hour)}
 	f.must(f.s.admin.AddGrant(gate.Grant{ID: "self-console", ClientID: ConsoleClient, Terms: terms, Validity: valid}))
 	f.must(f.s.admin.AddGrant(gate.Grant{ID: "self-issuer", SubjectID: SampleAdmin, Terms: terms, Validity: valid}))
+	if taxed {
+		h.revision++
+		if issueRun(f, admin, w.cycle, fields).status < 400 {
+			t.Fatal("stale tax issued")
+		}
+		if _, err := f.s.financialIssuance.selfSnapshot(p); err == nil {
+			t.Fatal("stale issuance effect")
+		}
+		h.revision--
+	}
 	for i := 0; i < 2; i++ {
 		f.ok(t, "issue", issueRun(f, admin, w.cycle, fields), closing.ItemDone, "")
 		snap, err := f.s.financialIssuance.selfSnapshot(p)
 		f.must(err)
-		if snap.Number == "" || snap.Draft.Total != "15" || snap.External {
+		if taxed {
+			f.must(inputAuthorityAs(f, admin, func() error {
+				doc, issued, err := (serverCorrectionLive{f.s}).document(SampleWorkspace, SampleAdmin, w.draft)
+				if err != nil || !issued || doc.TaxBasis == nil || len(doc.TaxBasis.Components) != 2 {
+					t.Fatal("self credit basis", err)
+				}
+				return nil
+			}))
+		}
+		if taxed && (snap.Draft.Detail == nil || *snap.Draft.Detail != *p.Draft.Detail) {
+			t.Fatal("detail lost")
+		}
+		if snap.Number == "" || snap.Draft.Total != gross || snap.External {
 			t.Fatal("wrong invoice")
 		}
 		if got := documentRead(f, admin, "issuance_draft.inspect", w.draft, map[string]string{}); got.status != 200 || field(got, "module_observation") != billRunIssuedModule {

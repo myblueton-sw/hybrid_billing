@@ -219,14 +219,18 @@ type Line struct {
 }
 
 type Submission struct {
-	Key        string
-	Connection string
-	Purpose    string
-	Customer   string
-	Period     string
-	Path       string
-	Anchor     string
-	Lines      []Line
+	TaxCandidate string `json:",omitempty"`
+	TaxApproval  string `json:",omitempty"`
+	TaxGross     string `json:",omitempty"`
+	TaxBinding   string `json:",omitempty"`
+	Key          string
+	Connection   string
+	Purpose      string
+	Customer     string
+	Period       string
+	Path         string
+	Anchor       string
+	Lines        []Line
 }
 
 type CommandView struct {

@@ -271,6 +271,18 @@ func (s *Server) pendingAdjustment(ws, contract, period string) bool {
 }
 
 func (s *Server) adjustmentPrepared(ws string, c chargeCandidate) bool {
+	if f := s.taxBook; f != nil && ws == f.workspace && len(f.sales) > 0 {
+		in := c.Envelope.Input
+		projected := s.replayERP(c)
+		if projected.Digest != c.Digest || f.reservedSources(c) || f.reservedSources(projected) {
+			return true
+		}
+		for _, sale := range f.sales {
+			if sale.overlaps(in.Customer, in.Normalized.Binding.Contract, in.Normalized.Binding.Period, c.Digest) {
+				return true
+			}
+		}
+	}
 	a := s.documentERP
 	if a == nil {
 		return false

@@ -74,6 +74,10 @@ func (s *Server) memberCases(w http.ResponseWriter, r *http.Request, active sess
 		}
 		next := l.state
 		next.Cases = append(slices.Clone(next.Cases), row)
+		if !l.validInput() {
+			fail(w, 409, "state_changed", req)
+			return
+		}
 		if l.commit(next) != nil {
 			fail(w, 503, "unavailable", req)
 			return

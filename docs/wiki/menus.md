@@ -144,9 +144,11 @@ Source snapshot [1be2e7a6](https://github.com/myblueton-sw/hybrid_billing/tree/1
 
 In **Cost explorer**, choose a provider, account, business service or customer. Multiple values within a field include any match. Choosing another field narrows the same set. **Cost analysis** uses those assigned costs for trends, changes, forecast inputs, AI, GPU and tags. Account search inside the selector only filters options. The customer list has separate controls for status and manager.
 
-In the private console, open **Another FOCUS file** under service setup. Choose a provider, masked billing account, currency and month. Service search updates the amount and matching row count before pagination. This preview stays in the tab. Use **Connections → Monthly settlement** for the separate contract check and explicit save of a supported internal file.
+In the private console, use **Add account → FOCUS services → Open another FOCUS file**. Choose a CSV or CSV.gz and open **Cost explorer** or **Cost analysis**. Select a provider, masked billing account and currency. Searching for a service filters each month in the analysis. Follow a month to see its matching lines in the explorer. The account, month and search carry over. This preview stays in the tab. Use **Connections → Monthly settlement** for the separate contract check and explicit save of a supported internal file.
 
 ### MSP billing from scheduled demo deliveries
+
+The demo account button requests the current login for the selected identity, even if the server restarted after loading the page. While the first portfolio is being validated, the console waits and repeats only the portfolio read for up to two minutes.
 
 For the primary demo tenant with the scheduler enabled, open Automatic collection and choose an account and month. Follow **MSP allocations** in the scheduled cost explorer. The MSP home, cost explorer and Showback use the same four months of collected data. The billing account filter selects a provider account such as aws-02. Each allocation ID belongs to one such account. The supplier files contain monthly totals. Synthetic subaccounts and customer tags link demo service usage to contracts. Conflicting ownership blocks allocation. Direct cost follows metered consumption. Shared costs are distributed within each billing account and service in proportion to usage by default. Usage-only reports and estimates stay outside the billable total.
 

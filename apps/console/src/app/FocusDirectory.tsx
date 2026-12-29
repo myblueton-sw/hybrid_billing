@@ -49,6 +49,7 @@ export function FocusDirectory({l,...ledger}:{l:Locale}&OwnerLedger){
  const other=t(l,"Open another FOCUS file","다른 서비스의 FOCUS 파일 열기","فتح ملف FOCUS لخدمة أخرى");
  const choose=(s?:Service)=>{
   setSelected(s);
+  if(s?.provider&&!ledger.ready&&!ledger.busy)void ledger.reload();
   requestAnimationFrame(()=>document.getElementById("focus-directory-title")?.focus());
  };
  if(selected)return <>

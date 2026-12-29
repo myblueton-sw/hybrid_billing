@@ -219,19 +219,25 @@ func (s *Server) focusSchedule(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, req, map[string]bool{"inactive": true})
 		return
 	}
+	ctx, stop := context.WithTimeout(r.Context(), 24*time.Second)
+	defer stop()
+	r = r.WithContext(ctx)
 	select {
 	case s.scheduleSlots <- struct{}{}:
-		defer func() { <-s.scheduleSlots }()
 	default:
-		failCode(w, commands.DependencyUnavailable, req)
-		return
+		select {
+		case s.scheduleSlots <- struct{}{}:
+		case <-ctx.Done():
+			failCode(w, commands.DependencyUnavailable, req)
+			return
+		}
+		if !s.scheduleAuthorized(r) {
+			<-s.scheduleSlots
+			failCode(w, commands.PermissionDenied, req)
+			return
+		}
 	}
-	timeout := 10 * time.Second
-	if a.Action == "query" {
-		timeout = 24 * time.Second
-	}
-	ctx, stop := context.WithTimeout(r.Context(), timeout)
-	defer stop()
+	defer func() { <-s.scheduleSlots }()
 	data, err := s.scheduleCommand(ctx, a)
 	if err != nil || !json.Valid(data) || len(data) > 8<<20 {
 		var exit *exec.ExitError

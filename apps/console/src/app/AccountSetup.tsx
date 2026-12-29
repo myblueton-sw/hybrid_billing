@@ -17,7 +17,7 @@ export function AccountSetup({l,...ledger}:{l:Locale}&OwnerLedger){
   return <section className="owner-sheet">
     <h2>{t(l,"What would you like to add?","어떤 계정을 추가하시겠어요?","ما الحساب الذي تريد إضافته؟")}</h2>
     <nav className="setup-types">
-      {(["aws","invites"] as const).map(key=><Button key={key} aria-pressed={kind===key} variant={kind===key?"primary":"secondary"} onClick={()=>{setKind(key);}}>{names[key]}</Button>)}
+      {(["aws","invites"] as const).map(key=><Button key={key} aria-pressed={kind===key} variant={kind===key?"primary":"secondary"} onClick={()=>{setKind(key);if(key==="invites"&&!ledger.ready&&!ledger.busy)void ledger.reload();}}>{names[key]}</Button>)}
       <a href={"#/customers?lang="+l+"&billing=business"}>{t(l,"Customer billing account","고객 청구 계정","حساب فوترة العميل")}</a>
     </nav>
     {kind==="invites"&&!ledger.ready&&<LedgerStatus l={l} {...ledger}/>}

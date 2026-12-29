@@ -172,6 +172,9 @@ func (l *sampleLedger) correct(cmd ledgerCommand, actor string, now time.Time) e
 					return errSimulation
 				}
 			case actor == replayReviewUser && cmd.Action == "approve" && exists && c.Replacement == nil && actor != c.RequestedBy && !now.Before(c.Requested) && validLedgerCorrection(c, line.Charge):
+				if !l.validInput() {
+					return errSimulationConflict
+				}
 				n := l.numberStart(slices.Index(portfolioPeriods, cmd.Month)) + int64(pos) + 10000
 				replacement, e := issueSample(replacementDraft(doc, line.Charge+c.Delta), n, now.UTC())
 				if e != nil {

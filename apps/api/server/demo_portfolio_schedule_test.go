@@ -245,6 +245,11 @@ func TestScheduledMSP(t *testing.T) {
 		}
 		cmd.Action = "approve"
 		cmd.Version = l.version()
+		input[0].Digest = cycleDigest("late correction")
+		if l.correct(cmd, replayReviewUser, clock) != errSimulationConflict || l.version() != cmd.Version {
+			t.Fatal("reissued with changed input")
+		}
+		input[0].Digest = before
 		if l.correct(cmd, SampleAdmin, clock) == nil || l.correct(cmd, replayReviewUser, clock) != nil {
 			t.Fatal("approval boundary")
 		}
@@ -339,5 +344,52 @@ func TestMappedAI(t *testing.T) {
 	a.recordMapped(fact, true, "six")
 	if a.AI != 2000 || a.Unattributed != 400 || a.Categories["accelerator"].Cost != 400 || a.Categories["support"].Cost != 400 || len(a.GPU) != 4 {
 		t.Fatal(a)
+	}
+}
+
+func TestScheduledLedgerReaders(t *testing.T) {
+	now := time.Now()
+	sim := openSimulation(t.TempDir())
+	sim.background = true
+	active := session{workspace: SampleWorkspace}
+	if _, err := sim.ledger(active, now); err != errLedgerPending {
+		t.Fatal("read started a cold rebuild", err)
+	}
+	sim.pollLedger(0, now)
+	original := sim.ledgers[0]
+	if original.failure != nil {
+		t.Fatal(original.failure)
+	}
+	started, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	sim.inputs = func() ([]scheduledInput, error) {
+		close(started)
+		<-release
+		return nil, errSimulation
+	}
+	go func() {
+		defer close(done)
+		sim.tick(now)
+	}()
+	<-started
+	if !sim.mu.TryLock() {
+		close(release)
+		<-done
+		t.Fatal("reader blocked by archive verification")
+	}
+	current, err := sim.ledger(active, now)
+	if current != original || err != nil {
+		t.Error("lost verified snapshot", err)
+	}
+	original.state.Revision++
+	sim.mu.Unlock()
+	close(release)
+	<-done
+	if sim.ledgers[0] != original {
+		t.Fatal("newer revision overwritten")
+	}
+	sim.inputs = func() ([]scheduledInput, error) { return nil, errSimulation }
+	sim.refreshLedger(0, now)
+	if _, err := sim.ledger(active, now); err == nil || sim.ledgers[0].state.Revision != original.state.Revision {
+		t.Fatal("invalid source did not fence reads or lost revision")
 	}
 }

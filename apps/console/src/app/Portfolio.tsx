@@ -19,7 +19,7 @@ import { Summary, Access } from "./PortfolioFacts";
 import "./portfolio-pages.css";
 import { PortfolioOverview } from "./PortfolioOverview";
 import { PortfolioFilters } from "./PortfolioFilters";
-import { clearScope } from "./portfolio-model";
+import { chargeLabel, clearScope, portfolioCost } from "./portfolio-model";
 import { Sources } from "./PortfolioSources";
 import { InvoiceFilters, SplitInvoices } from "./SplitInvoices";
 import { Command, CloseMonth, InvoiceQuestion } from "./PortfolioFlow";
@@ -166,7 +166,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
     <div id="content" data-workspace-page={screen} className="pf-wrap">
       <section
         className={
-          ["I01", "B03", "B08", "S04"].includes(screen) || (screen === "R01" && params.get("analysis") === "ai")
+          ["I01", "B03", "B08", "S03", "S04"].includes(screen) || (screen === "R01" && params.get("analysis") === "ai")
             ? "pf pf-workspace"
             : "pf"
         }
@@ -418,16 +418,12 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
                       m
                         ? [
                             [
-                              t(
-                                "Matching charges",
-                                "조회 청구액",
-                                "الرسوم المطابقة",
-                              ),
+                              chargeLabel(t, data.Phase, ["customer", "provider", "account", "business", "manager", "state", "q"].some(k => params.get(k))),
                               data.Filtered.Charge,
                               "USD",
                             ],
                             [
-                              t("Supplier cost", "공급 원가", "تكلفة المزوّد"),
+                              portfolioCost(t, data),
                               data.Filtered.Cost,
                               "USD",
                             ],

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { renderToStaticMarkup as render } from "react-dom/server";
+import { chargeLabel, labels } from "./portfolio-model";
 import { Grid, num } from "./PortfolioTable";
 import { DetailDrawer } from "./PortfolioWorkspace";
 
@@ -34,4 +35,13 @@ test("one document shows its own details without opening a modal", () => {
   assert.match(html, /INV-3/);
   assert.match(html, /Contract 1/);
   assert.doesNotMatch(html, /<dialog|<aside|<button|details open/);
+});
+
+test("settlement and invoice status preserve the scope of customer charges", () => {
+  assert.equal(labels("msp", t).B08, "Monthly settlement");
+  assert.equal(labels("msp", t).open, "Not settled");
+  assert.equal(chargeLabel(t, "open"), "Calculated charges");
+  assert.equal(chargeLabel(t, "settled", true), "Calculated charges in scope");
+  assert.equal(chargeLabel(t, "issued", true), "Matching charges");
+  assert.equal(chargeLabel(t, "issued"), "Charges");
 });

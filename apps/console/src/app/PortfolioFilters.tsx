@@ -17,7 +17,7 @@ export function PortfolioFilters({
   pending,
 }: Panel & { pending: boolean }) {
   const m = d.Profile === "msp";
-  const compact = ["B08", "I01", "B03", "S04"].includes(screen) || (screen === "R01" && params.get("analysis") === "ai");
+  const compact = ["B08", "I01", "B03", "S03", "S04"].includes(screen) || (screen === "R01" && params.get("analysis") === "ai");
   const sources = ["S03", "S04"].includes(screen) || (screen === "B03" && m);
   const list =
     ["O04", "O01", "U04", "O03", "S01", "B08", "I01"].includes(screen) ||
@@ -273,7 +273,7 @@ export function PortfolioFilters({
               </strong>
             </>
           )}
-          {!compact && screen !== "S03" && (
+          {!compact && (
             <span>
               {t(
                 "Total cost before filters",

@@ -454,7 +454,7 @@ export function SplitInvoices(p: FlowProps) {
                   "고객별 청구서",
                   "الفواتير حسب العميل",
                 )}{" "}
-            <small>{groups.size.toLocaleString()} · USD</small>
+            <small><bdi>{filtered.length.toLocaleString()}</bdi>{t("", "건", "")} · USD</small>
           </h2>
           <div className="pf-tools">
             {d.Detail && (

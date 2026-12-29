@@ -4,7 +4,7 @@ import { Pricing } from "./PortfolioMeter";
 import {inScope} from "./PortfolioMulti";
 import { useState } from "react";
 import { Button } from "../shared/controls/Button";
-import { format, inspectionParams, updateInspection, type Account } from "./portfolio-model";
+import { chargeLabel, portfolioCost, format, inspectionParams, updateInspection, type Account } from "./portfolio-model";
 import { Lead, Ratio } from "./PortfolioFacts";
 import { Grid, num, download } from "./PortfolioTable";
 import { DetailButton, DetailDrawer, Measures } from "./PortfolioWorkspace";
@@ -248,7 +248,7 @@ export function Sources(p: FlowProps) {
   const prov = t("Provider", "공급사", "المزوّد");
   const title = t("Business service", "업무 서비스", "خدمة الأعمال");
   const customer = t("Customer", "고객", "العميل");
-  const cost = t("Cost", "원가", "التكلفة");
+  const cost = portfolioCost(t, d);
   const charge = t("Charges", "청구액", "الرسوم");
   const prior = t("Previous month", "전월", "الشهر السابق");
   const filterCount = [search, service, customerFilter, accountID].filter(
@@ -318,8 +318,42 @@ export function Sources(p: FlowProps) {
   const priorSum = filtered.reduce((v, r) => v + r.Prior, 0);
   const activeCost = filtered.length > 0 ? costs : 0;
   const hasParts = !!d.Policy && filtered.every(r => d.Evidence?.[r.Account] != null);
-  const billingLabel = d.Phase === "issued" ? charge :
-    t("Calculated charges", "계산된 청구액", "الرسوم المحسوبة");
+  const exportButton = (
+    <Button
+      blocked={!filtered.length}
+      data-export=""
+      onClick={() =>
+        download(
+          [
+            prov,
+            account,
+            title,
+            customer,
+            "ID",
+            "Contract",
+            "USD",
+            ...(m ? [charge] : []),
+            "Receipt",
+          ],
+          filtered.map((r) => [
+            r.Name,
+            r.Account,
+            r.Service,
+            r.Customer,
+            r.Owner,
+            r.Contract,
+            format(r.Cost),
+            ...(m ? [format(r.Charge)] : []),
+            r.Reference,
+          ]),
+          d.Tenant + "-" + d.Month + "-USD",
+        )
+      }
+    >
+      {t("Download CSV", "CSV 다운로드", "تنزيل CSV")}
+    </Button>
+  );
+  const billingLabel = chargeLabel(t, d.Phase);
   const customers = new Set(filtered.map((x) => x.Owner)).size;
   const providersInScope = new Set(filtered.map((x) => x.Provider)).size;
   const badge = d.SourceAccounts ? t("Allocations", "배분 항목", "التوزيعات") : t("Accounts", "계정 수", "الحسابات");
@@ -331,7 +365,7 @@ export function Sources(p: FlowProps) {
             map
               ? [
                   [
-                    t("Showback cost", "배분 원가", "تكلفة التوزيع"),
+                    portfolioCost(t, d),
                     activeCost,
                     "USD",
                   ],
@@ -415,6 +449,7 @@ export function Sources(p: FlowProps) {
               </small>
             </h2>
           )}
+          {map && lone && exportButton}
         </div>
       )}
       {d.SourceAccounts && !onlyExtra && !lone && (
@@ -438,7 +473,7 @@ export function Sources(p: FlowProps) {
           )}
         </div>
       )}
-      <div className="pf-row">
+      {!(map && lone) && <div className="pf-row">
         {!source ? (
           <small>
             {map ? (
@@ -448,7 +483,7 @@ export function Sources(p: FlowProps) {
                   "Showback은 계약 가산 전 원가를 기준으로 합니다.",
                   "يعرض التكلفة قبل الزيادة.",
                 )
-              ) : lone ? null : d.Phase === "open" ? (
+              ) : d.Phase === "open" ? (
                 t(
                   "Select an item to review its cost and edit the contract markup or allocation.",
                   "항목을 선택하면 원가를 확인하고 계약 요율이나 배분을 변경할 수 있습니다.",
@@ -527,43 +562,9 @@ export function Sources(p: FlowProps) {
             </small>
           )}
           {map && !lone && !d.SourceAccounts && <a href={href("B08", { area: "" })}>{names.B08} ›</a>}
-          {!onlyExtra && (
-            <Button
-              blocked={!filtered.length}
-              data-export=""
-              onClick={() =>
-                download(
-                  [
-                    prov,
-                    account,
-                    title,
-                    customer,
-                    "ID",
-                    "Contract",
-                    "USD",
-                    ...(m ? [charge] : []),
-                    "Receipt",
-                  ],
-                  filtered.map((r) => [
-                    r.Name,
-                    r.Account,
-                    r.Service,
-                    r.Customer,
-                    r.Owner,
-                    r.Contract,
-                    format(r.Cost),
-                    ...(m ? [format(r.Charge)] : []),
-                    r.Reference,
-                  ]),
-                  d.Tenant + "-" + d.Month + "-USD",
-                )
-              }
-            >
-              {t("Download CSV", "CSV 다운로드", "تنزيل CSV")}
-            </Button>
-          )}
+          {!onlyExtra && exportButton}
         </div>
-      </div>
+      </div>}
       {excluded ? (
         <div className="pf-result">
           <strong>
@@ -629,8 +630,8 @@ export function Sources(p: FlowProps) {
         <div className="pf-result" role="status">
           {(d.Role==="all" && d.Tenant==="Mirae") && <a href={"#/onboarding?schedule=1&lang="+(params.get("lang")||"en")+(d.SourceAccounts ? "&window="+d.Month+"-01T00:00:00Z"+(/^[a-z]+-0[12]$/.test(accountID) ? "&connection="+accountID.replace("-02","--second").replace("-01","") : "") : "")}>{t("Manage automatic collection","자동 수집 관리","إدارة الجمع التلقائي")}</a>}
           {lone && <a href={href("S04", { provider: lone.Provider, account: lone.Account })}>{names.S04} ›</a>}
-          <span>{badge} {filtered.length.toLocaleString()} / {d.WholeAccounts.toLocaleString()}</span>
-          {!lone && m && <span>{charge} <bdi dir="ltr">{format(charges)} USD</bdi></span>}
+          {!lone && <span>{badge} {filtered.length.toLocaleString()} / {d.WholeAccounts.toLocaleString()}</span>}
+          {!lone && m && <span>{billingLabel} <bdi dir="ltr">{format(charges)} USD</bdi></span>}
           <span>
             {t("All providers", "전체 공급사", "كل المزوّدين")} · {t("Total cost", "전체 원가", "إجمالي التكلفة")}{" "}
             <bdi dir="ltr">{format(d.Whole.Cost)} USD</bdi>

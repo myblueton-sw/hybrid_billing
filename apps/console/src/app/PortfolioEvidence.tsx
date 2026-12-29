@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { format, type Panel, type Translator } from "./portfolio-model";
+import { chargeLabel, format, type Panel, type Translator } from "./portfolio-model";
 
 export function policyName(t: Translator, key: string) {
   if (key === "inherit")
@@ -101,9 +101,7 @@ export function AllocationAmounts({
             </>}
             <div>
               <dt>
-                {issued
-                  ? t("Charges", "청구액", "الرسوم")
-                  : t("Calculated charges", "계산된 청구액", "الرسوم المحسوبة")}
+                {chargeLabel(t, d.Phase)}
               </dt>
               <dd dir="ltr">{format(row.Charge)}</dd>
             </div>

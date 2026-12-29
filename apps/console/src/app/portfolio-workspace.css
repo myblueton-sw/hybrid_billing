@@ -82,7 +82,7 @@
   inline-size: auto;
   align-items: end;
   font-size: var(--text-13);
-  color: var(--text-muted);
+  color: var(--text-body);
 }
 #main
   #content
@@ -115,6 +115,53 @@
   align-items: center;
   gap: var(--space-8);
   flex-wrap: wrap;
+}
+@supports selector(input::-webkit-calendar-picker-indicator) {
+  #main #content .pf-report-query input[data-contract] {
+    background-image: url("../../../../packages/design-system/assets/icons/chevron-down.svg");
+    background-position: right var(--space-12) center;
+    background-size: var(--space-16);
+    background-repeat: no-repeat;
+  }
+  #main #content .pf-report-query input[data-contract]:dir(rtl) {
+    background-position: left var(--space-12) center;
+  }
+  #main #content .pf-report-query [data-contract]::-webkit-calendar-picker-indicator {
+    opacity: 0;
+    cursor: pointer;
+  }
+}
+.pf .pf-query [data-reset],
+.pf .pf-query-actions button,
+.pf .pf-table-heading [data-export] {
+  white-space: nowrap;
+}
+@media (min-width: 48.01rem) {
+  .pf .pf-scope {
+    container-type: inline-size;
+  }
+  #main #content .pf .pf-scope .pf-query {
+    flex-wrap: nowrap;
+  }
+  #main #content .pf .pf-query .pf-fields > label {
+    flex: 1 1 9rem;
+    inline-size: auto;
+  }
+  @container (max-width: 54rem) {
+    #main #content .pf .pf-scope .pf-query {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    #main #content .pf .pf-query:has(.pf-fields > :nth-child(5)) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    #main #content .pf .pf-query .pf-multi {
+      inline-size: 100%;
+    }
+    .pf .pf-query [data-reset] {
+      justify-self: start;
+    }
+  }
 }
 .pf-report-more,
 .pf-query-note {

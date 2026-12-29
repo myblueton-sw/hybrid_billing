@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "../shared/controls/Button";
-import { format, portfolioHeaders, type Panel } from "./portfolio-model";
+import { format, portfolioHeaders, type Panel, type TrainingInvoice } from "./portfolio-model";
 
 export type FlowProps = Panel & { csrf: string; reload: () => void };
 export function Command({
@@ -140,7 +140,12 @@ export function CloseMonth(p: FlowProps) {
       : names[d.Phase];
 
   return (
-    <>
+    <details className="pf-month-actions">
+      <summary>
+        <span>{t("Whole-month actions", "월 전체 처리", "إجراءات الشهر بالكامل")} · <bdi>{d.Month}</bdi></span>
+        <span className="pf-state">{status}</span>
+        <span>{t("All customers", "전체 고객", "جميع العملاء")} {count.toLocaleString()}</span>
+      </summary>
       <section className="pf-month-bar">
         <div>
           <div className="pf-month-main">
@@ -266,8 +271,7 @@ export function CloseMonth(p: FlowProps) {
             <>
               <Command p={p} action={action} label={label}>
                 <span>
-                  {d.Tenant} · {d.Month} · {count.toLocaleString()}{" "}
-                  {t("customers", "고객사", "عميل")}
+                  {d.Tenant} · {d.Month} · {t("All customers", "전체 고객", "جميع العملاء")} {count.toLocaleString()}
                 </span>
                 <strong dir="ltr">{format(d.Whole.Charge)} USD</strong>
                 {!closed && (
@@ -301,28 +305,44 @@ export function CloseMonth(p: FlowProps) {
           )}
         </div>
       </section>
-    </>
+    </details>
   );
 }
-export function InvoiceQuestion(p: FlowProps & { number?: string }) {
+
+export function InvoiceTarget({ p, invoice }: { p: FlowProps; invoice?: TrainingInvoice }) {
+  const { data: d, t } = p;
+  return <div className="pf-rate-context">
+    <strong><bdi>{d.Detail?.Name}</bdi> · <bdi>{d.Detail?.ID}</bdi></strong>
+    <span><bdi>{d.Month}</bdi> · <bdi>{invoice?.Number ?? d.Detail?.Document}</bdi></span>
+    {invoice && <>
+      <span>{t("Contract", "계약", "العقد")} <bdi>{invoice.Contract}</bdi> · <bdi>{invoice.Service}</bdi></span>
+      <span>{d.SourceAccounts ? t("Allocation ID", "배분 ID", "معرّف التوزيع") : t("Account", "계정", "الحساب")} <bdi>{invoice.Account}</bdi></span>
+    </>}
+  </div>;
+}
+
+export function InvoiceQuestion(p: FlowProps & { invoice?: TrainingInvoice }) {
   const { t, data: d } = p;
   const [topic, choose] = useState("amount");
-  if (!d.CanInquire || !d.Detail?.Document) return null;
+  if (!d.CanInquire || !d.Detail?.Document || (d.Split && !p.invoice)) return null;
+  const topics: Record<string, string> = {
+    amount: t("Amount", "청구 금액", "المبلغ"),
+    quantity: t("Usage", "사용량", "الاستهلاك"),
+    rate: t("Rate", "요율", "التعرفة"),
+  };
   return (
     <div className="pf-tools">
       <label>
         {t("Inquiry topic", "문의 항목", "موضوع الاستفسار")}
         <select value={topic} onChange={(e) => choose(e.target.value)}>
-          <option value="amount">{t("Amount", "청구 금액", "المبلغ")}</option>
-          <option value="quantity">{t("Usage", "사용량", "الاستهلاك")}</option>
-          <option value="rate">{t("Rate", "요율", "التعرفة")}</option>
+          {Object.entries(topics).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
       </label>
       <Command
         p={p}
         action="inquire"
         label={t("Simulate inquiry", "데모 문의 접수", "محاكاة استفسار")}
-        fields={{ Customer: d.Detail.ID, Topic: topic, Number: p.number ?? "" }}
+        fields={{ Customer: d.Detail.ID, Topic: topic, Number: p.invoice?.Number ?? d.Detail.Document }}
         onComplete={() => {
           location.hash =
             "#/credits-cases?practice=1&portfolio=msp&returnMonth=" +
@@ -334,7 +354,10 @@ export function InvoiceQuestion(p: FlowProps & { number?: string }) {
                 ? "ar"
                 : "ko");
         }}
-      />
+      >
+        <InvoiceTarget p={p} invoice={p.invoice} />
+        <span>{t("Inquiry topic", "문의 항목", "موضوع الاستفسار")} · {topics[topic]}</span>
+      </Command>
     </div>
   );
 }

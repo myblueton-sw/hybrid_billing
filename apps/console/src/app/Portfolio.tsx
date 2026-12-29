@@ -166,7 +166,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
     <div id="content" data-workspace-page={screen} className="pf-wrap">
       <section
         className={
-          ["I01", "B03", "B08", "S04"].includes(screen)
+          ["I01", "B03", "B08", "S04"].includes(screen) || (screen === "R01" && params.get("analysis") === "ai")
             ? "pf pf-workspace"
             : "pf"
         }
@@ -409,7 +409,6 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
             </>
           ) : (
             <>
-              {m && screen === "B08" && <CloseMonth {...flow} />}
               {["B08", "I01", "B03"].includes(screen) &&
                 !sources &&
                 !(screen === "B03" && e) &&
@@ -494,6 +493,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
                     }
                   />
                 )}
+              {m && screen === "B08" && <CloseMonth {...flow} />}
               {!main &&
                 !sources &&
                 screen !== "R01" &&

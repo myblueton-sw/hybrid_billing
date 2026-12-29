@@ -331,3 +331,27 @@ export type InvoiceRow = Pick<
   Client: string;
   Cost: number;
 };
+
+export function invoiceForLine(d: View, line: Line) {
+  const matches = d.Invoices?.filter((v) =>
+    v.Month === d.Month && v.Customer === d.Detail?.ID && v.Customer === line.Owner &&
+    v.Account === line.Account && v.Contract === line.Contract &&
+    v.Service === line.ID && v.Total === line.Charge && !!v.Number && !!v.Digest
+  );
+  return matches?.length === 1 ? matches[0] : undefined;
+}
+
+export function inspectionParams() {
+  return new URLSearchParams(window.location.hash.split("?")[1]);
+}
+
+export function updateInspection(changes: Record<string, string | undefined>) {
+  const url = new URL(window.location.href);
+  const scope = inspectionParams();
+  for (const [name, value] of Object.entries(changes)) {
+    if (value) scope.set(name, value);
+    else scope.delete(name);
+  }
+  url.hash = url.hash.split("?")[0] + "?" + scope;
+  history.replaceState(history.state, "", url);
+}

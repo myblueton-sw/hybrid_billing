@@ -143,7 +143,7 @@
 #main #content .pf-workspace .pf-grid td .pf-num {
   font-variant-numeric: tabular-nums;
 }
-#main #content .pf-workspace .pf-grid .pf-link {
+#main #content .pf :is(.pf-inspect, .pf-grid) .pf-link {
   font: inherit;
   font-weight: var(--weight-strong);
   color: var(--text-link);
@@ -203,7 +203,7 @@
 #main #content .pf-workspace .pf-contract-set thead th {
   background: var(--surface-base);
 }
-#main #content .pf-workspace .pf-grid .pf-link:focus-visible {
+#main #content .pf :is(.pf-inspect, .pf-grid) .pf-link:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: var(--space-2);
 }
@@ -243,61 +243,119 @@
   block-size: auto;
   min-block-size: var(--space-40);
 }
+.pf-inspect {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-16);
+}
+.pf-inspect > * {
+  min-inline-size: 0;
+}
+#main #content .pf-source-list tr:has(.pf-link[aria-expanded="true"]) td {
+  background: var(--surface-active);
+  font-weight: var(--weight-strong);
+}
+#main #content .pf-inspect tr:has(.pf-link[aria-expanded="true"]) {
+  background: var(--surface-active);
+}
+#main #content .pf-inspect tr:has(.pf-link[aria-expanded="true"]) .pf-num {
+  font-weight: var(--weight-strong);
+}
 .pf .pf-drawer {
-  position: fixed;
-  inset-block: 0;
-  inset-inline: auto 0;
-  inline-size: min(100%, 31rem);
-  max-inline-size: 100%;
-  max-block-size: 100dvh;
-  block-size: 100dvh;
-  margin: 0;
   padding: 0;
+  margin: 0;
   box-sizing: border-box;
-  border: none;
-  border-inline-start: 1px solid var(--border-divider);
   color: var(--text-body);
   background: var(--surface-base);
   font: inherit;
   overflow: auto;
   overscroll-behavior: contain;
+  overflow-wrap: anywhere;
 }
-.pf .pf-drawer::backdrop {
-  background: var(--text-body);
-  opacity: 0.28;
+.pf dialog.pf-drawer {
+  position: fixed;
+  inset: 0;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  block-size: 100dvh;
+  max-block-size: 100dvh;
+  border: 0;
+  border-radius: 0;
 }
 .pf .pf-drawer > header {
   position: sticky;
   inset-block-start: 0;
   z-index: var(--z-raised);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-8);
   background: var(--surface-base);
-  padding: var(--space-16) var(--space-20);
+  padding: var(--space-16);
   border-block-end: 1px solid var(--border-divider);
+  scroll-margin-block-start: 6rem;
+}
+#main #content .pf-drawer header h2 {
+  font-size: var(--text-20);
+  line-height: var(--text-20-lh);
+  margin-block-end: var(--space-4);
 }
 .pf .pf-drawer-content {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-12);
-  padding: var(--space-20);
-  overflow-wrap: anywhere;
+  gap: var(--space-16);
+  padding: var(--space-16);
 }
-.pf .pf-drawer-amount {
-  font-size: var(--text-24);
-  line-height: var(--text-28-lh);
-}
-.pf .pf-drawer h3 {
-  margin: var(--space-12) 0 0;
+#main #content .pf-drawer h3 {
+  margin: 0;
   font-size: var(--text-16);
+  line-height: var(--text-16-lh);
 }
+.pf .pf-detail-amounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12) var(--space-24);
+  margin: 0;
+  padding: var(--space-12) var(--space-16);
+  background: var(--surface-muted);
+  border-radius: var(--radius-sm);
+}
+.pf-detail-amounts > div {
+  flex: 1 1 auto;
+}
+.pf .pf-detail-amounts dt,
+.pf .pf-attributes dt {
+  font-size: var(--text-13);
+  color: var(--text-muted);
+}
+.pf .pf-detail-amounts dd {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-24);
+  line-height: var(--text-24-lh);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+.pf .pf-detail-amounts small {
+  font-size: var(--text-13);
+}
+.pf .pf-attributes,
 .pf .pf-breakdown {
+  margin: 0;
+}
+.pf .pf-attributes div {
+  display: grid;
+  grid-template-columns: minmax(6rem, 32%) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-8);
+  padding-block: var(--space-4);
+}
+.pf .pf-attributes dd {
   margin: 0;
 }
 .pf .pf-breakdown div {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-12);
   padding-block: var(--space-8);
@@ -305,9 +363,68 @@
 }
 .pf .pf-breakdown dd {
   margin: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.pf .pf-calculation .pf-breakdown .pf-subtotal {
+  font-weight: var(--weight-strong);
+  border-block-end: 0;
+}
+.pf .pf-calculation .pf-breakdown div:last-child {
+  background: var(--surface-muted);
+  padding: var(--space-12);
+  border-block-end: 0;
+  border-radius: var(--radius-sm);
+}
+.pf .pf-calculation .pf-breakdown div:last-child dd {
+  font-size: var(--text-20);
+  line-height: var(--text-20-lh);
+}
+.pf .pf-calculation h3 small {
+  font-weight: var(--weight-regular);
+  color: var(--text-muted);
+}
+.pf .pf-calculation ~ .pf-evidence {
+  margin-block-start: calc(-1 * var(--space-8));
+}
+.pf .pf-calculation + .pf-evidence {
+  border-block-start: 0;
 }
 .pf .pf-breakdown div:last-child {
   font-weight: var(--weight-strong);
+}
+.pf .pf-evidence {
+  border-block-start: 1px solid var(--border-divider);
+}
+#main #content .pf .pf-evidence > summary {
+  cursor: pointer;
+  padding-block: var(--space-12);
+}
+@media (min-width: 64rem) {
+  .pf-inspect:has(> aside) {
+    grid-template-columns: minmax(0, 1fr) max(26rem, 38%);
+  }
+  .pf aside.pf-drawer {
+    position: sticky;
+    inset-block-start: 5.5rem;
+    max-block-size: calc(100dvh - 7rem);
+    border: 1px solid var(--border-divider);
+    border-radius: var(--radius-sm);
+  }
+  #main #content .pf-inspect:has(> aside) .pf-grid :is(th, td) {
+    padding-inline: var(--space-8);
+  }
+  .pf-invoice-list:has(> aside) .pf-contract-set table {
+    table-layout: auto;
+  }
+  .pf-source-list:has(> aside) .pf-grid:has(.pf-link) tr > :nth-child(4),
+  .pf-source-list[data-cost-parts="true"]:has(> aside) .pf-grid:has(.pf-link) tr > :nth-child(5),
+  .pf-source-list[data-map="false"]:has(> aside) .pf-grid:has(.pf-link) tr > :nth-last-child(-n+2) {
+    display: none;
+  }
+  .pf-line-list:has(> aside) .pf-grid tr > :last-child {
+    display: none;
+  }
 }
 #main #content .pf-workspace .pf-drawer .pf-allocate {
   display: grid;
@@ -340,6 +457,16 @@
   }
 }
 @media (max-width: 48rem) {
+  #main #content .pf-workspace[data-menu-page="B03"][data-profile="msp"],
+  #main #content .pf-workspace[data-menu-page="B03"][data-profile="msp"] :is(.pf-top, .pf-heading) {
+    gap: var(--space-8);
+  }
+  .pf-workspace[data-menu-page="B03"][data-profile="msp"] > .pf-row > small {
+    flex: 1 1 10rem;
+  }
+  #main #content .pf-source-list[data-map="true"] > .pf-list {
+    padding-block-start: var(--space-4);
+  }
   #main
     #content
     .pf-workspace
@@ -403,7 +530,7 @@
     inline-size: auto;
     font-weight: var(--weight-strong);
   }
-  #main #content .pf-workspace .pf-grid .pf-link {
+  #main #content .pf :is(.pf-inspect, .pf-grid) .pf-link {
     min-block-size: 2.75rem;
   }
   #main #content .pf-workspace .pf-contract-set summary {
@@ -416,5 +543,70 @@
   }
   #main #content .pf-workspace .pf-switch [data-group] {
     min-block-size: 2.75rem;
+  }
+}
+
+.pf-month-actions {
+  border-block-end: 1px solid var(--border-divider);
+  padding-block-end: var(--space-12);
+}
+.pf-month-actions > summary {
+  cursor: pointer;
+  padding-block: var(--space-8);
+}
+.pf-month-actions > summary > span {
+  display: inline-block;
+  margin-inline-end: var(--space-12);
+}
+.pf-month-actions > summary > span:last-child {
+  font-size: var(--text-13);
+  color: var(--text-muted);
+}
+.pf-month-actions[open] > summary {
+  margin-block-end: var(--space-8);
+}
+.pf-ai-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 36%);
+  gap: var(--space-24);
+}
+.pf-ai-layout > section {
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-12);
+}
+#main #content .pf .pf-ai-layout h2 {
+  margin: 0;
+  font-size: var(--text-16);
+  line-height: var(--text-20-lh);
+}
+.pf-ai-layout p {
+  color: var(--text-muted);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+}
+.pf-ai-layout details p {
+  margin-block: var(--space-8);
+}
+.pf-ai-layout .pf-grid table {
+  table-layout: auto;
+}
+@media (min-width: 75rem) {
+  .pf-ai-layout > section + section {
+    border-inline-start: 1px solid var(--border-divider);
+    padding-inline-start: var(--space-24);
+  }
+}
+@media (max-width: 74.99rem) {
+  .pf-ai-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 48rem) {
+  #main #content .pf-workspace:is([data-menu-page="B08"], [data-menu-page="I01"], [data-menu-page="R01"]),
+  #main #content .pf-workspace:is([data-menu-page="B08"], [data-menu-page="I01"], [data-menu-page="R01"]) :is(.pf-top, .pf-heading) {
+    gap: var(--space-8);
   }
 }

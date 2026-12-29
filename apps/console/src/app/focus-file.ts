@@ -1,4 +1,5 @@
-export type FileMonth={period:string;sum:bigint;rows:number;services:Map<string,bigint>};
+import { billedScope, coefficient, type FocusQuery } from "../shared/focus-query";
+export type FileMonth={period:string;sum:bigint;rows:number;services:Map<string,bigint>;counts:Map<string,number>};
 export type FileSource={provider:string;serviceProvider:boolean;suffix:string;currency:string;months:FileMonth[]};
 export type FileView={collected?:string;checked?:string;sources:FileSource[];selection:number;period:string};
 
@@ -54,8 +55,7 @@ export function readFocus(input:string):FileView {
     const next=new Date(period+"-01T00:00:00Z");
     next.setUTCMonth(next.getUTCMonth()+1);
     if(monthBoundary(end)!==next.toISOString().slice(0,7))invalid();
-    const [whole,fraction=""]=amount.split(".");
-    const value=BigInt(whole+fraction.padEnd(18,"0"));
+    const value=coefficient(amount);
     const key=JSON.stringify([provider,account,currency]);
     let group=groups.get(key);
     if(!group){
@@ -66,12 +66,13 @@ export function readFocus(input:string):FileView {
     let bucket=buckets.get(key+period);
     if(!bucket){
       if(buckets.size>=10000)invalid();
-      bucket={period,sum:0n,rows:0,services:new Map()};
+      bucket={period,sum:0n,rows:0,services:new Map(),counts:new Map()};
       buckets.set(key+period,bucket);
       group.months.push(bucket);
     }
     if(!bucket.services.has(service) && ++services>50000)invalid();
     bucket.services.set(service,(bucket.services.get(service)??0n)+value);
+    bucket.counts.set(service,(bucket.counts.get(service)??0)+1);
     bucket.sum+=value;
     bucket.rows++;
   }
@@ -98,4 +99,32 @@ export async function openFocus(file:File){
     }
     return readFocus(input+decoder.decode());
   }finally{await reader.cancel();}
+}
+
+function fileTotal(value: bigint, count: number) {
+  const digits = String(value < 0n ? -value : value).padStart(19,"0");
+  const sum = (value < 0n ? "-" : "") + digits.slice(0,-18) + "." + digits.slice(-18);
+  return { sum, known: count, matched: count, coverage: "complete" as const };
+}
+
+export function queryFileMonth(month: FileMonth, currency: string, search: string) {
+  const needle = search.trim().toLowerCase();
+  const lines = [...month.services].filter(([name]) => name.toLowerCase().includes(needle))
+    .sort((a,b) => a[1] === b[1] ? a[0].localeCompare(b[0]) : a[1] > b[1] ? -1 : 1);
+  const groups = lines.map(([name, value]) => ({
+    key: [name] as [string], ...fileTotal(value, month.counts.get(name)!)
+  }));
+  const rows = groups.reduce((n,g) => n+g.matched, 0);
+  const sum = lines.reduce((n,g) => n+g[1], 0n);
+  if (!needle && (sum !== month.sum || rows !== month.rows)) invalid();
+  const total = fileTotal(sum, rows);
+  const result: FocusQuery = {
+    measure: "BilledCost", matched: rows,
+    partitions: rows ? [{
+      ...total, unit: currency, kind: "supplier", additive: true, groups,
+      buckets: [{...total, start: month.period}]
+    }] : []
+  };
+  const p = billedScope(result, "supplier", rows, currency, month.period);
+  return { lines, rows: result.matched, sum: p ? coefficient(p.sum!) : 0n };
 }

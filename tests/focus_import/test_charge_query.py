@@ -348,3 +348,28 @@ def test_receipt_bounds_and_native_timestamp(tmp_path, provider):
     ] == int(provider != "magalu")
     with pytest.raises(Hold):
         execute(s, dict(q, time=dict(bounds, until="2026-01-03")))
+
+
+def test_imported_basis_partitions():
+    from decimal import Decimal
+    from modules.focus_import.overview import imported_query
+
+    rows = [
+        (month, None, None, None, None, None,
+         dict(provider=provider, currency=unit, effective_cost=Decimal(cost) if cost else None))
+        for month, provider, unit, cost in [
+            ("2025-12", "azure", "USD", "100000000000.000000000000000001"),
+            ("2026-01", "azure", "USD", "-100000000000"),
+            ("2026-01", "gcp", "USD", None),
+            ("2026-01", "gcp", "EUR", "0"),
+        ]
+    ]
+    result = imported_query(rows, "effective_cost")
+    assert result["measure"] == "EffectiveCost" and result["matched"] == 4
+    usd, eur = result["partitions"]
+    assert usd["sum"] == "0.000000000000000001" and usd["known"] == 2
+    assert usd["coverage"] == "partial" and usd["missing"] == {"missing": 1}
+    assert usd["groups"][1]["sum"] is None and usd["groups"][1]["key"] == ("gcp",)
+    assert usd["buckets"][1]["start"] == "2026-01"
+    assert eur["unit"] == "EUR" and eur["sum"] == "0"
+    assert imported_query([], "billed_cost")["partitions"] == []

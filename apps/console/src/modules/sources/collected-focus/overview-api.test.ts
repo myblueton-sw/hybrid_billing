@@ -1,7 +1,9 @@
+import { queryParts } from "../../../shared/focus-query";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   validOverview,
+  nativeQuery,
   type OverviewData,
 } from "./api";
 function sample(): OverviewData {
@@ -149,4 +151,13 @@ test("rejects incorrect meanings, provider arithmetic, null precision and forged
     validOverview(sample(), new URLSearchParams({ snapshot: "e".repeat(64) })),
     false,
   );
+});
+
+test("native overview retains selected month and exact cost without mixing adjacent periods", () => {
+  const data = sample();
+  data.selection.period = "2024-03";
+  data.months.push({period: "2024-04", amounts: data.amounts});
+  const [part] = queryParts(nativeQuery(data), "BilledCost", "supplier", 1);
+  assert.equal(part.sum, "1.000000000000000001");
+  assert.deepEqual(part.buckets.map(b => b.start), ["2024-03"]);
 });

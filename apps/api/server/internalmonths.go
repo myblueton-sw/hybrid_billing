@@ -59,6 +59,7 @@ func (s *Server) monthLineOf(e monthEntry) monthLine {
 }
 
 type monthAnswer struct {
+	Focus           *focusQueryResult `json:"focusQuery,omitempty"`
 	Examples        map[string]string
 	Sample          bool
 	Status, Preview string
@@ -161,6 +162,8 @@ func (s *Server) internalMonths(w http.ResponseWriter, r *http.Request) {
 			prev := book[src.key()]
 			next := monthEntry{Source: src, Match: match, Workspace: ws, Seed: s.cfg.Seed, Actor: answer.User(), Previous: prev.digest(), Version: prev.Version + 1}
 			res.Line = s.monthLineOf(next)
+			query := monthQuery(src)
+			res.Focus = &query
 			switch {
 			case prev.Source == src && prev.Match == match:
 				res.Status = "existing"

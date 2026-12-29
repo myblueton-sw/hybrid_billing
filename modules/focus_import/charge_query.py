@@ -1,4 +1,5 @@
-from collections import Counter, defaultdict
+from collections import defaultdict
+from .query_totals import Total, partitions
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, localcontext
 
@@ -166,33 +167,6 @@ def vector(rows):
     ]
 
 
-class Total:
-    def __init__(self):
-        self.amount = Decimal(0)
-        self.missing = Counter()
-        self.known = 0
-
-    def add(self, line, basis):
-        if basis in line.values:
-            self.amount += line.values[basis]
-            self.known += 1
-        else:
-            self.missing[line.state(basis)] += 1
-
-    def result(self):
-        return dict(
-            sum=format(self.amount, "f") if self.known else None,
-            known=self.known,
-            missing=dict(self.missing),
-            matched=self.known + sum(self.missing.values()),
-            coverage="unavailable"
-            if not self.known
-            else "partial"
-            if self.missing
-            else "complete",
-        )
-
-
 def bucket(t, grain):
     if grain == "week":
         return (t.date() - timedelta(days=t.weekday())).isoformat()
@@ -337,31 +311,14 @@ def execute(schedule, q):
                             },
                         )
                     )
-        parts = {}
-        for part, total in totals.items():
-            unit, kind, meter = part
-            parts[part] = dict(
-                unit=unit,
-                kind=kind,
-                meter=meter,
-                additive=meter is None or len(meter) == 4,
-                groups=[],
-                buckets=[],
-                **total.result(),
-            )
-        for (part, key), total in groups.items():
-            parts[part]["groups"].append(dict(key=key, **total.result()))
-        for (part, key), total in buckets.items():
-            parts[part]["buckets"].append(dict(start=key, **total.result()))
-        for part in parts.values():
-            part["buckets"].sort(key=lambda x: x["start"])
+        parts = partitions(totals, groups, buckets)
     require(vector(releases(schedule, q, start, end)) == pins, "conflict")
     out = dict(
         snapshot=snapshot,
         mapping=MAPPING,
         measure=basis,
         matched=matched,
-        partitions=list(parts.values()),
+        partitions=parts,
         details=details,
         moreDetails=len(details) < matched,
         releases=[

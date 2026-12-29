@@ -28,6 +28,10 @@ func TestMonthlyFocusSettlement(t *testing.T) {
 	if p.status != 200 || p.body["Status"] != "preview" {
 		t.Fatalf("preview %d %v %v", p.status, p.body["code"], p.body["Status"])
 	}
+	var response monthAnswer
+	if json.Unmarshal([]byte(p.raw), &response) != nil || response.Focus == nil || response.Focus.Matched != 3 || len(response.Focus.Partitions) != 1 || response.Focus.Partitions[0].Sum != "125.5" || response.Focus.Partitions[0].Unit != response.Line.Currency {
+		t.Fatal("file query")
+	}
 	token := p.body["Preview"].(string)
 	if call(w.a, file, "wrong").body["Status"] != "stale" {
 		t.Fatal("stale")

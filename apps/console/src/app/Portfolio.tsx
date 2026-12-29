@@ -35,7 +35,8 @@ type Props = {
   csrf: string;
   admin: boolean;
 };
-const endpoint = "/api/v1/demo/portfolio";
+import { portfolioQuery } from "./portfolio-query";
+const endpoint = "/api/v1/demo/focus-schedule/query";
 import { portfolioHeaders } from "./portfolio-model";
 export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
   const t = tr(l),
@@ -110,7 +111,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
     })
       .then(async (res) => {
         if (!res.ok) throw new Error(String(res.status));
-        const v: View = await res.json();
+        const v = portfolioQuery(await res.json());
         if (v.Month !== month || v.Profile !== profile)
           throw new Error("scope");
         if (

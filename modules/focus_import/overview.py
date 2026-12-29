@@ -1,6 +1,9 @@
 import json
 import re
-from collections import Counter
+from collections import Counter, defaultdict
+from decimal import localcontext
+
+from .query_totals import Total, partitions
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
@@ -33,6 +36,21 @@ def selection(params):
     if (body['after'] or body['account_after']) and expected is None:
         raise Rejected('snapshot_required')
     return body, expected
+
+
+def imported_query(selected, basis):
+    totals = defaultdict(Total)
+    groups = defaultdict(Total)
+    buckets = defaultdict(Total)
+    with localcontext() as ctx:
+        ctx.prec = 80
+        for month, _, _, _, _, _, row in selected:
+            part = (row['currency'], 'supplier', None)
+            group = (row['provider'],)
+            for total in (totals[part], groups[part, group], buckets[part, month]):
+                total.record(row[basis])
+    return dict(measure={'billed_cost': 'BilledCost', 'effective_cost': 'EffectiveCost'}[basis],
+                matched=len(selected), partitions=partitions(totals, groups, buckets))
 
 
 def measure(rows, name):
@@ -138,7 +156,7 @@ class Projection:
                              'complete_through': min((w['complete_through'] for w in windows), default=None), 'expectations': 'operator-asserted-unverified'},
                 'provenance': dict(Counter(evidence(r) for r in rows)),
                 'options': {'providers': providers, 'periods': periods, 'currencies': currencies},
-                'authorized_rows': len(facts), 'row_count': len(rows), 'amounts': amounts(rows),
+                'focusQuery': imported_query(selected, p['basis']), 'authorized_rows': len(facts), 'row_count': len(rows), 'amounts': amounts(rows),
                 'providers': [{'provider': provider, 'amounts': amounts([r for r in rows if r['provider'] == provider])} for provider in sorted({r['provider'] for r in rows})],
                 'months': [{'period': month, 'amounts': amounts([r[6] for r in narrowed if r[0] == month])} for month in sorted({r[0] for r in narrowed})],
                 'account_count': len(accounts), 'account_matches': len(found), 'accounts': found[a:a + PAGE],

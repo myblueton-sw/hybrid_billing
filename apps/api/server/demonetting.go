@@ -3,7 +3,6 @@ package server
 import (
 	"github.com/myblueton-sw/hybrid_billing/modules/normalize"
 	"github.com/myblueton-sw/hybrid_billing/modules/rating"
-	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
 )
 
 func demoNetted(c chargeCandidate) chargeCandidate {
@@ -11,7 +10,7 @@ func demoNetted(c chargeCandidate) chargeCandidate {
 	if in.Workspace != SampleWorkspace || in.SourceMode != "synthetic" || c.Digest == "" || in.FX != nil || c.Envelope.FXResult != nil || len(result.Excluded) != 0 || len(in.Lines) != len(in.Normalized.Rows) || len(result.Netted) >= len(in.Lines) {
 		return chargeCandidate{}
 	}
-	profile, err := decimal.NewProfile(in.Profile)
+	_, _, err := candidateAmount(in.Profile, "0")
 	if err != nil {
 		return chargeCandidate{}
 	}
@@ -19,16 +18,8 @@ func demoNetted(c chargeCandidate) chargeCandidate {
 		if a == "" || b == "" {
 			return "", true
 		}
-		x, e := decimal.Parse(profile, a)
-		y, f := decimal.Parse(profile, b)
-		if e != nil || f != nil {
-			return "", false
-		}
-		sum, e := decimal.Add(profile, x, y)
-		if e != nil {
-			return "", false
-		}
-		return sum.String(), true
+		sum, err := candidateAmountAdd(in.Profile, a, b)
+		return sum, err == nil
 	}
 	lines := map[string]rating.Line{}
 	for _, l := range in.Lines {

@@ -139,15 +139,17 @@ func TestPortfolioBoundary(t *testing.T) {
 				a = actor{c, res.body["csrf_token"].(string)}
 			}
 		}
-		get := func(profile, token string) int {
-			return f.do("GET", fmt.Sprintf("/api/v1/demo/portfolio?profile=%s&month=2026-02", profile), "", func(r *http.Request) {
+		get := func(path, profile, token string) int {
+			return f.do("GET", fmt.Sprintf("/api/v1/demo/%s?profile=%s&month=2026-02", path, profile), "", func(r *http.Request) {
 				r.AddCookie(a.cookie)
 				r.Header.Set(clientHeader, ConsoleClient)
 				r.Header.Set(csrfHeader, token)
 			}).status
 		}
-		if get("single_enterprise", a.csrf) != 200 || get("single_enterprise", "wrong") != 403 || i != 0 && get("msp", a.csrf) != 403 {
-			t.Fatal("scope", i)
+		for _, path := range []string{"portfolio", "focus-schedule/query"} {
+			if get(path, "single_enterprise", a.csrf) != 200 || get(path, "single_enterprise", "wrong") != 403 || i != 0 && get(path, "msp", a.csrf) != 403 {
+				t.Fatal("scope", path, i)
+			}
 		}
 	}
 }

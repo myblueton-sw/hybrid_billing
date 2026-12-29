@@ -416,6 +416,7 @@ function GPU({ data: d, t }: Panel) {
       <Grid
         t={t}
         title={n.gpu}
+        total={matches.length}
         head={[
           identifier,
           t("Service", "서비스", "الخدمة"),

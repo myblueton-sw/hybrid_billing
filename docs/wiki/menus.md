@@ -154,7 +154,9 @@ For the primary demo tenant with the scheduler enabled, open Automatic collectio
 
 Select an allocation ID or account in Automatic collection, Cost explorer, Allocation and Showback, or a customer's Monthly billing lines. In Invoices, open the customer and select an invoice number. On a wide screen, select another row to compare records beside the list. On a narrow screen, close the full-screen detail to return to the row. Switching records clears unsubmitted edits. Expand **Usage and source details** for the available meter or source evidence. [Cost breakdowns](../../apps/console/src/app/PortfolioEvidence.tsx) show direct and shared costs when supplied, separately from customer charges. In an open month, choose **Edit allocation** in Showback to change the assignment.
 
-When Cost explorer filters narrow a group, enterprise or personal view to one billing account, its cost and usage appear together. Expand **Tags** or **Source details** for evidence. Multiple usage lines keep their own units and billed costs. Use **All providers** to return to the comparison list. Allocations and excluded records retain the list view.
+When Cost explorer filters narrow a group, enterprise or personal view to one billing account, its cost and usage appear together. Expand **Tags** or **Source details** for evidence. Multiple usage lines keep their own units and billed costs. Use **All providers** to return to the comparison list. Excluded records keep the list view.
+
+A single matching result shows labelled values across the page. When only one allocation, billing line or invoice matches, its breakdown opens in place. Editing and corrections still require an explicit action. A customer can have several contracts and invoices. Open the customer to compare documents, then filter by invoice number for a single breakdown. If only the last page has one row, the comparison table stays in place.
 
 Changing the display language keeps the current month, filters and selected record. If you close the detail first, it stays closed when you switch languages.
 

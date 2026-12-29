@@ -663,3 +663,87 @@
     border-block-start: 1px solid var(--border-divider);
   }
 }
+.pf .pf-record {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-16) var(--space-24);
+  margin: 0;
+  padding-block: var(--space-16);
+  border-block: 1px solid var(--border-divider);
+}
+.pf .pf-record > div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.pf .pf-record dt {
+  color: var(--text-muted);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+}
+.pf .pf-record dd {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+.pf .pf-record dd > a {
+  display: block;
+}
+.pf .pf-record dd small {
+  display: block;
+  color: var(--text-muted);
+  font-weight: var(--weight-regular);
+}
+.pf .pf-record .pf-ratio {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.pf .pf-record .pf-ratio > span {
+  inline-size: 45%;
+}
+@media (min-width: 48.01rem) {
+  .pf .pf-record:has(> div:nth-child(5)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pf .pf-record:has(> div:nth-child(7)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.pf .pf-inline-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+  overflow-wrap: anywhere;
+}
+#main #content .pf-inline-detail h2 {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-20);
+  line-height: var(--text-28-lh);
+}
+#main #content .pf-inline-detail h3 {
+  margin: 0;
+  font-size: var(--text-16);
+}
+.pf .pf-inline-detail .pf-breakdown div:last-child {
+  padding-inline: 0;
+  background: transparent;
+}
+@media (max-width: 48rem) {
+  .pf .pf-record {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-12);
+  }
+  .pf .pf-record dd {
+    font-size: var(--text-14);
+    line-height: var(--text-14-lh);
+  }
+  .pf .pf-record .pf-ratio > span {
+    display: none;
+  }
+}
+@media (max-width: 22rem) {
+  .pf .pf-record {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

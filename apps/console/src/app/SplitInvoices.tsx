@@ -406,7 +406,8 @@ export function SplitInvoices(p: FlowProps) {
   const account = d.SourceAccounts ? t("Allocation ID", "배분 ID", "معرّف التوزيع") : t("Account", "청구 계정", "الحساب");
   const service = t("Business service", "업무 서비스", "خدمة الأعمال");
   const status = t("Status", "상태", "الحالة");
-  const current = d.Detail && filtered.find(r => identity(r) === selection);
+  const lone = !!d.Detail && filtered.length === 1;
+  const current = d.Detail && (lone ? filtered[0] : filtered.find(r => identity(r) === selection));
   const line = current && d.Lines?.find(x => x.Account === current.Account);
   const doc = line && invoiceForLine(d, line);
   const badge = (s: string, entries?: InvoiceEntry[]) => (
@@ -430,7 +431,7 @@ export function SplitInvoices(p: FlowProps) {
           </a>
         </div>
       )}
-      <Measures
+      {(d.Detail ? !lone : groups.size !== 1) && <Measures
         items={[
           [primary, total(filtered), "USD"],
           [
@@ -441,7 +442,7 @@ export function SplitInvoices(p: FlowProps) {
           [count, filtered.length, "count"],
           [change, adjustment(filtered), "change"],
         ]}
-      />
+      />}
       <div className="pf-inspect pf-invoice-list">
       <section className="pf-list">
         <div className="pf-row">
@@ -501,6 +502,7 @@ export function SplitInvoices(p: FlowProps) {
         {!d.Detail ? (
           <Grid
             title={count}
+            total={groups.size}
             t={t}
             head={[
               client,
@@ -538,7 +540,7 @@ export function SplitInvoices(p: FlowProps) {
                 ],
               }))}
           />
-        ) : !filtered.length ? (
+        ) : lone && doc && doc.Number === current?.Number ? null : !filtered.length ? (
           <p role="status">
             {t(
               "No matching invoices. Reset the filters.",
@@ -564,6 +566,7 @@ export function SplitInvoices(p: FlowProps) {
               </summary>
               <Grid
                 title={key}
+                total={filtered.length}
                 t={t}
                 head={[provider, service, number, status, money + " (USD)"]}
                 rows={group.map((r) => ({
@@ -605,13 +608,13 @@ export function SplitInvoices(p: FlowProps) {
       {current && doc && line && doc.Number === current.Number && (
         <DetailDrawer
           key={identity(current)}
-          title={current.Client}
+          title={lone ? current.Number : current.Client}
           subtitle={<><bdi>{current.Name}</bdi> · <bdi>{current.Service}</bdi> · <bdi>{d.Month}</bdi> · <bdi>{current.Contract}</bdi></>}
-          close={() => choose(undefined)}
+          close={lone ? undefined : () => choose(undefined)}
           t={t}
         >
           <div className="pf-row">
-            <strong><bdi>{current.Number}</bdi></strong>
+            {!lone && <strong><bdi>{current.Number}</bdi></strong>}
             {badge(lifecycle(current))}
           <small>
             {d.Published && current.Customer === "C0001"

@@ -243,7 +243,7 @@ export function PortfolioFilters({
       {!pending && !!count && (
         <div className="pf-match" role="status">
           <span>{active.join(" · ").replaceAll("|", ", ")}</span>
-          {!sources && !compact && (
+          {!sources && !compact && !(list && d.Matches === 1) && (
             <>
               {resultOnly ? (
                 <span>
@@ -273,7 +273,7 @@ export function PortfolioFilters({
               </strong>
             </>
           )}
-          {!compact && (
+          {!compact && screen !== "S03" && (
             <span>
               {t(
                 "Total cost before filters",

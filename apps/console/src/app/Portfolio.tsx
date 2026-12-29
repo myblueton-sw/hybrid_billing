@@ -409,7 +409,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
             </>
           ) : (
             <>
-              {["B08", "I01", "B03"].includes(screen) &&
+              {data.Matches !== 1 && ["B08", "I01", "B03"].includes(screen) &&
                 !sources &&
                 !(screen === "B03" && e) &&
                 !(m && screen === "I01") && (
@@ -495,6 +495,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
                 )}
               {m && screen === "B08" && <CloseMonth {...flow} />}
               {!main &&
+                !(m && data.Matches === 1 && ["O03", "O04"].includes(screen)) &&
                 !sources &&
                 screen !== "R01" &&
                 !["I01", "B08"].includes(screen) &&

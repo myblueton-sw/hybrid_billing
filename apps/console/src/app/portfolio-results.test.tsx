@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { renderToStaticMarkup as render } from "react-dom/server";
+import { Grid, num } from "./PortfolioTable";
+import { DetailDrawer } from "./PortfolioWorkspace";
+
+const t = (label: string) => label;
+function results(ids: string[], total?: number) {
+  return render(<Grid t={t} title="Accounts" head={["Account", "2026-02 USD"]}
+    rows={ids.map(id => ({ id, cells: [<a href={"#" + id}>{id}</a>, num(12345)] }))}
+    total={total}
+  />);
+}
+
+test("a single result retains the action, field labels and original currency", () => {
+  const html = results(["G02"]);
+  assert.match(html, /<dl class="pf-record"/);
+  assert.match(html, /href="#G02"/);
+  assert.match(html, /2026-02 USD/);
+  assert.match(html, /123.45/);
+  assert.doesNotMatch(html, /<table/);
+});
+
+test("empty, comparison and last-page results keep distinct semantics", () => {
+  assert.match(results([]), /role="status"/);
+  assert.match(results(["C1", "C2"]), /<table/);
+  assert.match(results(["C21"], 21), /<table/);
+});
+
+test("one document shows its own details without opening a modal", () => {
+  const html = render(<DetailDrawer title="INV-3" subtitle="Contract 1" t={t}>
+    <details><summary>History</summary></details>
+  </DetailDrawer>);
+  assert.match(html, /INV-3/);
+  assert.match(html, /Contract 1/);
+  assert.doesNotMatch(html, /<dialog|<aside|<button|details open/);
+});

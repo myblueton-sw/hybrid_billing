@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import account_sources as connections
 from .cost_inputs import CostInputs
+from .charge_model import Controls
 from .provider_period import current_month
 from .delivery_stream import TOTAL, ROWS, stream_objects
 from .first_read import FirstRead, Hold, canonical, decode, identifier, require
@@ -280,6 +281,7 @@ class Schedule:
 
     def release(self, p, w, folder):
         inputs = CostInputs(w)
+        controls = Controls(w.p)
         if w.p in OBJECTS:
             listing = w.sample_listing() if self.demo else None
             if not self.demo and w.local_delivery:
@@ -300,6 +302,8 @@ class Schedule:
                     inputs.add(r)
                     line = canonical(r) + b"\n"
                     count += 1
+                    require(len(line) <= 4 << 20, "too_large")
+                    controls.add(decode(line))
                     size += len(line)
                     require(size <= TOTAL and count <= ROWS, "too_large")
                     z.write(line)
@@ -310,6 +314,7 @@ class Schedule:
         return dict(
             rows=count,
             projection=inputs.data(),
+            detail=controls.seal(),
             start=w.c["start"],
             end=w.c["end"],
             bytes=size,
@@ -410,6 +415,7 @@ class Schedule:
                 result["modified"] = out.stat().st_mtime_ns
                 if (
                     old.get("projectionHash") == result["projectionHash"]
+                    and old.get("detail") == result["detail"]
                     and old.get("modified") == result["modified"]
                     and old.get("digest") == result["digest"]
                     and intact

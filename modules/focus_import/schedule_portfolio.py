@@ -1,12 +1,8 @@
-import gzip
-import hashlib
-import json
 from datetime import timedelta
 from decimal import Decimal, localcontext
-from types import SimpleNamespace
 
-from .cost_inputs import CostInputs
-from .first_read import canonical, require, timestamp
+from .charge_model import verified_charges
+from .first_read import require, timestamp
 from .schedule_sample import SAMPLE_MONTHS, sample_window
 
 
@@ -18,19 +14,14 @@ def allocation_input(path, receipt, config, body):
     require(all(window[k] == receipt[k] for k in ("start", "end")), "period")
     days = (timestamp(window["end"]) - timestamp(window["start"])).days
     require(receipt["rows"] == 2 * days, "partial")
-    h = hashlib.sha256()
-    inputs = CostInputs(SimpleNamespace(p=provider))
+    billed = Decimal(0)
     counts = [0] * days
     units = Decimal(0)
     fields = None
-    with gzip.open(path, "rb") as stream, localcontext() as ctx:
+    with localcontext() as ctx:
         ctx.prec = 80
-        for _ in range(2 * days):
-            line = stream.readline(65537)
-            require(0 < len(line) <= 65536, "invalid_delivery")
-            h.update(line)
-            row = json.loads(line)
-            start = timestamp(row["ChargePeriodStart"])
+        for charge, row in verified_charges(path, receipt, config, body):
+            start = charge.start
             day = (start - timestamp(window["start"])).days
             require(
                 row["BillingAccountId"] == config["account"]
@@ -44,39 +35,31 @@ def allocation_input(path, receipt, config, body):
                 "scope",
             )
             counts[day] += 1
-            inputs.add(row)
             if provider != "coreweave":
-                require(row["BillingCurrency"] == "USD", "scope")
+                require(
+                    charge.values.get("BillingCurrency") == "USD"
+                    and "BilledCost" in charge.values,
+                    "scope",
+                )
+                billed += charge.values["BilledCost"]
             current = {
-                k: row.get(k) or ""
+                k: charge.values.get(k, "")
                 for k in ("ServiceName", "ServiceCategory", "SkuId", "ConsumedUnit")
             }
-            current["ConsumedUnit"] = (
-                current["ConsumedUnit"] or row.get("UsageUnit") or ""
-            )
-            tags = row.get("Tags") or None
-            if isinstance(tags, str):
-                tags = json.loads(tags)
-            if isinstance(tags, list):
-                tags = {x["key"]: x["value"] for x in tags}
-            current["Tags"] = tags
+            require(not row.get("Tags") or charge.labels is not None, "scope")
+            labels = {k: v for ns, k, v in charge.labels or [] if not ns}
+            require(len(labels) == len(charge.labels or []), "scope")
+            current["Tags"] = labels or None
             require(fields is None or current == fields, "scope")
             fields = current
-            units += Decimal(
-                row.get("ConsumedQuantity") or row.get("UsageQuantity") or "0"
-            )
-        require(
-            not stream.read(1) and h.hexdigest() == receipt["digest"],
-            "invalid_delivery",
-        )
-        require(
-            all(n == 2 for n in counts) and canonical(inputs.data()) == body, "partial"
-        )
+            require("ConsumedQuantity" in charge.values, "partial")
+            units += charge.values["ConsumedQuantity"]
+        require(all(n == 2 for n in counts), "partial")
         require(
             units.is_finite() and 0 <= units <= 10**12 and units == int(units),
             "invalid_delivery",
         )
-        cents = sum(inputs.totals.values()) * 100
+        cents = billed * 100
         require(0 <= cents <= 10**12 and cents == int(cents), "invalid_delivery")
     return dict(
         fields,

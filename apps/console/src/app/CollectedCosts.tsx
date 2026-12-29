@@ -15,7 +15,12 @@ type Entry = {
   rows: number;
   last: number;
   totals: [string, string, string, string][];
-  services: [string, string, string, string, string][];
+};
+type Group = { key: [string | null]; sum: string };
+type Detail = {
+  source: Entry;
+  key: string;
+  groups: Group[] | null;
 };
 type Props = {
   api: string;
@@ -145,11 +150,63 @@ export function CollectedCosts({
     );
     change(key, target?.start, group);
   };
-  const rows =
-    record?.services.filter(
-      (x) =>
-        total && x[0] === total[0] && x[1] === total[1] && x[2] === total[2],
-    ) ?? [];
+  const [detail, setDetail] = useState<Detail>();
+  const selection = JSON.stringify([api, id, total]);
+  useEffect(() => {
+    if (!record || !total) return;
+    const ac = new AbortController();
+    const [period, unit, kind, expected] = total;
+    const report = (groups: Group[] | null) => {
+      if (!ac.signal.aborted)
+        setDetail({ source: record, key: selection, groups });
+    };
+    void fetch(api + "/query", {
+      method: "POST",
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+        "X-HB-Local-Client": "1",
+        "X-HB-Client": "console",
+        "X-CSRF-Token": csrf,
+      },
+      signal: ac.signal,
+      body: JSON.stringify({
+        view: "supplier",
+        connections: [record.id],
+        revision: record.revision,
+        window: record.start,
+        time: {
+          basis: "receipt",
+          zone: "UTC",
+          from: record.start,
+          until: record.end,
+        },
+        measure: "BilledCost",
+        filters: { BillingMonth: [period], BillingCurrency: [unit] },
+        groupBy: ["ServiceName"],
+        bucket: "month",
+      }),
+    })
+      .then(async (response) => {
+        if (!response.ok) throw Error();
+        const { partitions } = await response.json();
+        const part = partitions[0];
+        if (
+          partitions.length !== 1 ||
+          part.unit !== unit ||
+          part.kind !== (kind === "estimate" ? "estimate" : "supplier") ||
+          part.coverage !== "complete" ||
+          part.sum !== expected ||
+          !Array.isArray(part.groups)
+        ) throw Error();
+        report(part.groups);
+      })
+      .catch(() => report(null));
+    return () => ac.abort();
+  }, [api, csrf, selection, record, total]);
+  const rows = detail && detail.source === record && detail.key === selection
+    ? detail.groups
+    : undefined;
   const costs = t("Cost explorer", "비용 탐색기", "مستكشف التكاليف");
   const bill = t(
     "Internal billing inputs",
@@ -368,6 +425,14 @@ export function CollectedCosts({
                     "تُستبعد بيانات الاستخدام فقط والتقديرات والتكاليف التي لا تحمل شهر فوترة من التسوية.",
                   )}
                 </p>
+              ) : rows === undefined ? (
+                <p role="status">{t("Loading…", "불러오는 중…", "جارٍ التحميل…")}</p>
+              ) : rows === null ? (
+                <p role="alert">{t(
+                  "Could not load costs. Refresh to retry.",
+                  "비용을 불러오지 못했습니다. 새로 고침으로 다시 시도하세요.",
+                  "تعذّر تحميل التكاليف. حدّث لإعادة المحاولة.",
+                )}</p>
               ) : (
                 <>
                   <div className="fs-controls" role="status">
@@ -402,12 +467,12 @@ export function CollectedCosts({
                     </thead>
                     <tbody>
                       {rows.map((x) => (
-                        <tr key={x[3]}>
+                        <tr key={x.key[0] ?? ""}>
                           <th scope="row">
-                            {x[3] || t("Unspecified", "미지정", "غير محدد")}
+                            {x.key[0] || t("Unspecified", "미지정", "غير محدد")}
                           </th>
                           <td data-label={money}>
-                            <bdi dir="ltr">{amount(x[4])}</bdi>
+                            <bdi dir="ltr">{amount(x.sum)}</bdi>
                           </td>
                         </tr>
                       ))}

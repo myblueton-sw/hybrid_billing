@@ -217,3 +217,52 @@ Use column pruning, bounded batches, partition pruning by S and charge period, a
 - **PASS, design only.** Independent financial and data review against 5f50cdc4 covered ownership, monetary precision, replay, allocation denominators and corrections. Independent architecture review covered publication, field access, snapshot binding, revocation and workspace isolation. Neither reviewer found a blocking issue.
 - **PASS, document QA.** Compared the standard ID table to the 225 inventory rows in response-keys.csv. All 71 distinct standard IDs occur once in the table. The profile table contains 21 entries. Parsed both JSON examples and checked group and bucket sums against the billed total using exact decimals. Checked local links, headings and metadata. Both test_okf_status.py checks passed. The initial staged whitespace check found a trailing blank line, removed before the passing recheck.
 - **UNVERIFIED, runtime.** The examples define acceptance cases. No implementation, live source, capacity test, migration, browser test or financial transaction was exercised by this design review.
+
+## Implementation boundary for the scheduled path
+
+On 2026-12-29 the owner requested implementation through the query API and a four-month browser journey. Root owns modules/focus_import, tools/focus_schedule.py, apps/api/server, scheduled console data binding, tests and wiki. Base 39b0dfb4. Reuse the reviews above for unchanged design. Independent database/financial and contract reviewers cover the local integration.
+
+- Implement the profile writer and replay reader over the immutable parsed gzip lines already published by Schedule.release (schedule.py lines 281–320 and 389–450). Retain ordinals and sign-independent exact controls over the normalized stream, pin its mapping fingerprint in new receipts, verify the archive and legacy projection on re-read. Older evidence without this fingerprint is explicitly replayed. Bind demo allocation to the same verified lines and preserve existing simulated contracts and approvals. No authorization for live charge posting.
+- Add an administrator-only POST query under each existing schedule route using focus_schedule.go lines 120–222. Accept only supplier view, bounded account selections, charge-start UTC range, basis, allowlisted grouping and filters. One bounded synchronous response, no client-retained cursor or historical snapshot service. Reject overlapping releases for one economic payer, missing selected connections, changed release vectors and unapproved scopes. Recheck session after processing. Keep unreviewed source values and sensitive identifiers private, with masked account labels. Pin an exact release when the existing console requests a selected receipt.
+- Use local installation bounds and keep the existing deployment dependencies. No automatic production cutover or manual-import migration. Compare provider response fixtures, credit and missing-value cases, query boundaries, and four synthetic months from schedule through the isolated demo ledger. Use the existing browser surfaces. Leave the owner's February open.
+
+Independent contract/security and database/financial reviewers passed this bounded design at lines 221–227 before implementation. No blocking findings.
+
+### Scheduled implementation and verification
+
+HYB-538 · mac_mini · 2026-12-29 KST · changes over 39b0dfb4 · PR #960. Install the Go API, console and Python scheduler together, including charge_profiles.json. The API pins the registry digest passed to the worker. An incompatible worker fails closed. The existing demo ran an older binary against the working tree during development and reported schedule failures. Restarting its API with the matching build restored reads. The operator's February stayed open.
+
+**Implemented contract.** POST to the existing authenticated schedule prefix plus `/query`. Use the session's existing CSRF and console headers. For example, the following request reads one synthetic connection.
+
+```json
+{
+  "view": "supplier",
+  "connections": ["aws"],
+  "time": {"basis": "charge_start", "zone": "UTC", "from": "2026-02-01", "until": "2026-03-01"},
+  "measure": "BilledCost",
+  "filters": {"BillingCurrency": ["USD"]},
+  "groupBy": ["ServiceName"],
+  "bucket": "month",
+  "limit": 2
+}
+```
+
+Unlike the earlier illustrative single-currency shape, this route returns a partitions array. Each item identifies the kind, unit, meter, additivity, matched and known counts, missing reasons, sum, groups and buckets. A non-additive measurement stays on its own occurrence. Coverage describes known values in returned records. Check the release intervals separately for missing dates. An empty selection result has no partitions. The optional detail limit is a bounded sample of at most 100 occurrences. Supply the returned snapshot on the same request to reject changed evidence. Subaccount aliases are local to the selected release set and interval. The console uses receipt time with one window and revision to read the entire verified report. Day, Monday-based week, month and year support explicit UTC charge starts.
+
+The [21 source profiles](../../../modules/focus_import/charge_profiles.json) pin the response inventory and distinguish evidence from field availability. Only reviewed scalar dimensions, measures, selected tag filters and explicit mappings enter this query. The standard version is a profile reference, not proof of the incoming version. Raw extensions, identities and arbitrary nested values are not exposed. The model derives charge detail from sealed parsed lines. It does not introduce a second warehouse, change the manual import API or make the demo ledger suitable for live invoicing. Large reads above 128 MiB, 512 receipts or 4,096 groups per result table require narrowing. The four-month synthetic ledger still enforces its existing USD and two-observations-per-day delivery rules. A quantity-only profile and estimated prices remain outside supplier-billed allocation.
+
+**Independent review.** The data/finance and contract/security reviewers initially blocked typed timestamp replay, local Magalu coverage, subaccount disclosure and unresolved meter aggregation. Both passed the bounded fixes after static re-review. The writer independently checked them with tests. Root ran browser QA on Darwin arm64, Chromium 134.0.6998.35, Python 3.11.7 and Go 1.25.7. This is not owner visual acceptance.
+
+- PASS for `python -m pytest -q --noconftest -p no:cacheprovider tests/focus_import/test_{charge_query,direct_contracts,object_contracts,report_query_contracts,schedule,scheduled_connections}.py` with 101 initial cases. Default discovery had stopped on missing psycopg in an unrelated database fixture. PASS for the corrected test_charge_query.py selection using the same options, nine cases including three new regressions and eight seeded signed-sum sequences. The [direct](provider-contracts.md), [report](report-query-sources.md) and [object](object-sources.md) evidence describes which responses are adapted from examples and which are schema-built. The [Cloudflare example](https://developers.cloudflare.com/api/billing/usage/methods/query/) supplied the zero cost and request quantities. The [Magalu example](https://docs.magalu.cloud/docs/finops/bss/billing-info/consumption-api) supplied decimal precision and equal charge instants. Equal instants remain held.
+- PASS for `go build ./apps/api/cmd/hb-api` with an isolated output path and targeted TypeScript compiler diagnostics for CollectedCosts.tsx. FAIL for `go test ./apps/api/server -run '^(TestSourceRules|TestScheduleOwnerBinding|TestScheduleWithoutAWS|TestScheduleQuery|TestScheduledMSP|TestMeterAttribution|TestScopedPolicyOrder|TestMappedAI)$' -count=1`. Only TestSourceRules failed, on the pre-existing packages/primitives/decimal import in demonetting.go. No guard exception was added.
+- PASS for local Playwright actions in a separate sample data directory. The isolated Vite server needed the installed font directory allowed for the linked dependencies. Select each provider, both accounts and four windows. Compare the amount and service table against exact sums of archived rows for 160 selections and check the usage-only message for eight others. Verify the revised pinned receipt read on Magalu and AWS. A 42-account query initially timed out at ten seconds. After reducing repeated work and setting the query deadline to 24 seconds, all five browser queries (billed, effective, list, contracted and consumed quantity) reconciled across 168 account-months and 10,080 occurrences. The two-account AWS team filter matched 480 occurrences. No production latency claim.
+- PASS for opening automatic collection, analysis, cost explorer, allocation and Showback, and settlement for each month. Compare the displayed supplier totals with the independently summed eligible source lines and verify the contract addition. Confirm settlement, close, issue, and open invoices in the isolated demo only. Each month showed 1,000 customers, 2,000 contracts and 6,000 invoices. Open one customer's five invoices across two contracts. Reload after restart and confirm the February total. Separately sign in to the original demo and check February is still awaiting settlement.
+
+| Month | Eligible USD | Contract addition USD | Issued USD in isolation |
+|---|---:|---:|---:|
+| 2025-11 | 335,665.00 | 35,881.78 | 371,546.78 |
+| 2025-12 | 477,829.00 | 51,131.03 | 528,960.03 |
+| 2026-01 | 596,299.00 | 63,630.74 | 659,929.74 |
+| 2026-02 | 647,636.00 | 69,212.17 | 716,848.17 |
+
+UNVERIFIED for live accounts, exhaustive provider response variants, production settlement, rollout to other readers and platforms, and individual review of every issued line.

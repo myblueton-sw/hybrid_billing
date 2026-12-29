@@ -1,0 +1,213 @@
+{
+  "fields": {
+    "AllocatedMethodDetails": "1.3 1.4 1.5",
+    "AllocatedMethodId": "1.3 1.4 1.5",
+    "AllocatedResourceId": "1.3 1.4 1.5",
+    "AllocatedResourceName": "1.3 1.4 1.5",
+    "AllocatedServiceName": "1.5",
+    "AllocatedTags": "1.3 1.4 1.5",
+    "AvailabilityZone": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "BilledCost": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "BillingAccountId": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "BillingAccountName": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "BillingAccountType": "1.2 1.3 1.4 1.5",
+    "BillingCurrency": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "BillingPeriodEnd": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "BillingPeriodStart": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "CapacityReservationId": "1.1 1.2 1.3 1.4 1.5",
+    "CapacityReservationStatus": "1.1 1.2 1.3 1.4 1.5",
+    "ChargeCategory": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "ChargeClass": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "ChargeDescription": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "ChargeFrequency": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "ChargePeriodEnd": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "ChargePeriodStart": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "CommitmentDiscountCategory": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "CommitmentDiscountId": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "CommitmentDiscountName": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "CommitmentDiscountQuantity": "1.1 1.2 1.3 1.4 1.5",
+    "CommitmentDiscountStatus": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "CommitmentDiscountType": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "CommitmentDiscountUnit": "1.1 1.2 1.3 1.4 1.5",
+    "CommitmentProgramEligibilityDetails": "1.4 1.5",
+    "ConsumedQuantity": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "ConsumedUnit": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "ContractApplied": "1.3 1.4 1.5",
+    "ContractedCost": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "ContractedUnitPrice": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "CredentialId": "1.5",
+    "EffectiveCost": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "HostProviderName": "1.3 1.4 1.5",
+    "InvoiceDetailId": "1.4 1.5",
+    "InvoiceId": "1.2 1.3 1.4 1.5",
+    "InvoiceIssuerName": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "ListCost": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "ListUnitPrice": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "PricingCategory": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "PricingCurrency": "1.2 1.3 1.4 1.5",
+    "PricingCurrencyContractedUnitPrice": "1.2 1.3 1.4 1.5",
+    "PricingCurrencyEffectiveCost": "1.2 1.3 1.4 1.5",
+    "PricingCurrencyListUnitPrice": "1.2 1.3 1.4 1.5",
+    "PricingQuantity": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "PricingUnit": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "PrincipalId": "1.5",
+    "ProviderName": "1.0 1.1 1.2 1.3",
+    "PublisherName": "1.0 1.1 1.2 1.3",
+    "RegionId": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "RegionName": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "RequesterDetails": "1.5",
+    "ResourceId": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "ResourceName": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "ResourceType": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "ServiceCategory": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "ServiceName": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "ServiceProviderName": "1.3 1.4 1.5",
+    "ServiceSubcategory": "1.1 1.2 1.3 1.4 1.5",
+    "SkuId": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "SkuMeter": "1.1 1.2 1.3 1.4 1.5",
+    "SkuPriceDetails": "1.1 1.2 1.3 1.4 1.5",
+    "SkuPriceId": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "SubAccountId": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "SubAccountName": "1.0 1.1 1.2 1.3 1.4 1.5",
+    "SubAccountType": "1.2 1.3 1.4 1.5",
+    "Tags": "1.0 1.1 1.2 1.3 1.4 1.5"
+  },
+  "profiles": {
+    "cloudflare": {
+      "version": "1.3",
+      "evidence": {
+        "E": "BilledCost BillingAccountId BillingAccountName BillingCurrency BillingPeriodEnd BillingPeriodStart ChargeCategory ChargeClass ChargeDescription ChargeFrequency ChargePeriodEnd ChargePeriodStart ConsumedQuantity ConsumedUnit ContractedCost ContractedUnitPrice EffectiveCost HostProviderName InvoiceIssuerName ListCost ListUnitPrice PricingQuantity PricingUnit RegionId RegionName ServiceProviderName SubAccountId SubAccountName Tags x_BillableMetricId x_BillableMetricName x_ProductCategoryName x_ProductFamilyId x_ProductFamilyName x_ZoneId x_ZoneName"
+      }
+    },
+    "coreweave": {
+      "version": "1.0",
+      "evidence": {
+        "D": "AvailabilityZone BillingAccountId BillingAccountName BillingPeriodEnd BillingPeriodStart ChargeCategory ChargeFrequency ChargePeriodEnd ChargePeriodStart ConsumedQuantity ConsumedUnit InvoiceIssuerName PricingQuantity PricingUnit ProviderName PublisherName RegionId RegionName ServiceCategory ServiceName SkuId x_ClusterId x_ClusterName x_ProductFamily",
+        "Z": "ChargeClass ChargeDescription PricingCategory ResourceType x_CapacityPlan"
+      }
+    },
+    "grafana": {
+      "version": "1.2",
+      "evidence": {
+        "R": "ChargePeriodEnd ChargePeriodStart"
+      }
+    },
+    "ibm": {
+      "version": "1.2",
+      "evidence": {
+        "D": "AvailabilityZone BilledCost BillingAccountId BillingAccountName BillingAccountType BillingCurrency BillingPeriodEnd BillingPeriodStart ChargeCategory ChargeClass ChargeDescription ChargeFrequency ChargePeriodEnd ChargePeriodStart CommitmentDiscountCategory CommitmentDiscountId CommitmentDiscountName CommitmentDiscountType CommitmentDiscountUnit ConsumedQuantity ConsumedUnit ContractedCost ContractedUnitPrice EffectiveCost InvoiceIssuerName ListCost ListUnitPrice PricingCategory PricingCurrency PricingQuantity PricingUnit ProviderName PublisherName RegionId RegionName ResourceId ResourceName ResourceType ServiceCategory ServiceName ServiceSubcategory SkuId SkuMeter Tags x_DiscountId x_DiscountName x_DiscountQuantity x_OfferCredit x_OfferId"
+      }
+    },
+    "magalu": {
+      "version": "1.0",
+      "evidence": {
+        "E": "AvailabilityZone BilledCost BillingAccountId BillingAccountName BillingCurrency BillingPeriodEnd BillingPeriodStart ChargeCategory ChargeClass ChargeDescription ChargeFrequency ChargePeriodEnd ChargePeriodStart CommitmentDiscountCategory CommitmentDiscountId CommitmentDiscountName CommitmentDiscountStatus CommitmentDiscountType ConsumedQuantity ConsumedUnit ContractedCost ContractedUnitPrice EffectiveCost HostProviderName InvoiceIssuerName ListCost ListUnitPrice PricingCategory PricingQuantity PricingUnit ProviderName PublisherName RegionId RegionName ResourceId ResourceName ResourceType ServiceCategory ServiceName ServiceProviderName SkuId SkuPriceId SubAccountId SubAccountName Tags"
+      }
+    },
+    "vercel": {
+      "version": "1.3",
+      "evidence": {
+        "D": "BilledCost BillingAccountId BillingAccountName BillingCurrency BillingPeriodEnd BillingPeriodStart ChargeCategory ChargeClass ChargeDescription ChargePeriodEnd ChargePeriodStart ConsumedQuantity ConsumedUnit ContractedCost EffectiveCost HostProviderName InvoiceIssuerName ListCost PricingCategory PricingCurrency PricingQuantity PricingUnit ProviderName PublisherName RegionId RegionName ServiceCategory ServiceName ServiceProviderName SkuId SkuPriceId SubAccountId SubAccountName SubAccountType Tags x_CostAttribution x_ServiceCategory"
+      }
+    },
+    "atlas": {
+      "version": "1.3",
+      "evidence": {
+        "D": "BilledCost BillingAccountId BillingAccountName BillingCurrency BillingPeriodEnd BillingPeriodStart ChargeCategory ChargeDescription ChargePeriodEnd ChargePeriodStart ConsumedQuantity ConsumedUnit ContractApplied ContractedCost ContractedUnitPrice EffectiveCost HostProviderName InvoiceIssuer ListCost ListUnitPrice PricingCurrency PricingCurrencyContractedUnitPrice PricingCurrencyEffectiveCost PricingCurrencyListUnitPrice PricingQuantity PricingUnit RegionId RegionName ResourceName ServiceCategory ServiceName ServiceProviderName SkuId SkuMeter SkuPriceDetails SkuPriceId SubAccountId SubAccountName Tags x_AtlasSku x_BilledDateEnd x_BilledDateStart x_PricingCurrencyRate x_SkuCategory"
+      }
+    },
+    "pinecone": {
+      "version": "1.4",
+      "evidence": {
+        "H": "BilledCost BillingAccountId BillingAccountName BillingAccountType BillingCurrency BillingPeriodEnd BillingPeriodStart ChargeCategory ChargeClass ChargeDescription ChargeFrequency ChargePeriodEnd ChargePeriodStart ConsumedQuantity ConsumedUnit ContractedCost ContractedUnitPrice EffectiveCost HostProviderName InvoiceId InvoiceIssuerName ListCost ListUnitPrice PricingCategory PricingQuantity PricingUnit RegionId RegionName ResourceId ResourceName ResourceType ServiceCategory ServiceName ServiceProviderName ServiceSubcategory SkuId SkuMeter SkuPriceId SubAccountId SubAccountName SubAccountType Tags x_CloudId x_OrganizationId x_ProjectMetadata"
+      }
+    },
+    "redis": {
+      "version": "1.2",
+      "evidence": {
+        "D": "BilledCost BillingAccountId BillingAccountName BillingAccountType BillingCurrency BillingPeriodEnd BillingPeriodStart ChargeCategory ChargeDescription ChargeFrequency ChargePeriodEnd ChargePeriodStart ConsumedQuantity ConsumedUnit ContractedCost ContractedUnitPrice EffectiveCost ListCost ListUnitPrice PricingCategory PricingCurrency PricingQuantity PricingUnit PublisherName RegionId RegionName ResourceId ResourceName ResourceType ServiceCategory ServiceName ServiceSubcategory SkuPriceDetails Tags"
+      }
+    },
+    "aws": {
+      "version": "1.2",
+      "evidence": {
+        "D": "AvailabilityZone BilledCost BillingAccountId BillingAccountName BillingAccountType BillingCurrency BillingPeriodEnd BillingPeriodStart CapacityReservationId CapacityReservationStatus ChargeCategory ChargeClass ChargeDescription ChargeFrequency ChargePeriodEnd ChargePeriodStart CommitmentDiscountCategory CommitmentDiscountId CommitmentDiscountName CommitmentDiscountQuantity CommitmentDiscountStatus CommitmentDiscountType CommitmentDiscountUnit ConsumedQuantity ConsumedUnit ContractedCost ContractedUnitPrice EffectiveCost InvoiceId InvoiceIssuerName ListCost ListUnitPrice PricingCategory PricingCurrency PricingCurrencyContractedUnitPrice PricingCurrencyEffectiveCost PricingCurrencyListUnitPrice PricingQuantity PricingUnit ProviderName PublisherName RegionId RegionName ResourceId ResourceName ResourceType ServiceCategory ServiceName ServiceSubcategory SkuId SkuMeter SkuPriceDetails SkuPriceId SubAccountId SubAccountName SubAccountType Tags x_Discounts x_Operation x_ServiceCode"
+      }
+    },
+    "azure": {
+      "version": "1.2",
+      "evidence": {
+        "D": "BilledCost BillingAccountId BillingAccountName BillingAccountType BillingCurrency BillingPeriodEnd BillingPeriodStart CapacityReservationId CapacityReservationStatus ChargeCategory ChargeClass ChargeDescription ChargeFrequency ChargePeriodEnd ChargePeriodStart CommitmentDiscountCategory CommitmentDiscountId CommitmentDiscountName CommitmentDiscountQuantity CommitmentDiscountStatus CommitmentDiscountType CommitmentDiscountUnit ConsumedQuantity ConsumedUnit ContractedCost ContractedUnitPrice EffectiveCost InvoiceId InvoiceIssuerName ListCost ListUnitPrice PricingCategory PricingCurrency PricingQuantity PricingUnit ProviderName PublisherName RegionId RegionName ResourceId ResourceName ResourceType ServiceCategory ServiceName ServiceSubcategory SkuId SkuMeter SkuPriceDetails SkuPriceId SubAccountId SubAccountName SubAccountType Tags x_AccountId x_AccountName x_AccountOwnerId x_AmortizationClass x_BilledCostInUsd x_BilledUnitPrice x_BillingAccountId x_BillingAccountName x_BillingExchangeRate x_BillingExchangeRateDate x_BillingProfileId x_BillingProfileName x_ContractedCostInUsd x_CostAllocationRuleName x_CostCenter x_CustomerId x_CustomerName x_EffectiveCostInUsd x_EffectiveUnitPrice x_InvoiceSectionId x_InvoiceSectionName x_ListCostInUsd x_PartnerCreditApplied x_PartnerCreditRate x_PricingBlockSize x_PricingCurrency x_PricingSubcategory x_PricingUnitDescription x_PublisherCategory x_PublisherId x_ResellerId x_ResellerName x_ResourceGroupName x_ResourceType x_ServiceModel x_ServicePeriodEnd x_ServicePeriodStart x_SkuDescription x_SkuDetails x_SkuIsCreditEligible x_SkuMeterCategory x_SkuMeterId x_SkuMeterName x_SkuMeterSubcategory x_SkuOfferId x_SkuOrderId x_SkuOrderName x_SkuPartNumber x_SkuPlanName x_SkuRegion x_SkuServiceFamily x_SkuTier"
+      }
+    },
+    "oci": {
+      "version": "1.3",
+      "evidence": {
+        "D": "AvailabilityZone BilledCost BillingAccountId BillingCurrency BillingPeriodEnd BillingPeriodStart ChargeCategory ChargeDescription ChargeFrequency ChargePeriodEnd ChargePeriodStart EffectiveCost InvoiceIssuerName ListCost ListUnitPrice PricingQuantity PricingUnit ProviderName PublisherName Region ResourceId ResourceType ServiceCategory ServiceName SkuId SubAccountId SubAccountName Tags UsageQuantity UsageUnit",
+        "Z": "BillingAccountName ChargeSubcategory CommitmentDiscountCategory CommitmentDiscountId CommitmentDiscountName CommitmentDiscountType PricingCategory ResourceName SkuPriceId"
+      }
+    },
+    "alibaba": {
+      "version": "1.0",
+      "evidence": {
+        "D": "AvailabilityZone BilledCost BillingAccountId BillingAccountName BillingCurrency BillingPeriodEnd BillingPeriodStart ChargeCategory ChargeClass ChargeDescription ChargeFrequency ChargePeriodEnd ChargePeriodStart CommitmentDiscountCategory CommitmentDiscountId CommitmentDiscountName CommitmentDiscountStatus CommitmentDiscountType ConsumedQuantity ConsumedUnit ContractedCost ContractedUnitPrice EffectiveCost InvoiceIssuerName ListCost ListUnitPrice PricingCategory PricingQuantity PricingUnit ProviderName PublisherName RegionId RegionName ResourceId ResourceName ResourceType ServiceCategory ServiceName SkuId SkuPriceId SubAccountId SubAccountName Tags X_BillingItemCode X_BillingItemName X_CommodityCode X_CommodityName X_InstanceID"
+      }
+    },
+    "huawei": {
+      "version": "1.0",
+      "evidence": {
+        "D": "AvailabilityZone BilledCost BillingAccountId BillingAccountName BillingCurrency BillingPeriodEnd BillingPeriodStart ChargeCategory ChargeDescription ChargeFrequency ChargePeriodEnd ChargePeriodStart CommitmentDiscountCategory CommitmentDiscountID CommitmentDiscountName CommitmentDiscountStatus CommitmentDiscountType ConsumedQuantity ConsumedUnit ContractedCost EffectiveCost ListCost ProviderName RegionId RegionName ResourceId ResourceName ResourceType ServiceCategory ServiceName SkuId SubAccountId SubAccountName Tags x_CostUnit x_EnterpriseId x_EnterpriseName x_SplitItem",
+        "Z": "ChargeClass ContractedUnitPrice InvoiceIssuerName ListUnitPrice PricingCategory PricingQuantity PricingUnit PublisherName SkuPriceId"
+      }
+    },
+    "nebius": {
+      "version": "1.2",
+      "evidence": {
+        "D": "BilledCost BillingAccountId BillingAccountName BillingAccountType BillingCurrency BillingPeriodEnd BillingPeriodStart ChargeCategory ChargeClass ChargeDescription ChargeFrequency ChargePeriodEnd ChargePeriodStart CommitmentDiscountCategory CommitmentDiscountId CommitmentDiscountName CommitmentDiscountQuantity CommitmentDiscountStatus CommitmentDiscountType CommitmentDiscountUnit ConsumedQuantity ConsumedUnit ContractedCost ContractedUnitPrice EffectiveCost InvoiceIssuerName ListCost ListUnitPrice PricingCategory PricingCurrency PricingCurrencyContractedUnitPrice PricingCurrencyEffectiveCost PricingCurrencyListUnitPrice PricingQuantity PricingUnit ProviderName PublisherName RegionId RegionName ResourceId ResourceName ResourceType ServiceCategory ServiceName SkuId SkuMeter SkuPriceDetails SkuPriceId Tags x_ContainerId x_ContainerName x_ContractPriceId x_TrialId x_UsageBasedDiscountIds"
+      }
+    },
+    "ovh": {
+      "version": "1.3",
+      "evidence": {
+        "R": "BilledCost BillingAccountName BillingPeriodStart RegionName ResourceId ServiceCategory ServiceSubcategory SubAccountName"
+      }
+    },
+    "stackit": {
+      "version": "1.2",
+      "evidence": {
+        "H": "AvailabilityZone BilledCost BillingAccountId BillingAccountName BillingAccountType BillingCurrency BillingPeriodEnd BillingPeriodStart CapacityReservationId CapacityReservationStatus ChargeCategory ChargeClass ChargeDescription ChargeFrequency ChargePeriodEnd ChargePeriodStart CommitmentDiscountCategory CommitmentDiscountId CommitmentDiscountName CommitmentDiscountQuantity CommitmentDiscountStatus CommitmentDiscountType CommitmentDiscountUnit ConsumedQuantity ConsumedUnit ContractedCost ContractedUnitPrice EffectiveCost InvoiceId InvoiceIssuerName ListCost ListUnitPrice PricingCategory PricingCurrency PricingCurrencyContractedUnitPrice PricingCurrencyEffectiveCost PricingCurrencyListUnitPrice PricingQuantity PricingUnit ProviderName PublisherName RegionId RegionName ResourceId ResourceName ResourceType ServiceCategory ServiceName ServiceSubcategory SkuId SkuMeter SkuPriceDetails SkuPriceId SubAccountId SubAccountName SubAccountType Tags x_CustomerAccountId x_CustomerAccountName x_ProjectId x_ProjectName"
+      }
+    },
+    "tencent": {
+      "version": "1.0",
+      "evidence": {
+        "C": "x_SubproductName",
+        "D": "AvailabilityZone BilledCost BillingAccountId BillingAccountName BillingCurrency BillingPeriodEnd BillingPeriodStart CapacityReservationId ChargeCategory ChargeClass ChargeDescription ChargeFrequency ChargePeriodEnd ChargePeriodStart CommitmentDiscountCategory CommitmentDiscountId CommitmentDiscountName CommitmentDiscountStatus ConsumedQuantity ConsumedUnit ContractedCost ContractedUnitPrice InvoiceIssuerName ListCost ListUnitPrice PricingCategory PricingQuantity PricingUnit ProviderName PublisherName RegionId RegionName ResourceId ResourceName ServiceName ServiceSubcategory SubAccountId SubAccountName Tags x_ComponentName x_ComponentType x_ExportTime x_OwnerAccountID",
+        "U": "CommitmentDiscountType",
+        "Z": "CapacityReservationStatus EffectiveCost ResourceType ServiceCategory SkuId SkuPriceId"
+      }
+    },
+    "gcp": {
+      "version": "1.2",
+      "evidence": {
+        "D": "AvailabilityZone BilledCost BillingAccountId BillingAccountType BillingCurrency BillingPeriodEnd BillingPeriodStart ChargeCategory ChargeClass ChargeDescription ChargePeriodEnd ChargePeriodStart ConsumedQuantity ConsumedUnit ContractedCost ContractedUnitPrice EffectiveCost ListCost ListUnitPrice PricingCategory PricingCurrency PricingCurrencyContractedUnitPrice PricingCurrencyEffectiveCost PricingCurrencyListUnitPrice PricingQuantity PricingUnit ProviderName PublisherName RegionId RegionName ResourceId ResourceName ServiceName SkuId SkuPriceId SubAccountId SubAccountName x_ConsumptionModelDescription x_ConsumptionModelId x_CostAtEffectivePriceDefault x_CostAtListConsumptionModel x_CostType x_Credits x_CurrencyConversionRate x_ExportTime x_Labels x_Location x_PriceEffectivePriceDefault x_PriceListPriceConsumptionModel x_Project x_ProjectLabels x_ServiceId x_SubscriptionInstanceId x_SystemLabels x_Tags",
+        "N": "x_Credits[].Amount x_Credits[].FullName x_Credits[].Id x_Credits[].Name x_Credits[].Type x_Labels[].Key x_Labels[].Value x_Project.Ancestors[] x_Project.Ancestors[].DisplayName x_Project.Ancestors[].ResourceName x_Project.AncestryNumbers x_Project.Id x_Project.Name x_Project.Number x_ProjectLabels[].Key x_ProjectLabels[].Value x_SystemLabels[].Key x_SystemLabels[].Value x_Tags[].Key x_Tags[].Value x_Tags[].x_Inherited x_Tags[].x_Namespace"
+      }
+    },
+    "snowflake": {
+      "version": "1.3",
+      "evidence": {
+        "D": "BilledCost BillingAccountId BillingAccountName BillingCurrency BillingPeriodEnd BillingPeriodStart CapacityReservationId CapacityReservationStatus ChargeCategory ChargeClass ChargeDescription ChargeFrequency ChargePeriodEnd ChargePeriodStart ConsumedQuantity ConsumedUnit ContractApplied ContractedCost ContractedUnitPrice EffectiveCost HostProviderName InvoiceId InvoiceIssuerName ListCost ListUnitPrice PricingCategory PricingQuantity PricingUnit RegionId RegionName ServiceCategory ServiceName SubAccountId SubAccountName SubAccountType x_OrganizationName x_ServiceLevel x_UpdatedAt",
+        "N": "ContractApplied.x_BalanceSource ContractApplied.x_ContractCommitCostBalance",
+        "Z": "AllocatedMethodDetails AllocatedTags PricingCurrency ResourceId"
+      }
+    },
+    "databricks": {
+      "version": "1.4",
+      "evidence": {
+        "Q": "BilledCost BillingAccountId BillingAccountName BillingCurrency BillingPeriodEnd BillingPeriodStart ChargeCategory ChargeDescription ChargeFrequency ChargePeriodEnd ChargePeriodStart ConsumedQuantity ConsumedUnit ContractedCost ContractedUnitPrice EffectiveCost HostProviderName InvoiceIssuerName ListCost ListUnitPrice PricingCategory PricingCurrency PricingCurrencyContractedUnitPrice PricingCurrencyEffectiveCost PricingCurrencyListUnitPrice PricingQuantity PricingUnit RegionId RegionName ResourceId ResourceName ResourceType ServiceCategory ServiceName ServiceProviderName ServiceSubcategory SkuId SkuMeter SkuPriceDetails SkuPriceId SubAccountId SubAccountName SubAccountType Tags",
+        "Z": "AllocatedMethodDetails AllocatedMethodId AllocatedResourceId AllocatedResourceName AllocatedTags AvailabilityZone BillingAccountType CapacityReservationId CapacityReservationStatus ChargeClass CommitmentDiscountCategory CommitmentDiscountId CommitmentDiscountName CommitmentDiscountQuantity CommitmentDiscountStatus CommitmentDiscountType CommitmentDiscountUnit CommitmentProgramEligibilityDetails ContractApplied InvoiceDetailId InvoiceId"
+      }
+    }
+  }
+}

@@ -92,6 +92,7 @@ test("estimates bind to quoted prices, source digest and three months", () => {
 
 import { productSample } from "./product-sample";
 import {
+  drivers,
   peakIndex,
   aggregate,
   checkedReport,
@@ -226,6 +227,23 @@ test("product totals bind to source, dates, exact residual savings and coverage"
   assert.equal(aggregate(items).savings, null);
   assert.equal(aggregate(items).volume, 2010000n);
   assert.equal(aggregate([stream]).savings, -995000n);
+  assert.equal(drivers(aggregate([stream]), 1), null);
+  const effects = { ...stream, quantityEffects: ["0", "-1.5"] };
+  assert.deepEqual(drivers(aggregate([effects]), 1), {
+    usage: -1500000n,
+    rate: 500000n,
+    delta: -1000000n,
+  });
+  assert.deepEqual(drivers(aggregate([effects, effects]), 1), {
+    usage: -3000000n,
+    rate: 1000000n,
+    delta: -2000000n,
+  });
+  for (const quantityEffects of [["0"], ["0", "NaN"]]) {
+    assert.throws(() =>
+      checkedReport({ ...r, streams: [{ ...stream, quantityEffects }] }, "pin"),
+    );
+  }
 });
 
 test("peak compares exact micros even beyond the safe integer range", () => {

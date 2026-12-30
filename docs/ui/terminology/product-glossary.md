@@ -1401,3 +1401,7 @@ In the [portfolio](../../../apps/console/src/app/portfolio-model.ts), “Monthly
 ## S04 commitment comparison
 
 [HYB-568](../../features/HYB-568/plan.md) distinguishes October savings (10월 절감액, توفير أكتوبر) from the separate quarterly adjustment. No purchase (약정 안 함, دون شراء) means no positive offer. Excluded (약정 제외, مستبعد) retains baseline cost without asserting zero savings. September backtest (9월 예측 검증, اختبار توقع سبتمبر) compares a forecast using July and August only with actual September spend.
+
+## HYB-572 product diagnostics
+
+“Effective rate” / “실효 단가” / “السعر الفعلي” describes the billed cost per unit, including the pricing mix. The driver is its contribution to the change in USD. “Savings by offer” / “약정별 예상 절감액” / “التوفير حسب العرض” compares independent alternatives against the same baseline. A negative amount means higher cost. See the [calculation and scope](../../features/HYB-572/plan.md).

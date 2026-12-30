@@ -222,3 +222,26 @@ def test_check_evidence(monkeypatch):
         "utilization",
     )
     assert assistant.next_check("forecast", sparse) == ("rates", "history")
+
+
+@pytest.mark.parametrize("response,expected", [({"0":"error"}, {"0":"error"}), ({"0":"credits"}, None), ([], None), ("idle", None), ({"1":"usage"}, None)])
+def test_batch_reply_closed(monkeypatch, response, expected):
+    import json
+
+    class Local:
+        status = 200
+
+        def request(self, *args):
+            assert json.loads(args[2])["format"]["required"] == ["0"]
+
+        def getresponse(self):
+            return self
+
+        def read(self, n):
+            return json.dumps(dict(model="qwen3:0.6b", done=True, response=json.dumps(response))).encode()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(assistant, "HTTPConnection", lambda *a, **k: Local())
+    assert assistant.select("test", {"focus":"forecast"}, [], cases={"0":["usage","error","idle"]}) == expected

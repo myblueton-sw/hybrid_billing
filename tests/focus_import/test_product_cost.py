@@ -161,3 +161,60 @@ def test_idle_hours_and_unused_credit_can_create_losses():
         assert Decimal(plan["saving"]) < 0
     plan = offer("Universal Credits", 18, [Decimal(1)]*31, Decimal(1), "Compute")
     assert Decimal(plan["cost"]) == round(Decimal(60000*31)/365,6)
+
+
+def test_monthly_effects_and_private_checks(monkeypatch):
+    rows = source()
+    for row in rows[62:]:
+        row[11:14] = ["12", "2", "24"]
+    seen = []
+
+    def choose(prompt, signals, choices, **options):
+        if options:
+            seen.append(signals)
+            assert len(options["cases"]) == 1
+            return {"0":"A"}
+        return choices[0]
+
+    monkeypatch.setattr(cost_assistant, "select", choose)
+    stream = read(rows)["streams"][0]
+    assert stream["quantityEffects"] == ["0.000000", "75.000000"]
+    assert stream["diagnostic"] == "rate"
+    assert seen == [{"focus": "cost", "cases": {"0": {"A": "rate", "B": "usage", "C": "error"}}}]
+    assert Decimal(stream["monthly"][2]) - Decimal(stream["monthly"][1]) - Decimal(stream["quantityEffects"][1]) == 180
+
+
+@pytest.mark.parametrize("actual,predicted,flag", [("0","0",False), ("0","90",False), ("100","90",True), ("100","109.99",False)])
+def test_diagnostic_error_threshold(actual, predicted, flag):
+    from modules.focus_import.product_diagnostics import profile
+
+    row = read(source())["streams"][0]
+    row["monthly"][2] = actual
+    row["outlook"]["validation"] = predicted
+    assert ("error" in profile(row)) == flag
+    assert "diagnostic" not in row
+
+
+@pytest.mark.parametrize("unit,check", [("instances","idle"), ("budget","idle"), ("annual","credits"), ("cores","inventory")])
+def test_risk_matches_offer_unit(unit, check):
+    from modules.focus_import.product_diagnostics import profile
+
+    row = read(source())["streams"][0]
+    row["outlook"].update(validation="0", offers=[dict(unit=unit, saving="1")])
+    assert profile(row) == ("usage","error",check)
+
+
+def test_middle_priority_is_selectable(monkeypatch):
+    from modules.focus_import.product_diagnostics import diagnose
+
+    row = read(source())["streams"][0]
+    row["outlook"].update(validation="0", offers=[dict(unit="budget", saving="1")])
+
+    def choose(prompt, signals, choices, *, cases):
+        assert cases == {"0": ["A", "B", "C"]}
+        assert signals["cases"]["0"]["B"] == "error"
+        return {"0": "B"}
+
+    monkeypatch.setattr(cost_assistant, "select", choose)
+    diagnose([row], "cost")
+    assert row["diagnostic"] == "error"

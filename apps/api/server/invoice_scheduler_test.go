@@ -18,6 +18,12 @@ func policyHTTPWorldFor(t *testing.T, currency string, beforeFinance ...func(wor
 			cfg.SampleInvoiceCurrency = currency
 			cfg.InvoiceEvidenceDir = filepath.Join(t.TempDir(), "private")
 			cfg.InvoiceScheduler = true
+			if currency != "USD" {
+				cfg.InvoicePlanDir = filepath.Join(t.TempDir(), "plans")
+				if checkData(cfg.InvoicePlanDir) != nil {
+					t.Fatal("plan directory")
+				}
+			}
 		}
 	})
 	return startPolicyHTTPWorld(t, f.ready(), beforeFinance...)
@@ -51,9 +57,24 @@ func exerciseInvoiceScheduler(t *testing.T, w issuedWorld, admin actor, fields m
 	t.Helper()
 	f := w.f
 	s := f.s
+	var planFile string
+	var rawPlan []byte
+	if dir := s.cfg.InvoicePlanDir; dir != "" {
+		r, _ := selfRegion(s.sampleCurrency())
+		loc, err := time.LoadLocation(r.Zone)
+		f.must(err)
+		when := s.clock().In(loc)
+		rawPlan, err = json.Marshal(monthlyPlan{SampleWorkspace, w.contract, r.Currency, r.Zone, when.Day(), when.Hour(), when.Minute()})
+		f.must(err)
+		planFile = filepath.Join(dir, "plan-"+w.contract+".json")
+		f.must(os.WriteFile(planFile, rawPlan, 0600))
+	}
 	schedule := func(after time.Duration) reply {
 		body := issueFields(w.contract, w.draft, fields["document_digest"])
 		body["issue_at"] = s.clock().Add(after).UTC().Format(time.RFC3339)
+		if planFile != "" && after == time.Second {
+			delete(body, "issue_at")
+		}
 		return f.runWith(admin, s.Revision(), scheduleIssueCommand, w.cycle, body)
 	}
 
@@ -74,6 +95,16 @@ func exerciseInvoiceScheduler(t *testing.T, w issuedWorld, admin actor, fields m
 		defer s.domain.Unlock()
 		v := s.invoiceQueue[[2]string{SampleWorkspace, w.draft}]
 		v.due = s.clock()
+		if planFile != "" {
+			if _, _, e := s.monthlyTime(v, s.clock().Add(24*time.Hour)); e == nil {
+				t.Fatal("crossed local midnight")
+			}
+			f.must(os.WriteFile(planFile, []byte("{}"), 0600))
+			if s.executeScheduledInvoice(v) != "blocked" {
+				t.Fatal("plan changed")
+			}
+			f.must(os.WriteFile(planFile, rawPlan, 0600))
+		}
 		bad := v
 		bad.due = v.due.Add(-invoiceGrace - time.Second)
 		if s.executeScheduledInvoice(bad) != "expired" {

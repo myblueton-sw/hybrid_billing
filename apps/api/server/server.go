@@ -76,6 +76,7 @@ var (
 var DefaultOrigins = []string{"http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"}
 
 type Config struct {
+	InvoicePlanDir                 string
 	InvoiceEvidenceDir             string
 	SampleInvoiceCurrency          string
 	InvoiceScheduler               bool
@@ -357,6 +358,9 @@ func cutScheme(origin string) (string, bool) {
 }
 
 func New(cfg Config) (*Server, error) {
+	if cfg.InvoicePlanDir != "" && (!cfg.InvoiceScheduler || !monthlyDir(cfg.InvoicePlanDir)) {
+		return nil, ErrConfig
+	}
 	if cfg.InvoiceScheduler && cfg.InvoiceEvidenceDir == "" {
 		return nil, ErrConfig
 	}

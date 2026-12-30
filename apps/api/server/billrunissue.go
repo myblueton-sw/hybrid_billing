@@ -31,7 +31,7 @@ func (s *Server) billRunIssueDefinitions() []commands.Definition {
 	schedule := definition
 	schedule.ID = scheduleIssueCommand
 	schedule.Handler = scheduleIssueHandler{s: s}
-	schedule.Fields = append(fields, commands.Field{Name: "issue_at", Type: commands.Timestamp, Required: true})
+	schedule.Fields = append(fields, commands.Field{Name: "issue_at", Type: commands.Timestamp})
 	return []commands.Definition{definition, schedule}
 }
 

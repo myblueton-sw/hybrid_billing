@@ -112,6 +112,19 @@ func TestCountryPortalBrowser(t *testing.T) {
 }
 
 func runPortalBrowser(t *testing.T, f world, memberPassword string, cases countryInvoices, runner string) {
+	runConsoleJourney(t, f, MemberLogin, memberPassword, cases, runner)
+}
+
+func TestERPGuideBrowser(t *testing.T) {
+	if os.Getenv("HB_ERP_GUIDE_OUTPUT") == "" {
+		t.Skip("explicit isolated browser configuration required")
+	}
+	f := setup(t, SeedSample).ready()
+	f.setPassword(AdminLogin, pw)
+	runConsoleJourney(t, f, AdminLogin, pw, countryInvoices{}, "erp-guide-qa.mjs")
+}
+
+func runConsoleJourney(t *testing.T, f world, login, password string, cases countryInvoices, runner string) {
 	dist := "../../console/dist"
 	if _, err := os.Stat(filepath.Join(dist, "index.html")); err != nil {
 		t.Fatal("build the console first")
@@ -128,7 +141,7 @@ func runPortalBrowser(t *testing.T, f world, memberPassword string, cases countr
 	f.s.origins["http://"+listener.Addr().String()] = true
 	server.Start()
 	defer server.Close()
-	packet, err := json.Marshal(map[string]any{"url": server.URL, "login": MemberLogin, "password": memberPassword, "cases": cases})
+	packet, err := json.Marshal(map[string]any{"url": server.URL, "login": login, "password": password, "cases": cases})
 	f.must(err)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()

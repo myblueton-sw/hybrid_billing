@@ -6,6 +6,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/draftauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -141,6 +142,13 @@ func runRegionalIssue(t *testing.T, taxed, discount bool, currency string) {
 		}
 		if got := documentRead(f, admin, "issuance_draft.inspect", w.draft, map[string]string{}); got.status != 200 || field(got, "module_observation") != billRunIssuedModule {
 			t.Fatal("issued invoice readback failed")
+		}
+	}
+	if f.s.cfg.InvoicePlanDir != "" {
+		claims, err := filepath.Glob(filepath.Join(f.s.cfg.InvoicePlanDir, "claim-*.json"))
+		f.must(err)
+		if len(claims) != 1 {
+			t.Fatal("close should reuse issued snapshot")
 		}
 	}
 	if currency != "" {

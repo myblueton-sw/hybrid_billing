@@ -103,7 +103,7 @@ const words: Record<string, [string, string, string]> = {
     "لا تعديلات. تصدر الفاتورة بالرسوم المحسوبة.",
   ],
   missing: ["No bill run for this month.", "이 달의 청구 실행 내역이 없습니다.", "لا توجد دورة فوترة لهذا الشهر."],
-  internal: ["No chargeback run for this month.", "이 달의 내부 정산 내역이 없습니다.", "لا توجد دورة تحميل تكاليف لهذا الشهر."],
+  internal: ["No internal cost run for this month.", "이 달의 내부 정산 내역이 없습니다.", "لا توجد دورة تحميل تكاليف لهذا الشهر."],
   unknown: [
     "Adjustments are unknown. Refresh to check again.",
     "조정 내역을 확인할 수 없습니다. 새로고침하세요.",

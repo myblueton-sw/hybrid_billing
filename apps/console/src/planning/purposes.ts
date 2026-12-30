@@ -57,9 +57,9 @@ const purposes: Record<string, Tr> = {
 
 const modePurposes: Partial<Record<OperatingProfile, Record<string, Tr>>> = {
   single_enterprise: {
-    B08: ["월 마감 전에 부서별 내부 청구 금액과 승인 상태를 확인합니다.", "Review department charges and approvals before closing the month.", "راجع رسوم الأقسام والموافقات قبل إقفال الشهر."],
-    I01: ["월·부서별 내부 비용 청구 명세서를 조회합니다.", "Look up chargeback statements by month and department.", "ابحث عن كشوف التحميل الداخلي للتكاليف حسب الشهر والقسم."],
-    R01: ["월·부서·공급자별 비용, 내부 청구와 환산 차이를 확정과 잠정으로 나누어 조회합니다.", "See cost, charged-back amounts and the FX difference by month, department and provider, with final and provisional figures kept apart.", "اطّلع على التكلفة والمبالغ المحمَّلة داخليًا وفرق التحويل حسب الشهر والقسم والمزوّد، مع فصل الأرقام النهائية عن المؤقتة."],
+    B08: ["월 마감 전에 부서별 내부 부담액과 승인 상태를 확인합니다.", "Review department charges and approvals before closing the month.", "راجع رسوم الأقسام والموافقات قبل إقفال الشهر."],
+    I01: ["월·부서별 내부 부담 명세서를 조회합니다.", "Look up internal cost statements by month and department.", "ابحث عن كشوف التكاليف الداخلية حسب الشهر والقسم."],
+    R01: ["월·부서·공급자별 비용, 내부 부담액과 환산 차이를 확정과 잠정으로 나누어 조회합니다.", "See cost, internal shares and the FX difference by month, department and provider, with final and provisional figures kept apart.", "اطّلع على التكلفة والمبالغ المحمَّلة داخليًا وفرق التحويل حسب الشهر والقسم والمزوّد، مع فصل الأرقام النهائية عن المؤقتة."],
     O04: ["부서별 계정, 계약, 요금, 월별 청구와 승인을 한곳에서 조회하고, 변경은 각 담당 화면에서 합니다.", "See each department's accounts, contract, pricing, monthly charges and approvals in one place; each change opens on its own screen.", "اطّلع في مكان واحد على حسابات كل قسم وعقده وتسعيره ورسومه الشهرية وموافقاته؛ يُفتح كل تغيير في شاشته الخاصة."],
   },
   group: {

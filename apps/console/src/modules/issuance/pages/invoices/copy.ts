@@ -142,38 +142,38 @@ export type Key = keyof typeof text;
 
 const modeText: Record<Exclude<OperatingProfile, "msp">, Partial<Record<Key, Tr>>> = {
   single_enterprise: {
-    pageLabel: ["Chargeback statements", "내부 비용 청구 명세서", "كشوف التحميل الداخلي للتكاليف"],
+    pageLabel: ["Internal cost statements", "내부 부담 명세서", "كشوف التكاليف الداخلية"],
     rights: [
-      "You can read documents here. Recording an approved document as issued for its chargeback run needs the closing-operator right. Submitting and approving documents need separate issuance rights and are not done here.",
-      "여기에서 문서를 조회할 수 있습니다. 승인된 문서를 해당 내부 비용 청구 실행에 발행됨으로 기록하려면 마감 운영 권한이 필요합니다. 문서 제출과 승인은 별도의 발행 권한이 필요하며 이 화면에서 하지 않습니다.",
-      "يمكنك قراءة المستندات هنا. يحتاج تسجيل المستند المعتمد كصادر لتشغيل التحميل الداخلي الخاص به إلى صلاحية تشغيل الإقفال. يتطلب إرسال المستندات واعتمادها صلاحيات إصدار منفصلة ولا يتم هنا.",
+      "You can read documents here. Recording an approved document as issued for its internal cost run needs the closing-operator right. Submitting and approving documents need separate issuance rights and are not done here.",
+      "여기에서 문서를 조회할 수 있습니다. 승인된 문서를 해당 내부 비용 정산에 발행됨으로 기록하려면 마감 운영 권한이 필요합니다. 문서 제출과 승인은 별도의 발행 권한이 필요하며 이 화면에서 하지 않습니다.",
+      "يمكنك قراءة المستندات هنا. يحتاج تسجيل المستند المعتمد كصادر لاحتساب التكاليف الداخلية الخاص به إلى صلاحية تشغيل الإقفال. يتطلب إرسال المستندات واعتمادها صلاحيات إصدار منفصلة ولا يتم هنا.",
     ],
     customer: ["Department", "부서", "القسم"],
     allCustomers: ["All departments ({n})", "모든 부서({n})", "كل الأقسام ({n})"],
     oneCustomer: ["Department: {name}", "부서: {name}", "القسم: {name}"],
-    tableLabel: ["Chargeback statements, {period}", "{period} 내부 비용 청구 명세서", "كشوف التحميل الداخلي للتكاليف، {period}"],
+    tableLabel: ["Internal cost statements, {period}", "{period} 내부 부담 명세서", "كشوف التكاليف الداخلية، {period}"],
     colCustomer: ["Department", "부서", "القسم"],
-    colRun: ["Chargeback run", "내부 비용 청구 실행", "تشغيل التحميل الداخلي"],
+    colRun: ["Internal cost run", "내부 비용 정산", "احتساب التكاليف الداخلية"],
     noRows: ["No documents for this department in this month.", "이 달에 이 부서의 문서가 없습니다.", "لا توجد مستندات لهذا القسم في هذا الشهر."],
-    back: ["Back to chargeback statements", "내부 비용 청구 명세서 목록으로", "العودة إلى كشوف التحميل الداخلي"],
+    back: ["Back to internal cost statements", "내부 부담 명세서 목록으로", "العودة إلى كشوف التكاليف الداخلية"],
     factCustomer: ["Department", "부서", "القسم"],
-    runHead: ["Chargeback run", "내부 비용 청구 실행", "تشغيل التحميل الداخلي"],
+    runHead: ["Internal cost run", "내부 비용 정산", "احتساب التكاليف الداخلية"],
     handoffs: ["View internal handoffs", "내부 인계 내역 보기", "عرض عمليات التسليم الداخلية"],
-    runMonth: ["Open the {period} chargeback run", "{period} 내부 비용 청구 실행 열기", "فتح تشغيل التحميل الداخلي لشهر {period}"],
-    record: ["Record as issued for the chargeback run", "내부 비용 청구 실행에 발행됨으로 기록", "تسجيل كصادر لتشغيل التحميل الداخلي"],
+    runMonth: ["Open the {period} internal cost run", "{period} 내부 비용 정산 열기", "فتح احتساب التكاليف الداخلية لشهر {period}"],
+    record: ["Record as issued for the internal cost run", "내부 비용 정산에 발행됨으로 기록", "تسجيل كصادر لاحتساب التكاليف الداخلية"],
     recordNote: [
-      "This records this document as the issue evidence for {customer} in the {period} chargeback run. The server completes only this department's issue item; other departments are not changed.",
-      "이 문서를 {period} 내부 비용 청구 실행에서 {customer}의 발행 근거로 기록합니다. 서버는 이 부서의 발행 항목만 완료하며 다른 부서는 바뀌지 않습니다.",
-      "يسجّل هذا المستند كدليل إصدار لـ {customer} في تشغيل التحميل الداخلي لشهر {period}. يُكمل الخادم بند الإصدار لهذا القسم فقط؛ ولا تتغيّر الأقسام الأخرى.",
+      "This records this document as the issue evidence for {customer} in the {period} internal cost run. The server completes only this department's issue item; other departments are not changed.",
+      "이 문서를 {period} 내부 비용 정산에서 {customer}의 발행 근거로 기록합니다. 서버는 이 부서의 발행 항목만 완료하며 다른 부서는 바뀌지 않습니다.",
+      "يسجّل هذا المستند كدليل إصدار لـ {customer} في احتساب التكاليف الداخلية لشهر {period}. يُكمل الخادم بند الإصدار لهذا القسم فقط؛ ولا تتغيّر الأقسام الأخرى.",
     ],
     replaceNote: [
       "If the evidence recorded for this department is stale because it no longer matches the charge, this same action replaces it with this document.",
       "이 부서에 기록된 근거가 청구와 더 이상 맞지 않아 오래된 경우, 같은 작업으로 이 문서로 교체합니다.",
       "إذا كان الدليل المسجّل لهذا القسم قديمًا لأنه لم يعد يطابق الرسوم، فإن الإجراء نفسه يستبدله بهذا المستند.",
     ],
-    recordedDone: ["Recorded as issued for the {period} chargeback run.", "{period} 내부 비용 청구 실행에 발행됨으로 기록했습니다.", "سُجّل كصادر لتشغيل التحميل الداخلي لشهر {period}."],
-    historyLink: ["chargeback run history", "내부 비용 청구 실행 이력", "سجل تشغيل التحميل الداخلي"],
-    runReadFailed: ["The chargeback run could not be read, so its state is unknown.", "내부 비용 청구 실행을 읽지 못해 상태를 알 수 없습니다.", "تعذّرت قراءة تشغيل التحميل الداخلي، لذا حالته غير معروفة."],
+    recordedDone: ["Recorded as issued for the {period} internal cost run.", "{period} 내부 비용 정산에 발행됨으로 기록했습니다.", "سُجّل كصادر لاحتساب التكاليف الداخلية لشهر {period}."],
+    historyLink: ["internal cost run history", "내부 비용 정산 이력", "سجل احتساب التكاليف الداخلية"],
+    runReadFailed: ["The internal cost run could not be read, so its state is unknown.", "내부 비용 정산을 읽지 못해 상태를 알 수 없습니다.", "تعذّرت قراءة احتساب التكاليف الداخلية، لذا حالته غير معروفة."],
   },
   group: {
     pageLabel: ["Invoices and internal statements", "청구서·내부 명세서", "الفواتير والكشوف الداخلية"],
@@ -213,9 +213,9 @@ const runText: Record<RunState, Tr> = {
 };
 
 const runEnterprise: Partial<Record<RunState, Tr>> = {
-  no_run: ["No chargeback run for this month", "이번 달 내부 비용 청구 실행 없음", "لا يوجد تشغيل تحميل داخلي لهذا الشهر"],
-  not_in_run: ["Not in this month's chargeback run", "이번 달 내부 비용 청구 실행에 없음", "ليس في تشغيل التحميل الداخلي لهذا الشهر"],
-  waived: ["Waived in the chargeback run", "내부 비용 청구 실행에서 면제됨", "مُعفى في تشغيل التحميل الداخلي"],
+  no_run: ["No internal cost run for this month", "이번 달 내부 비용 정산 없음", "لا يوجد احتساب داخلي للتكاليف لهذا الشهر"],
+  not_in_run: ["Not in this month's internal cost run", "이번 달 내부 비용 정산에 없음", "ليس في احتساب التكاليف الداخلية لهذا الشهر"],
+  waived: ["Waived in the internal cost run", "내부 비용 정산에서 면제됨", "مُعفى في احتساب التكاليف الداخلية"],
 };
 
 const gateText: Record<string, Tr> = {

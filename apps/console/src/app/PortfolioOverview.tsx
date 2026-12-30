@@ -33,7 +33,7 @@ export function PortfolioOverview(p: Panel) {
               {d.Profile === "msp"
                 ? t("Supplier cost", "공급 원가", "تكلفة المزوّد")
                 : d.Profile === "group"
-                  ? t("External cost", "외부 원가", "التكلفة الخارجية")
+                  ? t("Assigned cost", "귀속 원가", "التكلفة المخصصة")
                   : params.get("area") || d.Role !== "all"
                     ? t("Cost in scope", "선택 범위 비용", "التكلفة ضمن النطاق")
                     : t(

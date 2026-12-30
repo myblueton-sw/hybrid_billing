@@ -74,7 +74,7 @@ export default function ServiceNavigation({
         const changes={billing:business?"business":"",...schedule(entry.path)};
         return <div key={id} className="service-direct" data-owner-item={id} data-section={id==="S03"?"data":id==="I01"?"billing":sectionFor(id)?.key}>
           <a href={planningUrl(entry.path,query,changes)} aria-current={active===id?"page":undefined} onClick={e=>{e.preventDefault();onNavigate(entry.path,changes);}}>
-            <span>{id==="B03"?local(locale,["서비스별 비용","Showback","تكاليف الخدمات"]):id==="R01"?analysisTitle(locale):id==="I01"?invoiceTitle(locale,business):id==="S02"?local(locale,["계정 추가","Add account","إضافة حساب"]):local(locale,screenLabel(id,profile))}</span>
+            <span>{id==="B03"?local(locale,["서비스별 비용","Costs by service","التكاليف حسب الخدمة"]):id==="R01"?analysisTitle(locale):id==="I01"?invoiceTitle(locale,business):id==="S02"?local(locale,["계정 추가","Add account","إضافة حساب"]):local(locale,screenLabel(id,profile))}</span>
           </a>
         </div>;
       })}</div>

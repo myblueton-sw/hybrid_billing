@@ -56,7 +56,7 @@ export function DirectoryManager({
       ? t("Affiliates", "계열사", "الشركات التابعة")
       : t("Teams", "조직", "الفرق"),
     group: t("Service groups", "서비스 그룹", "مجموعات الخدمات"),
-    policy: t("Allocation policies", "배분 정책", "سياسات التوزيع"),
+    policy: t("Cost allocation policies", "비용 배분 정책", "سياسات توزيع التكاليف"),
   };
   const create = {
     unit: group
@@ -67,7 +67,7 @@ export function DirectoryManager({
       "서비스 그룹 만들기",
       "إنشاء مجموعة خدمات",
     ),
-    policy: t("Create policy", "배분 정책 만들기", "إنشاء سياسة"),
+    policy: t("Create policy", "비용 배분 정책 만들기", "إنشاء سياسة"),
   };
   const unitName = (id: string) => units.find((u) => u.ID === id)?.Name ?? id;
   const groupName = (id: string) =>
@@ -200,13 +200,13 @@ export function DirectoryManager({
   return (
     <section className="pf-directory-admin">
       <nav aria-label={t("Management", "관리", "الإدارة")}>
-        <a href={href(screen)}>
+        <a href={href(group ? "O04" : screen)}>
           {t("Cost overview", "비용 현황", "نظرة عامة")}
         </a>
         {(Object.keys(labels) as Kind[]).map((k) => (
           <a
             key={k}
-            href={href(screen, { manage: k })}
+            href={href(group ? (k === "policy" ? "B03" : "O04") : screen, { manage: k })}
             aria-current={kind === k ? "page" : undefined}
           >
             {labels[k]}
@@ -249,11 +249,11 @@ export function DirectoryManager({
         <p>
           {group ? t(
             "Add an affiliate, then assign accounts with a dated policy. Existing demo affiliates stay available.",
-            "계열사를 추가한 후 배분 정책에서 계정과 적용 기간을 지정하세요. 기본 제공 계열사는 유지됩니다.",
+            "계열사를 추가한 후 비용 배분 정책에서 계정과 적용 기간을 지정하세요. 기본 제공 계열사는 유지됩니다.",
             "أضف شركة تابعة ثم حدّد الحسابات والفترة في سياسة التوزيع. تبقى الشركات التجريبية متاحة.",
           ) : t(
             "Add a team, then assign accounts with a dated policy. Existing demo teams stay available.",
-            "조직을 추가한 후 배분 정책에서 계정과 적용 기간을 지정하세요. 기본 제공 조직은 유지됩니다.",
+            "조직을 추가한 후 비용 배분 정책에서 계정과 적용 기간을 지정하세요. 기본 제공 조직은 유지됩니다.",
             "أضف فريقًا ثم حدّد الحسابات والفترة في سياسة التوزيع. تبقى الفرق التجريبية متاحة.",
           )}
         </p>
@@ -262,7 +262,7 @@ export function DirectoryManager({
         <p>
           {t(
             "Group specific service accounts. Costs move only when a policy applies.",
-            "서비스별 청구 계정을 묶습니다. 배분 정책이 적용되는 달에만 원가가 이동합니다.",
+            "서비스별 청구 계정을 묶습니다. 비용 배분 정책이 적용되는 달에만 원가가 이동합니다.",
             "اجمع حسابات الخدمات المحددة. تنتقل التكاليف في أشهر السياسة فقط.",
           )}
         </p>
@@ -408,7 +408,7 @@ export function DirectoryManager({
                       {t(
                         "Internal share (%)",
                         "내부 부담률 (%)",
-                        "نسبة التحميل الداخلي (%)",
+                        "نسبة الحصة الداخلية (%)",
                       )}
                       <input
                         type="number"

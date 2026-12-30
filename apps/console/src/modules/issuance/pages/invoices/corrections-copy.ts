@@ -175,17 +175,17 @@ export type CKey = keyof typeof text;
 const modeText: Record<Exclude<OperatingProfile, "msp">, Partial<Record<CKey, Tr>>> = {
   single_enterprise: {
     intro: [
-      "A closed chargeback run is never reopened. After close, an issued statement changes only by one credit note or by a reissue that names a replacement statement. Every correction needs a second person to approve it.",
-      "마감된 내부 비용 청구 실행은 다시 열지 않습니다. 마감 후 발행된 명세서는 크레딧 노트 1건 또는 대체 명세서를 지정한 재발행으로만 바뀝니다. 모든 정정은 다른 사람의 승인이 필요합니다.",
-      "لا يُعاد فتح تشغيل التحميل الداخلي المُقفل أبدًا. بعد الإقفال، لا يتغيّر الكشف الصادر إلا بإشعار دائن واحد أو بإعادة إصدار تحدد كشفًا بديلًا. يحتاج كل تصحيح إلى اعتماد شخص آخر.",
+      "A closed internal cost run is never reopened. After close, an issued statement changes only by one credit note or by a reissue that names a replacement statement. Every correction needs a second person to approve it.",
+      "마감된 내부 비용 정산은 다시 열지 않습니다. 마감 후 발행된 명세서는 크레딧 노트 1건 또는 대체 명세서를 지정한 재발행으로만 바뀝니다. 모든 정정은 다른 사람의 승인이 필요합니다.",
+      "لا يُعاد فتح احتساب التكاليف الداخلية المُقفل أبدًا. بعد الإقفال، لا يتغيّر الكشف الصادر إلا بإشعار دائن واحد أو بإعادة إصدار تحدد كشفًا بديلًا. يحتاج كل تصحيح إلى اعتماد شخص آخر.",
     ],
-    creditDated: ["Dated {date}; belongs to the {period} chargeback run", "{date} 발행, {period} 내부 비용 청구 실행 소속", "بتاريخ {date}؛ يتبع تشغيل التحميل الداخلي لشهر {period}"],
-    creditPeriod: ["The credit note belongs to the {period} chargeback run, the month of the original.", "크레딧 노트는 원본의 월인 {period} 내부 비용 청구 실행에 속합니다.", "يتبع الإشعار الدائن تشغيل التحميل الداخلي لشهر {period}، وهو شهر الأصل."],
-    notApplied: ["Not applied to a chargeback balance yet", "아직 내부 비용 청구 잔액에 적용되지 않음", "لم يُطبَّق على رصيد تحميل داخلي بعد"],
-    totInvoiced: ["Charged back", "내부 청구액", "المُحمَّل داخليًا"],
-    totNet: ["Net charged back after corrections", "정정 후 순 내부 청구액", "صافي التحميل الداخلي بعد التصحيحات"],
-    monthNoRun: ["There is no chargeback run for {period}, so nothing is closed or corrected.", "{period} 내부 비용 청구 실행이 없어 마감되거나 정정된 것이 없습니다.", "لا يوجد تشغيل تحميل داخلي لشهر {period}، لذا لا يوجد ما أُقفل أو صُحّح."],
-    openRun: ["Open the {period} chargeback run", "{period} 내부 비용 청구 실행 열기", "فتح تشغيل التحميل الداخلي لشهر {period}"],
+    creditDated: ["Dated {date}; belongs to the {period} internal cost run", "{date} 발행, {period} 내부 비용 정산 소속", "بتاريخ {date}؛ يتبع احتساب التكاليف الداخلية لشهر {period}"],
+    creditPeriod: ["The credit note belongs to the {period} internal cost run, the month of the original.", "크레딧 노트는 원본의 월인 {period} 내부 비용 정산에 속합니다.", "يتبع الإشعار الدائن احتساب التكاليف الداخلية لشهر {period}، وهو شهر الأصل."],
+    notApplied: ["Not applied to an internal cost balance yet", "아직 내부 부담 잔액에 적용되지 않음", "لم يُطبَّق على رصيد توزيع داخلي بعد"],
+    totInvoiced: ["Internal statement amount", "명세서상 내부 부담액", "مبلغ كشف التكاليف الداخلية"],
+    totNet: ["Net internal share after corrections", "정정 후 순 내부 부담액", "صافي الحصة الداخلية بعد التصحيحات"],
+    monthNoRun: ["There is no internal cost run for {period}, so nothing is closed or corrected.", "{period} 내부 비용 정산이 없어 마감되거나 정정된 것이 없습니다.", "لا يوجد احتساب داخلي للتكاليف لشهر {period}، لذا لا يوجد ما أُقفل أو صُحّح."],
+    openRun: ["Open the {period} internal cost run", "{period} 내부 비용 정산 열기", "فتح احتساب التكاليف الداخلية لشهر {period}"],
     monthNoDocuments: ["No statements yet, so there is nothing to correct. This is not a zero amount.", "아직 명세서가 없어 정정할 대상이 없습니다. 금액이 0이라는 뜻이 아닙니다.", "لا توجد كشوف بعد، لذا لا يوجد ما يُصحَّح. هذا ليس مبلغًا صفريًا."],
   },
   group: {},
@@ -225,19 +225,19 @@ const blockerText: Record<Blocker, Tr> = {
 };
 
 const blockerEnterprise: Partial<Record<Blocker, Tr>> = {
-  loading: ["Reading the chargeback run and corrections…", "내부 비용 청구 실행과 정정을 읽는 중…", "جارٍ قراءة تشغيل التحميل الداخلي والتصحيحات…"],
+  loading: ["Reading the internal cost run and corrections…", "내부 비용 정산과 정정을 읽는 중…", "جارٍ قراءة احتساب التكاليف الداخلية والتصحيحات…"],
   run_open: [
-    "Corrections exist only after close. This month's chargeback run is still open: change the charge or the statement there, then close the month in the chargeback run.",
-    "정정은 마감 후에만 있습니다. 이번 달 내부 비용 청구 실행이 아직 열려 있으니 청구나 명세서를 그곳에서 바꾼 뒤 월을 마감하세요.",
-    "التصحيحات متاحة بعد الإقفال فقط. لا يزال تشغيل التحميل الداخلي لهذا الشهر مفتوحًا: غيّر الرسوم أو الكشف هناك، ثم أقفل الشهر.",
+    "Corrections exist only after close. This month's internal cost run is still open: change the charge or the statement there, then close the month in the internal cost run.",
+    "정정은 마감 후에만 있습니다. 이번 달 내부 비용 정산이 아직 열려 있으니 청구나 명세서를 그곳에서 바꾼 뒤 월을 마감하세요.",
+    "التصحيحات متاحة بعد الإقفال فقط. لا يزال احتساب التكاليف الداخلية لهذا الشهر مفتوحًا: غيّر الرسوم أو الكشف هناك، ثم أقفل الشهر.",
   ],
-  run_unknown: ["The chargeback run state is unknown, so corrections are not offered.", "내부 비용 청구 실행 상태를 알 수 없어 정정을 제공하지 않습니다.", "حالة تشغيل التحميل الداخلي غير معروفة، لذا لا تُعرض التصحيحات."],
+  run_unknown: ["The internal cost run state is unknown, so corrections are not offered.", "내부 비용 정산 상태를 알 수 없어 정정을 제공하지 않습니다.", "حالة احتساب التكاليف الداخلية غير معروفة، لذا لا تُعرض التصحيحات."],
   no_replacement: [
     "A reissue needs a replacement: an approved, unused statement of the same contract, month and currency. Submit one and have it approved in the approval inbox, then return here.",
     "재발행에는 같은 계약·월·통화로 승인되고 쓰이지 않은 대체 명세서가 필요합니다. 명세서를 제출해 승인함에서 승인받은 뒤 다시 오세요.",
     "تحتاج إعادة الإصدار إلى بديل: كشف معتمد وغير مستخدم للعقد والشهر والعملة نفسها. أرسل كشفًا واحصل على اعتماده في صندوق الاعتماد، ثم عد إلى هنا.",
   ],
-  not_recorded: ["Record this statement as issued for the chargeback run first; only the issued statement of a closed month is corrected.", "먼저 이 명세서를 내부 비용 청구 실행에 발행됨으로 기록하세요. 마감된 월의 발행 명세서만 정정합니다.", "سجّل هذا الكشف كصادر لتشغيل التحميل الداخلي أولًا؛ لا يُصحَّح إلا الكشف الصادر لشهر مُقفل."],
+  not_recorded: ["Record this statement as issued for the internal cost run first; only the issued statement of a closed month is corrected.", "먼저 이 명세서를 내부 비용 정산에 발행됨으로 기록하세요. 마감된 월의 발행 명세서만 정정합니다.", "سجّل هذا الكشف كصادر لاحتساب التكاليف الداخلية أولًا؛ لا يُصحَّح إلا الكشف الصادر لشهر مُقفل."],
 };
 
 const approveText: Record<Exclude<ApproveBlock, "">, Tr> = {
@@ -314,7 +314,7 @@ const refusalText: Record<string, Tr> = {
 
 const refusalMode: Record<Exclude<OperatingProfile, "msp">, Partial<Record<string, Tr>>> = {
   single_enterprise: {
-    run_not_closed: ["The chargeback run of this month is not closed. Corrections exist only after close.", "이번 달 내부 비용 청구 실행이 마감되지 않았습니다. 정정은 마감 후에만 있습니다.", "تشغيل التحميل الداخلي لهذا الشهر غير مُقفل. التصحيحات متاحة بعد الإقفال فقط."],
+    run_not_closed: ["The internal cost run of this month is not closed. Corrections exist only after close.", "이번 달 내부 비용 정산이 마감되지 않았습니다. 정정은 마감 후에만 있습니다.", "احتساب التكاليف الداخلية لهذا الشهر غير مُقفل. التصحيحات متاحة بعد الإقفال فقط."],
     replacement_mismatch: ["The replacement differs in contract, department, entity, currency, precision, month or exchange-rate snapshot.", "대체 명세서의 계약·부서·법인·통화·정밀도·월·환율 스냅숏이 다릅니다.", "يختلف البديل في العقد أو القسم أو الكيان أو العملة أو الدقة أو الشهر أو لقطة سعر الصرف."],
   },
   group: {

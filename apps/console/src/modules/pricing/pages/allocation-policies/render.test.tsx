@@ -24,20 +24,20 @@ const list = (l: L = "en", chooseFor = "") =>
 const detail = (body: unknown, id: string, tab: Tab = "policies", viewer = "sample-admin", l: L = "en", chosen = false) =>
   renderToStaticMarkup(<PoolDetail l={l} api={api} detail={detailOf(clone(body) as Record<string, unknown>, id)} revision="rev-7" chosen={chosen} query={new URLSearchParams("lang=" + l)} tab={tab} viewer={viewer} onChanged={() => undefined} onReload={() => undefined} />);
 
-test("the list shows each pool's latest version, approval and runs, and every published chargeback as allocated plus unallocated equals total", () => {
+test("the list shows each pool's latest version, approval and runs, and every published internal allocation as allocated plus unallocated equals total", () => {
   const html = list();
   const text = visible(html);
   assert.match(html, /href="#\/allocations\?lang=en&amp;pool=shared-platform"/);
   assert.match(text, /shared-platform v2 of 2 · 2026-10 Pool total 4,800.00 USD/);
   assert.match(text, /Awaiting approval/);
   assert.match(text, /Approved Approved by sample-admin-2/);
-  assert.match(text, /chargeback-2026-10-r2 Chargeback Sealed In review/);
+  assert.match(text, /chargeback-2026-10-r2 Internal allocation Sealed In review/);
   assert.match(text, /v1 · chargeback-2026-10 · 2026-10 \(earlier version\) Allocated 3,802.50 USD \+ Unallocated 697.50 USD = Total 4,500.00 USD Balanced/);
   assert.match(html, /<a href="#\/allocations\?lang=en&amp;pool=shared-platform&amp;version=1&amp;run=chargeback-2026-10">v1 · [^<]*chargeback-2026-10[^<]*<\/a> · /);
   assert.match(html, /data-b03-folded="approval"/);
   assert.match(html, /class="[^"]*b03-at-wide[^"]*"/);
   assert.match(html, /href="#\/allocations\?lang=en&amp;pool=shared-platform&amp;version=1&amp;run=chargeback-2026-10"/);
-  assert.equal(text.match(/No chargeback is published/g)?.length, 6);
+  assert.equal(text.match(/No internal allocation is published/g)?.length, 6);
   assert.match(text, /4 shown; end of list/);
   assert.match(visible(list("en", "Allocation basis")), /Choose a pool to see its Allocation basis\./);
 });
@@ -49,7 +49,7 @@ test("an empty list says no pool exists and that this is not a zero amount", () 
   assert.doesNotMatch(visible(html), /0 shown/);
 });
 
-test("a published chargeback shows Allocated + Unallocated = Total as three figures, says it is balanced, and never hides the unallocated remainder", () => {
+test("a published internal allocation shows Allocated + Unallocated = Total as three figures, says it is balanced, and never hides the unallocated remainder", () => {
   const html = detail(platformPublished, "shared-platform", "pools");
   const text = visible(html);
   assert.match(html, /data-b03-figures="explicit"/);
@@ -126,10 +126,10 @@ test("a published run scopes its badges, drops Calculated, and checks the record
   assert.match(visible(detail(platformPublished, "shared-platform", "pools", "x", "ko")), /버전 승인자: sample-admin-2\./);
 });
 
-test("a sealed chargeback names who may not review it; its opener and starter see review blocked, another administrator may review, and publication waits for the review", () => {
+test("a sealed internal allocation names who may not review it; its opener and starter see review blocked, another administrator may review, and publication waits for the review", () => {
   const own = detail(platformReview, "shared-platform", "comparison", "sample-admin-3");
   const text = visible(own);
-  assert.match(text, /Four-eyes rule for the chargeback, so that no one releases shares they prepared: review and publication are done by an administrator who did not open the version \(sample-admin-3 \(you\)\), start the run \(sample-admin-3 \(you\)\) or stage a weight chunk\./);
+  assert.match(text, /Four-eyes rule for the internal allocation, so that no one releases shares they prepared: review and publication are done by an administrator who did not open the version \(sample-admin-3 \(you\)\), start the run \(sample-admin-3 \(you\)\) or stage a weight chunk\./);
   assert.doesNotMatch(text, /\(None\)/);
   assert.match(text, /Version approved by sample-admin\./);
   assert.match(text, /Version: Approved Run: Sealed · In review/);
@@ -141,19 +141,19 @@ test("a sealed chargeback names who may not review it; its opener and starter se
   assert.match(other, /id="b03-review"/);
   assert.doesNotMatch(other, /id="b03-review"[^>]*aria-disabled="true"/);
   assert.match(other, /id="b03-publish"[^>]*aria-disabled="true"/);
-  assert.match(visible(other), /A chargeback is published only after its review is recorded\. Review it first\./);
+  assert.match(visible(other), /An internal allocation is published only after its review is recorded\. Review it first\./);
   assert.match(visible(other), /so you may review and publish it unless you staged a weight chunk\./);
 });
 
-test("the comparison lists each target's difference against the same-period published chargeback, including targets that appear on only one side", () => {
+test("the comparison lists each target's difference against the same-period published internal allocation, including targets that appear on only one side", () => {
   const text = visible(detail(platformReview, "shared-platform", "comparison"));
   assert.match(text, /Not reviewed yet\./);
-  assert.match(text, /Compared with the published chargeback v1 · chargeback-2026-10 for the same period\. Publishing replaces it\./);
+  assert.match(text, /Compared with the published internal allocation v1 · chargeback-2026-10 for the same period\. Publishing replaces it\./);
   assert.match(text, /demo-media -697.50 USD Not in this run 697.50 USD -697.50 USD/);
-  assert.match(text, /demo-north 480.00 USD 480.00 USD Not in the published chargeback 480.00 USD/);
+  assert.match(text, /demo-north 480.00 USD 480.00 USD Not in the published internal allocation 480.00 USD/);
   assert.match(text, /Unallocated remainder 262.50 USD 960.00 USD 697.50 USD 262.50 USD/);
   const fresh = visible(detail(networkReview, "shared-network", "comparison"));
-  assert.match(fresh, /No chargeback is published for this period, so each target's amount is new\./);
+  assert.match(fresh, /No internal allocation is published for this period, so each target's amount is new\./);
   assert.match(fresh, /demo-retail 480,000 KRW 480,000 KRW — 480,000 KRW/);
 });
 
@@ -162,7 +162,7 @@ test("a run without readable shares says Not calculated, this is not zero, with 
   const text = visible(html);
   assert.match(html, /data-b03-figures="not-calculated"/);
   assert.match(text, /Allocated Not calculated .* Unallocated Not calculated .* Total 300,000 KRW/);
-  assert.match(text, /Not calculated, this is not zero\. Shares are readable once a chargeback is sealed or any run is published\./);
+  assert.match(text, /Not calculated, this is not zero\. Shares are readable once an internal allocation is sealed or any run is published\./);
   assert.match(text, /1 of 2 weight chunks are staged\. Next step: Stage the remaining chunks\. Do this through the shared pool API \(shared_pool\.stage\) until this screen supports it\./);
   assert.match(text, /simulation-a \(Shown\) Staging Not calculated Simulation Not calculated/);
   assert.match(text, /simulation-old Withdrawn — Simulation Not calculated/);

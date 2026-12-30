@@ -142,17 +142,17 @@ export function InternalSummary(p: FlowProps) {
       <div className="pf-row">
         <h2>
           {screen === "B08"
-            ? t("Showback · cost", "Showback · 귀속 원가", "عرض التكاليف")
+            ? t("Assigned cost", "귀속 원가", "التكلفة المخصصة")
             : approved
               ? t(
-                  "Confirmed Chargeback",
-                  "Chargeback · 확정 부담액",
-                  "التحميل الداخلي المعتمد",
+                  "Approved internal share",
+                  "승인된 내부 부담액",
+                  "الحصة الداخلية المعتمدة",
                 )
               : t(
-                  "Chargeback preview",
-                  "Chargeback · 예상 부담액",
-                  "معاينة التحميل الداخلي",
+                  "Estimated internal share",
+                  "예상 내부 부담액",
+                  "الحصة الداخلية المقدّرة",
                 )}
         </h2>
         <strong dir="ltr">
@@ -235,7 +235,7 @@ export function InternalSummary(p: FlowProps) {
           {!status && d.Month === "2026-02" && (
             <small>
               {t(
-                "February stays open for testing. Use January to review chargebacks.",
+                "February stays open for testing. Use January to review internal cost statements.",
                 "2월은 테스트를 위해 열어 둡니다. 승인 절차는 1월에서 확인하세요.",
                 "فبراير مفتوح للاختبار. راجع الاعتماد في يناير.",
               )}
@@ -369,18 +369,14 @@ export function InternalReview({
             )}
           </p>
         ) : (
-          <Button
-            variant="primary"
-            busy={busy}
-            blocked={busy}
-            onClick={() => void approve()}
-          >
-            {t(
-              "Approve internal statement",
-              "내부 명세 승인",
-              "اعتماد الكشف الداخلي",
-            )}
-          </Button>
+          <>
+            <p>
+              <bdi>{b.Month}</bdi> · {t("All units and providers in this month", "이달의 전체 조직 및 공급사", "جميع الوحدات والمزوّدين لهذا الشهر")}
+            </p>
+            <Button variant="primary" busy={busy} blocked={busy} onClick={() => void approve()}>
+              {t("Approve full month", "월 전체 승인", "اعتماد الشهر بالكامل")}
+            </Button>
+          </>
         )}
       </details>
     </section>

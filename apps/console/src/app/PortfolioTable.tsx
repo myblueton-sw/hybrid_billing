@@ -233,8 +233,8 @@ export function PortfolioTable(p: Panel) {
               ]
             : g || (e && screen==="B08")
               ? [
-                  t("External cost", "외부 원가", "تكلفة خارجية"),
-                  t("Internal share", "내부 배분", "حصة داخلية"),
+                  t("Assigned cost", "귀속 원가", "التكلفة المخصصة"),
+                  t("Internal share", "내부 부담액", "الحصة الداخلية"),
                   diff,
                   status,
                 ]
@@ -316,7 +316,7 @@ export function PortfolioTable(p: Panel) {
     head.push(d.Basis ? t("Allocations", "배분 항목", "التوزيعات") : t("Billing accounts", "청구 계정", "حسابات الفوترة"));
     rows[0].cells.push(d.Rows[0].Services);
     if (bills && !g && !e) {
-      head.push(g ? t("Internal share", "내부 배분", "حصة داخلية") : t("Budget", "예산", "الميزانية"));
+      head.push(g ? t("Internal share", "내부 부담액", "الحصة الداخلية") : t("Budget", "예산", "الميزانية"));
       rows[0].cells.push(num(g ? d.Filtered.Transfer : d.Filtered.Budget));
     }
   }
@@ -393,9 +393,9 @@ export function PortfolioTable(p: Panel) {
       {g && (
         <p>
           {t(
-            "The internal share is included in external cost.",
-            "내부 배분액은 외부 원가에 포함됩니다.",
-            "الحصة الداخلية مشمولة في التكلفة الخارجية.",
+            "The internal share is included in assigned cost.",
+            "내부 부담액은 귀속 원가에 포함됩니다.",
+            "الحصة الداخلية مشمولة في التكلفة المخصصة.",
           )}
         </p>
       )}

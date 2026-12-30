@@ -251,7 +251,7 @@ export const approvalKindLabel = known({
 
 export const pathLabel = known({
   external_invoice: ["Invoice", "청구서", "فاتورة"],
-  internal_chargeback: ["Internal chargeback", "내부 비용 청구", "تحميل داخلي للتكاليف"],
+  internal_chargeback: ["Internal cost allocation", "내부 비용 배분", "توزيع داخلي للتكاليف"],
 }, ["Recorded path", "기록된 경로", "المسار المسجّل"]);
 
 export const roundingLabel = known({
@@ -321,8 +321,8 @@ const nounText: Record<Mode, Partial<Record<Key, Tr>>> = {
     scopeLabel: ["Department list scope", "부서 목록 범위", "نطاق قائمة الأقسام"],
     search: ["Search departments", "부서 검색", "البحث في الأقسام"],
     tableLabel: ["Departments", "부서 목록", "قائمة الأقسام"],
-    colStatus: ["Status in the chargeback run", "내부 비용 청구 실행 상태", "الحالة في تشغيل التحميل الداخلي للتكاليف"],
-    moneyWithheld: ["Not shown: needs the chargeback-run read right", "표시 안 함: 내부 비용 청구 실행 조회 권한 필요", "غير معروض: يتطلب صلاحية قراءة تشغيل التحميل الداخلي للتكاليف"],
+    colStatus: ["Status in the internal cost run", "내부 비용 정산 상태", "الحالة في احتساب التكاليف الداخلية"],
+    moneyWithheld: ["Not shown: needs the internal cost run read right", "표시 안 함: 내부 비용 정산 조회 권한 필요", "غير معروض: يتطلب صلاحية قراءة احتساب التكاليف الداخلية"],
     moreRows: ["Show more departments", "부서 더 보기", "عرض مزيد من الأقسام"],
     moreFailed: ["More departments could not be loaded. Try again.", "부서를 더 불러오지 못했습니다. 다시 시도하세요.", "تعذّر تحميل مزيد من الأقسام. حاول مجددًا."],
     noRows: ["No departments are in this list.", "이 목록에 부서가 없습니다.", "لا توجد أقسام في هذه القائمة."],
@@ -336,18 +336,18 @@ const nounText: Record<Mode, Partial<Record<Key, Tr>>> = {
     openFull: ["Open the department page", "부서 화면 열기", "فتح صفحة القسم"],
     closePaneLabel: ["Close the department summary", "부서 요약 닫기", "إغلاق ملخص القسم"],
     tabsLabel: ["Department sections", "부서 정보 구분", "أجزاء صفحة القسم"],
-    runHeading: ["Chargeback run", "내부 비용 청구 실행", "تشغيل التحميل الداخلي للتكاليف"],
-    runLine: ["Status in the {period} chargeback run", "{period} 내부 비용 청구 실행 상태", "الحالة في تشغيل التحميل الداخلي للتكاليف لشهر {period}"],
+    runHeading: ["Internal cost run", "내부 비용 정산", "احتساب التكاليف الداخلية"],
+    runLine: ["Status in the {period} internal cost run", "{period} 내부 비용 정산 상태", "الحالة في احتساب التكاليف الداخلية لشهر {period}"],
     customerStatus: ["This department", "이 부서", "هذا القسم"],
-    runOpen: ["Open the {period} chargeback run", "{period} 내부 비용 청구 실행 열기", "فتح تشغيل التحميل الداخلي للتكاليف لشهر {period}"],
+    runOpen: ["Open the {period} internal cost run", "{period} 내부 비용 정산 열기", "فتح احتساب التكاليف الداخلية لشهر {period}"],
     nothingNext: ["Nothing to do for this department in this month.", "이번 달 이 부서에 할 일이 없습니다.", "لا شيء مطلوب لهذا القسم في هذا الشهر."],
     noAccountRows: ["No accounts are assigned to this department.", "이 부서에 귀속된 계정이 없습니다.", "لا توجد حسابات مُسندة إلى هذا القسم."],
-    accountsWithheld: ["Accounts are not shown: they need the chargeback-run read right.", "계정은 표시하지 않습니다. 내부 비용 청구 실행 조회 권한이 필요합니다.", "لا تُعرض الحسابات: تتطلب صلاحية قراءة تشغيل التحميل الداخلي للتكاليف."],
-    noCharges: ["No chargeback runs include this department yet.", "이 부서가 포함된 내부 비용 청구 실행이 아직 없습니다.", "لا يوجد تشغيل تحميل داخلي للتكاليف يشمل هذا القسم بعد."],
-    chargesWithheld: ["Monthly charges are not shown: they need the chargeback-run read right.", "월별 청구는 표시하지 않습니다. 내부 비용 청구 실행 조회 권한이 필요합니다.", "لا تُعرض الرسوم الشهرية: تتطلب صلاحية قراءة تشغيل التحميل الداخلي للتكاليف."],
+    accountsWithheld: ["Accounts are not shown: they need the internal cost run read right.", "계정은 표시하지 않습니다. 내부 비용 정산 조회 권한이 필요합니다.", "لا تُعرض الحسابات: تتطلب صلاحية قراءة احتساب التكاليف الداخلية."],
+    noCharges: ["No internal cost runs include this department yet.", "이 부서가 포함된 내부 비용 정산이 아직 없습니다.", "لا يوجد احتساب داخلي للتكاليف يشمل هذا القسم بعد."],
+    chargesWithheld: ["Monthly charges are not shown: they need the internal cost run read right.", "월별 청구는 표시하지 않습니다. 내부 비용 정산 조회 권한이 필요합니다.", "لا تُعرض الرسوم الشهرية: تتطلب صلاحية قراءة احتساب التكاليف الداخلية."],
     noApprovals: ["No approval requests for this department.", "이 부서의 승인 요청이 없습니다.", "لا توجد طلبات اعتماد لهذا القسم."],
     approvalsScope: ["Charge approvals of this department's contracts. Other approval kinds are in Approvals.", "이 부서 계약의 청구 승인입니다. 다른 종류의 승인은 승인 화면에 있습니다.", "اعتمادات الرسوم لعقود هذا القسم. أنواع الاعتماد الأخرى في الاعتمادات."],
-    withheldNote: ["Not shown: charge and account figures need the chargeback-run read right.", "표시 안 함: 청구 금액과 계정 수치는 내부 비용 청구 실행 조회 권한이 필요합니다.", "غير معروض: تتطلب أرقام الرسوم والحسابات صلاحية قراءة تشغيل التحميل الداخلي للتكاليف."],
+    withheldNote: ["Not shown: charge and account figures need the internal cost run read right.", "표시 안 함: 청구 금액과 계정 수치는 내부 비용 정산 조회 권한이 필요합니다.", "غير معروض: تتطلب أرقام الرسوم والحسابات صلاحية قراءة احتساب التكاليف الداخلية."],
     inquiriesNote: ["Select a department to review inquiries by month.", "부서를 선택하면 월별 문의를 확인할 수 있습니다.", "اختر قسمًا لمراجعة الاستفسارات حسب الشهر."],
     sortedNote: ["Departments that need action come first, then by name.", "처리가 필요한 부서를 먼저, 그다음 이름순으로 표시합니다.", "تظهر الأقسام التي تحتاج إلى إجراء أولًا، ثم حسب الاسم."],
     sortedPartial: ["The order covers the {n} departments loaded so far; show more to include the rest.", "지금까지 불러온 부서 {n}곳 안에서 정렬했습니다. 나머지를 포함하려면 더 보기를 누르세요.", "يشمل الترتيب {n} من الأقسام المحمّلة حتى الآن؛ اعرض المزيد لتضمين البقية."],
@@ -385,25 +385,25 @@ const nounText: Record<Mode, Partial<Record<Key, Tr>>> = {
 const tableText: Record<Mode, Partial<Record<Tables, Record<string, Tr>>>> = {
   single_enterprise: {
     status: {
-      not_in_run: ["Not in the chargeback run", "내부 비용 청구 실행에 없음", "ليس في تشغيل التحميل الداخلي للتكاليف"],
-      no_bill_run: ["No chargeback run", "내부 비용 청구 실행 없음", "لا يوجد تشغيل تحميل داخلي للتكاليف"],
+      not_in_run: ["Not in the internal cost run", "내부 비용 정산에 없음", "ليس في احتساب التكاليف الداخلية"],
+      no_bill_run: ["No internal cost run", "내부 비용 정산 없음", "لا يوجد احتساب داخلي للتكاليف"],
     },
     chargeAbsent: {
-      no_bill_run: ["No chargeback run for this month", "이번 달 내부 비용 청구 실행 없음", "لا يوجد تشغيل تحميل داخلي للتكاليف لهذا الشهر"],
-      not_in_run: ["Not in this month's chargeback run", "이번 달 내부 비용 청구 실행에 없음", "ليس في تشغيل التحميل الداخلي للتكاليف لهذا الشهر"],
+      no_bill_run: ["No internal cost run for this month", "이번 달 내부 비용 정산 없음", "لا يوجد احتساب داخلي للتكاليف لهذا الشهر"],
+      not_in_run: ["Not in this month's internal cost run", "이번 달 내부 비용 정산에 없음", "ليس في احتساب التكاليف الداخلية لهذا الشهر"],
     },
     changeAbsent: {
-      no_previous_run: ["No previous chargeback run to compare", "비교할 이전 내부 비용 청구 실행 없음", "لا يوجد تشغيل تحميل داخلي سابق للمقارنة"],
-      not_in_previous_run: ["Not in last month's chargeback run", "전월 내부 비용 청구 실행에 없음", "ليس في تشغيل التحميل الداخلي للشهر السابق"],
+      no_previous_run: ["No previous internal cost run to compare", "비교할 이전 내부 비용 정산 없음", "لا يوجد احتساب داخلي للتكاليف سابق للمقارنة"],
+      not_in_previous_run: ["Not in last month's internal cost run", "전월 내부 비용 정산에 없음", "ليس في احتساب التكاليف الداخلية للشهر السابق"],
     },
     next: {
-      add_to_bill_run: ["Add to the {period} chargeback run", "{period} 내부 비용 청구 실행에 추가", "إضافة إلى تشغيل التحميل الداخلي للتكاليف لشهر {period}"],
+      add_to_bill_run: ["Add to the {period} internal cost run", "{period} 내부 비용 정산에 추가", "إضافة إلى احتساب التكاليف الداخلية لشهر {period}"],
     },
     charged: {
       not_attributed_in_period: ["Not assigned to this department during the month", "이번 달에는 이 부서에 귀속되지 않음", "غير مُسند إلى هذا القسم خلال الشهر"],
     },
     tab: {
-      invoices: ["Chargeback statements", "내부 비용 청구 명세서", "كشوف التحميل الداخلي للتكاليف"],
+      invoices: ["Internal cost statements", "내부 부담 명세서", "كشوف التكاليف الداخلية"],
     },
   },
   group: {
@@ -414,7 +414,7 @@ const tableText: Record<Mode, Partial<Record<Tables, Record<string, Tr>>>> = {
 };
 const interimText: Record<Mode, Record<"invoices" | "inquiries", { purpose: Tr; meanwhileText?: Tr }>> = {
   single_enterprise: {
-    invoices: { purpose: ["This tab will show this department's chargeback statements and corrections.", "이 탭에서는 이 부서의 내부 비용 청구 명세서와 정정 내역을 보여 줄 예정입니다.", "سيعرض هذا التبويب كشوف التحميل الداخلي لهذا القسم وتصحيحاتها."] },
+    invoices: { purpose: ["This tab will show this department's internal cost statements and corrections.", "이 탭에서는 이 부서의 내부 부담 명세서와 정정 내역을 보여 줄 예정입니다.", "سيعرض هذا التبويب كشوف التكاليف الداخلية لهذا القسم وتصحيحاتها."] },
     inquiries: {
       purpose: ["This tab will show this department's inquiries and credits.", "이 탭에서는 이 부서의 문의와 크레딧을 보여 줄 예정입니다.", "سيعرض هذا التبويب استفسارات هذا القسم وأرصدته الدائنة."],
       meanwhileText: ["Meanwhile, check this department's approval requests in {link}.", "그동안 {link}에서 이 부서의 승인 요청을 확인하세요.", "في الأثناء، تحقّق من طلبات اعتماد هذا القسم في {link}."],

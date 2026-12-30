@@ -195,7 +195,7 @@ export function FocusCycle({ l, csrf, screen, params, onState }: Props) {
     S01: t("Connections", "연결", "الاتصالات"),
     S03: t("Collection", "수집 내역", "الجمع"),
     S04: t("Costs", "비용 탐색기", "التكاليف"),
-    B03: t("Allocation & Showback", "배분 · Showback", "التوزيع وعرض التكاليف"),
+    B03: t("Cost allocation", "비용 배분", "توزيع التكاليف"),
     B08: t("Settlement", "월 정산", "التسوية"),
     I01: t("Invoices", "청구서", "الفواتير"),
   };
@@ -644,8 +644,8 @@ export function FocusCycle({ l, csrf, screen, params, onState }: Props) {
                   <div>
                     <h2>
                       {t(
-                        "Service mapping & Showback",
-                        "서비스 매핑 · Showback",
+                        "Service mapping and costs",
+                        "서비스 매핑 및 비용",
                         "ربط الخدمات وعرض التكاليف",
                       )}
                     </h2>

@@ -102,15 +102,15 @@ test("enterprise mode words every bill-run, invoice and customer string for char
   const list = exportList({ exports: [exportRow({ document_state: "not_current" }), exportRow({ export: "xp-" + "u".repeat(40), document_state: "unavailable" }),
     exportRow({ export: "xp-" + "e".repeat(40), state: "confirmed", confirmed_by: "sample-admin", confirmed_at: "t", document_state: "not_current" })], next: "xp-x" });
   const text = visible(within("single_enterprise", <FilesTable ctx={ctx("en", "sample-admin-2")} list={list} period="2026-11" width="wide" onDone={noop} />));
-  assert.match(text, /statement was replaced in the chargeback run/);
-  assert.match(text, /Record the statement as issued again in Chargeback statements/);
+  assert.match(text, /statement was replaced in the internal cost run/);
+  assert.match(text, /Record the statement as issued again in Internal cost statements/);
   assert.match(text, /Statement replaced This confirmed file is still valid evidence for the statement/);
   assert.match(text, /Narrow the list with a department/);
   assert.doesNotMatch(text, /bill run|Invoices|customer/i);
   const c = handoffCopy("single_enterprise");
-  assert.match(c.refusalLabel("en", "document_not_current"), /chargeback run/);
-  assert.match(c.refusalLabel("en", "issue_not_recorded"), /Chargeback statements/);
-  assert.match(c.t("en", "rights"), /chargeback statement read access/);
+  assert.match(c.refusalLabel("en", "document_not_current"), /internal cost run/);
+  assert.match(c.refusalLabel("en", "issue_not_recorded"), /Internal cost statements/);
+  assert.match(c.t("en", "rights"), /internal cost statement read access/);
   assert.match(handoffCopy("group").refusalLabel("en", "issue_not_recorded"), /Invoices and internal statements/);
   assert.match(handoffCopy("msp").refusalLabel("en", "issue_not_recorded"), /Record it in Invoices first/);
 });

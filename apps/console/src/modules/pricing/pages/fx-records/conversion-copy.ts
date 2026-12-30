@@ -18,24 +18,24 @@ const customerNoun: Record<OperatingProfile, W> = {
   single_enterprise: ["department", "부서", "هذا القسم"],
   group: ["group company", "계열사", "هذه الشركة في المجموعة"],
 };
-const runNoun = (l: Locale, m: OperatingProfile) => (enterprise(m) ? say(l, ["chargeback run", "내부 비용 청구 실행", "تشغيل التحميل الداخلي للتكاليف"]) : say(l, ["bill run", "청구 실행", "تشغيل الفوترة"]));
+const runNoun = (l: Locale, m: OperatingProfile) => (enterprise(m) ? say(l, ["internal cost run", "내부 비용 정산", "احتساب التكاليف الداخلية"]) : say(l, ["bill run", "청구 실행", "تشغيل الفوترة"]));
 const Cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const billedWords: Record<OperatingProfile, W> = {
   msp: ["Billed total", "청구 합계", "الإجمالي المفوتر"],
-  single_enterprise: ["Chargeback total", "내부 비용 청구 합계", "إجمالي التحميل الداخلي للتكاليف"],
+  single_enterprise: ["Total internal share", "내부 부담액 합계", "إجمالي التوزيع الداخلي للتكاليف"],
   group: ["Billed total", "청구 합계", "الإجمالي المفوتر"],
 };
 
 const billedNoteWords: Record<OperatingProfile, W> = {
   msp: ["In the billing currency, after conversion. Approval and the invoice use this total.", "환산 후 청구 통화 금액입니다. 승인과 청구서는 이 합계를 씁니다.", "بعملة الفوترة بعد التحويل. يستخدم الاعتماد والفاتورة هذا الإجمالي."],
-  single_enterprise: ["In the billing currency, after conversion. Approval and the chargeback statement use this total.", "환산 후 청구 통화 금액입니다. 승인과 내부 비용 청구 명세서는 이 합계를 씁니다.", "بعملة الفوترة بعد التحويل. يستخدم الاعتماد وكشف التحميل الداخلي للتكاليف هذا الإجمالي."],
+  single_enterprise: ["In the billing currency, after conversion. Approval and the internal cost statement use this total.", "환산 후 청구 통화 금액입니다. 승인과 내부 부담 명세서는 이 합계를 씁니다.", "بعملة الفوترة بعد التحويل. يستخدم الاعتماد وكشف التكاليف الداخلية هذا الإجمالي."],
   group: ["In the billing currency, after conversion. Approval and the invoice or internal statement use this total.", "환산 후 청구 통화 금액입니다. 승인과 청구서·내부 명세서는 이 합계를 씁니다.", "بعملة الفوترة بعد التحويل. يستخدم الاعتماد والفاتورة أو الكشف الداخلي هذا الإجمالي."],
 };
 
 const runWords: Record<OperatingProfile, W> = {
   msp: ["Bill runs › Charges", "청구 실행 › 청구 후보", "تشغيلات الفوترة › الرسوم"],
-  single_enterprise: ["Chargeback runs › Charges", "내부 비용 청구 실행 › 청구 후보", "تشغيلات التحميل الداخلي للتكاليف › الرسوم"],
+  single_enterprise: ["Internal cost runs › Charges", "내부 비용 정산 › 청구 후보", "عمليات احتساب التكاليف الداخلية › الرسوم"],
   group: ["Bill runs › Charges", "청구 실행 › 청구 후보", "تشغيلات الفوترة › الرسوم"],
 };
 

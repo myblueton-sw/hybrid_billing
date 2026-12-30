@@ -31,7 +31,7 @@ export function Showback({l,data,save,busy}:Props){
  const items=rows.map(r=>decide(r,services,data.rules))
  const pending=items.filter(x=>!x.service)
  const selected=items.find(x=>x.row.id===id)
- const tabs=[t("Cost mapping","비용 매핑","ربط التكاليف"),t("Services","서비스 관리","الخدمات"),"Showback"]
+ const tabs=[t("Cost mapping","비용 매핑","ربط التكاليف"),t("Services","서비스 관리","الخدمات"),t("Costs by service","서비스별 비용","التكاليف حسب الخدمة")]
  const names={once:t("This revision only","이번 수집분만","هذه النسخة فقط"),product:t("Same scope and product","같은 범위와 상품","نفس النطاق والمنتج"),scope:t("Entire scope","범위 전체","النطاق بالكامل"),tag:t("Exact tag","동일 태그","الوسم المطابق")}
  const unassigned=t("Unassigned","미지정","غير معين")
  const state=(x:Entry)=>x.conflict?t("Conflict","규칙 충돌","تعارض"):x.service?.name||(x.hits.length?t("Expired","기간 확인","راجع الفترة"):unassigned)
@@ -101,7 +101,7 @@ export function Showback({l,data,save,busy}:Props){
  {tab===0&&<>
  <div className="sb-line"><Button onClick={()=>{clear();setAll(!all)}}>{all?t("Needs review only","확인 필요만 보기","للمراجعة فقط"):t("All costs","전체 비용 보기","كل التكاليف")}</Button>
  <input type="search" aria-label={scope} placeholder={t("Provider, scope or product","공급사, 범위, 상품 검색","بحث")} value={query} onChange={e=>{setId("");cancelRule("");search(e.target.value)}}/></div>
- {!visible.length?<p>{!pending.length&&!all?t("All costs assigned. Open Showback for details.","모든 비용을 배정했습니다. Showback에서 내역을 확인하세요.","تم التعيين. راجع Showback."):t("No matches","검색 결과가 없습니다.","لا نتائج")}</p>:
+ {!visible.length?<p>{!pending.length&&!all?t("All costs assigned. See Costs by service for details.","모든 비용을 배정했습니다. 서비스별 비용에서 내역을 확인하세요.","تم التعيين. راجع التكاليف حسب الخدمة."):t("No matches","검색 결과가 없습니다.","لا نتائج")}</p>:
  <table><thead><tr><th>{scope}</th><th>{svc}</th><th>{cost}</th><th>{t("Action","작업","إجراء")}</th></tr></thead><tbody>
  {visible.map(x=><Fragment key={x.row.id}><tr><td><strong>{x.row.provider} · {x.row.label}</strong><small>{x.row.product}</small></td><td>{state(x)}<small>{x.hits[0]&&names[x.hits[0].mode]}</small></td><td><bdi>{money(x.amount)}</bdi></td><td><Button size="compact" onClick={()=>{to("");setMode("once");setReason("");cancelRule("");setId(id===x.row.id?"":x.row.id)}}>{x.row.id===id?t("Close","닫기","إغلاق"):x.service?t("Review","검토","مراجعة"):t("Assign","지정","تعيين")}</Button></td></tr>
  {selected===x&&<tr><td colSpan={4}>{editor(x)}</td></tr>}</Fragment>)}

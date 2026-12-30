@@ -52,7 +52,7 @@ export function Summary({ data: d, t, screen, params, names }: Panel) {
   const cost = m
     ? t("Supplier cost", "공급 원가", "تكلفة المزوّد")
     : g
-      ? t("External cost", "외부 원가", "التكلفة الخارجية")
+      ? t("Assigned cost", "귀속 원가", "التكلفة المخصصة")
       : ["area", "business", "provider", "account"].some((k) =>
             params.get(k),
           ) || d.Role !== "all"
@@ -61,9 +61,9 @@ export function Summary({ data: d, t, screen, params, names }: Panel) {
   const billed = chargeLabel(t, d.Phase);
   const budget = t("Budget", "예산", "الميزانية");
   const internal = t(
-    "Internal allocation within external cost",
-    "외부 원가 중 내부 배분액",
-    "التوزيع الداخلي ضمن التكلفة الخارجية",
+    "Internal share of assigned cost",
+    "귀속 원가 중 내부 부담액",
+    "الحصة الداخلية ضمن التكلفة المخصصة",
   );
   const delta = s.Cost - s.Prior;
   if (

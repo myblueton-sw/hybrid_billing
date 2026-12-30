@@ -62,14 +62,14 @@ test("mode labels change the nouns, never the amounts or the actions", () => {
   const base = visible(within("msp", <ListTable l="en" docs={docs()} run={read()} query={new URLSearchParams()} width="wide" />));
   const enterprise = visible(within("single_enterprise", <ListTable l="en" docs={docs()} run={read()} query={new URLSearchParams()} width="wide" />));
   const group = visible(within("group", <ListTable l="en" docs={docs()} run={read()} query={new URLSearchParams()} width="wide" />));
-  assert.match(enterprise, /Chargeback statements, 2026-11 View issuance drafts Department Review state Total Chargeback run Source charge/);
+  assert.match(enterprise, /Internal cost statements, 2026-11 View issuance drafts Department Review state Total Internal cost run Source charge/);
   assert.match(group, /Invoices and internal statements, 2026-11 View issuance drafts Group company Review state Total Bill run Source charge/);
   const amounts = (s: string) => s.match(/[\d,]+\.\d+ (USD|EUR)/g);
   assert.deepEqual(amounts(enterprise), amounts(base));
   assert.deepEqual(amounts(group), amounts(base));
   for (const l of ["ko", "ar"] as const) {
     const html = within("single_enterprise", <ListTable l={l} docs={docs()} run={read()} query={new URLSearchParams()} width="wide" />);
-    assert.match(visible(html), l === "ko" ? /2026-11 내부 비용 청구 명세서/ : /كشوف التحميل الداخلي للتكاليف، 2026-11/);
+    assert.match(visible(html), l === "ko" ? /2026-11 내부 부담 명세서/ : /كشوف التكاليف الداخلية، 2026-11/);
   }
 });
 
@@ -114,7 +114,7 @@ test("record as issued is a primary action for an open item, the same action rep
   const norev = visible(within("msp", <RecordIssued l="en" api={api} row={row} inspection={inspection()} link={runLinkOf(read(), row.contract)} revision="" query={new URLSearchParams()} onDone={noop} onReload={noop} />));
   assert.match(norev, /The current revision could not be read/);
   const enterprise = visible(within("single_enterprise", <RecordIssued l="ko" api={api} row={row} inspection={inspection()} link={runLinkOf(read(), row.contract)} revision="r-1" query={new URLSearchParams()} onDone={noop} onReload={noop} />));
-  assert.match(enterprise, /내부 비용 청구 실행에 발행됨으로 기록/);
+  assert.match(enterprise, /내부 비용 정산에 발행됨으로 기록/);
 });
 
 test("customer invoice links never widen to other customers or months", () => {

@@ -3,8 +3,8 @@ type: Runbook
 title: Build Hybrid Billing and run the local demo
 description: Build the Go API and React console from a clean checkout, load synthetic usage and inspect a monthly bill run.
 status: draft
-ticket: HYB-544
-updated: 2026-12-28
+ticket: HYB-561
+updated: 2026-12-30
 sources:
   - resource: ../../go.mod
   - resource: ../../apps/api/cmd/hb-api/main.go
@@ -121,3 +121,19 @@ Stop the console and API with **Ctrl+C** in each terminal. Sample credentials an
 **PASS** on [94dd6c9f](https://github.com/myblueton-sw/hybrid_billing/tree/94dd6c9f5a93d834778a87429ae85dd2029fe8a6) with macOS arm64, Go 1.25.7, Node.js 26.7.0 and npm 11.19.0. A clean checkout passed the Go build, locked npm install and console build. The sample API, loader and Vite development server ran on alternate loopback ports with the proxy pointed at that API. Chromium displayed the loaded workspace, 3,169 rows in Cost explorer and the four-customer bill run.
 
 **UNVERIFIED** on Windows and Linux for this revision. Production installation, external providers, customer delivery and payments are outside this demo.
+
+## Scheduled invoices
+
+Use one fresh private data directory per synthetic run. From the repository root, start the isolated host with the following command. Choose USD, KRW, AED or SAR for the sample contract. KRW uses whole units. The other currencies use two decimal places.
+
+```sh
+go run ./apps/api/cmd/hb-api --seed sample --data ./private-run --invoice-evidence-dir ./private-input --sample-invoice-currency KRW --invoice-scheduler --portal-publication @sample-reissues
+```
+
+This mode excludes persistent demo state, the USD reconciliation fixture, replay, external readers and demo issuance. It cannot issue statutory invoices or submit to a tax service or ERP. The scheduler is off by default. Never use real customer records or credentials here.
+
+1. Configure self issuance in Contracts. Obtain charge approval and supply a private file named `charge-<request>.json` in the evidence directory. Use the [canonical envelope](../../apps/api/server/invoice_evidence.go) with Request, positive Revision and Bundle in Go JSON field order. Keep files within 1 MiB and owner-only on Unix. The [integration fixture](../../apps/api/server/invoicetaxissue_test.go) shows how to bind the source and jurisdiction. No tax rates are supplied by the scheduler.
+2. Run `invoice_tax.freeze` against the charge request with action `prepare`, charge_digest and revision as a separate authorized preparer. The original decision maker confirms with action `confirm` and expected_digest from preparation. Submit and independently approve the matching self invoice.
+3. Send `bill_run.schedule_issue` against the open cycle with contract, document, document_digest, issue_at in RFC 3339 UTC and the usual request ID, expected revision and rationale. Choose a future instant within five minutes and within current authentication validity. Retain the returned job. Each draft allows one queued job. The in-memory queue holds 256 jobs. Restart discards pending work.
+4. Check the scheduled_invoice result and the private `<job>.json` receipt under the data directory for Number, Draft, DraftDigest and SnapshotDigest. A write failure or existing receipt returns reconcile. Never retry issuance to recreate a receipt. Expired sessions, changed evidence, lost permissions or delays over 30 seconds prevent issue. Reconcile any uncertain result against the issued document before further action. A worker panic places the server on hold. Complete the issue stage separately with `bill_run.issue_complete`.
+5. The publication administrator separately supplies a current document.read grant in `sample-reissues.json` under the data directory. Bind scheduled_snapshot to the workspace, customer, draft, draft digest, invoice number, issuer, currency, period and snapshot digest as DownloadRevision. Only document.download with csv permits the download. The [browser test](../../apps/api/server/invoice_scheduler_test.go) includes the exact grant construction. Issued amounts always come from the stored snapshot.

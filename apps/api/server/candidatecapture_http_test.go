@@ -20,7 +20,11 @@ import (
 
 func captureHTTPWorld(t *testing.T, confirm bool, beforeFinance ...func(world)) (world, actor, actor, map[string]string) {
 	t.Helper()
-	f, maker, checker, spec, _ := policyHTTPWorld(t, beforeFinance...)
+	return captureHTTPWorldFor(t, "", confirm, beforeFinance...)
+}
+func captureHTTPWorldFor(t *testing.T, currency string, confirm bool, beforeFinance ...func(world)) (world, actor, actor, map[string]string) {
+	t.Helper()
+	f, maker, checker, spec, _ := policyHTTPWorldFor(t, currency, beforeFinance...)
 	provisionPricingCapability(t, f, "use", SampleMember)
 	provisionInputCapability(t, f, inputauthority.Confirm)
 	p := policyRead(f, maker, "prepare", "capture-policy", map[string]string{"spec": spec})

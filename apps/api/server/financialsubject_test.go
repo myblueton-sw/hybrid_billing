@@ -22,7 +22,11 @@ func subjectPolicy(t *testing.T, f world, id, revision, required string) {
 
 func subjectWorld(t *testing.T, beforeFinance ...func(world)) (world, actor, actor, map[string]string, string) {
 	t.Helper()
-	f, maker, checker, fields := captureHTTPWorld(t, true, beforeFinance...)
+	return subjectWorldFor(t, "", beforeFinance...)
+}
+func subjectWorldFor(t *testing.T, currency string, beforeFinance ...func(world)) (world, actor, actor, map[string]string, string) {
+	t.Helper()
+	f, maker, checker, fields := captureHTTPWorldFor(t, currency, true, beforeFinance...)
 	got := policyMutate(f, maker, "capture", "subject-candidate", fields)
 	f.ok(t, "capture", got, "captured", "")
 	subjectPolicy(t, f, "subject-policy", "2", "attribution,input,mapping,result,rule")

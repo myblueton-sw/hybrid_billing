@@ -76,6 +76,9 @@ var (
 var DefaultOrigins = []string{"http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"}
 
 type Config struct {
+	InvoiceEvidenceDir             string
+	SampleInvoiceCurrency          string
+	InvoiceScheduler               bool
 	SchedulePython, ScheduleScript string
 	AWSCostAccount                 string
 	PersistDemo                    bool
@@ -108,6 +111,7 @@ type Config struct {
 }
 
 type Server struct {
+	invoiceQueue               map[[2]string]scheduledInvoice
 	taxBook                    *taxFreeze
 	scheduleSlots              chan struct{}
 	simulation                 *focusSimulation
@@ -353,6 +357,17 @@ func cutScheme(origin string) (string, bool) {
 }
 
 func New(cfg Config) (*Server, error) {
+	if cfg.InvoiceScheduler && cfg.InvoiceEvidenceDir == "" {
+		return nil, ErrConfig
+	}
+	if cfg.InvoiceEvidenceDir != "" && (cfg.Seed != SeedSample || cfg.PersistDemo || cfg.ReplayPath != "" || cfg.DemoIssuance || cfg.AWSCostAccount != "" || len(cfg.Readers) != 0) {
+		return nil, ErrConfig
+	}
+	if cfg.SampleInvoiceCurrency != "" {
+		if _, valid := selfRegion(cfg.SampleInvoiceCurrency); !valid || cfg.Seed != SeedSample {
+			return nil, ErrConfig
+		}
+	}
 	if cfg.DemoIssuance && (cfg.Seed != SeedSample || !cfg.DemoGrants || cfg.AWSCostAccount != "" || cfg.ReplayPath != "" || cfg.PortalPublication != "" || len(cfg.Readers) != 0) {
 		return nil, ErrConfig
 	}

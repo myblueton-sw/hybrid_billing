@@ -182,6 +182,9 @@ func (a *financialIssuance) configurationIntegrity(workspace string, p financial
 	if err != nil {
 		return err
 	}
+	if region, ok := selfRegion(scope.BillingProfile.Currency); selfSetup(p.Spec) && (!ok || !region.matches(p.Spec)) {
+		return bad()
+	}
 	if !reflect.DeepEqual(scope, p.Scope) {
 		return bad()
 	}

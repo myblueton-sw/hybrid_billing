@@ -38,13 +38,22 @@ func setup(t testing.TB, seed string) world {
 
 func setupWithFields(t testing.TB, seed string, fields map[string]gate.FieldClass) world {
 	t.Helper()
+	return setupConfiguredWorld(t, seed, fields, nil)
+}
+
+func setupConfiguredWorld(t testing.TB, seed string, fields map[string]gate.FieldClass, configure func(*Config)) world {
+	t.Helper()
 	now := start
 	mu := &sync.Mutex{}
-	s, err := New(Config{ServiceCatalog: testServiceCatalog(), Data: t.TempDir() + "/data", Seed: seed, Fields: fields, Passwords: fastPasswords(), Clock: func() time.Time {
+	cfg := Config{ServiceCatalog: testServiceCatalog(), Data: t.TempDir() + "/data", Seed: seed, Fields: fields, Passwords: fastPasswords(), Clock: func() time.Time {
 		mu.Lock()
 		defer mu.Unlock()
 		return now
-	}})
+	}}
+	if configure != nil {
+		configure(&cfg)
+	}
+	s, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

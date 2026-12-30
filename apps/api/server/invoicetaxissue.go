@@ -25,7 +25,8 @@ func (a taxDetails) Detail(ws, artifact string) (issuance.DetailFacts, error) {
 		}
 		r, err := entry.receipt(true)
 		p := r.Snapshot.Preview
-		if err != nil || r.Status != "approved" || r.Snapshot.Preview.Evidence.ERP || r.Snapshot.Decision.Actor != entry.ConfirmedBy || p.Evidence.Scope.Workspace != ws || p.Evidence.Profile.Scale == nil || *p.Evidence.Profile.Scale != 2 {
+		scale, known := selfCurrencyScale(p.Evidence.Scope.Currency)
+		if err != nil || r.Status != "approved" || r.Snapshot.Preview.Evidence.ERP || r.Snapshot.Decision.Actor != entry.ConfirmedBy || p.Evidence.Scope.Workspace != ws || p.Evidence.Profile.Scale == nil || !known || *p.Evidence.Profile.Scale != scale || p.Evidence.Profile.Currency != p.Evidence.Scope.Currency || p.Calculation.Total == nil {
 			return issuance.DetailFacts{}, errTaxEvidence
 		}
 		rows := make([]issuance.NetRow, 0, len(p.Calculation.Lines))
@@ -33,10 +34,10 @@ func (a taxDetails) Detail(ws, artifact string) (issuance.DetailFacts, error) {
 			if l.Split == nil {
 				return issuance.DetailFacts{}, errTaxEvidence
 			}
-			rows = append(rows, issuance.NetRow{ID: l.ID, Amount: selfAmount(l.Split.Net)})
+			rows = append(rows, issuance.NetRow{ID: l.ID, Amount: correctionFormat(big.NewInt(l.Split.Net), scale)})
 		}
-		_, facts, err := issuance.NetDetail(ws, artifact, p.Evidence.Scope.Currency, 2, rows)
-		if err != nil || facts.Total != selfAmount(p.Calculation.Total.Net) {
+		_, facts, err := issuance.NetDetail(ws, artifact, p.Evidence.Scope.Currency, scale, rows)
+		if err != nil || facts.Total != correctionFormat(big.NewInt(p.Calculation.Total.Net), scale) {
 			return issuance.DetailFacts{}, errTaxEvidence
 		}
 		return facts, nil
@@ -79,11 +80,19 @@ func (s *Server) bindSelfTax(b *financialIssuanceSource, actor string) error {
 	if !slices.Contains(b.Contributors, entry.Preparer) {
 		b.Contributors = append(b.Contributors, entry.Preparer)
 	}
-	return applySelfTax(b, r.Digest, r.Snapshot.Preview)
+	p := r.Snapshot.Preview
+	region, ok := selfRegion(b.Subject.Currency)
+	if !ok || p.Evidence.Scope.Currency != b.Subject.Currency || p.Evidence.Scope.Customer != b.Customer || p.Evidence.Scope.Issuer != b.Document.IssuerLegalEntityID || p.Evidence.Scope.Contract != b.Contract.ContractID {
+		return errTaxEvidence
+	}
+	if p.Evidence.Jurisdiction != region.Code && !strings.HasPrefix(p.Evidence.Jurisdiction, region.Code+"-") {
+		return errTaxEvidence
+	}
+	return applySelfTax(b, r.Digest, p)
 }
 
 func applySelfTax(b *financialIssuanceSource, digest string, p taxPreview) error {
-	if b.Scale != 2 || b.Subject.Currency != "USD" {
+	if scale, ok := selfCurrencyScale(b.Subject.Currency); !ok || b.Scale != scale {
 		return errTaxEvidence
 	}
 	return applyScaledSelfTax(b, digest, p)
@@ -148,9 +157,4 @@ func applyScaledSelfTax(b *financialIssuanceSource, digest string, p taxPreview)
 	b.Rows, b.Net, b.Tax = rows, fixed(doc.Total.Net), fixed(doc.Total.Tax)
 	b.TaxApproval, b.TaxGross = digest, amount(doc.Total.Gross)
 	return nil
-}
-
-func selfCurrencyScale(currency string) (int, bool) {
-	scale, ok := map[string]int{"KRW": 0, "USD": 2, "AED": 2, "SAR": 2}[currency]
-	return scale, ok
 }

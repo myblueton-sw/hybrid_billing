@@ -75,6 +75,16 @@ func (s *Server) releasedDocuments(g portalGrant, now time.Time) []portalRelease
 	visible := map[string]portalRelease{}
 	pending := []portalRelease{}
 	for _, d := range g.Documents {
+		if d.Release == "scheduled_snapshot" {
+			if s == nil {
+				continue
+			}
+			release, ok := s.scheduledRelease(g, d, now)
+			if !ok {
+				continue
+			}
+			d = release
+		}
 		if d.Release == "on_reissue" {
 			pending = append(pending, d)
 			continue

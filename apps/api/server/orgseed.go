@@ -101,7 +101,7 @@ func (s *Server) seedOrganizations() error {
 		party("sample-unit-north-data", organizations.InternalUnit, "sample-le-north"),
 		party("sample-unit-south-web", organizations.InternalUnit, "sample-le-south"),
 		profile(organizations.BillingProfile{ID: "sample-profile-north", IssuerID: "sample-le-seller", BuyerID: "sample-le-north", PayerID: "sample-le-north",
-			RecipientID: "sample-le-north", Path: organizations.ExternalInvoice, Currency: "USD"}),
+			RecipientID: "sample-le-north", Path: organizations.ExternalInvoice, Currency: s.sampleCurrency()}),
 		profile(organizations.BillingProfile{ID: "sample-profile-south", IssuerID: "sample-le-seller", BuyerID: "sample-le-south", PayerID: "sample-le-south",
 			RecipientID: "sample-le-south", Path: organizations.ExternalInvoice, Currency: "USD"}),
 		profile(organizations.BillingProfile{ID: "sample-profile-north-cb", IssuerID: "sample-le-north", BuyerID: "sample-unit-north-data",

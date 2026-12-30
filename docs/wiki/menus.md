@@ -3,7 +3,7 @@ type: Reference
 title: Console menu and action reference
 description: Screen names, routes, related work, profile differences and unavailable actions.
 status: draft
-ticket: HYB-559
+ticket: HYB-561
 updated: 2026-12-30
 ---
 
@@ -77,7 +77,7 @@ Order for `group` is O01 → O04 → O03.
 | Screen | Menu label | Route | Parent or audience | Task and availability |
 | --- | --- | --- | --- | --- |
 | [O04](../../apps/console/src/modules/organizations/screens.json) · [spec](../../docs/ui/screens/O04/spec.md) | 고객 / Customers | `#/customers` | Direct entry | See each customer's accounts, contract, pricing, monthly charges and approvals in one place. Each change opens on its own screen. |
-| [O03](../../apps/console/src/modules/organizations/screens.json) | 계약 / Contracts | `#/contracts` | Direct entry | Set up the contract parties, schedules, products and documents that decide how each customer is billed. |
+| [O03](../../apps/console/src/modules/organizations/screens.json) | 계약 / Contracts | `#/contracts` | Direct entry | Set up the contract parties, schedules, products and documents that decide how each customer is billed. The billing profile selects the synthetic self-issuance region and time zone. USD uses US and UTC, KRW uses KR and Asia/Seoul, AED uses AE and Asia/Dubai, and SAR uses SA and Asia/Riyadh. Language changes preserve those settings. [Scheduling](install-and-build.md#scheduled-invoices) uses the API. |
 | [O01](../../apps/console/src/modules/organizations/screens.json) | 조직 구조 / Organization structure | `#/organizations` | Direct entry | Browse the organization tree, its accounts and groups, and how they changed over time. |
 | [O02](../../apps/console/src/modules/organizations/screens.json) | 조직 변경 / Organization changes | `#/organization-changes` | O01 | Plan a change to organizations or relationships, check its impact and send it for approval. |
 

@@ -33,7 +33,7 @@ func (a serverInputReviewAuthority) Check(scope inputreview.Scope, actor, action
 }
 
 func (s *Server) seedInputReview() error {
-	document := candidateDocument{Mode: "synthetic", Scope: inputreview.Scope{Workspace: SampleWorkspace, Provider: "sample-provider-01", Account: "sample-acct-01", Period: "2026-10"}, ID: "fixture-provider-document", Revision: 1, Currency: "USD", Field: "billed", Basis: normalize.Billed, Total: "15.0000"}
+	document := candidateDocument{Mode: "synthetic", Scope: inputreview.Scope{Workspace: SampleWorkspace, Provider: "sample-provider-01", Account: "sample-acct-01", Period: "2026-10"}, ID: "fixture-provider-document", Revision: 1, Currency: s.sampleCurrency(), Field: "billed", Basis: normalize.Billed, Total: "15.0000"}
 	body, err := json.Marshal(document)
 	if err != nil {
 		return err

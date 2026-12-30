@@ -26,8 +26,13 @@ type billRunIssueHandler struct {
 
 func (s *Server) billRunIssueDefinitions() []commands.Definition {
 	fields := []commands.Field{{Name: "contract", Type: commands.ID, Required: true}, {Name: "document", Type: commands.ID, Required: true}, {Name: "document_digest", Type: commands.ID, Required: true}}
-	return []commands.Definition{{ID: billRunCommand + billRunOpIssue, Permission: commands.Permission{Action: gate.OperateClosing, Kind: gate.InstallationKind}, Mutating: true, Rationale: true,
-		Fields: fields, Refusals: []commands.Code{commands.EvidenceStale}, Reasons: billRunIssueReasons, Handler: billRunIssueHandler{s: s}}}
+	definition := commands.Definition{ID: billRunCommand + billRunOpIssue, Permission: commands.Permission{Action: gate.OperateClosing, Kind: gate.InstallationKind}, Mutating: true, Rationale: true,
+		Fields: fields, Refusals: []commands.Code{commands.EvidenceStale}, Reasons: billRunIssueReasons, Handler: billRunIssueHandler{s: s}}
+	schedule := definition
+	schedule.ID = scheduleIssueCommand
+	schedule.Handler = scheduleIssueHandler{s: s}
+	schedule.Fields = append(fields, commands.Field{Name: "issue_at", Type: commands.Timestamp, Required: true})
+	return []commands.Definition{definition, schedule}
 }
 
 func (h billRunIssueHandler) Resolve(workspace, target string) (commands.Target, commands.Resolution) {

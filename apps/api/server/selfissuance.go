@@ -25,7 +25,8 @@ func (s *Server) selfConfiguration(ws string, c chargeCandidate) bool {
 		return false
 	}
 	p, ok := a.configurations[a.configurationScopes[key]]
-	return ok && p.Workspace == ws && selfSetup(p.Spec)
+	region, known := selfRegion(c.Envelope.Input.Normalized.Document.Currency)
+	return ok && known && p.Workspace == ws && region.matches(p.Spec)
 }
 
 func (s *Server) selfReserved(ws string, c chargeCandidate) bool {
@@ -50,14 +51,18 @@ func selfRows(c chargeCandidate, proof *adjustmentProof) ([]financialERPResultRo
 		return nil, "", commands.Fail(commands.PrerequisiteFailed)
 	}
 	d, err := adjustmentDraft(c.Envelope.Input.ID, c)
-	if err != nil || d.Base.Currency != "USD" || len(d.Lines) > 100 {
+	if err != nil || d == nil {
+		return bad()
+	}
+	scale, ok := selfCurrencyScale(d.Base.Currency)
+	if !ok || len(d.Lines) > 100 {
 		return bad()
 	}
 	charges := map[string]rating.Charge{}
 	for _, l := range d.Lines {
 		charges[l.ID] = rating.Charge{Amount: l.Amount}
 	}
-	if restateAdjustment(proof, c, charges, 2) != nil {
+	if restateAdjustment(proof, c, charges, scale) != nil {
 		return bad()
 	}
 	profile, err := claimsDecimalProfile()
@@ -68,7 +73,7 @@ func selfRows(c chargeCandidate, proof *adjustmentProof) ([]financialERPResultRo
 	rows := []financialERPResultRow{}
 	for i, l := range d.Lines {
 		amount := charges[l.ID].Amount
-		n, err := documentNumber(profile, amount, 2, true)
+		n, err := documentNumber(profile, amount, scale, true)
 		if err != nil {
 			return bad()
 		}
@@ -95,7 +100,8 @@ func (s *Server) selfChargeSource(ws, request, digest, actor string) (financialI
 		return financialIssuanceSourceView{}, err
 	}
 	r, b, err := s.financialChargeRecord(ws, request)
-	if err != nil || s.chargeProducer == nil || s.preserve == nil || sub.Currency != "USD" {
+	scale, supported := selfCurrencyScale(sub.Currency)
+	if err != nil || s.chargeProducer == nil || s.preserve == nil || !supported {
 		return bad()
 	}
 	c, envelope, err := s.chargeProducer.candidates.financialRecord(ws, b.Candidate)
@@ -139,12 +145,16 @@ func (s *Server) selfChargeSource(ws, request, digest, actor string) (financialI
 	if err != nil {
 		return bad()
 	}
-	n, err := documentNumber(profile, total, 2, true)
+	n, err := documentNumber(profile, total, scale, true)
 	if err != nil {
 		return bad()
 	}
-	basis := financialIssuanceSource{Schema: selfSchema, Workspace: ws, Profile: selfProfile, FinalRequest: request, FinalDigest: digest, Subject: sub, Decision: r.Decisions[0], Contract: o.Contract, BillingProfile: o.BillingProfile, BillingRevision: link.BillingRevision, Document: o.Document, Candidate: in.ID, CandidateDigest: c.Digest, Customer: in.Customer, Period: link.Period, Net: documentFixed(n, 2), Tax: "0.00", Scale: 2, Rows: rows, Contributors: contributors, Adjustment: proof}
-	if s.taxBook != nil && s.bindSelfTax(&basis, actor) != nil {
+	zero := "0.00"
+	if scale == 0 {
+		zero = "0"
+	}
+	basis := financialIssuanceSource{Schema: selfSchema, Workspace: ws, Profile: selfProfile, FinalRequest: request, FinalDigest: digest, Subject: sub, Decision: r.Decisions[0], Contract: o.Contract, BillingProfile: o.BillingProfile, BillingRevision: link.BillingRevision, Document: o.Document, Candidate: in.ID, CandidateDigest: c.Digest, Customer: in.Customer, Period: link.Period, Net: documentFixed(n, scale), Tax: zero, Scale: scale, Rows: rows, Contributors: contributors, Adjustment: proof}
+	if (s.taxBook != nil || sub.Currency != "USD") && s.bindSelfTax(&basis, actor) != nil {
 		return bad()
 	}
 	hash, err := financialEvidenceDigest("issuance_source", basis)
@@ -185,6 +195,10 @@ func expectedDocumentAmount(b financialIssuanceSource) string {
 }
 
 func (s *Server) issueSelfInvoice(ws, actor, id string) error {
+	return s.authorizedSelfInvoice(ws, actor, id, "", false)
+}
+
+func (s *Server) authorizedSelfInvoice(ws, actor, id, job string, checkOnly bool) error {
 	a := s.financialIssuance
 	p := a.drafts[id]
 	if p.Application == nil || !selfSetup(p.Application.Configuration.Spec) {
@@ -207,6 +221,9 @@ func (s *Server) issueSelfInvoice(ws, actor, id string) error {
 		return refuse(commands.PermissionDenied)
 	}
 	if _, err := a.selfSnapshot(p); err == nil {
+		if job != "" {
+			return refuse(commands.EvidenceStale)
+		}
 		return nil
 	}
 	b := p.Application.Source.Basis
@@ -219,7 +236,15 @@ func (s *Server) issueSelfInvoice(ws, actor, id string) error {
 	if e != nil || !reflect.DeepEqual(current, cfg) {
 		return refuse(commands.EvidenceStale)
 	}
-	if _, err := a.documents.Issue(ws, id, issuance.Actor{ID: actor, Kind: issuance.KindHuman}); err != nil {
+	if checkOnly {
+		return nil
+	}
+	if job != "" {
+		_, err = a.documents.IssueApprovedSystem(ws, id, p.Module.Digest, issuance.Actor{ID: job, Kind: issuance.KindSystem})
+	} else {
+		_, err = a.documents.Issue(ws, id, issuance.Actor{ID: actor, Kind: issuance.KindHuman})
+	}
+	if err != nil {
 		return refuse(commands.PrerequisiteFailed)
 	}
 	_, e = a.selfSnapshot(p)

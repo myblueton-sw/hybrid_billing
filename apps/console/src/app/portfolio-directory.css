@@ -54,52 +54,8 @@
   flex: none;
   min-block-size: 0;
 }
-.pf-policy-dates,
-.pf-unit-calc {
+.pf-policy-dates {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-16);
-}
-.pf-unit-calc {
-  padding-block: var(--space-16);
-  gap: var(--space-32);
-  align-items: center;
-  border-block: 1px solid var(--border-divider);
-}
-.pf-unit-calc dl,
-.pf-unit-calc dd {
-  margin: 0;
-}
-.pf-unit-calc dl > div {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--space-8);
-  padding-block: var(--space-8);
-}
-.pf-unit-calc dd {
-  margin-inline-start: auto;
-  font-size: var(--text-16);
-}
-.pf-unit-calc dl > div:nth-child(2) {
-  font-weight: var(--weight-strong);
-  border-block: 1px solid var(--border-divider);
-}
-.pf-unit-calc dl > div:nth-child(2) dd {
-  font-size: var(--text-20);
-}
-#main #content .pf .pf-unit-detail h2 {
-  font-size: var(--text-24);
-  line-height: var(--text-32-lh);
-}
-#main #content .pf .pf-unit-calc p {
-  margin-block: var(--space-8);
-  color: var(--text-muted);
-}
-@media (max-width: 62rem) {
-  .pf-unit-calc {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-12);
-  }
 }

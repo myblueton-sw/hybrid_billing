@@ -59,7 +59,48 @@ export const clearScope = {
   customer: "",
   business: "",
 };
+export type TraceAccount = {
+  Account: string;
+  Provider: string;
+  Service: string;
+  Source: string;
+  Beneficiary: string;
+  Previous: string;
+  Version: string;
+  Reference: string;
+  PriorSourceCost: number | null;
+  PriorCost: number;
+  Cost: number;
+  Share: number;
+  Percent: number;
+  PriorPercent: number;
+  RateEffect: number;
+  Arrived: boolean;
+  Departed: boolean;
+  Facts: (Account["Facts"][number] & {
+    PriorQuantity: number | null;
+    PriorBilled: number | null;
+    UsageEffect: number | null;
+  })[] | null;
+};
 export type View = {
+  Trace?: {
+    PreviousMonth: string;
+    Prior: number;
+    Allocation: number;
+    Usage: number;
+    Other: number;
+    Current: number;
+    PriorShare: number;
+    Share: number;
+    RateEffect: number;
+    Arrivals: number;
+    Departures: number;
+    Moves: number;
+    Matched: number;
+    Unmatched: number;
+    Accounts?: TraceAccount[];
+  };
   Directory?: import("./PortfolioDirectory").Directory;
   Applied?: Record<string, import("./PortfolioDirectory").Policy>;
   Managed?: Record<string, boolean>;

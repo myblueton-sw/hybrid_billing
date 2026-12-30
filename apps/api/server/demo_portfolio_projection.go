@@ -28,6 +28,7 @@ type portfolioInvoiceRow struct {
 	Pending                                                                                 bool
 }
 type portfolioReport struct {
+	Trace                                       *costTrace        `json:",omitempty"`
 	Focus                                       *focusQueryResult `json:"focusQuery,omitempty"`
 	Overrides                                   map[string]string `json:",omitempty"`
 	Policy                                      string            `json:",omitempty"`
@@ -116,6 +117,10 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 	units := directory.units(role)
 	internal := internalProfile(q.Profile)
 	if internal {
+		v.Trace = &costTrace{}
+		if h > 0 {
+			v.Trace.PreviousMonth = portfolioPeriods[h-1]
+		}
 		v.Applied = map[string]appliedPolicy{}
 		v.Managed = map[string]bool{}
 	}
@@ -268,10 +273,14 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 				r = nil
 			}
 		}
-		var priorOwner, priorKey string
+		var priorOwner, priorKey, previousOwner string
+		var previousRule appliedPolicy
 		for j := 0; j <= h; j++ {
 			assignment, priorRule := directory.resolve(s, portfolioPeriods[j], l.assignment(s, j, m))
 			owner := assignment.Customer
+			if j == h-1 {
+				previousOwner, previousRule = owner, priorRule
+			}
 			if rows[owner] == nil {
 				continue
 			}
@@ -330,6 +339,11 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 					}
 				}
 			}
+		}
+		if internal {
+			current := r != nil && (q.ID == "" || q.ID == a.Customer)
+			previous := priorOwner != "" && (q.ID == "" || q.ID == priorOwner)
+			v.Trace.record(s, h, current, previous, a.Customer, previousOwner, rule, previousRule, role != "all", q.ID != "")
 		}
 		key := s.Workload
 		if enterprise && rule.Group != "" {
@@ -419,7 +433,7 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 		if full.Cost > 0 {
 			v.WholeCustomers++
 		}
-		if sliced && r.Services == 0 {
+		if sliced && r.Services == 0 && !(internal && (r.Prior > 0 || q.ID == u.ID)) {
 			v.Summary.Prior += r.Prior
 			continue
 		}
@@ -471,6 +485,16 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 	slices.SortStableFunc(v.Providers, func(a, b portfolioService) int { return cmp.Compare(b.Cost, a.Cost) })
 	for _, id := range slices.Sorted(maps.Keys(apps)) {
 		v.Assignments = append(v.Assignments, apps[id])
+	}
+	if internal {
+		total := v.Summary
+		if v.Detail != nil {
+			total = v.Detail.portfolioMoney
+		}
+		t := v.Trace
+		if t.Current != total.Cost || t.Share != total.Transfer || t.Prior != total.Prior || h > 0 && t.Prior+t.Allocation+t.Usage+t.Other != t.Current {
+			return v, errSimulation
+		}
 	}
 	if err := assigned.project(&v); err != nil {
 		return v, err

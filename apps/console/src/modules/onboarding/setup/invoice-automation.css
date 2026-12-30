@@ -3,18 +3,18 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 16px;
-  padding-block: 20px;
+  gap: var(--space-16);
+  padding-block: var(--space-20);
   border-block-start: 1px solid var(--border-divider);
-  margin-block-start: 16px;
+  margin-block-start: var(--space-16);
 }
 .invoice-entry h2,
 .invoice-settings h3 {
-  font-size: 1.125rem;
+  font-size: var(--text-18);
   margin: 0;
 }
 .invoice-entry p {
-  margin: 4px 0;
+  margin: var(--space-4) 0;
 }
 .invoice-entry button,
 .invoice-settings button {
@@ -23,7 +23,7 @@
 .invoice-grid,
 .invoice-time {
   display: grid;
-  gap: 24px;
+  gap: var(--space-24);
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -31,22 +31,22 @@
 }
 .invoice-time {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--space-12);
 }
 .invoice-grid fieldset {
-  margin: 20px 0 0;
+  margin: var(--space-20) 0 0;
   padding: 0;
   border: none;
   min-inline-size: 0;
 }
 .invoice-grid legend {
   padding: 0;
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .invoice-grid label {
   display: grid;
-  gap: 4px;
-  margin-block: 10px;
+  gap: var(--space-4);
+  margin-block: var(--space-8);
   min-inline-size: 0;
 }
 .invoice-grid textarea,
@@ -57,9 +57,9 @@
   inline-size: 100%;
   min-inline-size: 0;
   box-sizing: border-box;
-  padding: 6px 10px;
-  border: 1px solid var(--border-divider);
-  border-radius: 8px;
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-md);
   color: inherit;
   background: transparent;
 }
@@ -69,10 +69,10 @@
 }
 .invoice-grid aside {
   border-inline-start: 1px solid var(--border-divider);
-  padding-inline-start: 24px;
+  padding-inline-start: var(--space-24);
 }
 .invoice-settings [role="alert"] {
-  padding-block: 12px;
+  padding-block: var(--space-12);
 }
 .invoice-grid :focus-visible {
   outline: 2px solid currentColor;
@@ -81,20 +81,17 @@
 @media (max-width: 767px) {
   .invoice-grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    gap: var(--space-12);
   }
   .invoice-grid aside {
     border: 0;
     border-block-start: 1px solid var(--border-divider);
-    padding: 16px 0;
+    padding: var(--space-16) 0;
   }
   dialog.modal-dialog.invoice-settings {
     inline-size: 100vw;
     block-size: 100dvh;
     max-block-size: 100dvh;
-  }
-  .invoice-settings .modal-dialog-footer {
-    flex-wrap: wrap;
   }
 }
 
@@ -106,7 +103,7 @@ dialog.modal-dialog.invoice-settings .modal-dialog-footer [data-act="revoke"] {
 }
 .invoice-feedback {
   flex: 1 0 100%;
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   text-align: start;
   overflow-wrap: anywhere;
 }
@@ -122,7 +119,7 @@ dialog.modal-dialog.invoice-settings .modal-dialog-footer [data-act="revoke"] {
 }
 .invoice-settings [role="alert"] button {
   display: block;
-  margin-block-start: 8px;
+  margin-block-start: var(--space-8);
 }
 @media (max-width: 767px) {
   dialog.modal-dialog.invoice-settings .modal-dialog-footer [data-act="revoke"] {

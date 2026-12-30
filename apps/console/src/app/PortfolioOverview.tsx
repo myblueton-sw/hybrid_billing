@@ -1,5 +1,5 @@
 import { PortfolioColumns } from "./PortfolioColumns";
-import { chargeLabel, format, type Panel } from "./portfolio-model";
+import { chargeLabel, portfolioCost, format, type Panel } from "./portfolio-model";
 import { PortfolioTable, Grid, num } from "./PortfolioTable";
 import "./portfolio-overview.css";
 
@@ -31,7 +31,7 @@ export function PortfolioOverview(p: Panel) {
           <div className="pf-row">
             <h2>
               {d.Profile === "msp"
-                ? t("Supplier cost", "공급 원가", "تكلفة المزوّد")
+                ? portfolioCost(t, d)
                 : d.Profile === "group"
                   ? t("Assigned cost", "귀속 원가", "التكلفة المخصصة")
                   : params.get("area") || d.Role !== "all"
@@ -106,18 +106,22 @@ export function CostPlot({
         </div>
         {base ? (
           <div className="pf-caption">
-            <bdi dir="ltr">{base.Month}</bdi>{" "}
+            <bdi dir="ltr">{base.Month} · {format(base.Cost)}</bdi>{" "}
             {t("comparison", "대비", "مقارنة")}{" "}
             {num(selected.Cost - base.Cost, true)}{" "}
             {growth && <bdi dir="ltr">({growth})</bdi>}
           </div>
         ) : (
-          <span className="pf-caption">{absent}</span>
+          (report || !compare) && <span className="pf-caption">{absent}</span>
         )}
       </div>
       <PortfolioColumns data={d} params={params} t={t} points={points} label={displayNames(t)[view]} />
       {report && forecast && (
         <>
+          <details className="pf-method">
+            <summary>
+              {t("Forecast calculation", "예측 계산 근거", "طريقة حساب التوقع")}
+            </summary>
           <p>
             {t("Daily mean", "일평균 산정 기간", "المتوسط اليومي")}{" "}
             <bdi dir="ltr">
@@ -126,10 +130,6 @@ export function CostPlot({
             × {f.Days}
             {t(" days", "일", " يومًا")}
           </p>
-          <details className="pf-method">
-            <summary>
-              {t("Forecast calculation", "예측 계산 근거", "طريقة حساب التوقع")}
-            </summary>
             <p>
               {t(
                 "The daily mean excludes seasonality and planned changes. No paid model calls.",
@@ -209,6 +209,7 @@ function FocusList({
         : t("Budget status", "예산 현황", "حالة الميزانية");
   const rows = comparison
     ? [...(d.Providers ?? [])]
+        .filter((x) => x.Cost !== x.Prior)
         .sort((x, y) => Math.abs(y.Cost - y.Prior) - Math.abs(x.Cost - x.Prior))
         .slice(0, 5)
     : [];
@@ -236,7 +237,7 @@ function FocusList({
             )}
           </p>
         ) : (
-          <dl>
+          !rows.length ? <p>{t("Unchanged", "변동 없음", "دون تغيير")}</p> : <dl>
             {rows.map((x) => (
               <div key={x.ID}>
                 <dt>{x.Name}</dt>
@@ -288,10 +289,10 @@ function FocusList({
                 <strong>{d.States[k].toLocaleString("en-US")}</strong>
               </a>
             ))}
-          <p>
-            {chargeLabel(t, d.Phase)}{" "}
-            {num(s.Charge)} USD
-          </p>
+          <dl>
+            <div><dt>{chargeLabel(t, d.Phase)}</dt><dd>{num(s.Charge)} USD</dd></div>
+            <div><dt>{t("Margin", "마진", "الهامش")}</dt><dd>{num(s.Charge - s.Cost)} USD</dd></div>
+          </dl>
         </div>
       ) : (
         <>

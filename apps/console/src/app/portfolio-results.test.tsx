@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { chargeLabel, labels } from "./portfolio-model";
+import { Summary } from "./PortfolioFacts";
+import type { Panel } from "./portfolio-model";
 import { Grid, num } from "./PortfolioTable";
 import { DetailDrawer } from "./PortfolioWorkspace";
 
@@ -44,4 +46,26 @@ test("settlement and invoice status preserve the scope of customer charges", () 
   assert.equal(chargeLabel(t, "settled", true), "Calculated charges in scope");
   assert.equal(chargeLabel(t, "issued", true), "Matching charges");
   assert.equal(chargeLabel(t, "issued"), "Charges");
+});
+
+test("list search uses matching amounts while customer detail keeps the full margin", () => {
+  const p = {
+    t, screen: "O03", params: new URLSearchParams("manager=OPS-01"),
+    data: {
+      Profile: "msp", Phase: "open", Month: "2026-02",
+      Summary: { Cost: 80000, Charge: 90000 },
+      Filtered: { Cost: 30000, Charge: 32000 },
+    },
+  } as unknown as Panel;
+  const list = render(<Summary {...p} />);
+  assert.match(list, /320\.00/);
+  assert.match(list, /20\.00 /);
+  assert.doesNotMatch(list, /900\.00/);
+  const detail = render(<Summary {...p} data={{...p.data, Detail: {
+    Cost: 53406, Charge: 57612, Prior: 46579,
+  } as Panel["data"]["Detail"]}} />);
+  assert.match(detail, /576\.12/);
+  assert.match(detail, /42\.06/);
+  assert.match(detail, /465\.79/);
+  assert.doesNotMatch(detail, /320\.00/);
 });

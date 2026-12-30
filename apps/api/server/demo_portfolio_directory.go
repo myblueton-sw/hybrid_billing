@@ -61,6 +61,9 @@ func (l *sampleLedger) directory(profile string) (unitDirectory, error) {
 	}
 	var saved unitDirectory
 	err := readPortfolioLedger(l.file+"."+profile+".directory", &saved)
+	if errors.Is(err, os.ErrNotExist) && l.legacy != "" {
+		err = readPortfolioLedger(l.legacy+"."+profile+".directory", &saved)
+	}
 	if errors.Is(err, os.ErrNotExist) {
 		return d, nil
 	}

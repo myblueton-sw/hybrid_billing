@@ -28,10 +28,11 @@ type portfolioInvoiceRow struct {
 	Pending                                                                                 bool
 }
 type portfolioReport struct {
-	Trace                                       *costTrace        `json:",omitempty"`
-	Focus                                       *focusQueryResult `json:"focusQuery,omitempty"`
-	Overrides                                   map[string]string `json:",omitempty"`
-	Policy                                      string            `json:",omitempty"`
+	Basis                                       *portfolioBasisTotals `json:",omitempty"`
+	Trace                                       *costTrace            `json:",omitempty"`
+	Focus                                       *focusQueryResult     `json:"focusQuery,omitempty"`
+	Overrides                                   map[string]string     `json:",omitempty"`
+	Policy                                      string                `json:",omitempty"`
 	Direct, Shared                              int64
 	Evidence                                    map[string]allocationEvidence `json:",omitempty"`
 	ContractRates                               map[string]int                `json:",omitempty"`
@@ -133,9 +134,16 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 		v.Size = max(len(units), len(portfolioTeams))
 	}
 	close, closed := l.state.Months[q.Month]
+	parents := map[string]bool{}
+	if l.export.Origin != "" {
+		v.Basis = &portfolioBasisTotals{}
+		if role == "all" {
+			v.Basis.Source = &l.sourceCosts[h]
+		}
+		v.SourceAccounts = map[string]string{}
+	}
 	if msp {
 		if l.export.Origin != "" {
-			v.SourceAccounts = map[string]string{}
 			v.Policy = l.policy(q.Month)
 			v.Overrides = l.state.Overrides[q.Month]
 			v.ContractRates = map[string]int{}
@@ -210,9 +218,6 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 		if s.Profile != q.Profile {
 			continue
 		}
-		if s.Parent != "" && v.SourceAccounts != nil {
-			v.SourceAccounts[s.Account] = s.Parent
-		}
 		if role != "all" && !slices.ContainsFunc(units, func(u portfolioUnit) bool { return u.ID == s.Owner }) {
 			continue
 		}
@@ -262,6 +267,9 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 			}
 		}
 		if r != nil {
+			if v.Basis != nil && (q.ID == "" || q.ID == a.Customer) {
+				v.SourceAccounts[s.Account] = s.Parent
+			}
 			full := wholeRows[a.Customer]
 			full.add(money)
 			wholeRows[a.Customer] = full
@@ -380,6 +388,9 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 			r.Services++
 			if q.ID == "" || q.ID == a.Customer {
 				v.AccountCount++
+				if v.Basis != nil {
+					parents[s.Parent] = true
+				}
 				b.portfolioMoney.add(current)
 				app.portfolioMoney.add(current)
 				app.Owner = a.Customer
@@ -410,7 +421,10 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 			apps[key] = app
 		}
 	}
-	if (q.Sources || q.Slice) && role == "all" && msp && q.Scope == "" && q.ID == "" {
+	if v.Basis != nil {
+		v.Basis.Accounts = len(parents)
+	}
+	if (q.Sources || q.Slice) && role == "all" && (msp || v.Basis != nil) && q.Scope == "" && q.ID == "" {
 		for _, x := range l.export.Supplemental {
 			if q.Slice {
 				v.Supplemental = append(v.Supplemental, extraOption{x.Provider, x.Name, x.Account})
@@ -495,6 +509,9 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 		if t.Current != total.Cost || t.Share != total.Transfer || t.Prior != total.Prior || h > 0 && t.Prior+t.Allocation+t.Usage+t.Other != t.Current {
 			return v, errSimulation
 		}
+	}
+	if v.Basis != nil && v.Basis.Source != nil && q.Scope == "" && v.Whole.Cost != *v.Basis.Source {
+		return v, errSimulation
 	}
 	if err := assigned.project(&v); err != nil {
 		return v, err

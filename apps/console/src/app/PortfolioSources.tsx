@@ -242,6 +242,7 @@ export function Sources(p: FlowProps) {
         (!search ||
           [
             r.Account,
+            d.SourceAccounts?.[r.Account],
             r.Provider,
             r.Customer,
             r.Owner,
@@ -342,6 +343,7 @@ export function Sources(p: FlowProps) {
         download(
           [
             prov,
+            ...(d.Basis ? [t("Billing account", "청구 계정", "حساب الفوترة")] : []),
             account,
             title,
             customer,
@@ -353,6 +355,7 @@ export function Sources(p: FlowProps) {
           ],
           filtered.map((r) => [
             r.Name,
+            ...(d.Basis ? [d.SourceAccounts?.[r.Account] ?? ""] : []),
             r.Account,
             r.Service,
             r.Customer,
@@ -468,9 +471,9 @@ export function Sources(p: FlowProps) {
           {map && lone && exportButton}
         </div>
       )}
-      {d.SourceAccounts && !onlyExtra && !lone && (
+      {d.SourceAccounts && !onlyExtra && !lone && (map || hasParts || !!search || !d.Basis) && (
         <div className="pf-result">
-          <span>{t("Billing accounts", "청구 계정", "حسابات الفوترة")} <strong>{new Set(filtered.map(r=>d.SourceAccounts?.[r.Account])).size + supplemental.length}</strong></span>
+          {(!d.Basis || !!search) && <span>{t("Billing accounts", "청구 계정", "حسابات الفوترة")} <strong>{new Set(filtered.map(r=>d.SourceAccounts?.[r.Account])).size}</strong></span>}
           {map && <>
             <span>{customer} <strong>{customers.toLocaleString()}</strong></span>
             <span>{badge} <strong>{filtered.length.toLocaleString()}</strong></span>

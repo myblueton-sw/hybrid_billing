@@ -20,6 +20,7 @@ type internalLine struct {
 	Division                                    string         `json:",omitempty"`
 }
 type internalBasis struct {
+	SourceRevision                   string `json:",omitempty"`
 	Tenant, Profile, Month, Currency string
 	Cost, Amount                     int64
 	Lines                            []internalLine
@@ -52,6 +53,9 @@ func (l *sampleLedger) basisFor(d unitDirectory, month string, m portfolioMappin
 		return internalRecord{}, "", errPortfolioDenied
 	}
 	b := internalBasis{Tenant: l.state.Tenant, Profile: profile, Month: month, Currency: "USD"}
+	if l.original != nil {
+		b.SourceRevision = l.state.Source
+	}
 	units := map[string]bool{}
 	for _, u := range d.units("all") {
 		units[u.ID] = true
@@ -190,6 +194,9 @@ func (l *sampleLedger) decideInternal(profile string, cmd ledgerCommand, actor s
 		return errPortfolioDenied
 	}
 	if cmd.Version != l.version() || cmd != (ledgerCommand{Action: cmd.Action, Month: cmd.Month, Version: cmd.Version, Digest: cmd.Digest}) {
+		return errSimulationConflict
+	}
+	if l.original != nil && (l.original.common != l || !l.original.validInput()) {
 		return errSimulationConflict
 	}
 	rec, path, e := l.internalMonth(profile, cmd.Month, m)

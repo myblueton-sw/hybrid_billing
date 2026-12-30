@@ -47,7 +47,11 @@ func policyProposalFields(prepared reply, spec string) map[string]string {
 
 func policyHTTPWorld(t *testing.T, beforeFinance ...func(world)) (world, actor, actor, string, string) {
 	t.Helper()
-	f := setup(t, SeedSample).ready()
+	return startPolicyHTTPWorld(t, setup(t, SeedSample).ready(), beforeFinance...)
+}
+
+func startPolicyHTTPWorld(t *testing.T, f world, beforeFinance ...func(world)) (world, actor, actor, string, string) {
+	t.Helper()
 	f.setPassword(MemberLogin, pw)
 	if len(beforeFinance) > 1 {
 		t.Fatal("multiple financial setup callbacks")

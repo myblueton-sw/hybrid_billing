@@ -47,7 +47,7 @@ func rowCandidate(t *testing.T, row map[string]any) map[string]any {
 	return readObject(t, listed[0])
 }
 
-func TestAConvertedV10RowKeepsChargeAndMarginInTheRatingCurrency(t *testing.T) {
+func TestAConvertedV10RowSeparatesRatedAndAdjustedCharges(t *testing.T) {
 	v := fxV10World(t, "1350")
 	v.release(t, "snap-dec")
 	v.captured(t, "c-dec")
@@ -56,8 +56,13 @@ func TestAConvertedV10RowKeepsChargeAndMarginInTheRatingCurrency(t *testing.T) {
 	candidate := rowCandidate(t, row)
 	charge, _ := row["charge"].([]any)
 	margin, _ := row["margin"].([]any)
-	if len(charge) != 1 || len(margin) != 1 || readObject(t, charge[0])["currency"] != "USD" || readObject(t, charge[0])["amount"] != "15" || readObject(t, margin[0])["currency"] != "USD" || readObject(t, margin[0])["charge"] != "15" {
-		t.Fatalf("charge %v margin %v", row["charge"], row["margin"])
+	adjusted, _ := row["charge_after_adjustments"].([]any)
+	if len(charge) != 1 || len(margin) != 1 || len(adjusted) != 1 || readObject(t, charge[0])["currency"] != "USD" || readObject(t, charge[0])["amount"] != "15" || readObject(t, adjusted[0])["currency"] != "KRW" || readObject(t, adjusted[0])["amount"] != "20250" {
+		t.Fatalf("charge %v adjusted %v margin %v", charge, adjusted, margin)
+	}
+	m := readObject(t, margin[0])
+	if m["currency"] != "KRW" || m["charge"] != "20250" || m["absent_reason"] != "different_currencies_no_recorded_conversion" || m["cost"] != nil || m["margin"] != nil || m["margin_percent"] != nil {
+		t.Fatalf("incomparable costs %v", m)
 	}
 	if candidate["rating_total"] != "15" || candidate["currency"] != "USD" || candidate["converted_total"] != "20250" || candidate["converted_currency"] != "KRW" || candidate["fx_snapshot"] != "snap-dec" {
 		t.Fatalf("row candidate %v", candidate)

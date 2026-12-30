@@ -293,14 +293,14 @@ func TestIntegrationsAccess(t *testing.T) {
 			t.Errorf("%s did not resolve %s", kind, target)
 		}
 	}
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	if got := f.integrations(root); got.status != 200 || got.body["state"] != "not_configured" || got.body["clients"] != nil {
 		t.Errorf("other workspace %s", got.raw)
 	}
 	for kind, target := range commandTargets {
 		f.code(t, "other workspace "+kind, f.runWith(root, f.s.Revision(), integrationCommand+kind, target, fieldsFor(kind)), 403, "permission_denied")
 	}
-	f.s.bootWorkspace = SampleWorkspace
+	f.workspaceAfterAccess = ""
 	if f.s.Revision() != before {
 		t.Errorf("refused commands moved the revision %s %s", before, f.s.Revision())
 	}

@@ -228,10 +228,10 @@ func TestZoneAndProfileChangesRunThroughTwoPersonCommands(t *testing.T) {
 		t.Fatalf("the profile approval %s %+v", approved.raw, active)
 	}
 	revision := w.revision(w.a)
-	w.s.bootWorkspace = "elsewhere"
+	w.workspaceAfterAccess = "elsewhere"
 	w.code(t, "a profile change outside the installation workspace", w.runWith(w.a, revision, vmc("profile_propose"), vmWorkspaceTarget, map[string]string{"base": "2", "energy_charge": "off"}),
 		http.StatusForbidden, string(commands.PermissionDenied))
-	w.s.bootWorkspace = SampleWorkspace
+	w.workspaceAfterAccess = ""
 }
 
 func TestAnOrganisationMappingNamesAPartyOfTheSessionWorkspace(t *testing.T) {

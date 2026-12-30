@@ -190,7 +190,7 @@ func TestDeliveriesReadPagesTheDeliveriesThatNeedNoAction(t *testing.T) {
 		t.Errorf("a fault: %d", failed.status)
 	}
 	f.s.fault = nil
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	if out := f.readAs(root, path); out.status != 422 {
 		t.Errorf("another workspace: %d", out.status)
 	}

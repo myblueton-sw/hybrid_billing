@@ -264,7 +264,13 @@ func TestADamagedOrUnreplayableContractsJournalStopsTheStart(t *testing.T) {
 			command.Op.Contract, command.Revisions = "sample-contract-02", first.Revisions
 			appendContractRecord(t, dir, recordContractCommand, command)
 		}},
-		"revisions naming parties the installation does not hold": {change: func(c *Config) { c.Seed = SeedNone }, names: "sample-contract-01"},
+		"revisions naming parties the installation does not hold": {change: func(c *Config) {
+			clean := t.TempDir()
+			if err := os.Rename(filepath.Join(c.Data, contractJournalDir), filepath.Join(clean, contractJournalDir)); err != nil {
+				t.Fatal(err)
+			}
+			c.Data, c.Seed = clean, SeedNone
+		}, names: "sample-contract-01"},
 		"a missing billing profile": {damage: func(t *testing.T, dir string) {
 			rewriteContractJournal(t, dir, func(index int, entry appendjournal.Entry) any {
 				if index != 1 {

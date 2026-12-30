@@ -39,3 +39,9 @@ Use [Odoo 19 JSON-2](https://www.odoo.com/documentation/19.0/developer/reference
 | Retry | Each JSON-2 call has its own transaction. Require a server-side unique operation key and one atomic method for dependent writes. Resolve an uncertain reply by reading that key before any retry. |
 
 Reference pages were consulted on 2026-12-30. No Odoo calls were made. Only sample USD scale-two issuance and ERP adapters currently accept the integrated path. The country scenarios do not establish end-to-end issuance in other currencies. The tax journal is opt-in via internal setup. The standalone issuance registry refuses direct credit when the detail artifact is digest-shaped, including legacy artifacts of that form. ERP credit proof lookup is fail-closed until an adapter is provided.
+
+## API regression scope
+
+The full API run exposed incomplete route inventories and outdated security test scenarios after HYB-538. Keep the console cookie boundary intact. Exercise resource checks after authentication in isolated fixtures. Classify all 22 POST routes with separate checks for step-up and trust holds. Deny new FOCUS schedule POSTs, including queries, and demo collection and cycle POSTs during a hold under the existing domain read lock. This checks admission only. It does not cancel an external process already started.
+
+Verify the legacy pricing journal independently of the monthly fee default. Keep rated charges in rating currency, report adjusted charges in billing currency and omit margin when supplier cost has no matching conversion. Keep the browser checks tied to visible controls, including expanded console grants and selected detail on narrower screens. Only the two optional startup GET responses with known paths, status and codes are excluded from the ERP refusal assertions.

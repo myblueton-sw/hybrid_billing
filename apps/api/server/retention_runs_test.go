@@ -113,7 +113,7 @@ func TestRetentionRunsListEveryRunningRunAndPageTheFinishedOnes(t *testing.T) {
 		t.Errorf("an unknown stored run: %d", failed.status)
 	}
 	f.s.ret.runs = f.s.ret.runs[:len(f.s.ret.runs)-1]
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	if other := f.readAs(root, path); other.status != 200 || len(other.body["runs"].([]any)) != 0 || whole(other.body["total"]) != 0 {
 		t.Errorf("another workspace: %d", other.status)
 	}
@@ -262,7 +262,7 @@ func TestRetentionTombstonesOfTheWindowArePagedNewestFirst(t *testing.T) {
 		t.Errorf("a fault: %d", failed.status)
 	}
 	f.s.fault = nil
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	if out := f.readAs(root, path); out.status != 200 || len(out.body["tombstones"].([]any)) != 0 || whole(out.body["total"]) != 0 || out.body["watermark"] != nil {
 		t.Errorf("another workspace: %d %s", out.status, out.raw)
 	}

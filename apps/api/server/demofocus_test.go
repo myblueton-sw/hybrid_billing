@@ -194,19 +194,24 @@ func TestADemoStartInsideAWorkTreeCreatesNoFocusDirectories(t *testing.T) {
 }
 
 func TestReusedDerivedDirectoriesMustBePrivateRealDirectories(t *testing.T) {
+	openDirectory := func(t *testing.T, path string) {
+		t.Helper()
+		if err := os.Mkdir(path, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(path, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for name, prepare := range map[string]func(t *testing.T, root string){
 		"an open root": func(t *testing.T, root string) {
-			if err := os.Mkdir(root, 0o755); err != nil {
-				t.Fatal(err)
-			}
+			openDirectory(t, root)
 		},
 		"an open source": func(t *testing.T, root string) {
 			if err := os.Mkdir(root, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.Mkdir(filepath.Join(root, "source"), 0o755); err != nil {
-				t.Fatal(err)
-			}
+			openDirectory(t, filepath.Join(root, "source"))
 		},
 		"a linked secrets": func(t *testing.T, root string) {
 			if err := os.Mkdir(root, 0o700); err != nil {

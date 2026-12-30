@@ -175,7 +175,7 @@ func (s *Server) scheduleAuthorized(r *http.Request) bool {
 		return false
 	}
 	answer, code := s.access(found)
-	return code == "" && answer.Workspace() == s.bootWorkspace && answer.Role() == identity.Administrator && ((s.cfg.Seed == SeedSample && answer.User() == SampleAdmin) || (s.cfg.Seed != SeedSample && answer.User() == s.bootUser))
+	return code == "" && (r.Method != http.MethodPost || !s.held()) && answer.Workspace() == s.bootWorkspace && answer.Role() == identity.Administrator && ((s.cfg.Seed == SeedSample && answer.User() == SampleAdmin) || (s.cfg.Seed != SeedSample && answer.User() == s.bootUser))
 }
 
 func (s *Server) focusSchedule(w http.ResponseWriter, r *http.Request) {

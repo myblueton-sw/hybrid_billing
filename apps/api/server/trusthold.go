@@ -506,6 +506,15 @@ var fxStageReads = map[string]bool{"fx_policy_approval_policy.inspect": true, "f
 	"fx_snapshot_approval_policy.inspect": true, "fx_snapshot_approval_policy.current": true, "fx_snapshot_approval_authority.inspect": true}
 
 var holdRoutes = map[string]holdRule{
+	"/api/v1/portal/cases":                   {holdRefuse, "portal access requires a trusted workspace"},
+	"/api/v1/portal/invoice-csv":             {holdRefuse, "portal access requires a trusted workspace"},
+	"/api/v1/demo/portfolio":                 {holdRefuse, "collection or portfolio access requires a trusted workspace"},
+	"/api/v1/demo/focus-cycle":               {holdRefuse, "collection or portfolio access requires a trusted workspace"},
+	"/api/v1/demo/focus":                     {holdRefuse, "collection or portfolio access requires a trusted workspace"},
+	"/api/v1/demo/focus-schedule":            {holdRefuse, "collection or portfolio access requires a trusted workspace"},
+	"/api/v1/demo/focus-schedule/query":      {holdRefuse, "collection or portfolio access requires a trusted workspace"},
+	"/api/v1/focus-schedule":                 {holdRefuse, "collection or portfolio access requires a trusted workspace"},
+	"/api/v1/focus-schedule/query":           {holdRefuse, "collection or portfolio access requires a trusted workspace"},
 	"/api/v1/me/sessions/selections":         {holdAllow, "prepares a read-only own-session snapshot without changing authority"},
 	"/api/v1/commands/{command}":             {holdPerCommand, "each command follows the command table"},
 	"/api/v1/internal-months":                {holdRefuse, "internal monthly cost snapshots require a trusted workspace"},

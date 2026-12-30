@@ -111,7 +111,7 @@ func TestRetentionArtifactsOfAClassAreReadByIdentifier(t *testing.T) {
 		t.Errorf("a fault: %d", failed.status)
 	}
 	f.s.fault = nil
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	if out := f.readAs(root, ok); out.status != 200 || len(out.body["artifacts"].([]any)) != 0 || whole(out.body["total"]) != 0 {
 		t.Errorf("another workspace: %d", out.status)
 	}
@@ -181,7 +181,7 @@ func TestRetentionReferencesAreReadByIdentifier(t *testing.T) {
 		t.Errorf("a fault: %d", failed.status)
 	}
 	f.s.fault = nil
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	if out := f.readAs(root, path); out.status != 200 || len(out.body["references"].([]any)) != 0 || whole(out.body["total"]) != 0 {
 		t.Errorf("another workspace: %d", out.status)
 	}

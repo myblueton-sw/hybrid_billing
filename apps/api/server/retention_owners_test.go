@@ -97,7 +97,7 @@ func TestRetentionOwnersAreTheListThePlaceHoldCommandChecks(t *testing.T) {
 		}
 		return false
 	}
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	for _, query := range []string{"", "?q=admin", "?id=" + SampleAdmin} {
 		if out := f.readAs(root, path+query); out.status != 200 || len(out.body["owners"].([]any)) != 0 || fmt.Sprint(out.body["matching"]) != "0" || reads != 0 {
 			t.Errorf("another workspace %q: %d, %d roster reads", query, out.status, reads)

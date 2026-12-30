@@ -56,11 +56,20 @@ async function capture(state,lang,width,selector='[data-b09-decision]'){
   for(const node of [root,...root.querySelectorAll('*')]){
    if(!node.getClientRects().length)continue;
    const style=getComputedStyle(node);
-   const tokens=['--border-section','--border-row','--border-control'];
-   if(node.matches('button.button[data-variant="secondary"]')){
+   let tokens=['--border-section','--border-row','--border-control'];
+   if(node.matches(':is(button,input,select,textarea,[role="button"]):is(:disabled,[aria-disabled="true"])')){
+    tokens=['--n-border-disabled'];
+   }else if(node.matches(':is(input,select,textarea)[aria-invalid="true"]')){
+    tokens.push('--status-danger-fg');
+   }else if(node.matches('button.button[data-variant="primary"]')){
+    tokens.push('--int');
+   }else if(node.matches(':is(input,select,textarea):focus-visible')){
+    tokens.push('--int');
+   }else if(node.matches(':is(input,select,textarea):hover:not(:focus-visible)')){
+    tokens.push('--n-border-control-hover');
+   }else if(node.matches('button.button[data-variant="secondary"]')){
     tokens.push('--border-input');
     if(node.matches(':hover'))tokens.push('--n-border-control-hover');
-    if(node.matches('[aria-disabled="true"]'))tokens.push('--n-fill-disabled');
    }
    const probe=document.createElement('span');
    root.append(probe);
@@ -80,7 +89,7 @@ async function capture(state,lang,width,selector='[data-b09-decision]'){
 async function select(lang,width){
  await page.setViewportSize({width,height:1000});
  await page.evaluate(lang=>{location.hash=`#/approvals?lang=${lang}&view=history&approval-q=qa-current`;},lang);
- await visible('[data-b09-record="qa-current"]').waitFor();
+ await page.locator('[data-b09-record="qa-current"]:visible, [data-b09-detail-heading]:visible').first().waitFor();
  if(!await visible('[data-b09-detail-heading]').count())await visible('[data-b09-record="qa-current"]').click();
  await visible('[data-b09-decision]').waitFor();
 }

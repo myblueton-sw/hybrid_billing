@@ -154,6 +154,10 @@ func (s *Server) demoCollection(w http.ResponseWriter, r *http.Request) {
 			failCode(w, commands.PermissionDenied, req)
 			return
 		}
+		if r.Method == http.MethodPost && s.held() {
+			failCode(w, commands.PermissionDenied, req)
+			return
+		}
 		if cycle || r.PathValue("period") != "" {
 			if m.failure != nil || m.cycle == nil || m.cycle.failure != nil {
 				err = errors.New("sample cycle unavailable")

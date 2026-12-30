@@ -15,18 +15,20 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/authpolicy"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
+	"github.com/myblueton-sw/hybrid_billing/modules/identity"
 	"github.com/myblueton-sw/hybrid_billing/modules/passwords"
 )
 
 var start = time.Date(2026, 11, 16, 9, 0, 0, 0, time.UTC)
 
 type world struct {
-	t     testing.TB
-	s     *Server
-	h     http.Handler
-	now   *time.Time
-	mu    *sync.Mutex
-	value *int
+	workspaceAfterAccess string
+	t                    testing.TB
+	s                    *Server
+	h                    http.Handler
+	now                  *time.Time
+	mu                   *sync.Mutex
+	value                *int
 }
 
 func setup(t testing.TB, seed string) world {
@@ -178,6 +180,26 @@ func (f world) do(method, path string, body string, set func(*http.Request)) rep
 		set(r)
 	}
 	rec := httptest.NewRecorder()
+	if f.workspaceAfterAccess != "" {
+		if f.s.accessHook != nil || f.workspaceAfterAccess == f.s.bootWorkspace {
+			f.t.Fatal("invalid installation scope fixture")
+		}
+		boot := f.s.bootWorkspace
+		calls := 0
+		defer func() {
+			f.s.accessHook = nil
+			f.s.bootWorkspace = boot
+			if calls != 1 {
+				f.t.Errorf("expected one authenticated scope change, got %d", calls)
+			}
+		}()
+		f.s.accessHook = func(identity.Verifier) {
+			calls++
+			if calls == 1 {
+				f.s.bootWorkspace = f.workspaceAfterAccess
+			}
+		}
+	}
 	f.h.ServeHTTP(rec, r)
 	raw, _ := io.ReadAll(rec.Body)
 	out := reply{status: rec.Code, header: rec.Header(), raw: string(raw)}

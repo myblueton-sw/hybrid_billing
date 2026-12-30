@@ -463,7 +463,8 @@ func TestRetentionActorsAndEffectsAreConfined(t *testing.T) {
 					if seedOnlyCalls[sel.Sel.Name] {
 						found[sel.Sel.Name]++
 					}
-					if seedOnlyCalls[sel.Sel.Name] && !seed && !(ingest && (sel.Sel.Name == "Register" || sel.Sel.Name == "Refer")) || never[sel.Sel.Name] {
+					restore := src.name == "demo_seals.go" && fn.Name.Name == "restoreDemoAnchors" && sessionReceiver(fn) == "Server" && sel.Sel.Name == "Register"
+					if seedOnlyCalls[sel.Sel.Name] && !seed && !restore && !(ingest && (sel.Sel.Name == "Register" || sel.Sel.Name == "Refer")) || never[sel.Sel.Name] {
 						t.Errorf("%s %s calls retention %s", src.name, fn.Name.Name, sel.Sel.Name)
 					}
 				}
@@ -510,7 +511,7 @@ func TestRetentionActorsAndEffectsAreConfined(t *testing.T) {
 			})
 		}
 	}
-	if fmt.Sprint(found) != "map[Claim:1 KindSystem:3 Proceed:1 Refer:3 Register:2 Report:1 human actors:4 member actors:1]" {
+	if fmt.Sprint(found) != "map[Claim:1 KindSystem:3 Proceed:1 Refer:3 Register:3 Report:1 human actors:4 member actors:1]" {
 		t.Errorf("found %v", found)
 	}
 }

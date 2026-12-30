@@ -76,7 +76,7 @@ func TestUsersCount(t *testing.T) {
 	if got := f.count(f.signedIn(MemberLogin, pw), ""); code(got) != string(commands.PermissionDenied) {
 		t.Errorf("a member %s", got.raw)
 	}
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	if got := f.count(root, ""); code(got) != string(commands.PermissionDenied) {
 		t.Errorf("another workspace %s", got.raw)
 	}

@@ -410,7 +410,7 @@ func TestSubscriptionActionHistoryFollowsTheChannelsSection(t *testing.T) {
 	if gone.status != 422 || absent.status != 422 || strings.Contains(gone.raw, "Kept by the server") || gone.body["code"] != absent.body["code"] {
 		t.Errorf("a subscription the module no longer holds: %d %s", gone.status, gone.raw)
 	}
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	if other := f.readAs(root, path); other.status != 422 || strings.Contains(other.raw, "Sample data") {
 		t.Errorf("another workspace: %d %s", other.status, other.raw)
 	}
@@ -512,7 +512,7 @@ func TestRetentionProposalHistoryIsCountedAndReadByKind(t *testing.T) {
 		t.Errorf("a fault: %d", got.status)
 	}
 	f.s.fault = nil
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	if other := f.readAs(root, "/api/v1/retention/proposals"); other.status != 200 || len(keptNumbers(other.body["proposals"])) != 0 || whole(other.body["matching"]) != 0 {
 		t.Errorf("another workspace: %d %s", other.status, other.raw[:min(len(other.raw), 200)])
 	}
@@ -601,7 +601,7 @@ func TestEvidenceProposalHistoryIsCountedAndReadAcrossModules(t *testing.T) {
 		t.Errorf("a fault: %d", got.status)
 	}
 	f.s.fault = nil
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	if other := f.readAs(root, "/api/v1/release-evidence/proposals"); other.status != 200 || len(other.body["proposals"].([]any)) != 0 || whole(other.body["matching"]) != 0 {
 		t.Errorf("another workspace: %d", other.status)
 	}
@@ -705,7 +705,7 @@ func TestRetentionHoldsListEveryLiveHoldAndPageTheReleasedOnes(t *testing.T) {
 		t.Errorf("a fault: %d", got.status)
 	}
 	f.s.fault = nil
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	if other := f.readAs(root, path); other.status != 200 || len(other.body["holds"].([]any)) != 0 || whole(other.body["total"]) != 0 {
 		t.Errorf("another workspace: %d", other.status)
 	}
@@ -904,7 +904,7 @@ func TestEvidenceResultsAreReadNewestFirstWithoutReadingAll(t *testing.T) {
 		t.Errorf("a fault: %d", failed.status)
 	}
 	f.s.fault = nil
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	if other := f.readAs(root, path); other.status != 200 || len(other.body["results"].([]any)) != 0 || whole(other.body["total"]) != 0 {
 		t.Errorf("another workspace: %d", other.status)
 	}
@@ -983,7 +983,7 @@ func TestEvidenceBuildsArePagedAndEveryHarnessIsListed(t *testing.T) {
 		t.Errorf("a fault: %d", failed.status)
 	}
 	f.s.fault = nil
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	if other := f.readAs(root, path); other.status != 200 || len(other.body["builds"].([]any)) != 0 || whole(other.body["total"]) != 0 {
 		t.Errorf("another workspace: %d", other.status)
 	}
@@ -1073,7 +1073,7 @@ func TestEvidenceProfilesAreReadInRecordedOrderAndByTarget(t *testing.T) {
 	if failed := f.readAs(root, path+"?target="+perfProfileTarget+"never-recorded"); failed.status != 503 {
 		t.Errorf("an unknown stored profile: %d", failed.status)
 	}
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	if other := f.readAs(root, path); other.status != 200 || len(other.body["profiles"].([]any)) != 0 || whole(other.body["total"]) != 0 {
 		t.Errorf("another workspace: %d", other.status)
 	}
@@ -1152,7 +1152,7 @@ func TestEvidenceHardwareIsReadInRecordedOrder(t *testing.T) {
 	if failed := f.readAs(root, path+"?after=70"); failed.status != 503 {
 		t.Errorf("an unknown stored hardware: %d", failed.status)
 	}
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	if other := f.readAs(root, path); other.status != 200 || len(other.body["hardware"].([]any)) != 0 || whole(other.body["total"]) != 0 {
 		t.Errorf("another workspace: %d", other.status)
 	}
@@ -1253,7 +1253,7 @@ func TestEvidencePathsAreReadInRecordedOrderAndByIdentifier(t *testing.T) {
 	if failed := f.readAs(root, path+"?id=never-recorded"); failed.status != 503 {
 		t.Errorf("an unknown stored path: %d", failed.status)
 	}
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	if other := f.readAs(root, path); other.status != 200 || len(other.body["paths"].([]any)) != 0 || whole(other.body["total"]) != 0 {
 		t.Errorf("another workspace: %d", other.status)
 	}

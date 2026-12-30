@@ -314,7 +314,7 @@ func TestUsersReadRefusals(t *testing.T) {
 	f.code(t, "no csrf", f.list(actor{cookie: root.cookie}, ""), 403, CodeCSRF)
 	f.setPassword(MemberLogin, pw)
 	f.code(t, "member", f.list(f.as(MemberLogin), ""), 403, string(commands.PermissionDenied))
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	f.code(t, "another workspace source", f.list(root, ""), 403, string(commands.PermissionDenied))
 }
 

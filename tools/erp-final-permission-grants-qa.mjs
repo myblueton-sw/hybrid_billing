@@ -24,7 +24,8 @@ const actions={approve:{en:'Approve',ko:'승인',ar:'اعتماد'},request:{en:
 try{
  for(const lang of ['en','ko','ar'])for(const width of [1440,1024,390])for(const route of ['access','integrations']){
   await page.setViewportSize({width,height:1000});await page.goto('about:blank');
-  await page.goto(`${args.url}/?service=api&lang=${lang}#/${route}?lang=${lang}&view=${route==='access'?'grants':'clients'}`);
+  await page.goto(`${args.url}/?service=api&lang=${lang}#/${route}?lang=${lang}&view=${route==='access'?'grants&acc_limit=100':'clients'}`);
+  if(route==='integrations')await page.locator('.p02-grants').filter({has:page.locator('a[href*="client=console"]')}).locator('details.grant-list > summary').click();
   const grants=route==='access'?[{id:args.decision,action:'approve'},{id:args.human,action:'request'}]:[{id:args.console,action:'request'}];
   for(const grant of grants){
    const row=route==='access'?page.locator('tr').filter({has:page.locator(`[data-grant="${grant.id}"]`)}):page.locator('.p02-grants tr').filter({hasText:grant.id});

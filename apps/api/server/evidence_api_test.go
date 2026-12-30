@@ -482,14 +482,14 @@ func TestEvidenceAccess(t *testing.T) {
 			t.Errorf("%s did not resolve %s", kind, target)
 		}
 	}
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	if got := f.evidenceRead(root); got.status != 200 || got.body["state"] != "not_configured" || got.body["matrix"] != nil {
 		t.Errorf("other workspace %s", got.raw)
 	}
 	for kind, target := range targets {
 		f.code(t, "other workspace "+kind, f.runWith(root, f.s.Revision(), evidenceCommand+kind, target, evFields(kind)), 403, "permission_denied")
 	}
-	f.s.bootWorkspace = SampleWorkspace
+	f.workspaceAfterAccess = ""
 	for _, c := range []struct{ kind, target string }{
 		{evidenceApproveKind, "trace-proposal-019"}, {evidenceApproveKind, "trace-proposal-x"}, {evidenceApproveKind, "trace-proposal-99"}, {evidenceApproveKind, "19"},
 		{evidenceApproveKind, "perf-proposal-10"}, {evidenceApproveKind, "perf-proposal-"}, {evidenceWithdrawKind, "trace-proposal-18446744073709551616"},

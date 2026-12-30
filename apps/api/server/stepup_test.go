@@ -151,13 +151,13 @@ func TestPostRoutesAreClassified(t *testing.T) {
 			t.Errorf("POST route %s is not classified", path)
 		}
 	}
-	want := map[string]bool{"/api/v1/commands/{command}": true, "/api/v1/me/sessions/end": true, "/api/v1/intake/uploads": true, "/api/v1/intake/artifacts/{id}/reattach": true}
+	want := map[string]bool{"/api/v1/internal-months": true, "/api/v1/commands/{command}": true, "/api/v1/me/sessions/end": true, "/api/v1/intake/uploads": true, "/api/v1/intake/artifacts/{id}/reattach": true}
 	for path, step := range listed {
 		if step != want[path] {
 			t.Errorf("route %s classified %v", path, step)
 		}
 	}
-	if len(found) != 12 || len(postRoutes) != 12 {
+	if len(found) != 22 || len(postRoutes) != 22 {
 		t.Errorf("routes %d listed %d", len(found), len(postRoutes))
 	}
 	f := setup(t, SeedSample).ready()

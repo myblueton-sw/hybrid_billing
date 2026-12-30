@@ -169,7 +169,7 @@ For delivery, first follow [ERP Connect](#erp-connect) through the mapping check
 
 ## ERP Connect
 
-Open **Help → Administrator guide → ERP Connect · Odoo 19**. On narrow screens use the account menu and topic selector. **Connections → Odoo connection guide** opens the same topic. Expand each example and use **Copy JSON**. The guide does not make requests to Odoo.
+Open **Help → Administrator guide → Connections** and expand **Odoo 19 setup**. On narrow screens open the administrator guide from the account menu. The setup instructions stay collapsed until selected. Expand each example and use **Copy JSON**. The guide does not make requests to Odoo.
 
 Build with `go build ./apps/api/cmd/hb-erp-connect`. Run `hb-erp-connect list` to see installed adapters. Odoo 19 is the first. This operator tool is independent of the customer portal and the source collection menu. Use the [monthly worker](#unattended-monthly-issuance) for automatic delivery.
 

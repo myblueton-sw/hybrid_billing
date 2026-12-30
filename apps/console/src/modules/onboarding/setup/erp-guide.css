@@ -1,8 +1,3 @@
-#content .cloud-area .erp-guide {
-  margin: 0 0 var(--space-16);
-  padding: 0;
-  border-block: 1px solid var(--border-divider);
-}
 .erp-guide summary {
   cursor: pointer;
   font-weight: 600;

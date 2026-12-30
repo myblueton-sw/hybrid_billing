@@ -20,8 +20,9 @@ try{
    await page.locator("#signin-email").fill(login);
    await page.locator("#signin-password").fill(password);
    await page.locator(".service-submit").click();
-   const summary=page.locator(".erp-guide-link");
-   await summary.waitFor();
+   await page.locator(".cloud-area").waitFor();
+   assert.equal(await page.locator(".erp-guide-link,.cloud-area .erp-guide").count(),0);
+   await page.screenshot({path:out+"/"+lang+"-"+width+"-connections.png"});
    const help=page.locator(".planning-help summary");
    if(await help.isVisible()){
     await help.click();
@@ -32,15 +33,24 @@ try{
    }
    await page.locator(".guide-layout").waitFor();
    const select=page.locator(".guide-layout select");
-   if(await select.isVisible())await select.selectOption("2");
-   else await page.locator(".guide-layout nav button").nth(2).click();
-   await page.locator(".erp-guide-body").waitFor();
-   await page.screenshot({path:out+"/"+lang+"-"+width+".png"});
-   await page.keyboard.press("Escape");
-   await page.locator(".guide-layout").waitFor({state:"hidden"});
+   assert.equal(await select.locator("option").count(),4);
+   assert.equal(await page.locator(".guide-layout nav button").count(),4);
+   const topic=async i=>{
+    if(await select.isVisible())await select.selectOption(String(i));
+    else await page.locator(".guide-layout nav button").nth(i).click();
+   };
+   for(const i of [1,2,3,0])await topic(i);
+   const summary=page.locator(".odoo-setup > summary");
+   await summary.waitFor();
+   assert.equal(await page.locator(".erp-guide-body").isVisible(),false);
+   assert.ok(await summary.evaluate(e=>e.getBoundingClientRect().height>=44 && e.offsetWidth>=e.parentElement.clientWidth-1 && getComputedStyle(e.parentElement).borderTopWidth==="1px"));
+   await page.screenshot({path:out+"/"+lang+"-"+width+"-guide.png"});
+   await page.keyboard.press("Tab");
    await summary.focus();
+   assert.ok(await summary.evaluate(e=>getComputedStyle(e).outlineStyle!=="none"));
    await page.keyboard.press("Enter");
    await page.locator(".erp-guide-body").waitFor();
+   await page.screenshot({path:out+"/"+lang+"-"+width+".png"});
    assert.equal(await page.locator(".erp-guide li").count(),8);
 
    assert.equal(await summary.evaluate(e=>getComputedStyle(e).direction),lang==="ar"?"rtl":"ltr");

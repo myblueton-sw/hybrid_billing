@@ -21,7 +21,7 @@ An optional ERP route in the policy pins one exact scope including mapped produc
 
 ## Global guide
 
-Provide a site-wide administrator guide accessible from the common shell with English, Korean and Arabic topics for source connections, monthly automation, Odoo, troubleshooting and portal access. Reuse the Odoo content from S01 with a direct entry from Connections. No secret or real connection state in help. Preserve keyboard, focus, RTL and mobile use. Validate through visible browser sessions. Review owner acceptance separately.
+Provide a site-wide administrator guide accessible from the common shell with English, Korean and Arabic topics for source connections, monthly automation, Odoo, troubleshooting and portal access. Keep four task topics. Place Odoo 19 setup in a closed native disclosure under Connections in the shared guide. Remove the vendor shortcut from S01. Use a full-width 44px keyboard target with a neutral separator, visible focus and no accent edges. No secret or real connection state in help. Preserve keyboard, focus, RTL and mobile use. Validate through visible browser sessions. Review owner acceptance separately.
 
 ## Review corrections
 

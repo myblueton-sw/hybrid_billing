@@ -508,7 +508,7 @@ export default function App() {
           <span className="shell-chevron" aria-hidden="true" />
         </summary>
         <div className="shell-popover">
-          {audience==="admin" && <button type="button" data-guide-entry="help" onClick={openGuide}>{guideTitle(l)}</button>}
+          {audience==="admin" && place.tools==="header" && <button type="button" data-guide-entry="help" onClick={openGuide}>{guideTitle(l)}</button>}
           <button type="button" onClick={() => navigate("/help/contribute")}>
             {local(l, [
               "기여·지원",

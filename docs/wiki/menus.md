@@ -122,7 +122,7 @@ Administrators can open **Automatic collection** at `#/onboarding?schedule=1`. C
 
 | Screen | Menu label | Route | Parent or audience | Task and availability |
 | --- | --- | --- | --- | --- |
-| [S01](../../apps/console/src/modules/onboarding/screens.json) | 연결 / Connections | `#/connections` | Direct entry | Choose **Help → Administrator guide → ERP Connect · Odoo 19** from any administrator screen, or open the same topic from **Odoo connection guide** for roles, installation, commands, approval and copyable examples. [Read the runbook](install-and-build.md#erp-connect). Source connections and permissions remain separate. |
+| [S01](../../apps/console/src/modules/onboarding/screens.json) | 연결 / Connections | `#/connections` | Direct entry | Choose **Help → Administrator guide → Connections** and expand **Odoo 19 setup** for roles, installation, commands, approval and copyable examples. [Read the runbook](install-and-build.md#erp-connect). Source connections and permissions remain separate. |
 | [S02](../../apps/console/src/modules/onboarding/screens.json) · [spec](../../docs/ui/screens/S02/spec.md) | 온보딩 / Onboarding | `#/onboarding` | S01 | Set up a new cloud billing source step by step and hand it over for activation. |
 | [S03](../../apps/console/src/modules/sources/screens.json) · [spec](../../docs/ui/screens/S03/spec.md) | 수집 내역 / Received inputs | `#/imports` | Direct entry | Check received source files, quarantined files and whether each period is complete. |
 | [S05](../../apps/console/src/modules/sources/screens.json) | 증빙 / Evidence | `#/evidence` | S03 | Find the original source files and preserved evidence behind collected data. |

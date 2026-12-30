@@ -17,6 +17,8 @@ import (
 )
 
 type countryInvoices struct {
+	now     time.Time
+	grant   portalGrant
 	Issued  []portalInvoice
 	Blocked []string
 }
@@ -27,7 +29,9 @@ func countryAmount(n int64, scale int) string {
 }
 
 func TestCountryPortalBrowser(t *testing.T) {
-	var cases countryInvoices
+	cases := countryInvoices{now: start, grant: demoPortalGrant(start)}
+	cases.grant.Documents = nil
+	cases.grant.Customer = "sample-le-north"
 	runCountryScenarios(t, &cases)
 	if t.Failed() || len(cases.Issued) != 12 || len(cases.Blocked) != 40 {
 		t.Fatal("unexpected publication matrix")
@@ -38,11 +42,7 @@ func TestCountryPortalBrowser(t *testing.T) {
 	defer f.s.Close()
 	path := filepath.Join(t.TempDir(), "published.json")
 	f.s.cfg.PortalPublication = path
-	g := demoPortalGrant(f.s.clock())
-	g.Documents = nil
-	for _, invoice := range cases.Issued {
-		g.Documents = append(g.Documents, portalRelease{Workspace: g.Workspace, Customer: g.Customer, State: "issued", Release: "released", Invoice: invoice, DownloadPermission: "document.download", DownloadFormat: "csv", DownloadRevision: "rev-1"})
-	}
+	g := cases.grant
 	save := func() { raw, err := json.Marshal([]portalGrant{g}); f.must(err); f.must(os.WriteFile(path, raw, 0600)) }
 	save()
 	if _, ok := readPortalGrant(path, "foreign", SampleMember, 1, f.s.clock()); ok {
@@ -90,10 +90,17 @@ func TestCountryPortalBrowser(t *testing.T) {
 	if download(member, key) != 200 {
 		t.Fatal("restored publication")
 	}
+	issuedRevision := g.Documents[0].DownloadRevision
 	g.Documents[0].DownloadRevision = "rev-2"
 	save()
 	if download(member, key) != 404 || download(member, portalDownloadKey(g, g.Documents[0], "")) != 200 {
 		t.Fatal("revision boundary")
+	}
+	rotatedKey := portalDownloadKey(g, g.Documents[0], "")
+	g.Documents[0].DownloadRevision = issuedRevision
+	save()
+	if download(member, key) != 200 || download(member, rotatedKey) != 404 {
+		t.Fatal("issued snapshot revision was not restored")
 	}
 	t.Run("Chromium", func(t *testing.T) {
 		output := os.Getenv("HB_COUNTRY_QA_OUTPUT")

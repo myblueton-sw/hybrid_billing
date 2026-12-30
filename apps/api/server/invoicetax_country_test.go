@@ -58,6 +58,10 @@ func runCountryScenarios(t *testing.T, cases *countryInvoices) {
 				l.Location, l.Jurisdiction = region.location, region.jurisdiction
 			}
 			b.Lines[1].TaxPoint = "2026-10-15"
+			var series *countrySeries
+			if cases != nil {
+				series = newCountrySeries(t, region.name, b.Scope.Contract, cases.now)
+			}
 			unit := int64(10000)
 			if region.scale == 2 {
 				unit *= 100
@@ -93,14 +97,9 @@ func runCountryScenarios(t *testing.T, cases *countryInvoices) {
 					}
 					if cases != nil {
 						id := region.name + "-" + string(treatment)
+						series.issue(t, cases, id, v)
 						if total == nil {
 							cases.Blocked = append(cases.Blocked, id)
-						} else {
-							doc := portalInvoice{Number: id, Issuer: "Example Cloud " + region.name, Period: "2026-10", Issued: "2026-11-01", Currency: region.currency, Tax: countryAmount(total.Tax, region.scale), Total: countryAmount(total.Gross, region.scale)}
-							for _, l := range v.Calculation.Lines {
-								doc.Lines = append(doc.Lines, portalLine{Service: "Cloud service " + l.ID, Amount: countryAmount(l.Split.Net, region.scale)})
-							}
-							cases.Issued = append(cases.Issued, doc)
 						}
 					}
 					for _, l := range v.Calculation.Lines {
@@ -130,6 +129,9 @@ func runCountryScenarios(t *testing.T, cases *countryInvoices) {
 					change(&bad)
 					if v, err := bindInvoiceTax(SampleWorkspace, digest, env, bad); err == nil || v.Calculation.Total != nil {
 						t.Fatal("invalid evidence priced")
+					}
+					if cases != nil {
+						series.blocked(t, region.name+"-"+name, digest)
 					}
 				})
 			}

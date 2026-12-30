@@ -1,18 +1,18 @@
+import { displayAmount } from "./ScenarioFields";
+import { Choice, Alternatives, Validation, usd } from "./CommitmentView";
 import { Icon } from "../shared/controls/Icon";
 import { useState } from "react";
 import {
   aggregate,
   peakIndex,
-  decimal,
   group,
   type Report,
   type Stream,
 } from "./product-analysis";
 import type { Translate } from "./ProductIntelligence";
-import { displayAmount } from "./ScenarioFields";
+
 type Summary = ReturnType<typeof aggregate>;
-const money = (v: bigint | null) =>
-  v === null ? "—" : displayAmount(decimal(v));
+const money = (v: bigint | null) => (v === null ? "—" : usd(v));
 const colors = [
   "var(--chart-series-1)",
   "var(--chart-series-2)",
@@ -151,11 +151,29 @@ function Providers({ data, t }: { data: Summary; t: Translate }) {
 function Items({ data, t }: { data: Summary; t: Translate }) {
   return (
     <div className="pc-detail">
+      {data.rows.map((s) => (
+        <Alternatives key={s.resource} s={s} t={t} />
+      ))}
+      <p>
+        {t(
+          "October cost after selection",
+          "선택 후 10월 비용",
+          "تكلفة أكتوبر بعد الاختيار",
+        )}{" "}
+        <bdi>{money(data.after)}</bdi>
+      </p>
+      <strong>
+        {t(
+          "Jul–Sep scenario · separate from October",
+          "7~9월 가상 시나리오 · 10월 절감액과 별도",
+          "سيناريو يوليو إلى سبتمبر منفصل عن أكتوبر",
+        )}
+      </strong>
       <p>
         {t("Usage reduction", "사용량 감축", "خفض الاستخدام")}{" "}
         <bdi>{money(data.volume)}</bdi> ·{" "}
         {t(
-          "Repricing remaining usage",
+          "Remaining usage repricing",
           "잔여 사용량 단가 변경",
           "تغيير سعر الاستخدام المتبقي",
         )}{" "}
@@ -168,28 +186,12 @@ function Items({ data, t }: { data: Summary; t: Translate }) {
           </span>
         ))}
       </p>
-      {data.rows.map((s) => (
-        <div key={s.resource}>
-          <bdi>{s.affiliate}</bdi> ·{" "}
-          <bdi>
-            {s.region} / {s.sku} / {s.resource} / {s.unit}
-          </bdi>{" "}
-          · <bdi>{displayAmount(s.total)} USD</bdi> ·{" "}
-          {t("Covered days", "약정 적용 일수", "أيام التغطية")} {s.covered}{" "}
-          {s.coverageChange &&
-            t(
-              "· Observed a switch from committed to standard pricing",
-              "· 약정 단가에서 일반 단가로 전환된 이력 있음",
-              "· رُصد انتقال من سعر الالتزام إلى السعر العادي",
-            )}
-        </div>
-      ))}
     </div>
   );
 }
 function Products({ parts, t }: { parts: Summary[]; t: Translate }) {
-  const [order, sort] = useState<"total" | "forecast" | "savings" | "delta">(
-    "total",
+  const [order, sort] = useState<"total" | "forecast" | "after" | "commitment">(
+    "commitment",
   );
   const [page, move] = useState(0);
   const [open, toggle] = useState("");
@@ -200,14 +202,15 @@ function Products({ parts, t }: { parts: Summary[]; t: Translate }) {
   });
   const headers = {
     total: t("3-month cost", "3개월 비용", "تكلفة 3 أشهر"),
-    delta: t("Sep − Aug", "9월 − 8월", "سبتمبر − أغسطس"),
-    forecast: t("Next 7 days", "향후 7일 예측", "الأيام السبعة التالية"),
-    savings: t("Est. savings", "예상 절감액", "التوفير المتوقع"),
+    forecast: t("October forecast", "10월 예측", "توقع أكتوبر"),
+    after: t("After selection", "선택 후 비용", "بعد الاختيار"),
+    commitment: t("October savings", "10월 절감액", "توفير أكتوبر"),
   };
   return (
     <section className="pc-panel pc-products">
       <h4>
-        {t("Products", "제품별 상세", "المنتجات")} ({parts.length}){" "}
+        {t("Compare commitments", "제품별 약정 비교", "مقارنة الالتزامات")} (
+        {parts.length}){" "}
         <small>
           {t(
             "Select a product for details",
@@ -237,7 +240,9 @@ function Products({ parts, t }: { parts: Summary[]; t: Translate }) {
           <thead>
             <tr>
               <th>{t("Product", "제품", "المنتج")}</th>
-              <th>{t("Trend", "추이", "الاتجاه")}</th>
+              <th>
+                {t("Best option", "최저 비용 선택", "الخيار الأقل تكلفة")}
+              </th>
               {(Object.keys(headers) as (keyof typeof headers)[]).map((k) => (
                 <th key={k} aria-sort={order === k ? "descending" : "none"}>
                   <button
@@ -269,42 +274,26 @@ function Products({ parts, t }: { parts: Summary[]; t: Translate }) {
                     </button>
                     <small>{s.provider}</small>
                   </td>
-                  <td>
-                    <svg
-                      width="80"
-                      height="23"
-                      viewBox="0 -2 80 23"
-                      aria-hidden="true"
-                    >
-                      <polyline
-                        fill="none"
-                        stroke="var(--chart-series-1)"
-                        strokeWidth="1.6"
-                        points={trend(
-                          x.daily,
-                          80,
-                          19,
-                          Math.max(1, ...x.daily.map(Number)),
-                        )}
-                      />
-                    </svg>
+                  <td
+                    data-label={t(
+                      "Best option",
+                      "최저 비용 선택",
+                      "الخيار الأقل تكلفة",
+                    )}
+                  >
+                    <Choice data={x} t={t} />
                   </td>
-                  <td data-label={headers.total}>{money(x.total)}</td>
-                  <td data-label={headers.delta}>
-                    <bdi dir="ltr">
-                      {x.delta > 0n ? "+" : ""}
-                      {money(x.delta)}
-                    </bdi>
-                  </td>
-                  <td data-label={headers.forecast}>{money(x.forecast)}</td>
-                  <td data-label={headers.savings}>
-                    <strong>
-                      {x.savings !== null && x.savings < 0n
-                        ? t("Loss ", "손실 ", "خسارة ")
-                        : ""}
-                      <bdi dir="ltr">{money(x.savings)}</bdi>
-                    </strong>
-                  </td>
+                  {(Object.keys(headers) as (keyof typeof headers)[]).map(
+                    (k) => (
+                      <td
+                        key={k}
+                        data-label={headers[k]}
+                        className={"pc-col-" + k}
+                      >
+                        <bdi dir="ltr">{money(x[k])}</bdi>
+                      </td>
+                    ),
+                  )}
                 </tr>
                 {open === id && (
                   <tr>
@@ -349,7 +338,11 @@ function Insight({
 }) {
   const { focus, check } = report.assistant;
   const metric =
-    focus === "forecast" ? "forecast" : focus === "cost" ? "total" : "savings";
+    focus === "forecast"
+      ? "forecast"
+      : focus === "cost"
+        ? "total"
+        : "commitment";
   const leader = parts
     .filter((x) => x[metric] !== null)
     .sort((a, b) => Number(b[metric]! - a[metric]!))[0];
@@ -388,9 +381,9 @@ function Insight({
       "قارن أسعار الوحدة نفسها.",
     ),
     baseline: t(
-      "Check that the last week is representative.",
-      "지난 7일이 평소 사용량과 비슷한지 확인하세요.",
-      "تحقق من أن الأسبوع الماضي يمثل الاستخدام المعتاد.",
+      "Check weekday trends against the September backtest.",
+      "요일별 추세와 9월 예측 오차를 확인하세요.",
+      "راجع اتجاهات أيام الأسبوع ونتائج اختبار سبتمبر.",
     ),
     history: t(
       "Check the daily history.",
@@ -404,9 +397,9 @@ function Insight({
       : metric === "forecast"
         ? t("Highest forecast", "최대 예상 비용", "أعلى تكلفة متوقعة")
         : t(
-            "Largest estimated savings",
-            "최대 예상 절감액",
-            "أعلى توفير متوقع",
+            "Largest October savings",
+            "10월 최대 약정 절감액",
+            "أعلى توفير في أكتوبر",
           );
   return (
     <section className="pc-insight">
@@ -429,7 +422,7 @@ function Insight({
           · <bdi>{prompt}</bdi>
         </small>
         <p>
-          {leader && (metric !== "savings" || leader.savings! > 0n) ? (
+          {leader && (metric !== "commitment" || leader.commitment! > 0n) ? (
             <>
               <strong>
                 <bdi>
@@ -510,7 +503,7 @@ export function ProductDashboard({
       : (data.delta > 0n ? "+" : "") +
         ((100 * Number(data.delta)) / Number(data.monthly[1])).toFixed(1) +
         "%";
-  const loss = data.savings !== null && data.savings < 0n;
+
   return (
     <>
       <div className="pc-filters">
@@ -581,55 +574,58 @@ export function ProductDashboard({
             </div>
             <div>
               <span>
-                {t("Next 7 days", "향후 7일 예상 비용", "توقع 7 أيام")}
+                {t("October forecast", "10월 예상 비용", "توقع أكتوبر")}
               </span>
               <strong dir="ltr">{money(data.forecast)}</strong>
               <small>
-                <bdi dir="ltr">10-01 — 10-07</bdi> · UTC
+                <bdi dir="ltr">10-01 — 10-31</bdi> · UTC
               </small>
             </div>
             <div>
               <span>
-                {loss
-                  ? t("Estimated loss", "예상 손실", "الخسارة المتوقعة")
-                  : t("Estimated savings", "예상 절감액", "التوفير المتوقع")}
+                {t("October savings", "10월 약정 절감액", "توفير أكتوبر")}
               </span>
-              <strong dir="ltr">{money(data.savings)}</strong>
+              <strong dir="ltr">{money(data.commitment)}</strong>
               <small>
-                {t("3-month scenario", "3개월 가정", "سيناريو 3 أشهر")}
+                {t("Eligible resources", "약정 대상 리소스", "الموارد المؤهلة")}{" "}
+                <bdi>
+                  {data.eligible.length}/{data.rows.length}
+                </bdi>
               </small>
             </div>
           </div>
-          <div className="pc-charts">
-            <History data={data} t={t} />
-            <Providers data={data} t={t} />
-          </div>
+          <Validation data={data} t={t} />
           <Insight parts={parts} report={report} prompt={prompt} t={t} />
           <Products
             key={JSON.stringify([provider, affiliate, query])}
             parts={parts}
             t={t}
           />
+          <div className="pc-charts">
+            <History data={data} t={t} />
+            <Providers data={data} t={t} />
+          </div>
           <details>
             <summary>
               {t(
-                "Forecast and savings assumptions",
-                "예측 및 절감액 계산 근거",
-                "افتراضات التوقع والتوفير",
+                "Jul–Sep usage reduction and repricing",
+                "7~9월 사용량 감축 및 단가 변경",
+                "خفض الاستخدام وتغيير السعر من يوليو إلى سبتمبر",
               )}
             </summary>
             <p>
               {t(
-                "Repeat the last 7 full UTC days. Exclude committed usage from savings. Remove redundant quantity at billed price, then reprice remaining units at the CSV alternative rate. These are hypothetical prices. A dash means evidence is missing.",
-                "직전 7일의 UTC 일별 비용이 반복된다고 가정합니다. 기존 약정분은 절감 대상에서 제외합니다. 감축 가능 수량에 청구 단가를 곱한 뒤 잔여 수량에만 CSV의 가상 대체 단가를 적용합니다. 근거가 부족한 값은 —로 표시합니다.",
-                "يتكرر آخر أسبوع كامل بتوقيت UTC. نستبعد الاستخدام المغطى ونخصم الكمية الزائدة بسعر الفاتورة ثم نسعّر الباقي بالسعر الافتراضي في الملف. تشير الشرطة إلى نقص البيانات.",
+                "Exclude existing commitments. Reprice only remaining usage at the CSV alternative rate. Do not add to October savings.",
+                "기존 약정분을 제외하고 감축 후 남은 사용량에만 CSV 대체 단가를 적용했습니다. 10월 절감액과 합산하지 않습니다.",
+                "نستثني الالتزامات الحالية ونسعّر المتبقي بالسعر البديل. لا يُجمع مع توفير أكتوبر.",
               )}
             </p>
             <p>
               {t("Usage reduction", "사용량 감축", "خفض الاستخدام")}{" "}
               <bdi>{money(data.volume)}</bdi> ·{" "}
               {t("Repricing", "단가 변경", "تغيير السعر")}{" "}
-              <bdi>{money(data.rate)}</bdi>
+              <bdi>{money(data.rate)}</bdi> · {t("Total", "합계", "المجموع")}{" "}
+              <bdi>{money(data.savings)}</bdi>
             </p>
           </details>
         </>

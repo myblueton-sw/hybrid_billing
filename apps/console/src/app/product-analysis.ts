@@ -1,5 +1,23 @@
 import { checkedTopics, type Answer } from "./cost-assistant";
+export type Offer = {
+  name: string;
+  discount: number;
+  unit: "budget" | "instances" | "annual" | "cores";
+  size: string;
+  cost: string;
+  saving: string;
+};
+export type Outlook = {
+  month: string;
+  validationMonth: string;
+  daily: string[];
+  total: string;
+  validation: string;
+  reason: "scope" | "covered" | "basis" | "inventory" | null;
+  offers: Offer[];
+};
 export type Stream = {
+  outlook: Outlook;
   provider: string;
   service: string;
   affiliate: string;
@@ -39,7 +57,21 @@ export const decimal = (value: bigint) => {
 function total(values: string[]) {
   return values.reduce((n, v) => n + micros(v), 0n);
 }
+export function best(row: Stream) {
+  return row.outlook.offers.reduce<Offer | null>(
+    (winner, item) =>
+      micros(item.saving) > (winner ? micros(winner.saving) : 0n)
+        ? item
+        : winner,
+    null,
+  );
+}
 export function aggregate(rows: Stream[]) {
+  const eligible = rows.filter((r) => r.outlook.offers.length);
+  const commitment = eligible.length
+    ? eligible.reduce((v, r) => v + micros(best(r)?.saving ?? "0"), 0n)
+    : null;
+  const forecast = total(rows.map((r) => r.outlook.total));
   const optional = (k: "volume" | "rate" | "savings") =>
     rows.some((r) => r[k] === null) ? null : total(rows.map((r) => r[k]!));
   const monthly = [0, 1, 2].map((i) => total(rows.map((r) => r.monthly[i])));
@@ -48,7 +80,11 @@ export function aggregate(rows: Stream[]) {
     monthly,
     delta: monthly[2] - monthly[1],
     total: total(rows.map((r) => r.total)),
-    forecast: total(rows.map((r) => r.forecast)),
+    forecast,
+    eligible,
+    commitment,
+    after: commitment === null ? null : forecast - commitment,
+    validation: total(rows.map((r) => r.outlook.validation)),
     savings: optional("savings"),
     rate: optional("rate"),
     volume: optional("volume"),
@@ -103,6 +139,40 @@ export function checkedReport(r: Report, hash: string) {
     )
       throw Error();
     ids.add(id);
+    const o = s.outlook;
+    if (
+      !o ||
+      o.month !== "2026-10" ||
+      o.validationMonth !== "2026-09" ||
+      !Array.isArray(o.daily) ||
+      o.daily.length !== 31 ||
+      o.daily.some((v) => micros(v) < 0n) ||
+      total(o.daily) !== micros(o.total) ||
+      micros(o.validation) < 0n ||
+      !Array.isArray(o.offers) ||
+      o.offers.length > 2 ||
+      (o.offers.length
+        ? o.reason !== null || s.covered > 0
+        : !["scope", "basis", "covered", "inventory"].includes(
+            o.reason ?? "",
+          )) ||
+      new Set(o.offers.map((v) => v.name)).size !== o.offers.length
+    )
+      throw Error();
+    for (const a of o.offers) {
+      if (
+        typeof a.name !== "string" ||
+        !/^[A-Za-z][A-Za-z0-9 ]{1,30}$/.test(a.name) ||
+        !["budget", "instances", "annual", "cores"].includes(a.unit) ||
+        !Number.isInteger(a.discount) ||
+        a.discount < 0 ||
+        a.discount >= 100 ||
+        micros(a.size) <= 0n ||
+        micros(a.cost) < 0n ||
+        micros(a.saving) + micros(a.cost) !== micros(o.total)
+      )
+        throw Error();
+    }
     if (
       s.daily.some((x) => micros(x) < 0n) ||
       total(s.daily) !== micros(s.total) ||
@@ -130,7 +200,7 @@ export function checkedReport(r: Report, hash: string) {
   if (
     micros(r.total) !== all.total ||
     checkedTopics(r.assistant).scenario !== null ||
-    micros(r.assistant.nextSeven!) !== all.forecast
+    micros(r.assistant.nextSeven!) !== total(all.rows.map((s) => s.forecast))
   )
     throw Error();
   return r;

@@ -83,3 +83,81 @@ def test_repricing_matches_residual_cost():
         price, alt = [Decimal(rng.randint(0, 10000))/1000 for _ in range(2)]
         cost, volume, rate, covered = line(["Standard", *map(str, (qty, price, qty*price, remove, alt))])
         assert not covered and cost-volume-rate == (qty-remove)*alt
+
+
+def test_weekly_trend_and_holdout_are_calendar_aligned():
+    from modules.focus_import.product_outlook import project
+
+    tie = [Decimal(0)] * 92
+    tie[1::7] = [Decimal(v) / 1000000 for v in (18,12,2,7,6,11,10,15,4,1,6,18,12)]
+    assert project(tie, 31)[0] == Decimal("0.000010")
+    history = [Decimal(100 + i // 7 + (i % 7) * 4) for i in range(123)]
+    assert project(history[:92], 31) == history[92:]
+    assert project(history[:62], 30) == history[62:92]
+    history[88] += 100000
+    assert project(history[:92], 31) == history[92:]
+    assert project([Decimal(92-i) for i in range(92)], 31) == [0]*31
+    rows = source()
+    before = read(rows)["streams"][0]["outlook"]
+    for row in rows[62:]:
+        row[11:14] = ["20", "1.50", "30"]
+    after = read(rows)["streams"][0]["outlook"]
+    assert before["validation"] == after["validation"] == "450.000000"
+    assert after["month"] == "2026-10" and after["validationMonth"] == "2026-09"
+    assert len(after["daily"]) == 31 and Decimal(before["total"]) == 465
+
+
+@pytest.mark.parametrize("provider,product,sku,region,plans", [
+    ("AWS", "Amazon EC2", "AWS-0-01", "ap-northeast-2", {"EC2 RI", "Compute SP"}),
+    ("Azure", "Virtual Machines", "Azure-0-01", "koreacentral", {"Reserved VM", "Azure SP"}),
+    ("GCP", "Compute Engine", "GCP-0-01", "asia-northeast3", {"Resource CUD", "Flexible CUD"}),
+    ("Alibaba", "Elastic Compute Service", "Alibaba-0-01", "ap-northeast-2", {"ECS RI", "ECS SP"}),
+    ("OCI", "Compute", "OCI-0-01", "ap-seoul-1", {"Universal Credits"}),
+    ("VMware", "vSphere Compute", "VMware-0-01", "seoul-dc1", {"VCF"}),
+])
+def test_portfolio_eligibility_and_sizing(provider, product, sku, region, plans):
+    rows = source()
+    for row in rows:
+        row[:6] = [provider, "Construction", "HN-5-0-0", product, sku, region]
+        row[11:14] = ["240", "1", "240"]
+    def result():
+        return read(rows)["streams"][0]["outlook"]
+    report = result()
+    assert {a["name"] for a in report["offers"]} == plans
+    for offer in report["offers"]:
+        cost = Decimal(offer["cost"])
+        assert cost + Decimal(offer["saving"]) == Decimal(report["total"]) == 7440
+        factor = 1 - Decimal(offer["discount"]) / 100
+        if offer["unit"] == "instances":
+            assert Decimal(offer["size"]) == 8 and cost == (2 + 8*factor)*744
+        elif offer["unit"] == "budget":
+            assert Decimal(offer["size"]) == 8*factor and cost == (2+8*factor)*744
+        elif provider == "OCI":
+            assert cost == 7440 * factor
+        else:
+            assert Decimal(offer["size"]) == 256 and cost == round(Decimal(256*420*31)/365,6)
+            assert Decimal(offer["saving"]) < 0
+    if provider == "VMware":
+        other = [[*row[:2], "OTHER", *row[3:]] for row in rows]
+        both = read(rows+other)["streams"]
+        assert sum(len(s["outlook"]["offers"]) for s in both) == 1
+        assert both[1]["outlook"]["reason"] == "inventory"
+    rows[0][10:] = ["Committed", "240", "1", "240", "", ""]
+    assert result()["reason"] == "covered" and not result()["offers"]
+    rows[0][10:] = ["Standard", "240", "2", "480", "0", "1"]
+    assert result()["reason"] == "basis"
+    for row in rows:
+        row[5] = "unmatched"
+    assert result()["reason"] == "scope"
+
+
+def test_idle_hours_and_unused_credit_can_create_losses():
+    from modules.focus_import.product_outlook import offer
+
+    daily = [Decimal(0)]*30 + [Decimal(7440)]
+    for name in ("EC2 RI", "Compute SP"):
+        plan = offer(name, 25, daily, Decimal(1), "Amazon EC2")
+        assert Decimal(plan["cost"]) == 6*744 + (7440-8*24)
+        assert Decimal(plan["saving"]) < 0
+    plan = offer("Universal Credits", 18, [Decimal(1)]*31, Decimal(1), "Compute")
+    assert Decimal(plan["cost"]) == round(Decimal(60000*31)/365,6)

@@ -42,7 +42,7 @@ var holdAllowed = []string{
 var holdConditional = []string{"access.approve_request", "identity.change_role", "identity.set_role_period"}
 
 var holdRefused = []string{
-	"access.grant_bundle", "access.renew_bundle", "access.request_grant", "adjustment.add", "adjustment.open", "adjustment.release", "adjustment.remove", "adjustment.retire_approve", "adjustment.retire_request", "adjustment.submit", "bill_run.close_approve", "bill_run.close_propose", "bill_run.issue_complete", "bill_run.schedule_issue", "charge_binding.approve",
+	"access.grant_bundle", "access.renew_bundle", "access.request_grant", "adjustment.add", "adjustment.open", "adjustment.release", "adjustment.remove", "adjustment.retire_approve", "adjustment.retire_request", "adjustment.submit", "bill_run.automation", "bill_run.close_approve", "bill_run.close_propose", "bill_run.issue_complete", "bill_run.schedule_issue", "charge_binding.approve",
 	"charge_binding.propose", "charge_link.record", "claim.dismiss_approve", "claim.external_approve", "claim.external_record", "claim.restatement_dismiss",
 	"claim.reversal_approve", "claim.reversal_record", "claim.revision_approve", "claim.revision_record", "closing.approval_policy_set", "closing.calendar_approve",
 	"closing.calendar_propose", "closing.cycle_open", "closing.item_complete", "closing.item_hold", "closing.item_release", "closing.targets_add",
@@ -131,7 +131,7 @@ func TestHoldTableIsExplicitAndComplete(t *testing.T) {
 			t.Errorf("%s rows\n%v\nwant\n%v", key, got, want)
 		}
 	}
-	if len(registered) != 464 || len(holdTable) != 464 {
+	if len(registered) != 465 || len(holdTable) != 465 {
 		t.Errorf("registered %d rows %d", len(registered), len(holdTable))
 	}
 	data, err := os.ReadFile("boundary.go")

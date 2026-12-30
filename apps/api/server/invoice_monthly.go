@@ -105,7 +105,10 @@ func (s *Server) claimInvoicePeriod(ws, contract, period, draft, digest, job str
 	if err != nil {
 		return err
 	}
-	f, err := os.OpenFile(filepath.Join(dir, "claim-"+key+".json"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	return exclusiveInvoiceFile(dir, "claim-"+key+".json", data)
+}
+func exclusiveInvoiceFile(dir, name string, data []byte) error {
+	f, err := os.OpenFile(filepath.Join(dir, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		return err
 	}

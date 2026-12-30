@@ -20,14 +20,31 @@ try{
    await page.locator("#signin-email").fill(login);
    await page.locator("#signin-password").fill(password);
    await page.locator(".service-submit").click();
-   const summary=page.locator(".erp-guide > summary");
+   const summary=page.locator(".erp-guide-link");
+   await summary.waitFor();
+   const help=page.locator(".planning-help summary");
+   if(await help.isVisible()){
+    await help.click();
+    await page.locator("[data-guide-entry=help]").click();
+   }else{
+    await page.locator('button[aria-haspopup=menu]:visible').last().click();
+    await page.getByRole("menuitem",{name:({en:"Administrator guide",ko:"관리자 이용 가이드",ar:"دليل المسؤول"})[lang]}).click();
+   }
+   await page.locator(".guide-layout").waitFor();
+   const select=page.locator(".guide-layout select");
+   if(await select.isVisible())await select.selectOption("2");
+   else await page.locator(".guide-layout nav button").nth(2).click();
+   await page.locator(".erp-guide-body").waitFor();
+   await page.screenshot({path:out+"/"+lang+"-"+width+".png"});
+   await page.keyboard.press("Escape");
+   await page.locator(".guide-layout").waitFor({state:"hidden"});
    await summary.focus();
    await page.keyboard.press("Enter");
    await page.locator(".erp-guide-body").waitFor();
    assert.equal(await page.locator(".erp-guide li").count(),8);
 
    assert.equal(await summary.evaluate(e=>getComputedStyle(e).direction),lang==="ar"?"rtl":"ltr");
-   await page.screenshot({path:out+"/"+lang+"-"+width+".png",fullPage:true});
+
    const groups=page.locator(".erp-examples details");
    assert.equal(await groups.count(),3);
    for(let i=0;i<3;i++){
@@ -50,7 +67,7 @@ try{
     });
     await writeFile(out+"/"+lang+".html",instructions);
    }
-   await summary.click();
+   await page.keyboard.press("Escape");
    assert.equal(await page.locator(".erp-guide-body").isVisible(),false);
    assert.deepEqual(errors,[]);
    console.log(lang,width,"guide passed");

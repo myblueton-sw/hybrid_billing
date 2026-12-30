@@ -49,6 +49,7 @@ var holdTable = map[string]holdRule{
 	"bill_run.close_withdraw":                       {holdAllow, reasonPending},
 	"invoice_tax.freeze":                            {holdRefuse, reasonChange},
 	"bill_run.schedule_issue":                       {holdRefuse, reasonChange},
+	"bill_run.automation":                           {holdRefuse, reasonChange},
 	"bill_run.issue_complete":                       {holdRefuse, reasonChange},
 	"export.confirm":                                {holdRefuse, reasonChange},
 	"export.generate":                               {holdRefuse, reasonChange},

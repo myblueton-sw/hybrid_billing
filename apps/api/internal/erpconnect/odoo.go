@@ -47,11 +47,17 @@ func (o *odoo) exchange(ctx context.Context, s Scope, operation string, invoice 
 		return Result{}, ErrCheck
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 4097))
-	var result Result
-	if err != nil || len(data) > 4096 || json.Unmarshal(data, &result) != nil {
+	var reply struct {
+		Result
+		Currency, Net, Tax, Gross string
+	}
+	if err != nil || len(data) > 4096 || json.Unmarshal(data, &reply) != nil {
 		return Result{}, ErrCheck
 	}
-	return result, nil
+	if operation != "check" && (reply.Currency != s.Currency || reply.Net != invoice.Net || reply.Tax != invoice.Tax || reply.Gross != invoice.Gross) {
+		return Result{}, ErrUnknown
+	}
+	return reply.Result, nil
 }
 
 func (o *odoo) Check(ctx context.Context, s Scope) error {

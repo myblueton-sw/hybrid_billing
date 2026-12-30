@@ -1,4 +1,4 @@
-import { ErpGuide } from "./ErpGuide";
+import { GuideShortcut } from "../../../app/AdministratorGuide";
 import { InternalMonths } from "./InternalMonths";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "../../../shared/types";
@@ -358,7 +358,7 @@ function DemoConnections({ l, route, params, onState, existing }: CloudProps) {
   const close = () => go(params, hubPath);
   return (
     <div className="cloud-area">
-      {!selected && <ErpGuide l={l} />}
+      {!selected && <GuideShortcut l={l} />}
       <div className="cloud-split" data-panel={selected ? "open" : undefined}>
         <HubView
           l={l}

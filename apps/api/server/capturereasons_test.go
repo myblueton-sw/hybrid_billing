@@ -61,6 +61,7 @@ func pinnedCommandReasons() map[string][]string {
 	slices.Sort(issue)
 	pinned["bill_run.issue_complete"] = issue
 	pinned["bill_run.schedule_issue"] = issue
+	pinned["bill_run.automation"] = issue
 	exportReasons := []string{"document_mismatch", "document_not_current", "document_not_issued", "document_unavailable", "export_confirmed", "issue_not_recorded", "limit"}
 	pinned["export.generate"], pinned["export.confirm"] = exportReasons, exportReasons
 	for _, id := range []string{"cost_pool.approve", "cost_pool.asset_add", "cost_pool.asset_approve", "cost_pool.asset_register", "cost_pool.basis_set",

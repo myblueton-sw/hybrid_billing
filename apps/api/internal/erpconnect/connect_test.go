@@ -59,9 +59,13 @@ func TestOdooConnect(t *testing.T) {
 				http.Redirect(w, r, "/unexpected", 307)
 				return
 			}
-			json.NewEncoder(w).Encode(Result{"ref", 42, "draft", ""})
+			json.NewEncoder(w).Encode(map[string]any{"Key": "ref", "ID": 42, "State": "draft", "Currency": "USD", "Net": "10.00", "Tax": "1.00", "Gross": "11.00"})
 		case "status":
-			json.NewEncoder(w).Encode(Result{"ref", 42, "posted", "inv-1"})
+			if call.Invoice.Key == "mismatch" {
+				json.NewEncoder(w).Encode(map[string]any{"Key": "mismatch", "ID": 42, "State": "draft", "Currency": "USD", "Net": "10.00", "Tax": "1.01", "Gross": "11.01"})
+				return
+			}
+			json.NewEncoder(w).Encode(map[string]any{"Key": "ref", "ID": 42, "State": "posted", "Number": "inv-1", "Currency": "USD", "Net": "10.00", "Tax": "1.00", "Gross": "11.00"})
 		default:
 			t.Error("unexpected operation")
 		}
@@ -82,6 +86,11 @@ func TestOdooConnect(t *testing.T) {
 	}
 	if _, err := registry.Exchange(t.Context(), sub, "post"); err == nil {
 		t.Fatal("automatic posting")
+	}
+	bad := sub
+	bad.Invoice.Key = "mismatch"
+	if _, err := registry.Exchange(t.Context(), bad, "status"); err != ErrUnknown {
+		t.Fatal("readback mismatch", err)
 	}
 	sub.Invoice.Tax = "3.00"
 	if _, err := registry.Exchange(t.Context(), sub, "submit"); err == nil || count.Load() != 2 {

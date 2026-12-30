@@ -31,6 +31,9 @@ func runRegionalIssue(t *testing.T, taxed, discount bool, currency string) {
 	t.Helper()
 	var j *journeySetup
 	f, requester, decider, digest := chargeWorldFor(t, currency, func(f world) { j = completeJourneySetup(t, f, "", true) })
+	if f.s.automation != nil {
+		currency = f.s.sampleCurrency()
+	}
 	const id = "self-charge"
 	r := chargeRequest(f, requester, id, digest)
 	f.ok(t, "request", r, approvals.StatePending, "")
@@ -118,7 +121,10 @@ func runRegionalIssue(t *testing.T, taxed, discount bool, currency string) {
 			h.storeEvidence(t)
 		}
 	}
-	if currency != "" {
+	if f.s.automation != nil {
+		exerciseAutomatic(t, w, admin, h)
+		admin = f.as(AdminLogin)
+	} else if currency != "" {
 		exerciseInvoiceScheduler(t, w, admin, fields)
 	}
 	for i := 0; i < 2; i++ {

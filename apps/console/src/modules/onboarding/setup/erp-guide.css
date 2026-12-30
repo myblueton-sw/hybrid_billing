@@ -36,7 +36,7 @@
   display: block;
   inline-size: fit-content;
   max-inline-size: 100%;
-  white-space: nowrap;
+  white-space: normal; overflow-wrap: anywhere;
   overflow-x: auto;
   margin-block: var(--space-4);
 }

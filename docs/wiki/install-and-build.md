@@ -3,7 +3,7 @@ type: Runbook
 title: Build Hybrid Billing and run the local demo
 description: Build the Go API and React console from a clean checkout, load synthetic usage and inspect a monthly bill run.
 status: draft
-ticket: HYB-562
+ticket: HYB-564
 updated: 2026-12-30
 sources:
   - resource: ../../go.mod
@@ -146,15 +146,32 @@ For the isolated invoice host above, add `--invoice-plan-dir` with an existing o
 {"Workspace":"sample","Contract":"sample-contract-01","Currency":"KRW","Zone":"Asia/Seoul","Day":31,"Hour":9,"Minute":30}
 ```
 
-The service uses the following month after the approved billing period. Day 31 clips to the last valid day. The contract currency fixes the zone. Omit issue_at from bill_run.schedule_issue to calculate the time. Submit within five minutes of the scheduled instant with a current authorized session. Later on that same local day the server selects the next second. Explicit times must meet the same constraints. Changes to the plan before execution, missing approval, expired authority and crossing midnight stop dispatch. A missed day needs separate manual review. The plan recurs, but each exact draft needs fresh authorization. A restart drops armed jobs. This version does not support unattended service accounts.
+The service uses the following month after the approved billing period. Day 31 clips to the last valid day. The contract currency fixes the zone. Omit issue_at from bill_run.schedule_issue to calculate the time. Submit within five minutes of the scheduled instant with a current authorized session. Later on that same local day the server selects the next second. Explicit times must meet the same constraints. Changes to the plan before execution, missing approval, expired authority and crossing midnight stop dispatch. A missed day needs separate manual review. In interactive mode each exact draft needs fresh authorization. A restart drops armed jobs. This version does not support unattended service accounts.
 
 Manual and timed original issuance in this mode share exclusive claim files by workspace, contract and period. Keep the directory on a filesystem supporting exclusive creation. Never rotate, clear or replace it to retry. Closing an already issued document reuses the snapshot. Reconcile uncertain claims against the authoritative ledger and operator receipt. Keep unknown cases on hold. Only after independently establishing non-issuance may an installation administrator and finance reviewer stop all writers, record their audit decision and archive that claim. A proven issue permanently consumes the period.
 
+## Unattended monthly issuance
+
+Enable `--unattended-invoices` together with the scheduler, evidence and plan directories on the isolated sample host. Keep both directories private. Windows is disabled pending equivalent ownership checks. This feature handles approved original self-issued invoices only. Prepare and approve each period's charge, tax evidence and draft as usual. It does not file tax documents or close the cycle.
+
+In the plan directory create an owner-only `auto-<contract>.json` beside the corresponding monthly plan. Use the exact field order below, replacing all sample values including the approved configuration digest. Use `"Route":null` for issuance alone.
+
+```json
+{"Workspace":"sample-workspace","Contract":"sample-contract-01","Customer":"sample-customer","Issuer":"sample-le-seller","Currency":"USD","Configuration":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","Operator":"sample-admin","First":"2026-10","Last":"2027-09","Route":{"Scope":{"Workspace":"sample-workspace","Entity":"sample-le-seller","Connection":"one","Provider":"odoo19","Currency":"USD","Company":1,"Customer":2,"Product":3,"Tax":4},"Origin":"https://erp.example.invalid","Database":"example","Aggregate":true}}
+```
+
+For delivery, first follow [ERP Connect](#erp-connect) through the mapping check. Use companion version 19.0.1.1.0 and supply the same connection environment to the API host. Verify that the ERP partner belongs to this customer and that one aggregate line with the selected product and tax is appropriate. Skip manual submission.
+
+1. Using the authenticated command interface, target an open cycle containing the contract. Send `bill_run.automation` with a fresh request, revision, rationale and body `{"contract":"sample-contract-01","action":"inspect"}`. Independently check the plan and policy against the returned `policy_digest`.
+2. The named operator sends `accept` with the same contract and the additional `policy_digest` field. A different closing operator checks the files and sends `confirm` with the same digest. Both need current direct closing rights. The operator also needs issue authority for the relevant month and scope. Use `revoke` with the enrolled digest to stop future work. In-flight requests may still finish.
+3. No login is needed on the due day. The worker checks the preceding billing month in the configured zone from the scheduled minute through local midnight. First and Last are inclusive billing months. Missing approval, changed evidence, an ambiguous draft or invalid permissions prevent issuance. Reapprove after a restart. Reconcile missed days manually.
+4. Preserve claim, receipt, outbox and attempt files. The claim is the durable intent marker before issue. A monthly job missing its matching `complete-<job>.json` receipt requires reconciliation. After issue, ERP Connect attempts submission once. Check the draft in Odoo and have a separate finance reviewer select **Approve and post**. Status checks compare currency and totals and poll up to 1,440 times at one-minute intervals per process. After restart and renewed approval, recovered entries only query status. For a missing receipt, uncertainty or mismatch, stop and compare the issued snapshot, original key and Odoo record with finance. Never retry under a new key.
+
 ## ERP Connect
 
-In the signed-in administrator console, open **Connections** at `#/connections` and expand **ERP connection guide · Odoo 19** above the source list. Expand each example and use **Copy JSON**. The guide does not make requests to Odoo.
+Open **Help → Administrator guide → ERP Connect · Odoo 19**. On narrow screens use the account menu and topic selector. **Connections → Odoo connection guide** opens the same topic. Expand each example and use **Copy JSON**. The guide does not make requests to Odoo.
 
-Build with `go build ./apps/api/cmd/hb-erp-connect`. Run `hb-erp-connect list` to see installed adapters. Odoo 19 is the first. This operator tool is independent of the customer portal and the source collection menu. The standalone adapter does not automatically route approved Hybrid Billing invoices into an ERP.
+Build with `go build ./apps/api/cmd/hb-erp-connect`. Run `hb-erp-connect list` to see installed adapters. Odoo 19 is the first. This operator tool is independent of the customer portal and the source collection menu. Use the [monthly worker](#unattended-monthly-issuance) for automatic delivery.
 
 Install [hb_connect](../../integrations/odoo/hb_connect/__manifest__.py) with Accounting in a disposable Odoo 19 database first. The installation needs the [Odoo JSON-2 API](https://www.odoo.com/documentation/19.0/developer/reference/external_api.html) and custom add-on support. Use a dedicated company sales journal with manual delivery, no EDI or automatic sending. Give a dedicated internal user only the Hybrid Billing submission role and access to that company. A different finance user needs invoice posting rights and Hybrid Billing posting approval. Never issue integration credentials for the finance user.
 

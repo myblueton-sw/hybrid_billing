@@ -85,6 +85,8 @@ type portfolioService struct {
 	ID, Name, Owner, Provider, Account, Contract string
 }
 type portfolioView struct {
+	Internal *internalStatus `json:",omitempty"`
+	Saved    *scopeBook      `json:",omitempty"`
 	portfolioReport
 	Analysis                             portfolioAnalysis
 	Profile, Month, Role                 string

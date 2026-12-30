@@ -4,7 +4,7 @@ title: Enterprise cloud billing and FOCUS 1.5 readiness
 description: MSP billing workflow, gaps against the ratified standard and screen-specific acceptance scenarios for Hybrid Billing.
 status: draft
 ticket: HYB-538
-updated: 2026-12-28
+updated: 2026-12-30
 sources:
   - resource: ../HYB-492/design.md
   - resource: ../../planning/v1.16/domain-contracts.md
@@ -1499,3 +1499,32 @@ Verification on 2026-12-28. PASS for original document identity and scoped sourc
 HYB-538 · 2026-12-28 · mac_mini · working tree based on 17ab0824. The [21-provider onboarding plan](focus-onboarding.md) supersedes the earlier onboarding recommendations. In particular, [MongoDB Atlas](https://www.mongodb.com/docs/atlas/billing/focus-report/) and [Magalu Cloud](https://docs.magalu.cloud/docs/finops/bss/billing-info/consumption-api) have documented API paths in addition to file delivery. The [collection architecture and capacity plan](collection-architecture.md) defines access, ingestion, storage admission and migration. Guide review and existing demo evidence do not establish a working customer connection.
 
 Independent review of the drafts dated 2026-12-28. Business review passed the onboarding consent, role, publication and billing boundaries. Database and business reviewers initially blocked writer replacement without physical isolation. Business review also blocked static credential entry through the console. Architecture sections 2 and 3 now require external secret provisioning, isolation and drain of the former writer, and reconciliation of uncertain effects before takeover. Both reviewers passed their respective corrections on re-review. These outcomes cover design only. Live provider qualification, measured sizing, migration, recovery and UI acceptance remain pending.
+
+## Showback and Chargeback across the service
+
+HYB-538 · 2026-12-30 · mac_mini · base d5d50e0a. The owner asked for whole-service and provider-specific examples with the existing enterprise, group, MSP and personal data. The v1.16 planning source distinguishes reporting, approved internal responsibility and commercial invoices (B0004, B0026, B0139). B1318, B1354, B1372, B1383, B1492 and B1497 inform the provider, profile, conservation and numbering checks. The [demo design](service-cost-mapping.md#portfolio-demo-integration-for-hyb-538) implements a bounded part of that model.
+
+### What the demo proves
+
+The [scheduled MSP projection](../../../apps/api/server/demo_portfolio_schedule.go) uses two accounts per provider, 1,000 customers and 6,000 allocation items. Of 21 sources, [CoreWeave and Databricks](../../../apps/api/server/demo_cycle_summary.go) supply supplemental estimates excluded from billing. The [enterprise and group ledgers](../../../apps/api/server/demo_portfolio_ledger.go) use separate synthetic receipts. Enterprise has eight divisions, 48 teams and 96 workloads. The group has eight affiliates. Profile totals describe separate populations and cannot be added or reconciled as one common ledger. Switching the portfolio changes the view. Operations tools still use the signed-in workspace permissions.
+
+| Use case | Reproduce in the integrated training demo | Observed result in USD |
+| --- | --- | --- |
+| Enterprise, all providers | Open January 2026 Team Showback and request approval for the unfiltered month. Review independently and return to Chargeback statements. | 45,826,134.01 assigned and approved across 48 teams. The sum of approved recipients matches the source to the cent. |
+| Two teams and a service | Select T01 and T02 in January, then Cloudflare, then Storefront. Save the selection and reopen it in February. | 2,121,428.87 becomes 12,485.38 and then 4,188.59. Detail keeps 4,188.59. The saved scope shows 5,568.43 in February. |
+| Group, all providers | Compare January Group Showback with the separate reviewer decision across G01–G08. | 14,531,113.35 includes 2,179,667.06 of approved internal shares. The remaining cost is 12,351,446.29. |
+| Group, AWS | Select Mirae Retail and Mirae Logistics and AWS in that approved month. Follow Showback to the statements. | Source 183,183.09 + 91,128.44 = 274,311.53. Shares 27,477.46 + 13,669.27 = 41,146.73. Balance 233,164.80. This is a slice of one decision. |
+| MSP customer | Filter February for C0023, Snowflake, snowflake-02 and Commerce in Monthly settlement. | 105.46 allocated cost and 114.95 calculated charges. Margin 9.49. All 1,000 customers remain unsettled. No internal or customer approval was submitted for February. |
+| Personal | Open account costs and statements. | Read-only personal costs have no internal approval action. |
+
+### Boundaries that still matter
+
+- A [saved group](../../../apps/api/server/demo_portfolio_scopes.go) is a named reporting selection. Overlapping selections must never be added together. Production still needs dated mappings between the [organization registry](../../../modules/organizations/registry.go), legal entities, services and provider receipts. The affiliate sample often uses the provider as the service. Free-form organization, subsidiary and service master management is outside this demo.
+- [Shared-pool approval](../../../modules/sharedpool/approve.go) and its [operations screen](../../../apps/console/src/modules/pricing/pages/allocation-policies/Screen.tsx) exist separately. The [training decision](../../../apps/api/server/demo_portfolio_internal.go) runs the engine in isolation and persists a reviewed basis and outcome. It creates no accounting journal, intercompany sale, customer invoice or production pool. The retained cost has no separate posting destination. A changed historical basis fails closed. Missing or invalid earlier receipts can block the internal review queue.
+- MSP corrections can change the net charge and margin in the [projection](../../../apps/api/server/demo_portfolio_projection.go). Reconcile corrections to the frozen bill before using that figure as original margin. The internal review queue and MSP corrections now load independently.
+
+### Verification
+
+PASS on the scoped Go checks with `go test ./apps/api/server -run '^TestPortfolio(InternalStatement|Boundary)$' -count=1`. The [internal cases](../../../apps/api/server/demo_portfolio_internal_test.go) reconcile all 19 eligible providers against accounts and totals in November 2025 through February 2026. They check mixed permissions, wrong tenant, stale view revision, wrong digest, duplicate and self-approval, replay, and blocking February. Approval was exercised in January only. The boundary check passed after separating the queues.
+
+PASS on browser scenarios above in an isolated local demo with the pending #962 session change. The copied scheduler files initially had different modification times. Restoring metadata for byte-identical copies restored the scheduled data and inquiry reads. Direct browser checks covered representative provider cuts. The exhaustive provider reconciliation ran in Go. The independent reviewer passed the financial and permission design and the correction separating review queues. Claude Fable 5.2 confirmed the approval gate and group reconciliation in source. See [render verification](billing-details.md#readable-customer-filters-and-monthly-scope). UNVERIFIED for production ingestion, accounting delivery, real permissions, November and December approvals, and owner acceptance.

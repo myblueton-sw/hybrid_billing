@@ -144,7 +144,7 @@ func (s *Server) runDispatch() {
 	if op == "" {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	ctx, cancel := scheduleDeadline(context.Background(), scheduleERPDispatch)
 	defer cancel()
 	result, e := reg.Exchange(ctx, r.Submission, op)
 	s.domain.Lock()

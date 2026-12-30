@@ -126,6 +126,7 @@ const (
 	schedulePoll
 	scheduleTick
 	scheduleHTTP
+	scheduleERPDispatch
 )
 
 func scheduleTimeout(op scheduleOperation) time.Duration {
@@ -136,6 +137,8 @@ func scheduleTimeout(op scheduleOperation) time.Duration {
 		return time.Minute
 	case scheduleTick:
 		return 8 * time.Minute
+	case scheduleERPDispatch:
+		return 25 * time.Second
 	case scheduleHTTP:
 		return 24 * time.Second
 	}

@@ -1,12 +1,12 @@
 dialog.modal-dialog.operator-guide { --modal-dialog-w:1120px; }
 .guide-layout .odoo-setup {margin-block-start:var(--space-24);border-block-start:1px solid var(--border-divider)}
-.guide-layout .odoo-setup > summary {display:flex;align-items:center;box-sizing:border-box;inline-size:100%;cursor:pointer;min-block-size:44px;padding-block:var(--space-12);font-size:1rem;font-weight:600}
+.guide-layout .odoo-setup > summary {display:flex;align-items:center;box-sizing:border-box;inline-size:100%;cursor:pointer;min-block-size:44px;padding-block:var(--space-12);font-size:var(--text-16);font-weight:var(--weight-strong)}
 .guide-layout .odoo-setup > summary:focus-visible {outline:2px solid currentColor;outline-offset:2px}
 .guide-layout .erp-guide-body > section {max-inline-size:68ch}
 .guide-layout {display:grid;grid-template-columns: 224px minmax(0,1fr);gap:var(--space-24);text-align:start;line-height:1.5}
 .guide-layout nav {display:flex;flex-direction:column;border-inline-end:1px solid var(--border-divider);padding-inline-end:var(--space-12)}
 .operator-guide .guide-layout nav button {display:flex;align-items:center;justify-content:flex-start;text-align:start;min-block-size:44px;background:none;border:0;color:inherit;font:inherit;cursor:pointer}
-.guide-layout nav button[aria-current]{font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.guide-layout nav button[aria-current]{font-weight:var(--weight-strong);text-decoration:underline;text-underline-offset:4px}
 .guide-layout select {display:none}
 .guide-layout article {min-inline-size:0;overflow-wrap:anywhere;container-type:inline-size}
 .guide-layout article>h2 {margin:0 0 var(--space-16)}

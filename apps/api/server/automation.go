@@ -33,11 +33,15 @@ type mandate struct {
 	Policy           autoPolicy
 	Plan             monthlyPlan
 	Digest, Reviewer string
+	SourceDigest     string `json:",omitempty"`
+	Paused           bool   `json:",omitempty"`
+	Managed          bool   `json:",omitempty"`
 }
 type automationState struct {
 	policies map[string]mandate
 	last     map[string]string
 	pending  map[string]dispatch
+	checks   map[string]*mappingCheck
 }
 
 func validAutomationHost(c Config) bool {
@@ -72,7 +76,14 @@ func readPrivate(dir, name string, dst any) bool {
 func (s *Server) readMandate(contract string) (mandate, bool) {
 	var m mandate
 	dir := s.cfg.InvoicePlanDir
-	if !validRequestID(contract) || !readPrivate(dir, "auto-"+contract+".json", &m.Policy) || !readPrivate(dir, "plan-"+contract+".json", &m.Plan) {
+	if !validRequestID(contract) {
+		return m, false
+	}
+	if settingsExists(dir, contract) {
+		if legacyExists(dir, contract) || !readPrivate(dir, settingsName(contract), &m) || !m.Managed || m.Digest != "" || m.Reviewer != "" {
+			return m, false
+		}
+	} else if !readPrivate(dir, "auto-"+contract+".json", &m.Policy) || !readPrivate(dir, "plan-"+contract+".json", &m.Plan) {
 		return m, false
 	}
 	p := m.Policy
@@ -133,11 +144,15 @@ func (h automationHandler) Apply(ctx commands.Context) (commands.Outcome, error)
 	result := func(state, hash string) (commands.Outcome, error) {
 		return commands.Outcome{BusinessState: state, ResultRevision: s.Next(), Fields: map[string]string{"policy_digest": hash}}, nil
 	}
+	if action == "probe" || action == "configure" {
+		return s.configureAutomation(ctx)
+	}
 	if action == "revoke" {
-		if !has || digest != old.Digest {
+		if !has || digest != old.Digest || old.Managed && ctx.User != old.Policy.Operator && ctx.User != old.Reviewer && !s.issueAs(old.Policy, old.Policy.First, ctx.User) {
 			return fail()
 		}
 		delete(s.automation.policies, contract)
+		s.automation.last[contract] = "revoked"
 		return result("revoked", digest)
 	}
 	cycle, e := s.closing.registry.CycleOf(ctx.Workspace, ctx.Target)
@@ -153,13 +168,16 @@ func (h automationHandler) Apply(ctx commands.Context) (commands.Outcome, error)
 	}
 	switch action {
 	case "accept":
-		if ctx.User != m.Policy.Operator || has || len(s.automation.policies) >= 256 {
+		if m.Managed || ctx.User != m.Policy.Operator || has || len(s.automation.policies) >= 256 {
 			return fail()
 		}
 		s.automation.policies[contract] = m
 		return result("pending", digest)
 	case "confirm":
 		if ctx.User == m.Policy.Operator || !has || old.Reviewer != "" || old.Digest != digest {
+			return fail()
+		}
+		if m.Managed && !s.canConfirmSettings(ctx, m) {
 			return fail()
 		}
 		m.Reviewer = ctx.User
@@ -186,7 +204,9 @@ func (s *Server) activeMandate(m mandate, period string) bool {
 	if s.held() || len(s.stranded) > 0 || !s.closingUsable() || s.taxBook == nil || s.taxBook.stopped || s.financialIssuance == nil || !validAutomationHost(s.cfg) {
 		return false
 	}
-	if !s.mayIssue(m.Policy, period) {
+	if !s.mayIssue(m.Policy, period) || m.Managed && !s.issueAs(m.Policy, period, m.Reviewer) {
+		s.log.Info("automatic_invoice", "policy", m.Digest, "state", "revoked")
+		s.automation.last[m.Policy.Contract] = "revoked"
 		delete(s.automation.policies, m.Policy.Contract)
 		s.counter++
 		return false

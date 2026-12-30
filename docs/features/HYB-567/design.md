@@ -1,0 +1,22 @@
+---
+type: Design
+title: Configure invoice automation from Connections
+description: Administer monthly issuance and ERP draft delivery through the existing S01 service screen.
+status: draft
+ticket: HYB-567
+updated: 2026-12-30
+---
+
+# Configure invoice automation from Connections
+
+Root owns apps/api, S01 console, browser QA and wiki on mac_mini. Base 2b8192b4. Claude Fable reviews design, boundaries, copy and implementation. Use the [S01 binding](../../ui/screen-binding-register.md#s01-cloud-connections-screens-hyb-480-r2c) and [R2c design](../HYB-480/r2c-design.md) as the tracked baseline. The catalog's older S01 spec path is absent. No new menu. One administrator action on Connections opens a responsive dialog with the approved contract and period, issue day and local time, last billing month, optional ERP Connect and summary for a second operator. Use neutral separators, visible focus, native controls and existing dialog. No extra provider picker. Keep the independent Odoo posting step explicit in English, Korean and Arabic.
+
+Use the authenticated CSRF-protected closing read boundary for eligible approved original self-issuance drafts and existing mandates in this workspace. Require active direct closing operators. Derive the operator, issuer, customer, configuration, zone and currency from the authoritative draft. Only an operator holding scoped issue rights may configure. Use the existing sensitive, revision-checked bill_run.automation command with a rationale. A probe action schedules a bounded Odoo mapping check outside the domain lock. Only the originating operator can use its fresh success for the same workspace, contract, cycle, mapping and endpoint. No credential input, arbitrary network target or token in the client. The host pins origin, database and API credential. Display only nonsecret connection information. The operator selects the mapped company, customer, product, tax and line mode. Check again at dispatch.
+
+Saving a proposal accepts the exact plan and policy for the current operator. Persist a single canonical private settings file with atomic replacement on a single-writer host. Keep pre-existing plan and policy files read-only, never shadow or overwrite them. Configuration never grants standing authority on disk. After restart require renewed acceptance and confirmation. Use existing independent digest-bound confirmation and revocation. Revoke before replacement, show existing values, block stale edits, preserve outstanding ERP reconciliation and period claims. Reject server hold, changed source, changed mapping and missing or revoked authority. No automatic posting, production activation or external customer communications.
+
+Verify with synthetic authenticated browsers, independent sessions, an isolated Odoo fixture and negative tests covering stale or wrong scope, unverified mappings, mixed modes, approval separation and revocation. Check mobile and desktop in all three languages.
+
+## Review correction
+
+For UI-managed policies both operators need undelegated closing and issue rights scoped to the contract, customer, entity and relevant month. Recheck on confirmation and execution. Keep the existing host-managed policy contract separate and read-only in this UI. Reject mixed storage. A managed flag is included in the normalized policy digest. The proposed settings file holds both objects and cannot be activated through legacy accept. Rebuild the mandate from the approved original and host endpoint at proposal and confirmation. Require a check from each operator for the exact candidate digest within five minutes. A check never confers authority and is not persisted. Check Odoo line mode against the binding, reject exempt or mixed evidence and require the existing approved totals checks. Never log credentials. Read through GET without consuming a command revision. Record authority-loss revocations. Never replace a pending or active mandate and retain outstanding ERP work for status reconciliation. Revoke by the current in-memory digest even if the file has changed. Bind the first approved draft digest to the proposal. Verify the Odoo rate and rounding mode. Save the connection with draft delivery off by default. Explicit opt-in applies to new issues only. Use the existing administrator Connections route and the Fable design recommendation of a single action, native controls, mobile dialog, a review summary and inline feedback.

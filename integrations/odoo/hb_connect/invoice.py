@@ -97,7 +97,7 @@ class Receipt(models.Model):
         cfg = self._allowed(scope)
         env = self._binding(cfg)
         if operation == "check":
-            return {"State": "mapping_checked"}
+            return {"State": "mapping_checked", "RatePPM": int(Decimal(cfg["Rate"]) * 10000), "PerLine": cfg.get("PerLine", False)}
         require(operation in ("submit", "status"))
         per_line = cfg.get("PerLine", False)
         keys = {"Key", "Date", "Net", "Tax", "Gross"}

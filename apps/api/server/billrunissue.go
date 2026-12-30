@@ -35,7 +35,11 @@ func (s *Server) billRunIssueDefinitions() []commands.Definition {
 	auto := definition
 	auto.ID = autoCommand
 	auto.Handler = automationHandler{s}
-	auto.Fields = []commands.Field{{Name: "contract", Type: commands.ID, Required: true}, {Name: "action", Type: commands.Enum, Required: true, Values: []string{"inspect", "accept", "confirm", "revoke"}}, {Name: "policy_digest", Type: commands.ID}}
+	auto.Fields = []commands.Field{{Name: "contract", Type: commands.ID, Required: true}, {Name: "action", Type: commands.Enum, Required: true, Values: []string{"inspect", "accept", "confirm", "revoke", "probe", "configure"}}, {Name: "policy_digest", Type: commands.ID}}
+	for _, name := range []string{"day", "hour", "minute", "company", "partner", "product", "tax"} {
+		auto.Fields = append(auto.Fields, commands.Field{Name: name, Type: commands.Integer})
+	}
+	auto.Fields = append(auto.Fields, commands.Field{Name: "last", Type: commands.ID}, commands.Field{Name: "connection", Type: commands.ID}, commands.Field{Name: "send", Type: commands.Enum, Values: []string{"yes", "no"}}, commands.Field{Name: "delivery", Type: commands.Enum, Values: []string{"off", "aggregate", "lines"}}, commands.Field{Name: "draft_digest", Type: commands.ID})
 	return []commands.Definition{definition, schedule, auto}
 }
 

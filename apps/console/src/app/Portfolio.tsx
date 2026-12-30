@@ -1,3 +1,5 @@
+import {DirectoryManager} from "./PortfolioDirectory";
+import {UnitDetail} from "./PortfolioUnitDetail";
 import { Fragment, useEffect, useState } from "react";
 import { RefreshButton } from "../shared/controls/Button";
 import type { Locale } from "../shared/types";
@@ -145,6 +147,8 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
       window.clearTimeout(timer);
     };
   }, [request, csrf, refresh, month, profile, allowed]);
+  const directoryPage = profile==="group" ? "O04" : "O01";
+  const manage = screen===directoryPage && internal && data?.Directory && !data.Detail ? params.get("manage") : "";
   const pending = snapshot?.request !== request || snapshot.refresh !== refresh;
   const p: Panel | undefined = data
     ? { t, data, screen, params, names, href }
@@ -342,7 +346,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
             </RefreshButton>
           </div>
         </div>
-        {allowed &&
+        {!manage && allowed &&
           !error &&
           flow &&
           data &&
@@ -374,6 +378,10 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
             <p role="status">
               {t("Loading…", "불러오는 중…", "جارٍ التحميل…")}
             </p>
+          ) : data.Directory && (manage==="unit"||manage==="group"||manage==="policy") ? (
+            <DirectoryManager key={data.Directory.Revision+manage} p={flow} book={data.Directory} kind={manage}/>
+          ) : internal && data.Detail && (screen==="B08"||screen==="I01") ? (
+            <UnitDetail {...flow}/>
           ) : invoiceList && data.Split ? (
             <SplitInvoices
               {...flow}
@@ -408,6 +416,13 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
             </>
           ) : (
             <>
+              {data.Directory && [directoryPage,"B03","B08","I01"].includes(screen) && (
+                <div className="pf-tools">
+                  {screen===directoryPage && <a href={href(directoryPage,{manage:"unit",area:"",...clearScope})}>{e?t("Manage teams","조직 관리","إدارة الفرق"):t("Manage affiliates","계열사 관리","إدارة الشركات التابعة")}</a>}
+                  {screen===directoryPage && <a href={href(directoryPage,{manage:"group",area:"",...clearScope})}>{t("Service groups","서비스 그룹","مجموعات الخدمات")}</a>}
+                  <a href={href(directoryPage,{manage:"policy",area:"",...clearScope})}>{t("Allocation policies","배분 정책","سياسات التوزيع")}</a>
+                </div>
+              )}
               {internal && screen !== "M01" && <ScopeViews {...flow} />}
               {internal && <InternalSummary {...flow} />}
               {data.Matches !== 1 && (!internal || screen === "B03") && ["B08", "I01", "B03"].includes(screen) &&

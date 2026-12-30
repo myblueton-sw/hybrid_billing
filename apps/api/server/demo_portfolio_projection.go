@@ -109,14 +109,23 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 	}
 	v.Analysis = newPortfolioAnalysis(h)
 	assigned := assignedQuery{make([]assignedSum, h+1), map[string]assignedSum{}}
-	units := portfolioUnits(q.Profile, role)
+	directory, loadErr := l.directory(q.Profile)
+	if loadErr != nil {
+		return v, loadErr
+	}
+	units := directory.units(role)
+	internal := internalProfile(q.Profile)
+	if internal {
+		v.Applied = map[string]appliedPolicy{}
+		v.Managed = map[string]bool{}
+	}
 	enterprise := q.Profile == "single_enterprise"
 	msp := q.Profile == "msp"
 	if !msp {
 		v.Units = units
 	}
 	if enterprise {
-		v.Size = len(portfolioTeams)
+		v.Size = max(len(units), len(portfolioTeams))
 	}
 	close, closed := l.state.Months[q.Month]
 	if msp {
@@ -164,6 +173,9 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 			continue
 		}
 		r := sampleUnit(q.Profile, u, i)
+		if internal && directory.get(u.ID).Kind == "unit" {
+			r.Budget = 0
+		}
 		rows[u.ID] = &r
 	}
 	if len(rows) == 0 || q.ID != "" && rows[q.ID] == nil {
@@ -196,9 +208,25 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 		if s.Parent != "" && v.SourceAccounts != nil {
 			v.SourceAccounts[s.Account] = s.Parent
 		}
-		a := l.assignment(s, h, m)
+		if role != "all" && !slices.ContainsFunc(units, func(u portfolioUnit) bool { return u.ID == s.Owner }) {
+			continue
+		}
+		a, rule := directory.resolve(s, q.Month, l.assignment(s, h, m))
 		r := rows[a.Customer]
 		s, money, evidence := l.evaluate(s, h, a, plan)
+		if internal {
+			money.Transfer = rule.share(money.Cost)
+			if q.ID != "" && a.Customer == q.ID && r != nil && matches(s, a) {
+				if role == "all" {
+					v.Applied[s.Account] = rule
+				} else {
+					v.Applied[s.Account] = appliedPolicy{Percent: rule.Percent}
+				}
+			}
+			if rule.Group != "" && role == "all" {
+				v.Managed[s.Workload] = true
+			}
+		}
 		if s.Meters != nil && r != nil && matches(s, a) && (q.ID == "" || q.ID == a.Customer) {
 			v.Direct += evidence.Direct
 			v.Shared += evidence.Shared
@@ -240,9 +268,9 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 				r = nil
 			}
 		}
-		var priorOwner string
+		var priorOwner, priorKey string
 		for j := 0; j <= h; j++ {
-			assignment := l.assignment(s, j, m)
+			assignment, priorRule := directory.resolve(s, portfolioPeriods[j], l.assignment(s, j, m))
 			owner := assignment.Customer
 			if rows[owner] == nil {
 				continue
@@ -257,6 +285,13 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 			}
 			if j == h-1 {
 				priorOwner = owner
+				priorKey = s.Workload
+				if enterprise && priorRule.Group != "" {
+					priorKey += "/" + owner
+				}
+				if msp {
+					priorKey = assignment.Service
+				}
 				rows[owner].Prior += s.Cost[j]
 				if r != nil && (q.ID == "" || q.ID == owner) {
 					money.Prior = s.Cost[j]
@@ -297,6 +332,9 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 			}
 		}
 		key := s.Workload
+		if enterprise && rule.Group != "" {
+			key += "/" + a.Customer
+		}
 		if msp {
 			key = a.Service
 		}
@@ -308,13 +346,15 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 		b.Name = s.Name
 		if priorOwner != "" && (q.ID == "" || q.ID == priorOwner) {
 			b.Prior += s.Cost[h-1]
-			if msp && l.assignment(s, h-1, m).Service != key {
-				old := l.assignment(s, h-1, m).Service
-				previous := apps[old]
-				previous.ID = old
-				previous.Name = old
+			if priorKey != key {
+				previous := apps[priorKey]
+				previous.ID = priorKey
+				previous.Name = s.Service
+				if msp {
+					previous.Name = priorKey
+				}
 				previous.Prior += s.Cost[h-1]
-				apps[old] = previous
+				apps[priorKey] = previous
 			} else {
 				app.Prior += s.Cost[h-1]
 			}
@@ -404,7 +444,9 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 				r.Status = "review"
 			}
 		} else {
-			if full.Cost > r.Budget {
+			if internal && r.Budget == 0 {
+				r.Status = "unbudgeted"
+			} else if full.Cost > r.Budget {
 				r.Status = "over"
 			}
 			if h < 3 && q.Profile == "personal" {

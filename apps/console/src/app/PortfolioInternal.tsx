@@ -107,17 +107,11 @@ export function ScopeViews(p: FlowProps) {
 }
 
 function basis(t: Translator, group: boolean) {
-  return group
-    ? t(
-        "Demo rule · 15% of each account, rounded to cents and included in cost. No intercompany invoice.",
-        "데모 기준 · 계정 원가의 15%를 센트 단위로 반올림합니다. 원가에 포함되며 계열사 간 청구서는 발행하지 않습니다.",
-        "قاعدة تجريبية · 15% من تكلفة كل حساب مقربة لأقرب سنت وضمن التكلفة، دون فاتورة بين الشركات.",
-      )
-    : t(
-        "Assigned team cost with no markup.",
-        "가산 없이 각 팀에 귀속된 원가를 적용합니다.",
-        "تكلفة كل فريق دون زيادة.",
-      );
+  return t(
+    "The internal share is included in cost and rounded per account. Default rate "+(group?15:100)+"% unless a policy applies.",
+    "내부 부담액은 원가에 포함되며 계정별로 반올림합니다. 정책이 없는 계정에는 기본 "+(group?15:100)+"%를 적용합니다.",
+    "الحصة ضمن التكلفة وتقرّب لكل حساب. النسبة الافتراضية "+(group?15:100)+"% عند غياب السياسة.",
+  );
 }
 
 export function InternalSummary(p: FlowProps) {
@@ -129,7 +123,7 @@ export function InternalSummary(p: FlowProps) {
   )
     return null;
   const v = d.Detail ?? d.Filtered;
-  const amount = g ? v.Transfer : v.Cost;
+  const amount = v.Transfer;
   const status = d.Internal;
   const approved = status?.Phase === "approved";
   const pending = status?.Phase === "pending";
@@ -181,14 +175,17 @@ export function InternalSummary(p: FlowProps) {
           </span>
         )}
         {approved && screen === "I01" && <bdi>{status.Approved}</bdi>}
+        {d.Role !== "all" && (
+          <span>{t("Only accessible accounts are included. The full statement may differ.", "조회 권한이 있는 계정만 포함하므로 전체 명세와 다를 수 있습니다.", "تقتصر المبالغ على الحسابات المصرح بها وقد تختلف عن الكشف الكامل.")}</span>
+        )}
         {cut && (
           <span>
             {t("Selected scope only", "선택 범위만 표시", "النطاق المحدد فقط")}
           </span>
         )}
-        {g && screen === "I01" && (
+        {screen === "I01" && (
           <span>
-            {t("Remaining cost", "배분 후 잔액", "التكلفة المتبقية")}{" "}
+            {t("Remaining cost", "잔여 원가", "التكلفة المتبقية")}{" "}
             <bdi>{format(v.Cost - amount)} USD</bdi>
           </span>
         )}
@@ -263,6 +260,8 @@ export type ReviewItem = {
       Account: string;
       Cost: number;
       Share: number;
+      Recipient?: string;
+      Rule?: import("./PortfolioDirectory").Policy;
     }[];
   };
   Digest: string;
@@ -324,8 +323,8 @@ export function InternalReview({
       <p>{basis(t, group)}</p>
       <p>
         {t("Cost", "원가", "التكلفة")} <bdi>{format(b.Cost)} USD</bdi> ·{" "}
-        {t("Chargeback", "내부 청구", "التحميل الداخلي")}{" "}
-        <strong dir="ltr">{format(b.Amount)} USD</strong>
+        {t("Internal share", "내부 부담액", "الحصة الداخلية")}{" "}
+        <strong dir="ltr">{format(b.Amount)} USD</strong> · {t("Remaining cost","잔여 원가","التكلفة المتبقية")} <bdi>{format(b.Cost-b.Amount)} USD</bdi>
       </p>
       <details>
         <summary>
@@ -345,6 +344,8 @@ export function InternalReview({
             </summary>
             {b.Lines.filter((x) => x.Unit === unit).map((x) => (
               <div className="pf-row" key={x.Account}>
+                {x.Recipient && <bdi>{x.Recipient}</bdi>}
+                {x.Rule && <bdi>{x.Rule.Name} · {x.Rule.Group} · {x.Rule.From} – {x.Rule.Through} · {x.Rule.Percent}%</bdi>}
                 <bdi>
                   {x.Provider} · {x.Service} · {x.Account}
                 </bdi>

@@ -202,7 +202,7 @@ export function PortfolioTable(p: Panel) {
         ? [
             t("Document", "문서 번호", "المستند"),
             cost,
-            ...(m ? [shownCharge] : g ? [share] : []),
+            ...(m ? [shownCharge] : g || e ? [share] : []),
           ]
         : contracts
           ? [
@@ -231,7 +231,7 @@ export function PortfolioTable(p: Panel) {
                 ...(allocation ? [t("Margin", "마진", "الهامش")] : [diff]),
                 status,
               ]
-            : g
+            : g || (e && screen==="B08")
               ? [
                   t("External cost", "외부 원가", "تكلفة خارجية"),
                   t("Internal share", "내부 배분", "حصة داخلية"),
@@ -269,10 +269,10 @@ export function PortfolioTable(p: Panel) {
                   <bdi>
                     {r.Document
                       ? invoiceLabel(r.Document, t)
-                      : t("Provisional", "잠정 명세", "كشف مؤقت")}
+                      : (e || g) && !r.Services ? t("No allocation", "배분 없음", "لا يوجد توزيع") : t("Provisional", "잠정 명세", "كشف مؤقت")}
                   </bdi>,
                   num(r.Cost),
-                  ...(m ? [num(r.Charge)] : g ? [num(r.Transfer)] : []),
+                  ...(m ? [num(r.Charge)] : g || e ? [num(r.Transfer)] : []),
                 ]
               : contracts
                 ? [r.Contracts, contractRates(d, r), num(r.Cost), num(r.Charge)]
@@ -302,7 +302,7 @@ export function PortfolioTable(p: Panel) {
                       allocation ? num(r.Margin) : delta,
                       state(r.Status, p),
                     ]
-                  : g
+                  : g || (e && screen==="B08")
                     ? [num(r.Cost), num(r.Transfer), delta, state(r.Status, p)]
                     : [num(r.Budget), num(r.Cost), delta, state(r.Status, p)]),
         ],
@@ -315,7 +315,7 @@ export function PortfolioTable(p: Panel) {
   if (work && !m && d.Matches === 1 && rows.length === 1) {
     head.push(t("Billing accounts", "청구 계정", "حسابات الفوترة"));
     rows[0].cells.push(d.Rows[0].Services);
-    if (bills) {
+    if (bills && !g && !e) {
       head.push(g ? t("Internal share", "내부 배분", "حصة داخلية") : t("Budget", "예산", "الميزانية"));
       rows[0].cells.push(num(g ? d.Filtered.Transfer : d.Filtered.Budget));
     }
@@ -801,7 +801,7 @@ export function OrgMapping({
       <Ratio value={x.Cost} total={d.Summary.Cost} />,
       ...(can
         ? [
-            x.Owner ? (
+            d.Managed?.[x.ID.split("/")[0]] ? t("Managed by policy","정책 적용 중","تطبق سياسة") : x.Owner ? (
               <Button
                 size="compact"
                 aria-label={
@@ -893,7 +893,7 @@ export function OrgMapping({
                 <option value="">
                   {t("Choose a team", "팀 선택", "اختر فريقًا")}
                 </option>
-                {d.Units?.filter((u) => u.ID !== edit.Owner).map((u) => (
+                {d.Units?.filter((u) => u.ID !== edit.Owner && !u.ID.startsWith("D")).map((u) => (
                   <option key={u.ID} value={u.ID}>
                     {owner(u.ID)}
                   </option>

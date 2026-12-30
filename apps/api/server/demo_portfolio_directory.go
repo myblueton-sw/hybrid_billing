@@ -1,0 +1,253 @@
+package server
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+	"unicode"
+)
+
+type managedEntry struct {
+	ID, Kind, Name, Division, Target, Group, From, Through string
+	Accounts                                               []string
+	Percent                                                int
+}
+
+type unitDirectory struct {
+	Tenant, Profile string
+	Revision        int
+	Entries         []managedEntry
+}
+
+type directoryOptions struct {
+	Revision int
+	Entries  []managedEntry
+	Accounts []sampleChoice
+	Locked   []string
+}
+
+type appliedPolicy struct {
+	ID, Name, Group, From, Through string
+	Percent                        int
+}
+
+func (d unitDirectory) units(role string) []portfolioUnit {
+	units := portfolioUnits(d.Profile, role)
+	if role == "all" {
+		for _, x := range d.Entries {
+			if x.Kind == "unit" {
+				units = append(units, portfolioUnit{x.ID, x.Name, x.Division})
+			}
+		}
+	}
+	return units
+}
+
+func (d unitDirectory) get(id string) managedEntry {
+	for _, x := range d.Entries {
+		if x.ID == id {
+			return x
+		}
+	}
+	return managedEntry{}
+}
+
+func (l *sampleLedger) directory(profile string) (unitDirectory, error) {
+	d := unitDirectory{Tenant: l.state.Tenant, Profile: profile, Revision: 1}
+	if !internalProfile(profile) {
+		return d, nil
+	}
+	var saved unitDirectory
+	err := readPortfolioLedger(l.file+"."+profile+".directory", &saved)
+	if errors.Is(err, os.ErrNotExist) {
+		return d, nil
+	}
+	if err != nil || saved.Profile != profile || saved.Tenant != d.Tenant || saved.Revision < 2 || !saved.valid(l) {
+		return d, errSimulation
+	}
+	return saved, nil
+}
+
+func (d unitDirectory) options(l *sampleLedger, m portfolioMapping) (*directoryOptions, error) {
+	o := &directoryOptions{Revision: d.Revision, Entries: d.Entries}
+	for _, s := range l.export.Sources {
+		if s.Profile == d.Profile {
+			o.Accounts = append(o.Accounts, sampleChoice{Provider: s.Provider, Name: s.Name, Account: s.Account, Service: s.Service, Owner: s.Owner})
+		}
+	}
+	for _, month := range portfolioPeriods[:len(portfolioPeriods)-1] {
+		rec, _, e := l.basisFor(d, month, m)
+		if e != nil {
+			return nil, e
+		}
+		if rec.Submitter != "" {
+			o.Locked = append(o.Locked, month)
+		}
+	}
+	return o, nil
+}
+
+func (d unitDirectory) valid(l *sampleLedger) bool {
+	if len(d.Entries) > 128 || d.Tenant != l.export.Tenant {
+		return false
+	}
+	ids, names, units, accounts := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for _, x := range portfolioUnits(d.Profile, "all") {
+		names["unit/"+strings.ToLower(x.Name)] = true
+		units[x.ID] = true
+	}
+	for _, s := range l.export.Sources {
+		if s.Profile == d.Profile {
+			accounts[s.Account] = true
+		}
+	}
+	for _, x := range d.Entries {
+		key := x.Kind + "/" + strings.ToLower(x.Name)
+		if x.ID == "" || ids[x.ID] || names[key] || x.Name == "" || strings.TrimSpace(x.Name) != x.Name || len([]rune(x.Name)) > 64 || strings.IndexFunc(x.Name, func(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) }) >= 0 {
+			return false
+		}
+		names[key] = true
+		ids[x.ID] = true
+		if x.Kind != "unit" && x.Division != "" || x.Kind != "group" && len(x.Accounts) > 0 || x.Kind != "policy" && (x.Percent != 0 || x.Target+x.Group+x.From+x.Through != "") {
+			return false
+		}
+		switch x.Kind {
+		case "unit":
+			if d.Profile == "group" && x.Division != "Mirae Group" || d.Profile == "single_enterprise" && !slices.Contains(portfolioDivisions, x.Division) {
+				return false
+			}
+			units[x.ID] = true
+		case "group":
+			if len(x.Accounts) == 0 || len(x.Accounts) > 288 {
+				return false
+			}
+			seen := map[string]bool{}
+			for _, id := range x.Accounts {
+				if !accounts[id] || seen[id] {
+					return false
+				}
+				seen[id] = true
+			}
+		case "policy":
+			if x.Percent < 1 || x.Percent > 100 || !slices.Contains(portfolioPeriods, x.From) || !slices.Contains(portfolioPeriods, x.Through) || x.From > x.Through {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	used := map[string]bool{}
+	for _, x := range d.Entries {
+		if x.Kind != "policy" {
+			continue
+		}
+		if !units[x.Target] {
+			return false
+		}
+		keys := []string{"unit/" + x.Target}
+		if x.Group != "" {
+			g := d.get(x.Group)
+			if g.Kind != "group" {
+				return false
+			}
+			keys = g.Accounts
+		}
+		for _, month := range portfolioPeriods {
+			if month < x.From || month > x.Through {
+				continue
+			}
+			for _, id := range keys {
+				k := month + "/" + id
+				if used[k] {
+					return false
+				}
+				used[k] = true
+			}
+		}
+	}
+	return true
+}
+
+func (l *sampleLedger) changeDirectory(profile string, revision int, action string, x managedEntry, m portfolioMapping) error {
+	if !internalProfile(profile) || l.state.Tenant != SampleWorkspace+"/"+ledgerNames[0] {
+		return errPortfolioDenied
+	}
+	d, e := l.directory(profile)
+	if e != nil {
+		return e
+	}
+	if d.Revision != revision {
+		return errSimulationConflict
+	}
+	if action == "save-entry" && x.ID == "" {
+		x.ID = fmt.Sprintf("D%04d", d.Revision)
+		d.Entries = append(d.Entries, x)
+	} else {
+		i := slices.IndexFunc(d.Entries, func(item managedEntry) bool { return item.ID == x.ID && item.Kind == x.Kind })
+		if i < 0 {
+			return errSimulation
+		}
+		switch action {
+		case "retire-entry":
+			if x.Kind == "unit" {
+				b, err := l.scopes(profile)
+				if err != nil {
+					return err
+				}
+				for _, v := range b.Views {
+					if slices.Contains(strings.Split(v.Area, "|"), x.ID) {
+						return errSimulationConflict
+					}
+				}
+			}
+			d.Entries = slices.Delete(d.Entries, i, i+1)
+		case "save-entry":
+			d.Entries[i] = x
+		default:
+			return errSimulation
+		}
+	}
+	d.Revision++
+	if !d.valid(l) {
+		return errSimulation
+	}
+	if _, err := d.options(l, m); err != nil {
+		return err
+	}
+	return writePortfolioLedger(l.file+"."+profile+".directory", d)
+}
+
+func (d unitDirectory) resolve(s *sampleReceipt, month string, a customerAssignment) (customerAssignment, appliedPolicy) {
+	rate := 100
+	if d.Profile == "group" {
+		rate = 15
+	}
+	decision := appliedPolicy{Percent: rate}
+	for _, r := range d.Entries {
+		if r.Kind != "policy" || month < r.From || month > r.Through {
+			continue
+		}
+		group := ""
+		if r.Group != "" {
+			g := d.get(r.Group)
+			if !slices.Contains(g.Accounts, s.Account) {
+				continue
+			}
+			group = g.Name
+			a.Customer = r.Target
+		} else if r.Target != a.Customer {
+			continue
+		}
+		decision = appliedPolicy{r.ID, r.Name, group, r.From, r.Through, r.Percent}
+		if r.Group != "" {
+			break
+		}
+	}
+	return a, decision
+}
+
+func (r appliedPolicy) share(cents int64) int64 {
+	return cents/100*int64(r.Percent) + (cents%100*int64(r.Percent)+50)/100
+}

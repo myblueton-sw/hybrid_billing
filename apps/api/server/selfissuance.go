@@ -239,6 +239,9 @@ func (s *Server) authorizedSelfInvoice(ws, actor, id, job string, checkOnly bool
 	if checkOnly {
 		return nil
 	}
+	if s.claimInvoicePeriod(ws, b.Contract.ContractID, b.Period, id, p.Digest, job) != nil {
+		return refuse(commands.PrerequisiteFailed)
+	}
 	if job != "" {
 		_, err = a.documents.IssueApprovedSystem(ws, id, p.Module.Digest, issuance.Actor{ID: job, Kind: issuance.KindSystem})
 	} else {

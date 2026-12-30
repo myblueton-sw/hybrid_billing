@@ -3,7 +3,7 @@ type: Runbook
 title: Build Hybrid Billing and run the local demo
 description: Build the Go API and React console from a clean checkout, load synthetic usage and inspect a monthly bill run.
 status: draft
-ticket: HYB-561
+ticket: HYB-562
 updated: 2026-12-30
 sources:
   - resource: ../../go.mod
@@ -137,3 +137,41 @@ This mode excludes persistent demo state, the USD reconciliation fixture, replay
 3. Send `bill_run.schedule_issue` against the open cycle with contract, document, document_digest, issue_at in RFC 3339 UTC and the usual request ID, expected revision and rationale. Choose a future instant within five minutes and within current authentication validity. Retain the returned job. Each draft allows one queued job. The in-memory queue holds 256 jobs. Restart discards pending work.
 4. Check the scheduled_invoice result and the private `<job>.json` receipt under the data directory for Number, Draft, DraftDigest and SnapshotDigest. A write failure or existing receipt returns reconcile. Never retry issuance to recreate a receipt. Expired sessions, changed evidence, lost permissions or delays over 30 seconds prevent issue. Reconcile any uncertain result against the issued document before further action. A worker panic places the server on hold. Complete the issue stage separately with `bill_run.issue_complete`.
 5. The publication administrator separately supplies a current document.read grant in `sample-reissues.json` under the data directory. Bind scheduled_snapshot to the workspace, customer, draft, draft digest, invoice number, issuer, currency, period and snapshot digest as DownloadRevision. Only document.download with csv permits the download. The [browser test](../../apps/api/server/invoice_scheduler_test.go) includes the exact grant construction. Issued amounts always come from the stored snapshot.
+
+## Monthly scheduling
+
+For the isolated invoice host above, add `--invoice-plan-dir` with an existing owner-only directory outside ephemeral data. Keep that directory fixed and backed up across restarts. Put one private file named `plan-<contract>.json` there per participating contract. Use this field order and the exact identifiers from the approved draft.
+
+```json
+{"Workspace":"sample","Contract":"sample-contract-01","Currency":"KRW","Zone":"Asia/Seoul","Day":31,"Hour":9,"Minute":30}
+```
+
+The service uses the following month after the approved billing period. Day 31 clips to the last valid day. The contract currency fixes the zone. Omit issue_at from bill_run.schedule_issue to calculate the time. Submit within five minutes of the scheduled instant with a current authorized session. Later on that same local day the server selects the next second. Explicit times must meet the same constraints. Changes to the plan before execution, missing approval, expired authority and crossing midnight stop dispatch. A missed day needs separate manual review. The plan recurs, but each exact draft needs fresh authorization. A restart drops armed jobs. This version does not support unattended service accounts.
+
+Manual and timed original issuance in this mode share exclusive claim files by workspace, contract and period. Keep the directory on a filesystem supporting exclusive creation. Never rotate, clear or replace it to retry. Closing an already issued document reuses the snapshot. Reconcile uncertain claims against the authoritative ledger and operator receipt. Keep unknown cases on hold. Only after independently establishing non-issuance may an installation administrator and finance reviewer stop all writers, record their audit decision and archive that claim. A proven issue permanently consumes the period.
+
+## ERP Connect
+
+In the signed-in administrator console, open **Connections** at `#/connections` and expand **ERP connection guide · Odoo 19** above the source list. Expand each example and use **Copy JSON**. The guide does not make requests to Odoo.
+
+Build with `go build ./apps/api/cmd/hb-erp-connect`. Run `hb-erp-connect list` to see installed adapters. Odoo 19 is the first. This operator tool is independent of the customer portal and the source collection menu. The standalone adapter does not automatically route approved Hybrid Billing invoices into an ERP.
+
+Install [hb_connect](../../integrations/odoo/hb_connect/__manifest__.py) with Accounting in a disposable Odoo 19 database first. The installation needs the [Odoo JSON-2 API](https://www.odoo.com/documentation/19.0/developer/reference/external_api.html) and custom add-on support. Use a dedicated company sales journal with manual delivery, no EDI or automatic sending. Give a dedicated internal user only the Hybrid Billing submission role and access to that company. A different finance user needs invoice posting rights and Hybrid Billing posting approval. Never issue integration credentials for the finance user.
+
+An installation administrator sets the Odoo system parameter `hb_connect.user.<service user ID>` to the following shape. Replace all synthetic identifiers. Check the sales tax group label against the rate. The example uses an exclusive percentage tax, one sale product and one customer owned by the same company. Use the actual company currency precision.
+
+```json
+{"Scope":{"Workspace":"sample","Entity":"seller","Connection":"books","Provider":"odoo19","Currency":"USD","Company":1,"Customer":2,"Product":3,"Tax":4},"Journal":5,"Rate":"10","TaxGroup":6}
+```
+
+Provide HB_ODOO_ORIGIN as an installation-controlled HTTPS origin without a trailing slash and HB_ODOO_DATABASE as the database name. Inject HB_ODOO_TOKEN at runtime from the credential store. HB_ODOO_CA optionally points to a trusted PEM bundle for private TLS. The adapter refuses redirects. Never supply credentials on the command line, in the request body or in the repository.
+
+1. Pass the nested Scope object alone to `hb-erp-connect check` on standard input. A mapping_checked result means only those records matched.
+2. After billing approval, pass the following canonical JSON to `hb-erp-connect submit` on standard input. Preserve field order. Replace the example with the approved data. Use the original stable submission key. This creates a draft only.
+
+```json
+{"Scope":{"Workspace":"sample","Entity":"seller","Connection":"books","Provider":"odoo19","Currency":"USD","Company":1,"Customer":2,"Product":3,"Tax":4},"Invoice":{"Key":"sample-2026-11","Date":"2026-12-01","Net":"10.00","Tax":"1.00","Gross":"11.00"}}
+```
+
+3. The separate reviewer checks the invoice in Odoo and selects **Approve and post**. The linked draft rejects ordinary posting. Changed financial details require reconciliation. Existing Odoo correction workflows remain separate.
+4. Supply the identical submission to `hb-erp-connect status` to retrieve draft or posted state and the posted number. Exit 2 indicates an uncertain exchange. Even a precision mismatch rejected by the ERP may produce that result. Stop writes and reconcile by key. Never create a replacement key to retry. No automatic posting, payment, filing or email operation is provided.

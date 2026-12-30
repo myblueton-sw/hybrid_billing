@@ -19,10 +19,10 @@ const invoiceHorizon = 5 * time.Minute
 const invoiceGrace = 30 * time.Second
 
 type scheduledInvoice struct {
-	workspace, operator, cycle, contract, draft, digest, job string
-	due                                                      time.Time
-	caller                                                   identity.Verifier
-	owner                                                    sessionOwner
+	workspace, operator, cycle, contract, draft, digest, job, plan string
+	due                                                            time.Time
+	caller                                                         identity.Verifier
+	owner                                                          sessionOwner
 }
 
 type scheduleIssueHandler struct{ s *Server }
@@ -38,15 +38,24 @@ func (h scheduleIssueHandler) Apply(ctx commands.Context) (commands.Outcome, err
 	}
 	at, err := time.Parse(time.RFC3339Nano, ctx.Fields["issue_at"])
 	now := s.clock()
-	if err != nil || !at.After(now) || at.After(now.Add(invoiceHorizon)) {
+	if err != nil && ctx.Fields["issue_at"] != "" {
 		return commands.Outcome{}, refuse(commands.InvalidRequest)
 	}
 	found, ok := s.sessions.get(s.caller)
+	v := scheduledInvoice{workspace: ctx.Workspace, operator: ctx.User, cycle: ctx.Target, contract: ctx.Fields["contract"], draft: ctx.Fields["document"], digest: ctx.Fields["document_digest"], due: at.UTC(), caller: s.caller, owner: found.owner}
+	if s.cfg.InvoicePlanDir != "" {
+		at, v.plan, err = s.monthlyTime(v, now)
+		v.due = at
+	}
+	if err != nil || !at.After(now) || at.After(now.Add(invoiceHorizon)) {
+		return commands.Outcome{}, refuse(commands.InvalidRequest)
+	}
+
 	limit, mfa := s.stepUpTerms(ctx.Workspace, ctx.User, scheduleIssueCommand, ctx.Target)
 	if !ok || mfa || at.After(found.authenticated.Add(limit)) || !at.Before(found.idleUntil) {
 		return commands.Outcome{}, refuse(commands.PrerequisiteFailed)
 	}
-	v := scheduledInvoice{workspace: ctx.Workspace, operator: ctx.User, cycle: ctx.Target, contract: ctx.Fields["contract"], draft: ctx.Fields["document"], digest: ctx.Fields["document_digest"], due: at.UTC(), caller: s.caller, owner: found.owner}
+
 	hash, err := normalizedDigest([]string{v.workspace, v.operator, v.cycle, v.contract, v.draft, v.digest, v.due.Format(time.RFC3339Nano)})
 	if err != nil {
 		return commands.Outcome{}, refuse(commands.DependencyUnavailable)
@@ -119,6 +128,11 @@ func (s *Server) executeScheduledInvoice(v scheduledInvoice) (status string) {
 		return "denied"
 	}
 	s.caller, s.answer = v.caller, gate.Answer(a)
+	if v.plan != "" {
+		if _, hash, e := s.monthlyTime(v, now); e != nil || hash != v.plan {
+			return "blocked"
+		}
+	}
 	if err := s.checkScheduledInvoice(v, false); err != nil {
 		return "blocked"
 	}

@@ -28,6 +28,9 @@ func policyHTTPWorldFor(t *testing.T, currency string, beforeFinance ...func(wor
 			}
 		}
 	})
+	if currency == "auto-USD" && (t.Name() == "TestInvoiceSettingsPacific" || t.Name() == "TestAutomaticOdoo") {
+		f.advance(22*time.Hour + 11*time.Minute)
+	}
 	return startPolicyHTTPWorld(t, f.ready(), beforeFinance...)
 }
 

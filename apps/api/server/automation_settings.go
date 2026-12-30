@@ -213,10 +213,13 @@ func (s *Server) configureAutomation(ctx commands.Context) (commands.Outcome, er
 	}
 	m.Plan.Day, m.Plan.Hour, m.Plan.Minute = int(number("day")), int(number("hour")), int(number("minute"))
 	m.Policy.Last = f["last"]
-	if _, e := m.Plan.due(m.Policy.First); e != nil {
-		return fail()
+	if zone := f["zone"]; zone != "" {
+		if m.Policy.Currency != "USD" {
+			return fail()
+		}
+		m.Plan.Zone = zone
 	}
-	if _, e := m.Plan.due(m.Policy.Last); e != nil || m.Policy.Last < m.Policy.First {
+	if !m.validSchedule() {
 		return fail()
 	}
 	mode := f["delivery"]

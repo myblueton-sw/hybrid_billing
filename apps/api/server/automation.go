@@ -90,10 +90,8 @@ func (s *Server) readMandate(contract string) (mandate, bool) {
 	if p.Workspace != s.bootWorkspace || p.Contract != contract || p.Workspace != m.Plan.Workspace || contract != m.Plan.Contract || p.Currency != m.Plan.Currency || !validRequestID(p.Operator) || !validRequestID(p.Customer) || !validRequestID(p.Issuer) || !validPlanHash(p.Configuration) || p.First > p.Last {
 		return m, false
 	}
-	for _, period := range []string{p.First, p.Last} {
-		if _, err := m.Plan.due(period); err != nil {
-			return m, false
-		}
+	if !m.validSchedule() {
+		return m, false
 	}
 	if p.Route != nil {
 		r := p.Route

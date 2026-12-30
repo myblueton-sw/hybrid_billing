@@ -21,6 +21,8 @@ func prepareSelfTax(t *testing.T, f world, id, hash string, discount bool) *taxF
 	b.Profile.Currency, b.Profile.Scale = region.Currency, &region.Scale
 	if f.s.automation != nil {
 		switch region.Currency {
+		case "USD":
+			b.Profile.RatePPM = 82500
 		case "AED":
 			b.Profile.RatePPM = 50000
 		case "SAR":

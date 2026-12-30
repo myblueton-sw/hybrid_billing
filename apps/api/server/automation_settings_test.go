@@ -10,6 +10,10 @@ import (
 	"time"
 )
 
+func TestInvoiceSettingsPacific(t *testing.T) {
+	runRegionalIssue(t, true, false, "auto-USD")
+}
+
 func TestInvoiceSettings(t *testing.T) {
 	runRegionalIssue(t, true, false, "auto-AED")
 }
@@ -46,6 +50,9 @@ func settingsExercise(t *testing.T, w issuedWorld, p autoPolicy, plan monthlyPla
 				data["policy_digest"] = hash
 			}
 			if action == "configure" {
+				if p.Currency == "USD" {
+					data["zone"] = plan.Zone
+				}
 				data["day"] = strconv.Itoa(plan.Day)
 				data["hour"] = strconv.Itoa(plan.Hour)
 				data["minute"] = strconv.Itoa(plan.Minute)

@@ -54,6 +54,8 @@ func runRegionalIssue(t *testing.T, taxed, discount bool, currency string) {
 	}
 	if f.s.automation != nil {
 		switch currency {
+		case "USD":
+			net, tax = "13.86", "1.14"
 		case "AED":
 			net, tax = "14.28", "0.72"
 		case "SAR":

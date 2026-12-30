@@ -157,7 +157,7 @@ func TestPostRoutesAreClassified(t *testing.T) {
 			t.Errorf("route %s classified %v", path, step)
 		}
 	}
-	if len(found) != 22 || len(postRoutes) != 22 {
+	if len(found) != 24 || len(postRoutes) != 24 {
 		t.Errorf("routes %d listed %d", len(found), len(postRoutes))
 	}
 	f := setup(t, SeedSample).ready()

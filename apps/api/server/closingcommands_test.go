@@ -92,7 +92,7 @@ func TestClosingCatalogueRightsReasonsAndHoldRows(t *testing.T) {
 		kind := strings.TrimPrefix(strings.TrimPrefix(entry.ID, closingCommand), billRunCommand)
 		action, refusals, hold, reasons := gate.OperateClosing, "[]", holdRule{holdRefuse, reasonChange}, closingReasons
 		switch kind {
-		case billRunOpIssue:
+		case billRunOpIssue, strings.TrimPrefix(scheduleIssueCommand, billRunCommand):
 			refusals, reasons = "[evidence_stale]", billRunIssueReasons
 		case closingOpPolicy:
 			action = gate.AdministerInstallation
@@ -117,7 +117,7 @@ func TestClosingCatalogueRightsReasonsAndHoldRows(t *testing.T) {
 			t.Errorf("%s hold %+v", entry.ID, holdTable[entry.ID])
 		}
 	}
-	if count != 15 {
+	if count != 16 {
 		t.Fatalf("closing commands %d", count)
 	}
 	now := f.s.clock()

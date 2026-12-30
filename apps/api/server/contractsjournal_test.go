@@ -265,7 +265,10 @@ func TestADamagedOrUnreplayableContractsJournalStopsTheStart(t *testing.T) {
 			appendContractRecord(t, dir, recordContractCommand, command)
 		}},
 		"revisions naming parties the installation does not hold": {change: func(c *Config) {
-			clean := t.TempDir()
+			clean := filepath.Join(t.TempDir(), "data")
+			if err := os.Mkdir(clean, 0o700); err != nil {
+				t.Fatal(err)
+			}
 			if err := os.Rename(filepath.Join(c.Data, contractJournalDir), filepath.Join(clean, contractJournalDir)); err != nil {
 				t.Fatal(err)
 			}

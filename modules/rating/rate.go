@@ -6,7 +6,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/allocation"
 	"github.com/myblueton-sw/hybrid_billing/packages/primitives/decimal"
@@ -384,15 +383,24 @@ func (c *Compiled) Rate(lines []Line) (Result, error) {
 	return c.RateIn(Period{}, lines)
 }
 
+func (p Period) fullMonth() bool {
+	if !p.valid() || p.From[8:] != "01" || p.To[8:] != "01" {
+		return false
+	}
+	monthIndex := func(day string) int {
+		year, _ := strconv.Atoi(day[:4])
+		month, _ := strconv.Atoi(day[5:7])
+		return 12*year + month
+	}
+	return monthIndex(p.To) == monthIndex(p.From)+1
+}
+
 func (c *Compiled) RateIn(period Period, lines []Line) (Result, error) {
 	if c == nil || !c.profile.Valid() || (period != Period{} && !period.valid()) || (period == Period{} && (len(c.aliases) > 0 || c.windows)) {
 		return Result{}, ErrInvalid
 	}
-	if c.monthly {
-		start, err := time.Parse(time.DateOnly, period.From)
-		if err != nil || start.Day() != 1 || start.AddDate(0, 1, 0).Format(time.DateOnly) != period.To {
-			return Result{}, ErrInvalid
-		}
+	if c.monthly && !period.fullMonth() {
+		return Result{}, ErrInvalid
 	}
 	if len(lines) > c.limits.Lines {
 		return Result{}, ErrLimit

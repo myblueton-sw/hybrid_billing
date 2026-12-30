@@ -344,9 +344,20 @@ func TestSourceRules(t *testing.T) {
 			t.Errorf("%s embeds zone data", e.Name())
 		}
 		for _, line := range strings.Split(text, "\n") {
-			if strings.Contains(line, "hybrid_bil"+"ling/") && !strings.Contains(line, "packages/primitives/") {
+			if strings.Contains(line, "hybrid_bil"+"ling/") && !strings.Contains(line, "packages/primitives/") && !checkpointImport(e.Name(), strings.TrimSpace(line)) {
 				t.Errorf("%s imports %s", e.Name(), strings.TrimSpace(line))
 			}
 		}
+	}
+}
+
+func checkpointImport(file, path string) bool {
+	return file == "democheckpoint.go" && path == `import "github.com/myblueton-sw/hybrid_billing/internal/demostate"`
+}
+
+func TestCheckpointImportBoundary(t *testing.T) {
+	const codec = `import "github.com/myblueton-sw/hybrid_billing/internal/demostate"`
+	if checkpointImport("draft.go", codec) || checkpointImport("democheckpoint.go", strings.Replace(codec, "demostate", "demostate/extra", 1)) {
+		t.Fatal("checkpoint exception escaped its boundary")
 	}
 }

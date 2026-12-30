@@ -372,3 +372,26 @@ Readings are operator-entered whole numbers up to one trillion per month. A serv
 Claude Fable 5.2 passed the design direction and separately reconciled six rendered Korean screenshots, including the estimated FOCUS quantity and the operator readings. The independent change reviewer flagged the first positive reading after a zero month. The correction attributes the prior source cost at the new weight to the allocation change and the residual to the source change. The reviewer passed the bounded correction. A temporary test fixture verified that submitted monthly readings, including zero-consumer identities, cannot be rewritten.
 
 The scoped Go tests passed. The trace correction used a reduced test build with only catalog, trace and schedule test files compiled after the larger compilation stalled under local memory pressure. The console passed 13 result and shared-style tests. TypeScript reported no diagnostics for the seven affected screen files. The full console type check was interrupted under memory pressure. The three management screens fit a 390 px browser viewport in Korean, English and Arabic. Native language and owner acceptance remain separate.
+
+### Meter collection from FOCUS
+
+HYB-538 · mac_mini · 17251627. Root owns the training schedule reader, common group ledger, catalog UI, tests and menu guide. Independent review covers finance, tenant, data and contract risks. Claude Fable reviews the operator flow.
+
+While verifying the existing primary demo archives, group consumed quantities by billing account, subaccount, resource and normalized tags before any synthetic allocation. Keep the month, unit and receipt digest. Reconcile each account to its verified total. Preserve the existing cost snapshot and its digest. No live tenant ingestion changes. A changed frozen source still fails the existing revision check.
+
+Administrators can replace a manual reading with a saved FOCUS selector for that service, product and organization. Require a billing account and exact service unit. Optional subaccount, tag key and value, and resource conditions intersect. Derive whole monthly usage on the server from verified sources inside the organization term. Reject duplicate ownership of a source group across automatic readings and forged values. Missing months are distinct from explicit zero. Reuse approval locks and bind rule, receipt and quantity evidence. Never re-add the meter source cost. Keep manual meters and existing approvals compatible. Verify four months of assigned cost, internal statements, changes and negative cases. Leave February open.
+
+The primary group administrator sees the available source groups in the existing monthly usage editor. The server accepts a selector without client quantities, then rebuilds monthly inputs on directory load. Metered approvals bind the selector, source digest and matched row count, including zero-quantity readings. The whole-unit service constraint still applies. Verified inputs are from the training scheduler. Live credentials, fractional meters, cross-unit conversions and retroactive replacement of locked sources are outside this increment.
+
+The independent design and change reviewer passed the finance, scope and evidence checks. Scoped Python schedule tests passed without the database fixture, and the scoped Go run passed with unrelated test files excluded using a local overlay. Eight UI files had no TypeScript diagnostics. The console results and token tests passed. Chromium verified duplicate-source rejection, a four-month mapping from two AWS accounts to shared Redis costs, both recipients and parent rollups on the cost and statement pages, and the CSV evidence. The existing AWS policy blocked another split on the same cost. The February recovery rate in this scenario is 80%.
+
+| Month | Measured hours, search and payments | Assigned USD | Internal USD | Retained USD |
+| --- | --- | ---: | ---: | ---: |
+| 2025-11 | 85 and 5,440 | 1,659.97 | 1,327.98 | 331.99 |
+| 2025-12 | 121 and 7,744 | 2,363.02 | 1,890.42 | 472.60 |
+| 2026-01 | 151 and 9,664 | 2,948.89 | 2,359.11 | 589.78 |
+| 2026-02 | 164 and 10,496 | 3,202.77 | 2,562.22 | 640.55 |
+
+Removing the search resource condition changed February search usage to 328 hours and its charge to 77.64 USD. Restoring it returned the charge to 39.42 USD. Both pages agreed. Group statements stayed unsubmitted and MSP February remained open. This scenario ran in an isolated copy of the demo.
+
+Claude Fable 5.2 passed the design and reviewed five rendered screens, including Arabic, reconciling the February allocation and identifying a potential mix-up between measured and estimated usage. The statement now labels the ratio input and the estimated output separately. Chromium checked that distinction, the CSV account and the corrected Arabic heading. The meter editor fit a 390-pixel viewport in Korean, English and Arabic. The source unit stays literal. This is not owner screen acceptance.

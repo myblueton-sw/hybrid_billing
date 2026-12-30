@@ -52,7 +52,7 @@ export function UnitDetail(p: Panel) {
     return {
       label: (a?.Product ? t("Recovery rate", "내부 부담률", "نسبة التحميل") + " " : "") + x.Percent + "% · " + (a?.Name || fallback),
       period: a?.From ? a.From + " – " + a.Through : d.Month,
-      group: a?.Product ? a.Product.Product+" · "+(a.Product.Meter?t("Recorded usage","등록 사용량","الاستهلاك المسجّل")+" "+allocationRatio(a.Product)+" "+a.Product.Meter.Metric:t("Weight","배분율","الوزن")+" "+allocationRatio(a.Product))+" · "+a.Product.Owner : a?.Group,
+      group: a?.Product ? a.Product.Product+" · "+(a.Product.Meter?(a.Product.Meter.Focus?"FOCUS":t("Recorded usage","등록 사용량","الاستهلاك المسجّل"))+" "+allocationRatio(a.Product)+" "+a.Product.Meter.Metric:t("Weight","배분율","الوزن")+" "+allocationRatio(a.Product))+" · "+a.Product.Owner : a?.Group,
     };
   };
   const amounts = new Map<string, number>();
@@ -66,7 +66,7 @@ export function UnitDetail(p: Panel) {
   const csv = entries.map((x) => [
     (d.SourceAccounts?.[x.Account] ?? x.Provider) + " · " + x.Account,
     name(x.Source) + " → " + name(x.Beneficiary),
-    [rule(x).label, rule(x).group, rule(x).period].filter(Boolean).join(" · "),
+    [rule(x).label, rule(x).group, d.Applied?.[x.Account]?.Product?.Meter?.Focus?.Selector.Account, rule(x).period].filter(Boolean).join(" · "),
     format(x.Cost),
     format(x.Share),
     format(x.Cost - x.Share),

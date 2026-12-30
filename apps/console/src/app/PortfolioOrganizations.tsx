@@ -1,3 +1,4 @@
+import type { FocusProof } from "./PortfolioFocusMeter";
 import { useState } from "react";
 import type { FlowProps } from "./PortfolioFlow";
 import {
@@ -29,6 +30,7 @@ export type ProductInput = {
 };
 export type ProductBasis = {
   Meter?: {
+    Focus?: FocusProof;
     ReadingID: string;
     Metric: string;
     Quantity: number;

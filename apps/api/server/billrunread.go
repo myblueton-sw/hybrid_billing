@@ -110,6 +110,7 @@ type billRunReadBody struct {
 }
 
 func (s *Server) billRunRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/bill-runs/automation/settings", s.invoiceSettings)
 	mux.HandleFunc("GET /api/v1/bill-runs", s.billRunRead(false))
 	mux.HandleFunc("GET /api/v1/bill-runs/{period}", s.billRunRead(true))
 }

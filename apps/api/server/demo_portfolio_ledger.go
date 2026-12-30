@@ -351,6 +351,7 @@ func (m *focusSimulation) readLedger(i int, now time.Time, revision int) (l *sam
 		}
 	}
 	l.export = stored
+	l.export.scheduled = fresh.scheduled
 	l.state = state
 	l.checked = now.UTC()
 	if scheduled && l.prepareCommon(fresh.scheduled) != nil {

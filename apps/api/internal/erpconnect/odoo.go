@@ -23,6 +23,26 @@ func Installed(origin, database, token string) Registry {
 }
 
 func (o *odoo) exchange(ctx context.Context, s Scope, operation string, invoice Invoice) (Result, error) {
+	return o.call(ctx, s, operation, invoice, nil)
+}
+func (r Registry) CheckMode(ctx context.Context, s Scope, perLine bool, rate int64) error {
+	o, ok := r[s.Provider].(*odoo)
+	if !ok {
+		return ErrCheck
+	}
+	result, e := o.call(ctx, s, "check", Invoice{}, &mappingMode{perLine, rate})
+	if e != nil || result != (Result{State: "mapping_checked"}) {
+		return ErrCheck
+	}
+	return nil
+}
+
+type mappingMode struct {
+	perLine bool
+	rate    int64
+}
+
+func (o *odoo) call(ctx context.Context, s Scope, operation string, invoice Invoice, mode *mappingMode) (Result, error) {
 	u, err := url.Parse(o.origin)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || o.origin != "https://"+u.Host || u.User != nil || !identifier.MatchString(o.database) || o.token == "" || strings.ContainsAny(o.token, " \r\n\t") {
 		return Result{}, ErrCheck
@@ -50,8 +70,13 @@ func (o *odoo) exchange(ctx context.Context, s Scope, operation string, invoice 
 	var reply struct {
 		Result
 		Currency, Net, Tax, Gross string
+		RatePPM                   int64
+		PerLine                   *bool
 	}
 	if err != nil || len(data) > 4096 || json.Unmarshal(data, &reply) != nil {
+		return Result{}, ErrCheck
+	}
+	if mode != nil && (reply.PerLine == nil || *reply.PerLine != mode.perLine || reply.RatePPM != mode.rate) {
 		return Result{}, ErrCheck
 	}
 	if operation != "check" && (reply.Currency != s.Currency || reply.Net != invoice.Net || reply.Tax != invoice.Tax || reply.Gross != invoice.Gross) {

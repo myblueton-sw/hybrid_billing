@@ -84,37 +84,42 @@ func exerciseAutomatic(t *testing.T, w issuedWorld, a actor, h *taxFixture) {
 		f.must(os.WriteFile(filepath.Join(dir, prefix+w.contract+".json"), data, 0600))
 	}
 	plan := monthlyPlan{SampleWorkspace, w.contract, r.Currency, r.Zone, when.Day(), when.Hour(), when.Minute()}
-	write("plan-", plan)
-	write("auto-", p)
-	call := func(u actor, op, digest string) reply {
-		body := map[string]string{"contract": w.contract, "action": op}
-		if digest != "" {
-			body["policy_digest"] = digest
+	managed := strings.HasPrefix(t.Name(), "TestInvoiceSettings") || t.Name() == "TestAutomaticOdoo" && os.Getenv("HB_SETTINGS_BROWSER") != ""
+	if managed {
+		settingsExercise(t, w, p, plan)
+	} else {
+		write("plan-", plan)
+		write("auto-", p)
+		call := func(u actor, op, digest string) reply {
+			body := map[string]string{"contract": w.contract, "action": op}
+			if digest != "" {
+				body["policy_digest"] = digest
+			}
+			return f.runWith(u, s.Revision(), autoCommand, w.cycle, body)
 		}
-		return f.runWith(u, s.Revision(), autoCommand, w.cycle, body)
+		other := p
+		other.Workspace = "other"
+		write("auto-", other)
+		if call(a, "inspect", "").status < 400 {
+			t.Fatal("foreign scope")
+		}
+		write("auto-", p)
+		inspect := call(a, "inspect", "")
+		f.ok(t, "policy", inspect, "available", "")
+		digest := field(inspect, "policy_digest")
+		f.ok(t, "enroll", call(a, "accept", digest), "pending", "")
+		if call(a, "confirm", digest).status < 400 {
+			t.Fatal("self approval")
+		}
+		second := f.as(Admin2Login)
+		f.ok(t, "confirm", call(second, "confirm", digest), "active", "")
+		f.ok(t, "revoke", call(a, "revoke", digest), "revoked", "")
+		if call(second, "confirm", digest).status < 400 {
+			t.Fatal("revoked")
+		}
+		f.ok(t, "renew", call(a, "accept", digest), "pending", "")
+		f.ok(t, "renew confirm", call(second, "confirm", digest), "active", "")
 	}
-	other := p
-	other.Workspace = "other"
-	write("auto-", other)
-	if call(a, "inspect", "").status < 400 {
-		t.Fatal("foreign scope")
-	}
-	write("auto-", p)
-	inspect := call(a, "inspect", "")
-	f.ok(t, "policy", inspect, "available", "")
-	digest := field(inspect, "policy_digest")
-	f.ok(t, "enroll", call(a, "accept", digest), "pending", "")
-	if call(a, "confirm", digest).status < 400 {
-		t.Fatal("self approval")
-	}
-	second := f.as(Admin2Login)
-	f.ok(t, "confirm", call(second, "confirm", digest), "active", "")
-	f.ok(t, "revoke", call(a, "revoke", digest), "revoked", "")
-	if call(second, "confirm", digest).status < 400 {
-		t.Fatal("revoked")
-	}
-	f.ok(t, "renew", call(a, "accept", digest), "pending", "")
-	f.ok(t, "renew confirm", call(second, "confirm", digest), "active", "")
 	for _, login := range []string{AdminLogin, Admin2Login, Admin3Login, MemberLogin} {
 		for _, v := range s.sessions.byLogin(login) {
 			s.endProbe(v)
@@ -133,7 +138,11 @@ func exerciseAutomatic(t *testing.T, w issuedWorld, a actor, h *taxFixture) {
 			t.Fatal("changed plan")
 		}
 		plan.Minute = when.Minute()
-		write("plan-", plan)
+		if managed {
+			f.must(os.Remove(filepath.Join(dir, "plan-"+w.contract+".json")))
+		} else {
+			write("plan-", plan)
+		}
 		h.revision++
 		h.storeEvidence(t)
 		if state := s.attemptAutomatic(m, when); state != "tax" {

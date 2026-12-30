@@ -50,7 +50,7 @@ func (s *Server) queueDispatch(m mandate, d financialDraftRecord, v issuance.Sna
 }
 
 func (s *Server) recoverDispatch(m mandate) {
-	if m.Policy.Route == nil {
+	if m.Paused || m.Policy.Route == nil {
 		return
 	}
 	dir := s.cfg.InvoicePlanDir
@@ -94,7 +94,7 @@ func (s *Server) nextDispatch() (dispatchRecord, erpconnect.Registry, string) {
 			continue
 		}
 		m, ok := s.automation.policies[r.Contract]
-		if !ok || m.Digest != r.Policy || m.Policy.Route == nil || !s.activeMandate(m, r.Period) {
+		if !ok || m.Paused || m.Digest != r.Policy || m.Policy.Route == nil || !s.activeMandate(m, r.Period) {
 			continue
 		}
 		route := m.Policy.Route
@@ -102,20 +102,9 @@ func (s *Server) nextDispatch() (dispatchRecord, erpconnect.Registry, string) {
 		if !readPrivate(dir, "outbox-"+key+".json", &live) || !reflect.DeepEqual(live, r) || route.Scope != r.Submission.Scope || os.Getenv("HB_ODOO_ORIGIN") != route.Origin || os.Getenv("HB_ODOO_DATABASE") != route.Database {
 			continue
 		}
-		token := os.Getenv("HB_ODOO_TOKEN")
-		if token == "" {
+		reg := installedERP(*route)
+		if reg == nil {
 			continue
-		}
-		reg := erpconnect.Installed(route.Origin, route.Database, token)
-		if path := os.Getenv("HB_ODOO_CA"); path != "" {
-			pem, e := os.ReadFile(path)
-			if e != nil {
-				continue
-			}
-			reg, e = erpconnect.WithPrivateCA(route.Origin, route.Database, token, pem)
-			if e != nil {
-				continue
-			}
 		}
 		op := "status"
 		if !item.StatusOnly {

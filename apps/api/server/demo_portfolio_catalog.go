@@ -7,17 +7,21 @@ import (
 )
 
 type organizationMeter struct {
+	Focus                      *focusSelector `json:",omitempty"`
+	proofs                     map[string]*focusProof
 	ServiceID, ProductID, Unit string
 	Values                     map[string]*int64
 }
 
 type usageRatio struct {
+	Focus                    *focusProof `json:",omitempty"`
 	priorBasis               int64
 	ReadingID, Metric, Basis string
 	Quantity, Total          int64
 }
 
 type monthReading struct {
+	Focus                              *focusProof `json:",omitempty"`
 	ID, ProductID, Product, Unit, Path string
 	Quantity                           int64
 }
@@ -87,7 +91,7 @@ func (d unitDirectory) monthShares(s *serviceSplit, month string) ([]orgShare, [
 			return nil, nil, nil, errSimulation
 		}
 		total += n
-		readings = append(readings, monthReading{row.ID, c.Product, d.get(c.Product).Name, c.Unit, d.ownerPath(c.Unit), n})
+		readings = append(readings, monthReading{row.Meter.proofs[month], row.ID, c.Product, d.get(c.Product).Name, c.Unit, d.ownerPath(c.Unit), n})
 	}
 	if total == 0 {
 		return nil, nil, nil, errSimulation
@@ -102,7 +106,7 @@ func (d unitDirectory) monthShares(s *serviceSplit, month string) ([]orgShare, [
 		}
 		active = append(active, items[i])
 		weights = append(weights, r.Quantity)
-		ratios = append(ratios, &usageRatio{0, r.ID, d.get(s.ServiceID).Metric, basis, r.Quantity, total})
+		ratios = append(ratios, &usageRatio{r.Focus, 0, r.ID, d.get(s.ServiceID).Metric, basis, r.Quantity, total})
 	}
 	return active, weights, ratios, nil
 }

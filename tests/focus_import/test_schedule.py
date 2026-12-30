@@ -473,3 +473,30 @@ def test_portfolio_archive_read_releases_sqlite_writer(tmp_path):
         entries = reader.costs(portfolio=True)["entries"]
     assert len(entries) == 2
     assert writer.get("aws")["next"] == 0
+
+
+def test_portfolio_focus_dimensions(tmp_path):
+    q = dict(request(tmp_path), multiple=True, history=True)
+    for i, row in enumerate(q["rows"]["aws"]):
+        row.update(
+            BillingPeriodStart="2026-01-01T00:00:00Z",
+            BillingPeriodEnd="2026-02-01T00:00:00Z",
+            ServiceName="EC2", ConsumedUnit="Hours", ConsumedQuantity=str(i + 1),
+            SubAccountId="demo-aws-01-project",
+            ResourceId="demo-aws-01-node-" + str(i),
+            Tags='{"environment":"demo","team":"' + ["search", "sales"][i] + '"}',
+        )
+    reader = Schedule(q)
+    for _ in range(5):
+        due(reader)
+    entries = reader.costs(portfolio=True)["entries"]
+    months = {r["month"] for r in entries if r["account"] == "demo-aws-01"}
+    assert months == {"2025-11", "2025-12", "2026-01", "2026-02"}
+    for item in entries:
+        dims = item["Dimensions"]
+        assert item["Tags"] == {"environment": "demo"}
+        assert {g["Tags"]["team"] for g in dims} == {"search", "sales"}
+        assert len(dims) == 2 and sum(g["Quantity"] for g in dims) == item["quantity"]
+        assert dims[1]["Quantity"] == 2 * dims[0]["Quantity"]
+        assert all(g["SubAccount"] == item["account"] + "-project" for g in dims)
+        assert all(g["Resource"].startswith(item["account"] + "-node-") for g in dims)

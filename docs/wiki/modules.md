@@ -60,6 +60,9 @@ Use this index to locate the code behind a question. Each link opens a source di
 
 ## Billing and delivery
 
+[Invoice automation in Connections](install-and-build.md#manage-the-schedule-in-connections) binds an approved original to a monthly schedule and an optional ERP Connect mapping. Two authorized operators confirm the policy independently. A successful mapping check creates no accounting entry. Delivery can create only a draft. Posting remains a separate approval in Odoo.
+
+
 | Source | What to inspect |
 | --- | --- |
 | [invoicetax](../../modules/invoicetax/) | Split synthetic minor-unit quotes with one supplied rate and half-up rounding per line or price basis. A missing total means the whole document is unresolved. Exempt and zero-rated amounts have explicit zero tax on resolved documents. |

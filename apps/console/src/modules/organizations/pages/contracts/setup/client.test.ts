@@ -46,3 +46,20 @@ test("cross-request envelopes, stale scope and false legal applicability are ref
   await assert.rejects(setupReadClient(session,s.fetcher).options(scope),SetupError);
  }
 });
+
+test("regional self options require the matching billing currency and zone", async () => {
+  for (const [currency, region, zone] of [["KRW","KR","Asia/Seoul"],["AED","AE","Asia/Dubai"],["SAR","SA","Asia/Riyadh"]]) {
+    for (const wrong of [false, true]) {
+      const s = server(raw => {
+        const fields = raw.fields as Record<string,string>;
+        if (fields.schema === context.schema) fields.currency = currency;
+        else Object.assign(fields, {option:"synthetic_self_sample_v1", mode:"self_issuance",
+          profile:"synthetic_self_document_v1", self_profile:"synthetic_self_document_v1", region, zone:wrong ? "UTC" : zone});
+      });
+      const client = setupReadClient(session,s.fetcher);
+      const scope = await client.context(context.contract,context.on);
+      if (wrong) await assert.rejects(client.options(scope),SetupError);
+      else assert.equal((await client.options(scope)).region,region);
+    }
+  }
+});

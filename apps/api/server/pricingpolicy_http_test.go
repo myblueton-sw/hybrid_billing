@@ -63,7 +63,12 @@ func startPolicyHTTPWorld(t *testing.T, f world, beforeFinance ...func(world)) (
 	_, proposerGrant := provisionPricingCapability(t, f, "propose", SampleMember)
 	provisionPricingCapability(t, f, "approve", SampleAdmin3)
 	provisionPricingCapability(t, f, "revoke", SampleAdmin3)
-	return f, f.as(MemberLogin), f.as(Admin3Login), policySpecText(t, policyHTTPSpec()), proposerGrant
+	spec := policyHTTPSpec()
+	spec.Policy.Currency = f.s.sampleCurrency()
+	if spec.Policy.Currency == "KRW" {
+		spec.Policy.Quantum = "1"
+	}
+	return f, f.as(MemberLogin), f.as(Admin3Login), policySpecText(t, spec), proposerGrant
 }
 
 func TestPricingPolicyHTTPPrepareProposeApproveRevoke(t *testing.T) {

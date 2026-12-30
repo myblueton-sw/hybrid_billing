@@ -214,7 +214,7 @@ func (a *financialIssuance) setupContextFields(workspace, actor, id, rawDate str
 	fields := map[string]string{
 		"schema": "hb_issuance_setup_context_v1", "contract": id, "contract_name": meta.name, "on": rawDate,
 		"lifecycle_sequence": strconv.FormatUint(view.seq, 10), "contract_revision": strconv.FormatUint(view.position.Revision, 10),
-		"billing_profile": meta.profile, "billing_profile_name": orgName(meta.profile), "billing_revision": strconv.FormatUint(version, 10),
+		"billing_profile": meta.profile, "billing_profile_name": a.server.orgLabel(workspace, meta.profile), "billing_revision": strconv.FormatUint(version, 10),
 		"buyer": scope.BillingProfile.BuyerID, "payer": scope.BillingProfile.PayerID, "issuer": scope.BillingProfile.IssuerID,
 		"currency": scope.BillingProfile.Currency, "scope_digest": digest, "profile_basis": "current", "current_eligibility": "unchecked",
 	}

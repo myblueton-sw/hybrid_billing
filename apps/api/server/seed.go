@@ -245,6 +245,17 @@ func (s *Server) Start() error {
 			}()
 		}
 	}
+	if s.cfg.InvoiceEvidenceDir != "" {
+		if err := checkData(s.cfg.InvoiceEvidenceDir); err != nil {
+			return err
+		}
+		if _, err := s.openTaxFreeze(filepath.Join(s.cfg.Data, "invoice-tax"), s.resolveInvoiceEvidence); err != nil {
+			return err
+		}
+	}
+	if s.cfg.InvoiceScheduler {
+		s.startInvoiceScheduler()
+	}
 	s.startSchedule()
 	s.runWorker()
 	return nil

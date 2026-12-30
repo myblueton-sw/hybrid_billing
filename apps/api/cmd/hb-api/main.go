@@ -35,6 +35,9 @@ func run(args []string, stop <-chan os.Signal) error {
 	data := fs.String("data", ".hb-api", "data directory")
 	licenseInstallation := fs.String("license-installation", "", "stable product installation identifier; initialization requires an authenticated administrator; no time authority is configured by this flag")
 	costAccount := fs.String("aws-cost-account", "", "Local verified AWS account for the private console administrator")
+	evidenceDir := fs.String("invoice-evidence-dir", "", "private approved tax input directory for a fresh non-persistent sample workspace")
+	sampleCurrency := fs.String("sample-invoice-currency", "", "currency for the isolated sample invoice contract")
+	scheduleInvoices := fs.Bool("invoice-scheduler", false, "enable session-bound scheduling of approved self invoices")
 	issuance := fs.Bool("demo-issuance", false, "enable scoped sample invoice workflow")
 	seed := fs.String("seed", server.SeedSample, "sample or none")
 	publication := fs.String("portal-publication", "", "trusted ERP customer release file outside the public web root, @sample for replay, or @sample-reissues for synthetic releases in the demo data directory")
@@ -83,7 +86,16 @@ func run(args []string, stop <-chan os.Signal) error {
 	if err != nil {
 		return err
 	}
-	s, err := server.New(server.Config{DemoIssuance: *issuance, SchedulePython: *schedulePython, ScheduleScript: *scheduleScript, AWSCostAccount: *costAccount, PersistDemo: *seed == server.SeedSample, PortalPublication: *publication, ReplayPath: *replay, Origins: list, Data: *data, Seed: *seed, Log: log, Readers: routes, Access: *access, Org: *org, Plugins: *licenses, ServiceCatalog: catalog, License: server.LicenseSettings{Installation: *licenseInstallation}, IntakeScanner: *scanner, Focus: focus, ReconcileSample: *seed == server.SeedSample, DemoGrants: *seed == server.SeedSample})
+	if *sampleCurrency != "" && *evidenceDir == "" {
+		return errors.New("sample-invoice-currency requires invoice-evidence-dir")
+	}
+	if *evidenceDir != "" {
+		entries, err := os.ReadDir(*data)
+		if err != nil && !os.IsNotExist(err) || len(entries) > 0 {
+			return errors.New("invoice evidence mode requires a fresh data directory")
+		}
+	}
+	s, err := server.New(server.Config{InvoiceEvidenceDir: *evidenceDir, SampleInvoiceCurrency: *sampleCurrency, InvoiceScheduler: *scheduleInvoices, DemoIssuance: *issuance, SchedulePython: *schedulePython, ScheduleScript: *scheduleScript, AWSCostAccount: *costAccount, PersistDemo: *seed == server.SeedSample && *evidenceDir == "", PortalPublication: *publication, ReplayPath: *replay, Origins: list, Data: *data, Seed: *seed, Log: log, Readers: routes, Access: *access, Org: *org, Plugins: *licenses, ServiceCatalog: catalog, License: server.LicenseSettings{Installation: *licenseInstallation}, IntakeScanner: *scanner, Focus: focus, ReconcileSample: *seed == server.SeedSample && *evidenceDir == "", DemoGrants: *seed == server.SeedSample})
 	if err != nil {
 		return err
 	}

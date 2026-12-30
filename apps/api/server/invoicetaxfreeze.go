@@ -113,8 +113,24 @@ func (f *taxFreeze) executeLocked(caller identity.Verifier, op taxOperation) (ta
 	if !ok || found.workspace != f.workspace {
 		return taxReceipt{}, errTaxEvidence
 	}
-	answer, code := s.access(found)
-	if code != "" || answer.Kind() != identity.Human || answer.Workspace() != f.workspace {
+	var answer identity.Answer
+	if op.Action == "read" {
+		a, _, err := s.identity.Boundary().Peek(caller, found.workspace)
+		if err != nil || s.sessions.isDenied(caller) || s.stale(found) || found.handle == "" || found.owner != (sessionOwner{a.User(), a.Workspace(), a.Epoch()}) {
+			return taxReceipt{}, errTaxEvidence
+		}
+		if fresh, _ := s.freshness(a, found); !fresh {
+			return taxReceipt{}, errTaxEvidence
+		}
+		answer = a
+	} else {
+		a, code := s.access(found)
+		if code != "" {
+			return taxReceipt{}, errTaxEvidence
+		}
+		answer = a
+	}
+	if answer.Kind() != identity.Human || answer.Workspace() != f.workspace {
 		return taxReceipt{}, errTaxEvidence
 	}
 	prevCaller, prevAnswer := s.caller, s.answer

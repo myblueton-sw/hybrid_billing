@@ -17,9 +17,18 @@ func prepareSelfTax(t *testing.T, f world, id, hash string, discount bool) *taxF
 	c, err := f.s.chargeProducer.candidates.financialCandidate(SampleWorkspace, "subject-candidate")
 	f.must(err)
 	b := fixtureTaxBundle(c)
-	b.Jurisdiction = "fixture"
+	region, _ := selfRegion(f.s.sampleCurrency())
+	b.Profile.Currency, b.Profile.Scale = region.Currency, &region.Scale
+	b.Jurisdiction = region.Code
+	if region.Code == "US" {
+		b.Jurisdiction = "US-CA-SF"
+	}
 	for i := range b.Lines {
 		b.Lines[i].Jurisdiction = b.Jurisdiction
+		b.Lines[i].Supplier.Currency = region.Currency
+		if region.Scale == 0 {
+			b.Lines[i].Supplier.Scale = "0"
+		}
 	}
 	h := &taxFixture{w: f, reader: f.as(Admin2Login).verifier(f), decider: f.as(AdminLogin).verifier(f), terms: b, revision: 1, op: taxOperation{Request: id, ChargeDigest: hash, Revision: 1}, dir: filepath.Join(t.TempDir(), "ledger")}
 	check := func(a actor, ok bool) {
@@ -28,6 +37,17 @@ func prepareSelfTax(t *testing.T, f world, id, hash string, discount bool) *taxF
 		if (err == nil) != ok {
 			t.Fatal("source admission", ok, err)
 		}
+	}
+	if f.s.cfg.InvoiceEvidenceDir != "" {
+		h.book = f.s.taxBook
+		h.storeEvidence(t)
+		fields := map[string]string{"action": "prepare", "revision": "1", "charge_digest": hash}
+		prepared := f.run(f.as(Admin2Login), "invoice_tax.freeze", id, fields)
+		f.ok(t, "runtime tax preparation", prepared, "pending", "")
+		fields["action"], fields["expected_digest"] = "confirm", field(prepared, "digest")
+		f.ok(t, "runtime tax approval", f.run(f.as(AdminLogin), "invoice_tax.freeze", id, fields), "approved", "")
+		grantSelfTaxReaders(t, f)
+		return h
 	}
 	if _, err := f.s.openTaxFreeze(h.dir, nil); err == nil {
 		t.Fatal("missing resolver")
@@ -51,6 +71,11 @@ func prepareSelfTax(t *testing.T, f world, id, hash string, discount bool) *taxF
 	h.revision, h.op.Revision = 2, 2
 	if discount {
 		h.terms = discountedTaxBundle(c)
+		h.terms.Jurisdiction = b.Jurisdiction
+		for i := range h.terms.Lines {
+			h.terms.Lines[i].Jurisdiction = b.Jurisdiction
+		}
+		h.terms.Discounts[0].Scope.Jurisdiction = b.Jurisdiction
 	}
 	latest := h.call(t, h.reader, "prepare", "", "pending")
 	check(f.as(AdminLogin), false)
@@ -58,6 +83,12 @@ func prepareSelfTax(t *testing.T, f world, id, hash string, discount bool) *taxF
 		t.Fatal("superseded receipt")
 	}
 	h.call(t, h.decider, "confirm", latest.Digest, "approved")
+	grantSelfTaxReaders(t, f)
+	return h
+}
+
+func grantSelfTaxReaders(t *testing.T, f world) {
+	t.Helper()
 	for _, user := range []string{SampleMember, "journey-draft-reviewer"} {
 		for _, g := range f.s.admin.Grants() {
 			if g.SubjectID != SampleAdmin || g.Terms.Kind != approvalKind && g.Terms.Kind != candidateKind {
@@ -67,7 +98,6 @@ func prepareSelfTax(t *testing.T, f world, id, hash string, discount bool) *taxF
 			f.must(f.s.admin.AddGrant(gate.Grant{ID: "read-" + user + g.Terms.Kind, SubjectID: user, Terms: g.Terms, Validity: gate.Validity{NotBefore: now, NotAfter: now.Add(time.Hour)}}))
 		}
 	}
-	return h
 }
 
 func TestInvoiceTaxMixedSelf(t *testing.T) {

@@ -33,13 +33,17 @@ func chargeDecisionGrant(t *testing.T, f world, recipient, id string) string {
 
 func chargeWorld(t *testing.T, beforeFinance ...func(world)) (world, actor, actor, string) {
 	t.Helper()
-	f, _, _, _, digest := subjectWorld(t, beforeFinance...)
+	return chargeWorldFor(t, "", beforeFinance...)
+}
+func chargeWorldFor(t *testing.T, currency string, beforeFinance ...func(world)) (world, actor, actor, string) {
+	t.Helper()
+	f, _, _, _, digest := subjectWorldFor(t, currency, beforeFinance...)
 	approvalAdminister(t, f.s, approvals.Proposal{ID: "charge-governor", Kind: approvals.ProposeAddAdmin, Admin: SampleAdmin3})
 	ceiling := provisionRequestCeiling(t, f)
 	chargeRequestGrant(t, f, SampleAdmin3, "requester", field(ceiling, "grant"))
 	chargeDecisionGrant(t, f, SampleAdmin, "decider")
 	fields := financialAuthorityFields(f)
-	fields["recipient"], fields["limit"] = SampleAdmin, "15"
+	fields["recipient"], fields["limit"], fields["currency"] = SampleAdmin, "15", f.s.sampleCurrency()
 	p := f.run(f.as(Admin2Login), "financial_authority.propose", "charge-limit", fields)
 	f.ok(t, "limit proposal", p, approvals.StatePending, "")
 	f.ok(t, "limit confirm", f.run(f.as(Admin3Login), "financial_authority.confirm", "charge-limit", map[string]string{"digest": field(p, "digest")}), approvals.StateConfirmed, "")

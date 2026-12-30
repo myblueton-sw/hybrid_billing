@@ -6,7 +6,13 @@ const selfMode = "self_issuance"
 const selfProfile = "synthetic_self_document_v1"
 
 func selfSetup(spec financialConfigurationSpec) bool {
-	return spec.Mode == selfMode && spec.Profile == selfProfile && spec.Region == "US" && spec.Tax == "synthetic-tax" && spec.Zone == "UTC"
+	for _, currency := range []string{"USD", "KRW", "AED", "SAR"} {
+		region, _ := selfRegion(currency)
+		if region.matches(spec) {
+			return true
+		}
+	}
+	return false
 }
 
 func setupSampleOption(spec financialConfigurationSpec) bool {
@@ -31,6 +37,12 @@ func (a *financialIssuance) setupOptionFields(workspace, actor, contract, on, di
 		"schema": "hb_issuance_setup_options_v1", "contract": contract, "on": on, "scope_digest": digest,
 		"current_eligibility": "unchecked", "option": "synthetic_erp_sample_v1", "applicability": "synthetic_only",
 		"self_profile": selfProfile, "mode": "erp_issuance", "profile": "synthetic_erp_document_v1", "region": "US", "tax": "synthetic-tax", "zone": "UTC", "languages": "ar,en,ko",
+	}
+	if region, ok := selfRegion(context["currency"]); !ok {
+		delete(fields, "self_profile")
+	} else if region.Code != "US" {
+		fields["option"], fields["mode"], fields["profile"] = "synthetic_self_sample_v1", selfMode, selfProfile
+		fields["region"], fields["zone"] = region.Code, region.Zone
 	}
 	if err := a.boundedDraftFields(fields); err != nil {
 		return nil, err

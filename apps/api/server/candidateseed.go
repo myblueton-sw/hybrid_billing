@@ -77,19 +77,24 @@ func (s *Server) seedChargeCandidates(now time.Time) error {
 	to := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	run := "sample-normalized-charge"
 	var rows []normalize.Row
-	for i, amount := range []string{"10.25", "4.75"} {
+	currency := s.sampleCurrency()
+	amounts, quantum := []string{"10.25", "4.75"}, "0.01"
+	if currency == "KRW" {
+		amounts, quantum = []string{"10", "5"}, "1"
+	}
+	for i, amount := range amounts {
 		id := []string{"sample-line-a", "sample-line-b"}[i]
 		rows = append(rows, normalize.Row{Key: normalize.RowKey{Kind: normalize.EventKeys, Key: id}, Cells: map[string]normalize.Cell{
-			"billed": {Text: amount}, "currency": {Text: "USD"}, "start": {Text: from.Format(time.RFC3339)}, "end": {Text: to.Format(time.RFC3339)}, "class": {Text: "compute"}, "service": {Text: "virtual-machine"},
+			"billed": {Text: amount}, "currency": {Text: currency}, "start": {Text: from.Format(time.RFC3339)}, "end": {Text: to.Format(time.RFC3339)}, "class": {Text: "compute"}, "service": {Text: "virtual-machine"},
 		}})
 	}
-	if _, err := p.assembleSourceLocked(sourcePacket{Mode: "synthetic", CostField: "billed", CurrencyField: "currency", Run: normalize.RunSpec{WorkspaceID: ws, ID: run, Mapping: key, Revision: 1, Input: normalize.Input{Scope: "sample-acct-01", Period: "2026-10"}, Window: &normalize.Window{From: from, To: to}, Expected: map[string]map[string]string{"billed": {"USD": "15"}}}, Artifacts: []sourceArtifact{{ID: "sample-charge-source", Document: "sample-charge-document", Revision: 1, Kind: intake.EventKeys, Sums: map[string]string{"USD": "15"}, Rows: rows}}}); err != nil {
+	if _, err := p.assembleSourceLocked(sourcePacket{Mode: "synthetic", CostField: "billed", CurrencyField: "currency", Run: normalize.RunSpec{WorkspaceID: ws, ID: run, Mapping: key, Revision: 1, Input: normalize.Input{Scope: "sample-acct-01", Period: "2026-10"}, Window: &normalize.Window{From: from, To: to}, Expected: map[string]map[string]string{"billed": {currency: "15"}}}, Artifacts: []sourceArtifact{{ID: "sample-charge-source", Document: "sample-charge-document", Revision: 1, Kind: intake.EventKeys, Sums: map[string]string{currency: "15"}, Rows: rows}}}); err != nil {
 		return err
 	}
 	binding := normalizedBinding{SourceMode: "synthetic", ID: "sample-charge-binding", Version: "1", Provider: key.Provider, SourceVersion: key.SourceVersion, Scope: "sample-acct-01", Period: "2026-10", MappingRevision: 1,
 		Contract: contract.ContractID, ContractRevision: contract.Revision, BillingProfile: "sample-profile-north", BillingRevision: 1, From: "2026-10-01", To: "2026-10-31", Class: "class", Service: "service",
 		Classes: []normalizedClass{{Source: "compute", Class: rating.CSPUsage}}, Profile: candidateProfile(), Limits: rating.Limits{Rules: 20, Tiers: 20, Discounts: 20, Lines: 1000, Intermediate: 60},
-		Policy: rating.Policy{ID: "sample-charge-policy", Version: "1", Currency: "USD", CostBasis: rating.Billed, Quantum: "0.01", Mode: "half_even", Path: rating.Resale, Eligible: []rating.Class{rating.CSPUsage},
+		Policy: rating.Policy{ID: "sample-charge-policy", Version: "1", Currency: currency, CostBasis: rating.Billed, Quantum: quantum, Mode: "half_even", Path: rating.Resale, Eligible: []rating.Class{rating.CSPUsage},
 			Rules: []rating.Rule{{ID: "sample-pass-through", Level: rating.Default, Type: rating.PassThrough}}}}
 	if _, err := p.captureLocked(ws, run, "sample-charge-01", binding); err != nil {
 		return err

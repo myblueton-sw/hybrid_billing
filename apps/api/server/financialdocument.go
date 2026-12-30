@@ -349,6 +349,9 @@ func issuanceDraftFromEvidence(kind issuance.Kind, mode, sourceProfile string, s
 				label := "Row " + row.ID + " / " + component.text
 				if source.Schema == selfSchema {
 					label = map[string]string{"en": "Cloud services", "ko": "클라우드 서비스", "ar": "الخدمات السحابية"}[language]
+					if len(rows) > 1 && source.TaxApproval != "" && !component.tax && strings.HasPrefix(row.ID, "service-") {
+						label += " · " + strings.TrimPrefix(row.ID, "service-")
+					}
 				}
 				if source.TaxApproval != "" && component.tax {
 					label = map[string]string{"en": "Tax", "ko": "세금", "ar": "الضريبة"}[language]

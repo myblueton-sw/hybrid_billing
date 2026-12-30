@@ -107,33 +107,37 @@ func TestCountryPortalBrowser(t *testing.T) {
 		if output == "" {
 			t.Skip("isolated country browser configuration required")
 		}
-		dist := "../../console/dist"
-		if _, err := os.Stat(filepath.Join(dist, "index.html")); err != nil {
-			t.Fatal("build the console first")
-		}
-		mux := http.NewServeMux()
-		mux.Handle("/api/", f.h)
-		mux.Handle("/", http.FileServer(http.Dir(dist)))
-		server := httptest.NewUnstartedServer(mux)
-		listener, err := net.Listen("tcp", "127.0.0.1:0")
-		f.must(err)
-		server.Listener.Close()
-		server.Listener = listener
-		f.must(f.s.Bind(listener.Addr()))
-		f.s.origins["http://"+listener.Addr().String()] = true
-		server.Start()
-		defer server.Close()
-		packet, err := json.Marshal(map[string]any{"url": server.URL, "login": MemberLogin, "password": memberPassword, "cases": cases})
-		f.must(err)
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, "node", "../../../tools/country-portal-qa.mjs")
-		cmd.Stdin = bytes.NewReader(packet)
-		cmd.Stdout = os.Stdout
-		if err := cmd.Run(); err != nil {
-			t.Fatalf("country browser: %v", err)
-		}
+		runPortalBrowser(t, f, memberPassword, cases, "country-portal-qa.mjs")
 	})
+}
+
+func runPortalBrowser(t *testing.T, f world, memberPassword string, cases countryInvoices, runner string) {
+	dist := "../../console/dist"
+	if _, err := os.Stat(filepath.Join(dist, "index.html")); err != nil {
+		t.Fatal("build the console first")
+	}
+	mux := http.NewServeMux()
+	mux.Handle("/api/", f.h)
+	mux.Handle("/", http.FileServer(http.Dir(dist)))
+	server := httptest.NewUnstartedServer(mux)
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	f.must(err)
+	server.Listener.Close()
+	server.Listener = listener
+	f.must(f.s.Bind(listener.Addr()))
+	f.s.origins["http://"+listener.Addr().String()] = true
+	server.Start()
+	defer server.Close()
+	packet, err := json.Marshal(map[string]any{"url": server.URL, "login": MemberLogin, "password": memberPassword, "cases": cases})
+	f.must(err)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "node", "../../../tools/"+runner)
+	cmd.Stdin = bytes.NewReader(packet)
+	cmd.Stdout = os.Stdout
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("country browser: %v", err)
+	}
 }
 
 func TestCountryAmount(t *testing.T) {

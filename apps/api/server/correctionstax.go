@@ -26,7 +26,8 @@ type creditProof struct{ Reference, Digest string }
 
 func (s *Server) bindCreditBasis(b financialIssuanceSource, d *correctionDoc) bool {
 	f := s.taxBook
-	if f == nil || f.stopped || f.workspace != b.Workspace || b.Scale != 2 || d.Scale != b.Scale {
+	scale, supported := selfCurrencyScale(d.Currency)
+	if f == nil || f.stopped || f.workspace != b.Workspace || !supported || b.Scale != scale || d.Scale != b.Scale || b.ERPAcceptance != "" && scale != 2 {
 		return false
 	}
 	basis := &creditBasis{Approval: b.TaxApproval, Rule: creditRule, External: b.ERPExternal, Acceptance: b.ERPAcceptance}
@@ -77,6 +78,7 @@ func (s *Server) bindCreditBasis(b financialIssuanceSource, d *correctionDoc) bo
 	}
 	rows := slices.Clone(b.Rows)
 	slices.SortFunc(rows, func(a, b financialERPResultRow) int { return strings.Compare(a.ID, b.ID) })
+	amount := func(v int64) string { return correctionFormat(big.NewInt(v), d.Scale) }
 	index := 0
 	for _, row := range rows {
 		id := row.Line
@@ -85,13 +87,13 @@ func (s *Server) bindCreditBasis(b financialIssuanceSource, d *correctionDoc) bo
 		}
 		t, l := terms[id], splits[id]
 		a := l.Split
-		if t.ID != id || l.ID != id || id == "" || a == nil || !sameAmount(row.Net, selfAmount(a.Net)) || !sameAmount(row.Tax, selfAmount(a.Tax)) || a.Net <= 0 || a.Tax < 0 || a.Gross <= 0 || a.Gross-a.Net != a.Tax || index >= len(d.Lines) || d.Lines[index].Amount != selfAmount(a.Net) {
+		if t.ID != id || l.ID != id || id == "" || a == nil || !sameAmount(row.Net, amount(a.Net)) || !sameAmount(row.Tax, amount(a.Tax)) || a.Net <= 0 || a.Tax < 0 || a.Gross <= 0 || a.Gross-a.Net != a.Tax || index >= len(d.Lines) || d.Lines[index].Amount != amount(a.Net) {
 			return false
 		}
 		c := creditComponent{Facts: creditFacts{id, t.TaxPoint, t.Jurisdiction, string(l.Treatment), string(l.Basis)}, Net: index, Tax: -1}
 		index++
 		if a.Tax > 0 {
-			if index >= len(d.Lines) || d.Lines[index].Amount != selfAmount(a.Tax) {
+			if index >= len(d.Lines) || d.Lines[index].Amount != amount(a.Tax) {
 				return false
 			}
 			c.Tax = index

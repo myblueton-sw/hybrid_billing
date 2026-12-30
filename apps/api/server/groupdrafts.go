@@ -83,6 +83,9 @@ func (s *Server) orgLabel(ws, id string) string {
 	if name := s.orgLabels[planKey(ws, id)]; name != "" {
 		return name
 	}
+	if ws == SampleWorkspace && id == "sample-profile-north" && s.sampleCurrency() != "USD" {
+		return "North invoice, " + s.sampleCurrency() + " (sample)"
+	}
 	return orgName(id)
 }
 

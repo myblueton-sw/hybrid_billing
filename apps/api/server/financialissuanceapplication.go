@@ -56,6 +56,9 @@ func applicationApplicability(p financialIssuanceApplication) error {
 		return bad()
 	}
 	scope := c.Scope
+	if region, ok := selfRegion(s.Subject.Currency); selfSetup(c.Spec) && (!ok || !region.matches(c.Spec) || s.Scale != region.Scale) {
+		return bad()
+	}
 	if c.Workspace != s.Workspace || scope.Workspace.ID != s.Workspace || !reflect.DeepEqual(scope.Contract, s.Contract) || scope.BillingProfile != s.BillingProfile || scope.BillingVersion != s.BillingRevision || scope.Document != s.Document || s.Customer != scope.Contract.CustomerID || s.Customer != scope.BillingProfile.BuyerID || s.Subject.Currency != scope.BillingProfile.Currency || s.Subject.Currency != s.Document.Currency || s.Document.IssuerLegalEntityID != scope.Document.IssuerLegalEntityID {
 		return bad()
 	}

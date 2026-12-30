@@ -38,7 +38,11 @@ func (scope issuedPortalScope) release(r *issuance.Registry, g portalGrant, perm
 	if err != nil {
 		return empty, err
 	}
-	s := view.Snapshot
+	return scope.project(view.Snapshot, g, permit, artifact, now)
+}
+
+func (scope issuedPortalScope) project(s issuance.Snapshot, g portalGrant, permit issuedPortalPermit, artifact string, now time.Time) (portalRelease, error) {
+	var empty portalRelease
 	d := s.Draft
 	if s.Digest != scope.Snapshot || s.Workspace != scope.Workspace || s.Class != issuance.ClassSelf || s.External || s.Statutory || s.IssuerKind != issuance.KindSystem || s.Approver == "" || s.IssuedAt.After(now) || s.Region != scope.Region || d.ID != scope.Draft || d.Customer != scope.Customer || d.Contract != scope.Contract || d.Entity != scope.Issuer || d.Currency != scope.Currency || d.Original != "" || d.Detail == nil || d.Detail.Artifact != artifact {
 		return empty, errTaxEvidence
@@ -86,4 +90,37 @@ func (scope issuedPortalScope) release(r *issuance.Registry, g portalGrant, perm
 		release.DownloadPermission, release.DownloadFormat, release.DownloadRevision = "document.download", "csv", revision
 	}
 	return release, nil
+}
+
+func (s *Server) scheduledRelease(g portalGrant, d portalRelease, now time.Time) (portalRelease, bool) {
+	var empty portalRelease
+	a := s.financialIssuance
+	if a == nil || s.held() || s.checkpoint != nil && s.checkpoint.failed.Load() || d.State != "issued" || d.Workspace != g.Workspace || d.Customer != g.Customer || d.Replaces != "" || !validPlanHash(d.DraftDigest) || !validRequestID(d.Draft) {
+		return empty, false
+	}
+	p := a.drafts[d.Draft]
+	if p.Workspace != g.Workspace || p.Spec.ID != d.Draft || p.Application == nil || p.Digest != d.DraftDigest {
+		return empty, false
+	}
+	digest, err := draftIntentDigest(p)
+	if err != nil || digest != p.Digest {
+		return empty, false
+	}
+	v, err := a.selfSnapshot(p)
+	if err != nil || v.Number != d.Invoice.Number || v.Digest != d.DownloadRevision || !validPlanHash(v.Digest) {
+		return empty, false
+	}
+	b := p.Application.Source.Basis
+	spec := p.Application.Configuration.Spec
+	if d.Invoice.Issuer != orgName(b.Document.IssuerLegalEntityID) || !selfSetup(spec) || b.Customer != g.Customer || !validPlanHash(b.TaxApproval) || b.Period != d.Invoice.Period || b.Subject.Currency != d.Invoice.Currency {
+		return empty, false
+	}
+	scope := issuedPortalScope{Workspace: p.Workspace, Customer: b.Customer, Issuer: b.Document.IssuerLegalEntityID, IssuerName: d.Invoice.Issuer, Period: b.Period, Contract: b.Contract.ContractID, Currency: b.Subject.Currency, Region: spec.Region, Draft: d.Draft, Approval: b.TaxApproval, Snapshot: v.Digest}
+	permit := issuedPortalPermit{User: g.User, MembershipVersion: g.MembershipVersion, Snapshot: v.Digest, Released: true, DownloadCSV: d.DownloadPermission == "document.download" && d.DownloadFormat == "csv"}
+	release, err := scope.project(v, g, permit, b.TaxApproval, now)
+	if err != nil {
+		return empty, false
+	}
+	release.Draft, release.DraftDigest = d.Draft, d.DraftDigest
+	return release, true
 }

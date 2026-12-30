@@ -42,7 +42,7 @@ var holdAllowed = []string{
 var holdConditional = []string{"access.approve_request", "identity.change_role", "identity.set_role_period"}
 
 var holdRefused = []string{
-	"access.grant_bundle", "access.renew_bundle", "access.request_grant", "adjustment.add", "adjustment.open", "adjustment.release", "adjustment.remove", "adjustment.retire_approve", "adjustment.retire_request", "adjustment.submit", "bill_run.close_approve", "bill_run.close_propose", "bill_run.issue_complete", "charge_binding.approve",
+	"access.grant_bundle", "access.renew_bundle", "access.request_grant", "adjustment.add", "adjustment.open", "adjustment.release", "adjustment.remove", "adjustment.retire_approve", "adjustment.retire_request", "adjustment.submit", "bill_run.close_approve", "bill_run.close_propose", "bill_run.issue_complete", "bill_run.schedule_issue", "charge_binding.approve",
 	"charge_binding.propose", "charge_link.record", "claim.dismiss_approve", "claim.external_approve", "claim.external_record", "claim.restatement_dismiss",
 	"claim.reversal_approve", "claim.reversal_record", "claim.revision_approve", "claim.revision_record", "closing.approval_policy_set", "closing.calendar_approve",
 	"closing.calendar_propose", "closing.cycle_open", "closing.item_complete", "closing.item_hold", "closing.item_release", "closing.targets_add",
@@ -70,7 +70,7 @@ var holdRefused = []string{
 	"intake.extraction_verify", "intake.source_publish", "intake.source_reattach", "intake.source_retire_approve", "intake.source_retire_propose", "intake.source_revision_withdraw_approve",
 	"intake.source_revision_withdraw_propose", "intake.source_upload", "integrations.destination_approve", "integrations.destination_propose", "integrations.event_source_approve", "integrations.event_source_bind",
 	"integrations.letter_approve_dismiss", "integrations.letter_approve_redeliver", "integrations.letter_request_dismiss", "integrations.letter_request_redeliver", "integrations.plugin_approve", "integrations.plugin_propose",
-	"integrations.redelivery_reapprove", "integrations.subscription_approve", "integrations.subscription_approve_resume", "integrations.subscription_propose", "integrations.subscription_request_resume", "issuance_draft.approve",
+	"integrations.redelivery_reapprove", "integrations.subscription_approve", "integrations.subscription_approve_resume", "integrations.subscription_propose", "integrations.subscription_request_resume", "invoice_tax.freeze", "issuance_draft.approve",
 	"issuance_draft.prepare_approval", "issuance_draft.submit", "issuance_draft_authority.approve", "issuance_draft_authority.propose_console", "issuance_draft_authority.propose_human", "issuance_protected_authority.approve",
 	"issuance_protected_authority.propose_console", "issuance_protected_authority.propose_human", "issuance_setup.admit_channel", "issuance_setup.approve_term", "issuance_setup.approve_term_binding", "issuance_setup.attest_change_instruction",
 	"issuance_setup.attest_change_verification", "issuance_setup.attest_channel_admission", "issuance_setup.attest_channel_registration", "issuance_setup.bind_term", "issuance_setup.confirm_configuration", "issuance_setup.confirm_protected_rules",
@@ -131,7 +131,7 @@ func TestHoldTableIsExplicitAndComplete(t *testing.T) {
 			t.Errorf("%s rows\n%v\nwant\n%v", key, got, want)
 		}
 	}
-	if len(registered) != 462 || len(holdTable) != 462 {
+	if len(registered) != 464 || len(holdTable) != 464 {
 		t.Errorf("registered %d rows %d", len(registered), len(holdTable))
 	}
 	data, err := os.ReadFile("boundary.go")
@@ -147,7 +147,7 @@ func TestHoldTableIsExplicitAndComplete(t *testing.T) {
 			t.Errorf("post route %s has no hold row", r.path)
 		}
 	}
-	if len(routes) != len(holdRoutes) || len(holdRoutes) != 22 {
+	if len(routes) != len(holdRoutes) || len(holdRoutes) != 24 {
 		t.Errorf("routes %d rows %d", len(routes), len(holdRoutes))
 	}
 	if f.s.holdAllows("synthetic.unknown", commands.Call{}, identity.Verifier{}) {

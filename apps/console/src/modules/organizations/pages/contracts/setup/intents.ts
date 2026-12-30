@@ -34,7 +34,7 @@ function checked(guidance: SetupAction, operation: SetupOperation, contract: str
     || guidance.request.operation !== operation || guidance.request.contract !== contract || guidance.request.configuration !== target) return invalid();
 }
 export function proposalIntent(session: Session, context: SetupContext, options: SetupOptions, languages: readonly string[], rationale: string, guidance: SetupAction, attempt: Attempt, self = false): SetupIntent {
-  if (self && options.selfProfile !== "synthetic_self_document_v1") return invalid();
+  if ((!self && options.mode !== "erp_issuance") || (self && options.selfProfile !== "synthetic_self_document_v1")) return invalid();
   const target = guidance.request.configuration;
   checked(guidance, "propose_configuration", context.contract, target);
   if (options.contract !== context.contract || options.on !== context.on || options.scopeDigest !== context.scopeDigest || guidance.request.fields.on !== context.on || guidance.request.fields.scope_digest !== context.scopeDigest

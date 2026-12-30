@@ -85,6 +85,9 @@ func (s *Server) Close() error {
 	})
 	s.workers.Wait()
 	var errs []error
+	if s.taxBook != nil && !s.taxBook.stopped {
+		errs = append(errs, s.taxBook.close())
+	}
 	s.domain.Lock()
 	if s.checkpoint != nil {
 		errs = append(errs, s.checkpoint.log.Close())

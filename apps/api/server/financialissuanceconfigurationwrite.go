@@ -100,7 +100,7 @@ func (a *financialIssuance) proposeConfigurationTracked(workspace, actor, reason
 		p = old
 	} else {
 		if selfSetup(spec) {
-			if scope.BillingProfile.Currency != "USD" {
+			if region, ok := selfRegion(scope.BillingProfile.Currency); !ok || !region.matches(spec) {
 				return financialIssuanceConfiguration{}, commands.Fail(commands.UnsupportedCapability)
 			}
 			if a.server.documentERP != nil {

@@ -47,6 +47,11 @@ func confirmJourneyConfiguration(t *testing.T, f world, self ...bool) *journeySe
 	spec := configurationSpec()
 	if len(self) > 0 && self[0] {
 		spec.Mode, spec.Profile = selfMode, selfProfile
+		options := setupOptionsRead(f, f.as(AdminLogin), "2026-11-16", field(context, "scope_digest"))
+		if options.status != 200 {
+			t.Fatal("regional options", options.status)
+		}
+		spec.Region, spec.Zone = field(options, "region"), field(options, "zone")
 	}
 	settings := map[string]string{"contract": spec.Contract, "on": "2026-11-16", "scope_digest": field(context, "scope_digest"), "mode": spec.Mode, "profile": spec.Profile, "region": spec.Region, "tax": spec.Tax, "zone": spec.Zone, "languages": "en,ko,ar"}
 	proposal := draftRun(f, f.as(AdminLogin), "issuance_setup.propose_configuration", "journey-draft-configuration", settings)

@@ -23,9 +23,13 @@ func TestInvoiceTaxDiscountedSelfIssue(t *testing.T) {
 }
 
 func runSelfIssue(t *testing.T, taxed, discount bool) {
+	runRegionalIssue(t, taxed, discount, "")
+}
+
+func runRegionalIssue(t *testing.T, taxed, discount bool, currency string) {
 	t.Helper()
 	var j *journeySetup
-	f, requester, decider, digest := chargeWorld(t, func(f world) { j = completeJourneySetup(t, f, "", true) })
+	f, requester, decider, digest := chargeWorldFor(t, currency, func(f world) { j = completeJourneySetup(t, f, "", true) })
 	const id = "self-charge"
 	r := chargeRequest(f, requester, id, digest)
 	f.ok(t, "request", r, approvals.StatePending, "")
@@ -40,6 +44,9 @@ func runSelfIssue(t *testing.T, taxed, discount bool) {
 	gross, net, tax := "15", "13.64", "1.36"
 	if discount {
 		gross, net, tax = "13.5", "12.27", "1.23"
+	}
+	if currency == "KRW" {
+		net, tax = "14", "1"
 	}
 	var h *taxFixture
 	if taxed {
@@ -61,7 +68,7 @@ func runSelfIssue(t *testing.T, taxed, discount bool) {
 	}
 	if taxed {
 		d := p.Draft.Detail
-		if d == nil || d.Rows != 2 || d.Total != net || len(p.Draft.Lines) != 4 || src.Basis.Net != net || src.Basis.Tax != tax || src.Basis.TaxApproval != d.Artifact {
+		if d == nil || d.Rows != 2 || d.Total != net || len(p.Draft.Lines) != map[bool]int{true: 3, false: 4}[currency == "KRW"] || src.Basis.Net != net || src.Basis.Tax != tax || src.Basis.TaxApproval != d.Artifact {
 			t.Fatal("net detail", d, src.Basis.Net, src.Basis.Tax)
 		}
 		if _, err := (taxDetails{f.s}).Detail("other", d.Artifact); err == nil {
@@ -96,6 +103,9 @@ func runSelfIssue(t *testing.T, taxed, discount bool) {
 	f.must(f.s.admin.AddGrant(gate.Grant{ID: "self-issuer", SubjectID: SampleAdmin, Terms: terms, Validity: valid}))
 	if taxed {
 		h.revision++
+		if currency != "" {
+			h.storeEvidence(t)
+		}
 		if issueRun(f, admin, w.cycle, fields).status < 400 {
 			t.Fatal("stale tax issued")
 		}
@@ -103,6 +113,12 @@ func runSelfIssue(t *testing.T, taxed, discount bool) {
 			t.Fatal("stale issuance effect")
 		}
 		h.revision--
+		if currency != "" {
+			h.storeEvidence(t)
+		}
+	}
+	if currency != "" {
+		exerciseInvoiceScheduler(t, w, admin, fields)
 	}
 	for i := 0; i < 2; i++ {
 		f.ok(t, "issue", issueRun(f, admin, w.cycle, fields), closing.ItemDone, "")
@@ -126,5 +142,8 @@ func runSelfIssue(t *testing.T, taxed, discount bool) {
 		if got := documentRead(f, admin, "issuance_draft.inspect", w.draft, map[string]string{}); got.status != 200 || field(got, "module_observation") != billRunIssuedModule {
 			t.Fatal("issued invoice readback failed")
 		}
+	}
+	if currency != "" {
+		scheduledBrowser(t, w)
 	}
 }

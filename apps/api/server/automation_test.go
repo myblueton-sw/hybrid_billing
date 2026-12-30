@@ -152,14 +152,14 @@ func exerciseAutomatic(t *testing.T, w issuedWorld, a actor, h *taxFixture) {
 		h.storeEvidence(t)
 	}()
 	f.advance(time.Minute)
-	var job, status string
+	var job, status, number string
 	for i := 0; i < 100; i++ {
 		s.domain.RLock()
 		snap, e := s.financialIssuance.selfSnapshot(d)
 		status = s.automation.last[w.contract]
 		s.domain.RUnlock()
 		if e == nil {
-			job = snap.Issuer
+			job, number = snap.Issuer, snap.Number
 			break
 		}
 		time.Sleep(100 * time.Millisecond)
@@ -197,6 +197,7 @@ func exerciseAutomatic(t *testing.T, w issuedWorld, a actor, h *taxFixture) {
 	}
 	var draft, posted erpconnect.Result
 	wait(func() bool { return readPrivate(dir, "draft-"+job+".json", &draft) })
+	original := draft
 	func() {
 		s.domain.Lock()
 		defer s.domain.Unlock()
@@ -209,8 +210,18 @@ func exerciseAutomatic(t *testing.T, w issuedWorld, a actor, h *taxFixture) {
 		}
 	}()
 	wait(func() bool { return readPrivate(dir, "draft-"+job+".json", &draft) })
+	if draft.ID <= 0 || original.ID != draft.ID || original.Key != job || draft.Key != job || original.State != "draft" || draft.State != "draft" {
+		t.Fatal("ERP draft mismatch after recovery")
+	}
+	if os.Getenv("HB_ODOO_DRAFT_ONLY") == "1" {
+		f.must(os.WriteFile(filepath.Join(out, "issuer"), []byte(job), 0600))
+		t.Logf("period=%s scheduled=%s invoice=%s Odoo draft=%d", w.period, when.Format(time.RFC3339), number, draft.ID)
+	}
 	f.must(os.WriteFile(filepath.Join(out, "date"), []byte(when.Format(time.DateOnly)), 0600))
 	f.must(os.WriteFile(filepath.Join(out, "draft"), []byte(strconv.Itoa(int(draft.ID))), 0600))
+	if os.Getenv("HB_ODOO_DRAFT_ONLY") == "1" {
+		return
+	}
 	wait(func() bool { _, e := os.Stat(filepath.Join(out, "done")); return e == nil })
 	f.advance(time.Minute)
 	wait(func() bool { return readPrivate(dir, "posted-"+job+".json", &posted) })

@@ -60,6 +60,8 @@ Use this index to locate the code behind a question. Each link opens a source di
 
 ## Billing and delivery
 
+The [MSP scheduler](../../apps/api/server/demo_recurring.go) reads locked USD allocations, persists partial issues with the ledger and preserves them during manual completion. The [dispatcher](../../apps/api/server/demo_recurring_dispatch.go) maps each customer to its Odoo partner and polls separately from ledger writes.
+
 The [persistent Odoo demo](../../apps/api/server/demo_odoo.go) limits scheduling to one synthetic contract and month. It uses the shared dispatch queue. After an attempted submission, recovery checks the original receipt without granting permission to issue again.
 
 [Invoice automation in Connections](install-and-build.md#manage-the-schedule-in-connections) binds an approved original to a monthly schedule and an optional ERP Connect mapping. Two authorized operators confirm the policy independently. When the authority service is unavailable, the settings read returns HTTP 503 with `authority_unavailable`. The ERP mapping check has a 12-second timeout and creates no accounting entry. Delivery can create only a draft. Posting remains a separate approval in Odoo.

@@ -57,13 +57,18 @@ func replacementDraft(doc issuance.Snapshot, total int64) issuance.Draft {
 
 func (l *sampleLedger) splitMonth(f *frozenMonth, h int, now time.Time, build bool) error {
 	if build {
-		f.Documents = map[string]issuance.Snapshot{}
+		f.Documents = maps.Clone(f.Documents)
+		if f.Documents == nil {
+			f.Documents = map[string]issuance.Snapshot{}
+		}
 		f.Split = true
 	}
 	if f.Final != nil && f.Final.Before(f.At) || f.Published != nil && (f.Final == nil || f.Published.Before(*f.Final) || l.state.Tenant != SampleWorkspace+"/"+ledgerNames[0]) {
 		return errSimulation
 	}
 	count, changes := 0, 0
+	skipped := 0
+	seen := map[string]bool{}
 	var base, net, delta int64
 	for _, b := range f.Bills {
 		base += b.Charge
@@ -76,17 +81,31 @@ func (l *sampleLedger) splitMonth(f *frozenMonth, h int, now time.Time, build bo
 			d := lineDraft(b, line, portfolioPeriods[h], l.name())
 			doc, ok := f.Documents[line.Account]
 			at := now.UTC()
-			if !build {
+			rule, automatic := f.Automatic[line.Contract]
+			if !f.Split && !automatic && !ok {
+				skipped++
+				continue
+			}
+			if !build || automatic {
 				if !ok || doc.IssuedAt.Before(f.At) || f.Final != nil && f.Final.Before(doc.IssuedAt) {
 					return errSimulation
 				}
 				at = doc.IssuedAt
 			}
-			expected, e := issueSample(d, n, at)
+			var job, reviewer string
+			if automatic {
+				if f.Locked == nil || at.Before(*f.Locked) || !rule.eligible(line.Contract, portfolioPeriods[h], at) {
+					return errSimulation
+				}
+				job = recurringKey(portfolioPeriods[h], line.Account)
+				reviewer = rule.Reviewer
+				seen[line.Contract] = true
+			}
+			expected, e := issueSampleAs(d, n, at, job, reviewer)
 			if e != nil {
 				return fmt.Errorf("issue split: %w", e)
 			}
-			if build {
+			if build && !automatic {
 				f.Documents[line.Account] = expected
 			} else if !reflect.DeepEqual(doc, expected) {
 				return errSimulation
@@ -116,7 +135,7 @@ func (l *sampleLedger) splitMonth(f *frozenMonth, h int, now time.Time, build bo
 			}
 		}
 	}
-	if len(f.Documents) != count || len(f.Changes) != changes || net != base+delta {
+	if len(seen) != len(f.Automatic) || len(f.Documents) != count-skipped || len(f.Changes) != changes || f.Split && net != base+delta || !f.Split && skipped == 0 {
 		return errSimulation
 	}
 	return nil

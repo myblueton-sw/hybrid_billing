@@ -44,7 +44,8 @@ type sampleExport struct {
 }
 type customerAssignment struct{ Customer, Service, Contract string }
 type frozenMonth struct {
-	Locked           *time.Time `json:",omitempty"`
+	Automatic        map[string]approvedSchedule `json:",omitempty"`
+	Locked           *time.Time                  `json:",omitempty"`
 	Digest           string
 	At               time.Time
 	Bills            []sampleBill
@@ -54,6 +55,7 @@ type frozenMonth struct {
 	Changes          map[string]ledgerCorrection `json:",omitempty"`
 }
 type ledgerState struct {
+	Schedules      *scheduleBook                `json:",omitempty"`
 	Overrides      map[string]map[string]string `json:",omitempty"`
 	Practice       bool                         `json:",omitempty"`
 	Policies       map[string]string            `json:",omitempty"`
@@ -293,8 +295,25 @@ func (m *focusSimulation) readLedger(i int, now time.Time, revision int) (l *sam
 	if state.Practice && !scheduled || !check.validSettings() {
 		return
 	}
+	if b := state.Schedules; b != nil {
+		if !scheduled || b.Rules == nil {
+			return
+		}
+		for k, r := range b.Rules {
+			if k != r.Contract || !r.valid() || r.Mode == "inherit" {
+				return
+			}
+		}
+		if p := b.Pending; p != nil && (!p.monthlyRule.valid() || p.Operator != SampleAdmin || p.Reviewer != "" || !validPlanHash(p.Binding)) {
+			return
+		}
+	}
 	for period, f := range state.Months {
-		if !slices.Contains(portfolioPeriods, period) || f.Digest != cycleDigest(f.Bills) || len(f.Bills) == 0 || !f.Split && (f.Final != nil || f.Published != nil || len(f.Changes) > 0 || len(f.Documents) > 0 && len(f.Documents) != len(f.Bills)) {
+		partial := !f.Split && len(f.Automatic) > 0
+		if len(f.Automatic) > 0 && (!scheduled || f.Locked == nil || state.Schedules == nil || len(f.Documents) == 0) {
+			return
+		}
+		if !slices.Contains(portfolioPeriods, period) || f.Digest != cycleDigest(f.Bills) || len(f.Bills) == 0 || !f.Split && (f.Final != nil || f.Published != nil || len(f.Changes) > 0 || !partial && len(f.Documents) > 0 && len(f.Documents) != len(f.Bills)) {
 			return
 		}
 		h := slices.Index(portfolioPeriods, period)
@@ -303,13 +322,13 @@ func (m *focusSimulation) readLedger(i int, now time.Time, revision int) (l *sam
 			return
 		}
 		if scheduled {
-			if f.Locked != nil && f.Locked.Before(f.At) || f.Split && (f.Locked == nil || f.Final == nil || f.Final.Before(*f.Locked)) || !f.Split && len(f.Documents) > 0 {
+			if f.Locked != nil && f.Locked.Before(f.At) || f.Split && (f.Locked == nil || f.Final == nil || f.Final.Before(*f.Locked)) || !f.Split && !partial && len(f.Documents) > 0 {
 				return
 			}
 		} else if f.Locked != nil {
 			return
 		}
-		if f.Split {
+		if f.Split || partial {
 			if check.splitMonth(&f, h, now, false) != nil {
 				return
 			}

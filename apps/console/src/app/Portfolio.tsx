@@ -1,3 +1,4 @@
+import { RecurringInvoices } from "./RecurringInvoices";
 import "./portfolio-cost-summary.css";
 import {DirectoryManager} from "./PortfolioDirectory";
 import {UnitDetail} from "./PortfolioUnitDetail";
@@ -382,6 +383,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
                 ))}
               </select>
             </label>
+            {m && invoiceList && admin && data?.Tenant==="Mirae" && <RecurringInvoices l={l} csrf={csrf} reload={()=>load(x=>x+1)}/>}
             <RefreshButton size="compact" onClick={() => load((x) => x + 1)}>
               {t("Refresh", "새로 고침", "تحديث")}
             </RefreshButton>
@@ -562,7 +564,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
                 <CostAnalysis {...p} />
               ) : sources ? (
                 <Sources key={screen + params.toString()} {...flow} />
-              ) : screen === "I01" && m && data.Phase !== "issued" ? (
+              ) : screen === "I01" && m && data.Phase !== "issued" && !data.Invoices?.length ? (
                 <section className="pf-list">
                   <h2>
                     {t(

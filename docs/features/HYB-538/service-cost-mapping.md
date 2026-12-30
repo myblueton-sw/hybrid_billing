@@ -217,3 +217,44 @@ In the browser the administrator submitted December Group and a separate reviewe
 The January AWS example separates the two-affiliate cost of 274,311.53 from Mirae Retail at 183,183.09, including 27,477.46 of internal share. The December accounts were assigned elsewhere. A zero December value for Retail reflects ownership, not necessarily zero usage. The current trend does not separate reassignment from usage changes. SKU detail is available in analysis. Policy justification, the accountable owner of the remaining amount and an external accounting trail are not established by this demo.
 
 Fable verified the rendered selection totals, rates, periods and approval states. Its mobile Arabic amount alignment finding passed after isolating each number inside its direction-aware container. English and Arabic details fit the 390 px browser viewport. The Arabic names for Showback and Chargeback still need glossary validation. Owner acceptance is pending.
+
+### Enterprise cost trace design
+
+HYB-538 · 63329884 · mac_mini. The owner requested the #972 merge, then traceable Showback and Chargeback detail with usage versus allocation changes and four months of browser validation. Root owns demo_portfolio projection, trace tests, portfolio detail, analysis UI and wiki. Independent financial, data and permission review and Fable design and rendered checks apply. No writes to allocation, approval, MSP, supplier or ERP data.
+
+- Use the existing tenant and source grant, resolved per month. In internal profile detail show the original source budget (receipt owner), resolved beneficiary, account, policy dates and rate. The beneficiary bears the included share, rounded once per account. The original budget retains the difference under the existing demo rule. Consolidate both when identical. Identify provisional versus approved, with document ID. This is internal responsibility only. No external payment or posting. Reuse the selected account facts, tags, units, resources and reference for drill-down.
+- Compare adjacent months at constant selection. An account entering or leaving contributes its full current or negative previous assigned cost as allocation change. For continuing accounts compare matching service, SKU, unit and resource using previous average billed cost per measured unit, rounded to cents per matched line. Show usage as an estimate, residual as rate, mix or unmeasured changes. Unknown units, ambiguous keys, missing previous usage and new or retired items stay in the residual. Include rate-only changes separately as a change to internal share at current cost, never add them to supplier cost. First month has no comparison. Reconcile to displayed cost deltas. Track ownership changes even inside the selected set. Show an aggregate bridge in trend and comparison, and per-account history in detail including departures.
+- Full administrators may see the adjacent owner and source information. For restricted readers require the existing source grant, retain only authorized current facts, redact cost-center and policy names, omit previous evidence for hidden owners and label movement as scope change without revealing the counterparty. Preserve account, provider and service selection and historical zero-result details. Sums in integer cents. Keep non-internal views unchanged.
+- Use labelled horizontal summaries, a compact account selector and expandable usage evidence following the existing Carbon and GOV.UK references. Keep readable at 390px, keyboard operable in Korean, English and Arabic. Verify with synthetic four-month data including ownership transfers, policy-only changes, conservation, authorization and first period. Leave February preview-only.
+
+The independent design review passed with exact signed rounding and preservation of departed rows required. Fable identified gaps in the prior screenshots. Adopt its four labelled summary facts, five-row cost reconciliation, account table even for one result, inline expandable usage evidence and labelled mobile rows with isolated numbers. Show the selected scope total independently. Keep the rule percentage impact separate from the cost bridge.
+
+Fable passed the revised design. The summary shows assigned cost, included internal share, remainder and approval status. Compare prior cost, allocation movement, estimated usage, residual and current cost. Rate impact equals the difference of separately rounded shares at current cost. Rechecked [Carbon expandable rows](https://carbondesignsystem.com/components/data-table/usage/) for the keyboard disclosure.
+
+### Enterprise trace verification
+
+2026-12-30 · HYB-538 · mac_mini · feat/HYB-538-cost-trace on 63329884. The authorized merge of #972 matched its expected tree on main. The following results apply to the new trace branch and an isolated synthetic ledger. Amounts are USD. No external posting or February approval was performed.
+
+| Period | Mirae Cloud Labs assigned | Internal share | Commerce assigned | Internal share |
+| --- | ---: | ---: | ---: | ---: |
+| 2025-11 | 161,346.21 | 40,336.56 | 1,228,726.12 | 860,108.29 |
+| 2025-12 | 214,801.87 | 53,700.47 | 1,489,736.60 | 1,042,815.63 |
+| 2026-01 | 0.00 | 0.00 | 1,689,626.94 | 1,689,626.94 |
+| 2026-02 | 359,133.81 | 107,740.15 | 1,942,781.02 | 1,942,781.02 |
+
+Browser PASS for monthly selection, Showback and Chargeback in both profiles. December Labs increased by 53,455.66 including estimated usage of 45,084.05 and other changes of 8,371.61. Both accounts left in January. In February the Labs share plus the Retail and Logistics remainders of 170,470.31 and 80,923.35 balanced to assigned cost. The January G01-aws round trip to Cost Explorer returned 183,183.09. Its assignment changed while metered GPU hours rose from 2,884 to 3,289.
+
+January Commerce showed the rate effect of 506,888.09 at current cost. February Commerce increased by 253,154.08 after departures of 102,036.43 to Platform FinOps, usage of 105,264.15 and other changes of 249,926.36. Browser checks included trend, comparison, single-account navigation, expandable evidence and Korean, English and Arabic layouts. The February statements remained unapproved.
+
+PASS for the scoped Go trace, directory history, internal statement, filter and boundary tests, API build, TypeScript check and 13 style and portfolio result tests. Independent design and source review passed including the prior-rate visibility correction in demo_portfolio_trace.go and TestCostTraceScope. Fable reviewed the design, financial presentation, wording and rendered desktop and 624 px layouts. Owner acceptance remains pending.
+
+Fable confirmed no clipping in the six separate 390 × 844 English and Arabic viewports. The full-page image repeated a pinned header during stitching. Remaining presentation issues are the Arabic placement of a separator beside the prior percentage and organization name, a rightward recipient arrow in RTL and a separator before wrapped quantity differences. These are not a native-language sign-off.
+
+### Organization and product mapping review
+
+2026-12-30 · HYB-538 · 63329884 plus the trace branch. The owner asked whether per-affiliate organization trees and product and service assignments are needed and requested cross-review. Claude Fable and an independent financial and permissions reviewer agreed that the existing demo cannot express this. This is a design assessment, not implemented functionality.
+
+- The directory in apps/api/server/demo_portfolio_directory.go lines 113–171 and 222–248 accepts affiliates under one group, teams under predefined divisions, groups of billing accounts and one recipient per account per month. A single internal percentage determines the amount shared with that recipient. It cannot split a product consumed by several teams on one account.
+- Keep the legal entity and its dated organization tree separate from the product and business service catalog. Each organization needs a stable tenant-scoped ID, a valid parent in the same legal entity and cycle checks. End-date a moved team or relationship and preserve its predecessor. Distinguish the owner of the service, its consuming teams and the budgets that pay.
+- Map each charge revision once to a service, a shared pool or an unresolved queue. Flag ambiguous matches. Preview dated consumer weights and the retained budget before independent approval. For example, on USD 100 with 80% recovery and 60/40 usage, teams bear USD 48 and 32 and the source retains USD 20. Assign any rounding remainder deterministically. Sum only final shares at leaf level. Never add parent rollups or Showback to Chargeback.
+- Freeze the hierarchy, service mappings, policy and basis for approved periods. Recheck source and recipient grants for each period. An assignment cannot grant access to a sibling, historical owner or parent total. Separate reporting across legal entities from intercompany postings. No such postings were verified.

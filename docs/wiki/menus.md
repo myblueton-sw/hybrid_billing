@@ -46,6 +46,13 @@ On **Home** or **Cost analysis**, use **Group by** when several fields have mult
 
 February remains open for previews. Internal approval creates no customer invoice or ERP entry. MSP customer billing follows its own settlement process. Personal statements are read-only. See the [worked examples and remaining integration gaps](../features/HYB-538/assessment.md#showback-and-chargeback-across-the-service).
 
+### Trace account costs and changes
+
+1. In the Enterprise or Group demo, select a team or affiliate in Showback or Chargeback. Check the month, selected unit and approval state. The assigned cost includes both the internal share and the remainder. The original budget bears the remainder in this demo. If both budgets are the same, the detail combines their responsibility.
+2. Select an account to see its source budget, recipient, applicable rate, calculation and final responsibility. Expand the usage evidence to inspect the service, SKU, resource, quantity, unit, tags and collection reference where available. From Cost Explorer choose **Trace allocation and responsibility** to return to that account. Your access determines which prior assignments you can see.
+3. Compare **Cost change** with the trend or comparison in cost analysis for the same selection. Incoming and outgoing accounts contribute their current and negative prior amounts respectively. Transfers within the selection have no net allocation effect. A departing account can have a zero current cost even when the provider still records usage.
+4. For continuing accounts the estimated usage effect multiplies the quantity difference by the prior average billed cost per unit on matching service, SKU, unit and resource. Price, mix and unmatched items remain in other changes. A dash means no comparable usage. The first month has no prior comparison. Rate changes affect the internal share separately.
+
 ### Set up a dated internal allocation
 
 1. As the full administrator of the primary demo tenant, open the directory for **Enterprise** or **Group**. Choose **Manage teams** or **Manage affiliates**, add a name and select the parent division where applicable. Only custom entries are editable.

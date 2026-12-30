@@ -1,3 +1,4 @@
+import { CostChange } from "./PortfolioTrace";
 import { Lead, Ratio } from "./PortfolioFacts";
 import { CostPlot } from "./PortfolioOverview";
 import { Button } from "../shared/controls/Button";
@@ -61,6 +62,7 @@ export function CostAnalysis(p: Panel) {
       {active === "trend" ? (
         <>
           <CostPlot {...p} view="trend" />
+          <CostChange {...p} />
           <ServiceTable {...p} />
         </>
       ) : active === "changes" ? (
@@ -148,6 +150,7 @@ function Changes(p: Panel) {
       )}
       {!matched && (
         <>
+          <CostChange {...p} />
           <h2>
             {t(
               "Changes by provider",

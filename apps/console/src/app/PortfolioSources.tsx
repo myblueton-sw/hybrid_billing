@@ -104,6 +104,21 @@ function Allocate({ p, r }: { p: FlowProps; r: Account }) {
   );
 }
 
+function TraceLink({ p, r }: { p: FlowProps; r: Account }) {
+  const { data: d, href, t } = p;
+  if (d.Profile !== "group" && d.Profile !== "single_enterprise") return null;
+  return (
+    <div className="pf-tools">
+      <a href={href("B08", { unit: r.Owner, area: r.Owner, account: r.Account, inspect: r.Account })}>
+        {t("Trace allocation and responsibility", "배분 산식과 부담 주체 보기", "تتبّع التوزيع والجهة المتحملة")} ›
+      </a>
+      {d.Trace?.Arrivals === 1 && d.AccountCount === 1 && (
+        <span>{t("Moved into this scope this month", "당월 편입된 계정입니다.", "دخل الحساب هذا النطاق هذا الشهر")}</span>
+      )}
+    </div>
+  );
+}
+
 function RecordDetails({ p, r }: { p: FlowProps; r: Account }) {
   const { data: d, t, screen, href, names } = p;
   return (
@@ -141,6 +156,7 @@ function RecordDetails({ p, r }: { p: FlowProps; r: Account }) {
           </div>
         ))}
       </CostEvidence>
+      <TraceLink p={p} r={r} />
       {d.Profile === "msp" && (
         <>
           <div className="pf-tools">
@@ -639,7 +655,10 @@ export function Sources(p: FlowProps) {
         </div>
       )}
       {single ? (
+        <>
+        <TraceLink p={p} r={single} />
         <AccountCost key={single.Account} row={single} t={t} month={d.Month} first={first} showProvider={provider !== single.Provider} />
+        </>
       ) : (
       <div className="pf-inspect pf-source-list" data-map={map} data-cost-parts={map && !!d.Policy}>
       {!lone && <section className="pf-list">

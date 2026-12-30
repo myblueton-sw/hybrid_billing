@@ -25,6 +25,7 @@ type unitDirectory struct {
 }
 
 type directoryOptions struct {
+	Focus    []focusReading `json:",omitempty"`
 	Inputs   []serviceInput `json:",omitempty"`
 	Revision int
 	Entries  []managedEntry
@@ -80,6 +81,9 @@ func (l *sampleLedger) directory(profile string) (unitDirectory, error) {
 
 func (d unitDirectory) options(l *sampleLedger, m portfolioMapping) (*directoryOptions, error) {
 	o := &directoryOptions{Revision: d.Revision, Entries: d.Entries}
+	if d.Profile == "group" {
+		o.Focus = l.focusReadings()
+	}
 	for _, s := range l.export.Sources {
 		if s.Profile == d.Profile {
 			if d.Profile == "group" && l.original != nil && len(s.Facts[0]) > 0 {
@@ -101,7 +105,7 @@ func (d unitDirectory) options(l *sampleLedger, m portfolioMapping) (*directoryO
 }
 
 func (d unitDirectory) valid(l *sampleLedger) bool {
-	if len(d.Entries) > 128 || d.Tenant != l.export.Tenant {
+	if len(d.Entries) > 128 || d.Tenant != l.export.Tenant || !d.collectFocus(l) {
 		return false
 	}
 	meters := map[string]bool{}
@@ -221,6 +225,9 @@ func (l *sampleLedger) changeDirectory(profile string, revision int, action stri
 		return errSimulationConflict
 	}
 	if x.Kind == "meter" && x.Meter != nil {
+		if x.Meter.Focus != nil && len(x.Meter.Values) > 0 {
+			return errSimulation
+		}
 		x.Name = x.Meter.ServiceID + "/" + x.Meter.ProductID + "/" + x.Meter.Unit
 	}
 	if action == "save-entry" && x.ID == "" {
@@ -282,6 +289,11 @@ func (l *sampleLedger) changeDirectory(profile string, revision int, action stri
 	}
 	if _, err := d.options(l, m); err != nil {
 		return err
+	}
+	for _, entry := range d.Entries {
+		if entry.Meter != nil && entry.Meter.Focus != nil {
+			entry.Meter.Values = nil
+		}
 	}
 	return writePortfolioLedger(l.file+"."+profile+".directory", d)
 }

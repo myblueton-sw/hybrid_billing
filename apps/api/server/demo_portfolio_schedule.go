@@ -10,6 +10,7 @@ import (
 )
 
 type scheduledInput struct {
+	dimensions                                                                          []focusDimension
 	Provider, Account, Month, Digest, ServiceName, ServiceCategory, SkuId, ConsumedUnit string
 	Tags                                                                                map[string]string
 	Quantity, Cents                                                                     int64
@@ -23,11 +24,25 @@ func (s *Server) readSampleInputs(operation scheduleOperation) ([]scheduledInput
 	ctx, cancel := scheduleDeadline(context.Background(), operation)
 	defer cancel()
 	data, err := s.scheduleCommand(ctx, scheduleAction{Action: "portfolio"})
-	var result struct{ Entries []scheduledInput }
+	var result struct {
+		Entries []struct {
+			scheduledInput
+			Dimensions []focusDimension
+		}
+	}
 	if err != nil || strictDecode(data, &result) != nil {
 		return nil, errSimulation
 	}
-	return result.Entries, nil
+	entries := make([]scheduledInput, 0, len(result.Entries))
+	for _, r := range result.Entries {
+		v := r.scheduledInput
+		v.dimensions = r.Dimensions
+		if !v.validDimensions() {
+			return nil, errSimulation
+		}
+		entries = append(entries, v)
+	}
+	return entries, nil
 }
 
 func scheduledExport(input []scheduledInput) (sampleExport, error) {
@@ -39,7 +54,7 @@ func scheduledExport(input []scheduledInput) (sampleExport, error) {
 	by := map[string]scheduledInput{}
 	for _, v := range input {
 		key := v.Account + "/" + v.Month
-		if _, ok := by[key]; ok || !slices.Contains(portfolioPeriods, v.Month) || len(v.Digest) != 64 || strings.Trim(v.Digest, "0123456789abcdef") != "" || v.Quantity < 0 || v.Quantity > 1e12 || v.Cents < 0 || v.Cents > 1e12 {
+		if _, ok := by[key]; ok || len(v.dimensions) > 0 && !v.validDimensions() || !slices.Contains(portfolioPeriods, v.Month) || len(v.Digest) != 64 || strings.Trim(v.Digest, "0123456789abcdef") != "" || v.Quantity < 0 || v.Quantity > 1e12 || v.Cents < 0 || v.Cents > 1e12 {
 			return out, errSimulation
 		}
 		by[key] = v
@@ -126,5 +141,5 @@ func (l *sampleLedger) validInput() bool {
 		return false
 	}
 	fresh, err := scheduledExport(rows)
-	return err == nil && cycleDigest(fresh) == l.state.Source
+	return err == nil && cycleDigest(fresh) == l.state.Source && dimensionVersion(rows) == dimensionVersion(l.export.scheduled)
 }

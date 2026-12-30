@@ -1,3 +1,4 @@
+import { sourceName } from "./PortfolioFocusMeter";
 import type {ProductBasis} from "./PortfolioOrganizations";
 import { type Panel, type TraceAccount, format } from "./portfolio-model";
 import "./portfolio-trace.css";
@@ -145,7 +146,25 @@ export function Evidence({
         <p>{t("Service owner","서비스 담당 조직","مالك الخدمة")} · <bdi>{product.Owner}</bdi></p>
         <p>{t("Consumer","비용 부담 조직","الوحدة المستفيدة")} · <bdi>{product.Consumer}</bdi></p>
         <p>{t("Allocation rule ID","배분 규칙 ID","معرّف قاعدة التوزيع")} · <bdi>{d.Applied?.[x.Account]?.ID}</bdi></p>
-        {product.Meter&&<p>{t("Recorded usage / total", "조직 사용량 / 합계", "الاستهلاك المسجّل / الإجمالي")} · <bdi dir="ltr">{allocationRatio(product)} {product.Meter.Metric}</bdi> · <bdi>{product.Meter.ReadingID}</bdi></p>}
+        {product.Meter && (
+          <p>
+            {product.Meter.Focus
+              ? t("Allocation basis · metered usage / total", "배분 기준 · 원천 사용량 / 합계", "أساس التوزيع · الاستهلاك المقاس / الإجمالي")
+              : t("Recorded usage / total", "조직 사용량 / 합계", "الاستهلاك المسجّل / الإجمالي")}
+            {" · "}<strong><bdi dir="ltr">{allocationRatio(product)} {product.Meter.Metric}</bdi></strong>
+            {" · "}<bdi>{product.Meter.ReadingID}</bdi>
+          </p>
+        )}
+        {product.Meter?.Focus && (
+          <details>
+            <summary>
+              {t("Usage source","사용량 원천","مصدر الاستهلاك")} · FOCUS · <bdi>{product.Meter.Focus.Selector.Account}</bdi>
+              {" · "}{product.Meter.Focus.Rows} {t("rows","행","صفًا")}
+            </summary>
+            <p><bdi dir="ltr">{sourceName(product.Meter.Focus.Selector)}</bdi></p>
+            <p>{t("Receipt","수집 근거","إيصال الجمع")} · <bdi>{product.Meter.Focus.Receipt}</bdi></p>
+          </details>
+        )}
         <p><bdi>{product.Account}</bdi> · <bdi dir="ltr">{format(product.SourceCost)} × ({allocationRatio(product)}) ≈ {format(x.Cost)} USD</bdi></p>
         <small>{t("Allocated FOCUS usage is an estimate. Recovery is rounded once before distribution.","배분된 FOCUS 사용량은 추정치입니다. 전체 내부 부담액을 먼저 반올림한 뒤 나눕니다.","الاستهلاك تقديري حسب الوزن. يقرّب إجمالي الحصة قبل التوزيع.")}</small>
       </div>}
@@ -203,11 +222,14 @@ export function Evidence({
       </div>
       <div className="pf-row">
         <h4>
-          {product ? t("Allocated usage (estimate)", "배분 사용량(추정)", "الاستهلاك الموزع (تقديري)") : t("Source usage", "원천 사용량", "استهلاك المصدر")} ·{" "}
-          <bdi>{source}</bdi>
+          {product?.Meter?.Focus ? t("Estimated usage of the shared service", "공통 비용 원천의 배분 사용량(추정)", "الاستهلاك التقديري للخدمة المشتركة") : product ? t("Allocated usage (estimate)", "배분 사용량(추정)", "الاستهلاك الموزع (تقديري)") : t("Source usage", "원천 사용량", "استهلاك المصدر")} ·{" "}
+          <bdi>{product?.Meter?.Focus ? product.Account : source}</bdi>
         </h4>
         <small>FOCUS {x.Version} · BilledCost · USD</small>
       </div>
+      {product?.Meter?.Focus && (
+        <small>{t("This estimate follows the cost split and does not determine it.", "이 수량은 원가 배분 결과로 추정한 값입니다. 배분율은 위의 원천 사용량으로 계산합니다.", "هذا تقدير ناتج عن توزيع التكلفة. تُحسب النسبة من الاستهلاك المقاس أعلاه.")}</small>
+      )}
       <div className="pt-facts">
         {x.Facts?.map((f, i) => (
           <div key={i}>

@@ -1,3 +1,10 @@
+import {
+  type FocusSelector,
+  SourceFields,
+  previewSource,
+  blankSource,
+  sourceName,
+} from "./PortfolioFocusMeter";
 import { useState } from "react";
 import type { FlowProps } from "./PortfolioFlow";
 import type { Entry, Directory } from "./PortfolioDirectory";
@@ -9,6 +16,7 @@ export type Reading = {
   ServiceID: string;
   ProductID: string;
   Unit: string;
+  Focus?: FocusSelector;
   Values: Record<string, number>;
 };
 type Kind = "product" | "service" | "meter";
@@ -115,15 +123,19 @@ export function Catalog({
         x.Meter.ProductID === meter.ProductID &&
         x.Meter.Unit === meter.Unit,
     );
+  const preview = previewSource(book, editing, unit, current?.Metric);
+  const manual = t("Manual", "직접 입력", "إدخال يدوي");
   const invalid = meter
     ? !unit ||
       !meter.ProductID ||
       !current ||
       duplicate ||
-      !Object.values(meter.Values).length ||
-      Object.values(meter.Values).some(
-        (n) => !Number.isSafeInteger(n) || n < 0 || n > 1e12,
-      )
+      (meter.Focus
+        ? preview.invalid
+        : !Object.values(meter.Values).length ||
+          Object.values(meter.Values).some(
+            (n) => !Number.isSafeInteger(n) || n < 0 || n > 1e12,
+          ))
     : !editing?.Name.trim() ||
       /[|·]/.test(editing.Name) ||
       (kind === "service" && !editing.Metric?.trim());
@@ -144,6 +156,7 @@ export function Catalog({
           Revision: book.Revision,
           Entry: {
             ...editing,
+            Meter: meter?.Focus ? { ...meter, Values: {} } : meter,
             Name: editing.Name.trim(),
             Metric: editing.Metric?.trim(),
           },
@@ -209,7 +222,14 @@ export function Catalog({
           disabled={!!editing?.ID}
           value={meter[key]}
           onChange={(e) =>
-            patch({ Meter: { ...meter, [key]: e.target.value, Values: {} } })
+            patch({
+              Meter: {
+                ...meter,
+                Focus: meter.Focus ? blankSource : undefined,
+                [key]: e.target.value,
+                Values: {},
+              },
+            })
           }
         >
           <option value="">{choose}</option>
@@ -218,9 +238,9 @@ export function Catalog({
       </label>
     );
   const help = t(
-    "Operator-entered usage drives allocation. Enter whole units. Leave missing months blank and enter 0 for no usage.",
-    "운영자가 입력한 사용량으로 배분합니다. 정수로 입력하고 미확인 월은 비워 두세요. 사용하지 않은 월은 0을 입력하세요.",
-    "يعتمد التوزيع على قراءات المشغّل. أدخل أعدادًا صحيحة واترك المفقود فارغًا وأدخل 0 عند عدم الاستخدام.",
+    "Map verified FOCUS usage or enter whole units manually. Leave missing months blank and enter 0 for no usage.",
+    "검증된 FOCUS 사용량을 연결하거나 직접 입력하세요. 직접 입력 시 정수로 입력하고 미확인 월은 비워 두세요. 사용하지 않은 월은 0을 입력하세요.",
+    "اربط استهلاك FOCUS المتحقق منه أو أدخله يدويًا. أدخل أعدادًا صحيحة واترك المفقود فارغًا وأدخل 0 عند عدم الاستخدام.",
   );
   if (editing)
     return (
@@ -228,9 +248,9 @@ export function Catalog({
         <h2>
           {removing ? del : editing.ID ? edit : add[kind]}{" "}
           {editing.ID && (
-            <bdi>
-              · {titles[kind]} · {editing.ID}
-            </bdi>
+            <>
+              {" · "}{titles[kind]}{" · "}<bdi dir="ltr">{editing.ID}</bdi>
+            </>
           )}
         </h2>
         {removing ? (
@@ -262,37 +282,78 @@ export function Catalog({
                 <h3>
                   {titles.meter} · <bdi>{current.Metric}</bdi>
                 </h3>
-                <div className="org-months">
-                  {periods.map((m) => {
-                    const outside = m < unit.From || m > unit.Through;
-                    const locked = book.Locked?.includes(m);
-                    return (
-                      <label key={m}>
-                        <bdi>{m}</bdi>
-                        {outside ? (
-                          t("Outside term", "기간 외", "خارج الفترة")
-                        ) : (
-                          <input
-                            type="number"
-                            min={0}
-                            max={1e12}
-                            step={1}
-                            dir="ltr"
-                            readOnly={locked}
-                            value={meter.Values[m] ?? ""}
-                            onChange={(e) => {
-                              const values = { ...meter.Values };
-                              if (!e.target.value) delete values[m];
-                              else values[m] = Number(e.target.value);
-                              patch({ Meter: { ...meter, Values: values } });
-                            }}
-                          />
-                        )}{" "}
-                        {locked && <small>{t("Locked", "잠김", "مقفل")}</small>}
-                      </label>
-                    );
-                  })}
-                </div>
+                <label>
+                  {t("Usage source", "사용량 원천", "مصدر الاستهلاك")}
+                  <select
+                    value={meter.Focus ? "focus" : "manual"}
+                    onChange={(e) =>
+                      patch({
+                        Meter: {
+                          ...meter,
+                          Focus:
+                            e.target.value === "focus"
+                              ? blankSource
+                              : undefined,
+                          Values: meter.Focus ? {} : meter.Values,
+                        },
+                      })
+                    }
+                  >
+                    <option value="manual">{manual}</option>
+                    <option value="focus">
+                      {t(
+                        "FOCUS · Automatic",
+                        "FOCUS · 자동 집계",
+                        "FOCUS · تجميع تلقائي",
+                      )}
+                    </option>
+                  </select>
+                </label>
+                {meter.Focus ? (
+                  <SourceFields
+                    book={book}
+                    unit={unit}
+                    metric={current.Metric!}
+                    f={meter.Focus}
+                    preview={preview}
+                    t={t}
+                    change={(Focus) => patch({ Meter: { ...meter, Focus } })}
+                  />
+                ) : (
+                  <div className="org-months">
+                    {periods.map((m) => {
+                      const outside = m < unit.From || m > unit.Through;
+                      const locked = book.Locked?.includes(m);
+                      return (
+                        <label key={m}>
+                          <bdi>{m}</bdi>
+                          {outside ? (
+                            t("Outside term", "기간 외", "خارج الفترة")
+                          ) : (
+                            <input
+                              type="number"
+                              min={0}
+                              max={1e12}
+                              step={1}
+                              dir="ltr"
+                              readOnly={locked}
+                              value={meter.Values[m] ?? ""}
+                              onChange={(e) => {
+                                const values = { ...meter.Values };
+                                if (!e.target.value) delete values[m];
+                                else values[m] = Number(e.target.value);
+                                patch({ Meter: { ...meter, Values: values } });
+                              }}
+                            />
+                          )}{" "}
+                          {locked && (
+                            <small>{t("Locked", "잠김", "مقفل")}</small>
+                          )}
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
               </>
             )}
             {duplicate && (
@@ -319,11 +380,19 @@ export function Catalog({
               <label>
                 {metric}
                 <input
+                  list="org-focus-units"
                   value={editing.Metric ?? ""}
                   disabled={!!editing.ID && referenced(editing.ID)}
                   maxLength={24}
                   onChange={(e) => patch({ Metric: e.target.value })}
                 />
+                <datalist id="org-focus-units">
+                  {[...new Set(book.Focus?.map((r) => r.Metric))]
+                    .sort()
+                    .map((v) => (
+                      <option key={v} value={v} />
+                    ))}
+                </datalist>
               </label>
             )}
           </div>
@@ -398,6 +467,10 @@ export function Catalog({
                         <bdi>
                           {name(r.ServiceID)} · {name(r.ProductID)}{" "}
                           <small>({lookup(r.ServiceID)?.Metric})</small>
+                          <br />
+                          <small>
+                            {r.Focus ? sourceName(r.Focus) : manual}
+                          </small>
                         </bdi>,
                         <bdi>
                           {path(r.Unit)} · {r.Unit}

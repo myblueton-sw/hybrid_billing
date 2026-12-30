@@ -20,6 +20,8 @@ def allocation_input(path, receipt, config, body):
     counts = [0] * days
     usage = Total()
     fields = None
+    common = None
+    groups = {}
     with localcontext() as ctx:
         ctx.prec = 80
         for charge, row in verified_charges(path, receipt, config, body):
@@ -51,7 +53,17 @@ def allocation_input(path, receipt, config, body):
             require(not row.get("Tags") or charge.labels is not None, "scope")
             labels = {k: v for ns, k, v in charge.labels or [] if not ns}
             require(len(labels) == len(charge.labels or []), "scope")
-            current["Tags"] = labels or None
+            common = labels if common is None else {
+                k: v for k, v in common.items() if labels.get(k) == v
+            }
+            key = (
+                charge.values.get("SubAccountId", ""),
+                charge.values.get("ResourceId", ""),
+                tuple(sorted(labels.items())),
+            )
+            group = groups.setdefault(key, Total())
+            require(charge.values.get("ConsumedQuantity", -1) >= 0, "partial")
+            group.add(charge, "ConsumedQuantity")
             require(fields is None or current == fields, "scope")
             fields = current
             require("ConsumedQuantity" in charge.values, "partial")
@@ -64,8 +76,17 @@ def allocation_input(path, receipt, config, body):
         )
         cents = billed.amount * 100
         require(0 <= cents <= 10**12 and cents == int(cents), "invalid_delivery")
+    dimensions = []
+    for (sub, resource, tags), group in sorted(groups.items()):
+        require(group.amount == int(group.amount), "invalid_delivery")
+        dimensions.append(dict(
+            SubAccount=sub, Resource=resource, Tags=dict(tags) or None,
+            Quantity=int(group.amount), Rows=group.known,
+        ))
     return dict(
         fields,
+        Tags=common or None,
+        Dimensions=dimensions,
         account=config["account"],
         provider=provider,
         month=month,

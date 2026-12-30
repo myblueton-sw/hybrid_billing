@@ -395,3 +395,22 @@ The independent design and change reviewer passed the finance, scope and evidenc
 Removing the search resource condition changed February search usage to 328 hours and its charge to 77.64 USD. Restoring it returned the charge to 39.42 USD. Both pages agreed. Group statements stayed unsubmitted and MSP February remained open. This scenario ran in an isolated copy of the demo.
 
 Claude Fable 5.2 passed the design and reviewed five rendered screens, including Arabic, reconciling the February allocation and identifying a potential mix-up between measured and estimated usage. The statement now labels the ratio input and the estimated output separately. Chromium checked that distinction, the CSV account and the corrected Arabic heading. The meter editor fit a 390-pixel viewport in Korean, English and Arabic. The source unit stays literal. This is not owner screen acceptance.
+
+### Portfolio cost reading order
+
+HYB-538 · mac_mini · 5f1c7bc1. Root owns console portfolio results, styling, focused tests, the menu guide and Chromium checks. No ledger, rate, authorization or approval changes. The independent billing reviewer validated using current and previous trace totals including departed accounts, server-selected split rows and actual prior costs only. Use exact cent differences. Never add rate effects twice or infer a prior charge.
+
+Claude Fable 5.2 reviewed the four initial renders and specified a full-width summary, recipient, period comparison, nonzero effects and collapsed methods. [Microsoft Cost Management](https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/cost-analysis-common-uses) groups by service and resource. [Google Cloud Billing reports](https://docs.cloud.google.com/billing/docs/reports) compare filtered periods. Keep the existing drill-down and signed changes, without extra charts competing with the amount. Preserve genuine zero balances, approval status and restricted-scope notices. Hide unavailable comparisons and empty movement categories. Acceptance covers the same four scheduler months, a split source, customer settlement and both internal views, including narrow and RTL layouts. February must stay open.
+
+The explorer now keeps the server selection for split sources. Its previous second filter omitted rows whose allocation ID differed from the source. In the isolated demo, the February search allocation under G01-redis showed 0.00 USD in the old result and 49.27 USD in the scope total. The new detail agrees with the total. Product allocation links carry the recipient, month and source. Settlement retains approval status and separate whole-month controls.
+
+Chromium checked November 2025 through February 2026 in the same demo without writes. The search allocation reconciled across the explorer, product split, affiliate cost and internal statement. The customer view reconciled across explorer, allocation and settlement.
+
+| Month | Search assigned USD | Search internal USD | Search retained USD | C0001 allocated USD | C0001 charges USD |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2025-11 | 25.54 | 20.43 | 5.11 | 247.90 | 267.45 |
+| 2025-12 | 36.35 | 29.08 | 7.27 | 351.16 | 378.76 |
+| 2026-01 | 45.37 | 36.30 | 9.07 | 465.79 | 502.48 |
+| 2026-02 | 49.27 | 39.42 | 9.85 | 534.06 | 576.12 |
+
+February remains open. The earlier three MSP months are issued. The browser checked the empty result reset, account calculation, source evidence and 390px layouts in Korean, English and Arabic. Independent financial review passed. Claude Fable 5.2 passed eight rendered examples, including the narrow RTL explorer and the Korean internal statement. The explorer's redundant ID row was then consolidated into its heading and existing disclosure and checked in Chromium. The four views use the available width and show period comparisons only with evidence. The eight touched TypeScript components passed targeted diagnostics. Result, amount, evidence and style token checks passed after replacing a literal weight with a type token. These checks cover the demo portfolio, with owner acceptance pending.

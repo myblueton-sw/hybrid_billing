@@ -416,8 +416,37 @@ export function Organizations({
       </select>
     </label>
   );
-  const link = (id: string, area: string, month = d.Month) =>
-    href(id, { ...clearScope, area, "cycle-month": month });
+  function allocation(x: Entry) {
+    if (d.Month < x.From || d.Month > x.Through) return;
+    const split = x.Split!;
+    const cents = sources.find((s) => s.Account === split.Source)?.Cost[
+      periods.indexOf(d.Month)
+    ];
+    const weights = split.Consumers.map((c) =>
+      split.Metered ? reading(split.ServiceID!, c, d.Month) : c.Weight,
+    );
+    if (
+      cents == null ||
+      weights.some((v) => v == null) ||
+      !weights.some((v) => v)
+    )
+      return;
+    if (!cents)
+      return { costs: weights.map(() => 0), shares: weights.map(() => 0) };
+    return preview(
+      cents,
+      x.Percent,
+      split.Consumers.map((c, i) => ({ ...c, Weight: weights[i]! })),
+    );
+  }
+  const link = (id: string, area: string, month = d.Month, account = "") =>
+    href(id, {
+      ...clearScope,
+      area,
+      account,
+      unit: account ? area : "",
+      "cycle-month": month,
+    });
   return (
     <div className="org-map">
       <div className="pf-row">
@@ -458,7 +487,7 @@ export function Organizations({
           )
         )}
       </div>
-      {!item && (
+      {!item && (!mapping || !rules.some((x) => x.Target === root)) && (
         <p>
           {mapping
             ? t(
@@ -517,57 +546,71 @@ export function Organizations({
           ]}
           rows={rules
             .filter((x) => x.Target === root)
-            .map((x) => ({
-              id: x.ID,
-              cells: [
-                <>
-                  <bdi>{x.Name}</bdi> · {x.Split!.Metered ? dynamic : fixed}
-                  <small>
-                    <bdi>{x.Split!.Source}</bdi> · <bdi>{x.ID}</bdi>
-                  </small>
-                </>,
-                <>
-                  {x.Split!.Consumers.map((c) => (
-                    <div key={c.Unit}>
-                      <a
-                        href={link(
-                          "B08",
-                          c.Unit,
-                          d.Month >= x.From && d.Month <= x.Through
-                            ? d.Month
-                            : x.From,
+            .map((x) => {
+              const amounts = allocation(x);
+              return {
+                id: x.ID,
+                cells: [
+                  <>
+                    <bdi>{x.Name}</bdi> · {x.Split!.Metered ? dynamic : fixed}
+                    <small>
+                      <bdi>{x.Split!.Source}</bdi> · <bdi>{x.ID}</bdi>
+                    </small>
+                  </>,
+                  <>
+                    {x.Split!.Consumers.map((c, i) => (
+                      <div key={c.Unit}>
+                        <a
+                          href={link(
+                            "B08",
+                            c.Unit,
+                            d.Month < x.From || d.Month > x.Through
+                              ? x.From
+                              : d.Month,
+                            x.Split!.Source,
+                          )}
+                        >
+                          <bdi>
+                            {x.Split!.ServiceID
+                              ? catalogName(c.Product)
+                              : c.Product}{" "}
+                            · {label(c.Unit)}
+                          </bdi>
+                        </a>
+                        {amounts && (
+                          <small>
+                            <bdi dir="ltr">
+                              {x.Split!.Metered
+                                ? reading(
+                                    x.Split!.ServiceID!,
+                                    c,
+                                    d.Month,
+                                  )?.toLocaleString("en-US") +
+                                  " " +
+                                  services.find(
+                                    (a) => a.ID === x.Split!.ServiceID,
+                                  )?.Metric
+                                : c.Weight + "%"}
+                            </bdi>
+                            {" · "}
+                            {cost}{" "}
+                            <bdi dir="ltr">{format(amounts.costs[i])} USD</bdi>
+                            {" · "}
+                            {share}{" "}
+                            <bdi dir="ltr">{format(amounts.shares[i])} USD</bdi>
+                          </small>
                         )}
-                      >
-                        <bdi>
-                          {x.Split!.ServiceID
-                            ? catalogName(c.Product)
-                            : c.Product}{" "}
-                          · {label(c.Unit)} ·{" "}
-                          {x.Split!.Metered
-                            ? d.Month < x.From || d.Month > x.Through
-                              ? "—"
-                              : (reading(
-                                  x.Split!.ServiceID!,
-                                  c,
-                                  d.Month,
-                                )?.toLocaleString("en-US") ?? "—") +
-                                " " +
-                                services.find(
-                                  (a) => a.ID === x.Split!.ServiceID,
-                                )?.Metric
-                            : c.Weight + "%"}
-                        </bdi>
-                      </a>
-                    </div>
-                  ))}
-                </>,
-                <bdi>
-                  {x.From} – {x.Through}
-                </bdi>,
-                x.Percent + "%",
-                actions(x),
-              ],
-            }))}
+                      </div>
+                    ))}
+                  </>,
+                  <bdi>
+                    {x.From} – {x.Through}
+                  </bdi>,
+                  x.Percent + "%",
+                  actions(x),
+                ],
+              };
+            })}
         />
       )}
       {item && (

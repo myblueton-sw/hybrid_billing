@@ -196,7 +196,10 @@ export function InternalSummary(p: FlowProps) {
       </div>
       {screen === "I01" && (
         <>
-          <p>{basis(t, g)}</p>
+          <details className="pf-more">
+            <summary>{t("Recovery rules","부담 기준","قواعد التحميل")}</summary>
+            <p>{basis(t, g)}</p>
+          </details>
           {status?.Digest && !cut && amount > 0 && (
             <Command
               p={p}

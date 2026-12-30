@@ -286,13 +286,16 @@ export function DirectoryManager({
         </p>
       )}
       {kind === "policy" && (
-        <p>
+        <details className="pf-more">
+          <summary>{t("Policy scope", "정책 적용 범위", "نطاق السياسة")}</summary>
+          <p>
           {t(
             "A service group assigns the selected accounts to the recipient. The unit default covers its remaining accounts. Each share is part of cost, rounded per account.",
             "서비스 그룹을 지정하면 해당 계정의 원가가 선택한 대상으로 이동합니다. 나머지 계정에는 해당 대상의 기본값을 적용합니다. 내부 부담액은 원가에 포함되며 계정별로 반올림합니다.",
             "تنقل مجموعة الخدمات تكلفة حساباتها إلى الجهة المحددة. تنطبق قاعدة الوحدة على الحسابات المتبقية. الحصة جزء من التكلفة وتقرّب لكل حساب.",
           )}
-        </p>
+          </p>
+        </details>
       )}
       {edit ? (
         <form

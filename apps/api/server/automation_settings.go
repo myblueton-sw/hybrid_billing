@@ -105,7 +105,7 @@ func (s *Server) runMappingCheck() {
 	if task == nil {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	ctx, cancel := scheduleDeadline(context.Background(), scheduleERPMappingCheck)
 	defer cancel()
 	state := "failed"
 	if reg := installedERP(task.Route); reg != nil && reg.CheckMode(ctx, task.Route.Scope, task.Route.PerLine, task.Rate) == nil {

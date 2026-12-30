@@ -39,7 +39,7 @@ func TestOneServerClock(t *testing.T) {
 }
 
 func TestScheduleDeadlines(t *testing.T) {
-	for op, want := range map[scheduleOperation]time.Duration{scheduleRead: 12 * time.Second, schedulePoll: time.Minute, scheduleTick: 8 * time.Minute, scheduleHTTP: 24 * time.Second, scheduleERPDispatch: 25 * time.Second, 255: 0} {
+	for op, want := range map[scheduleOperation]time.Duration{scheduleERPMappingCheck: 12 * time.Second, scheduleRead: 12 * time.Second, schedulePoll: time.Minute, scheduleTick: 8 * time.Minute, scheduleHTTP: 24 * time.Second, scheduleERPDispatch: 25 * time.Second, 255: 0} {
 		if scheduleTimeout(op) != want {
 			t.Fatal(op)
 		}

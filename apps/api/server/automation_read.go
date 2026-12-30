@@ -31,7 +31,7 @@ func invoiceSettingsPath() map[string]any {
 		"401": readCodes(readError(commands.Unauthenticated), string(commands.Unauthenticated)),
 		"403": readCodes(readError(commands.PermissionDenied), CodeCSRF, string(commands.PermissionDenied)),
 		"422": readCodes(readError(commands.InvalidRequest), string(commands.InvalidRequest)),
-		"503": readCodes(readError(commands.DependencyUnavailable), string(commands.DependencyUnavailable)),
+		"503": readCodes(readError(commands.DependencyUnavailable), string(commands.AuthorityUnavailable), string(commands.DependencyUnavailable)),
 	}}}
 }
 func (s *Server) invoiceSettings(w http.ResponseWriter, r *http.Request) {

@@ -8,6 +8,7 @@ import {
   periods as portfolioMonths,
   portfolioHeaders,
 } from "./portfolio-model";
+import { policyState } from "./portfolio-model";
 import { Button } from "../shared/controls/Button";
 import { Grid } from "./PortfolioTable";
 import "./portfolio-directory.css";
@@ -67,7 +68,7 @@ export function DirectoryManager({
       ? t("Affiliates", "계열사", "الشركات التابعة")
       : t("Teams", "조직", "الفرق"),
     group: t("Service groups", "서비스 그룹", "مجموعات الخدمات"),
-    policy: t("Cost allocation policies", "비용 배분 정책", "سياسات توزيع التكاليف"),
+    policy: t("Account policies", "계정별 정책", "سياسات الحسابات"),
   };
   const create = {
     unit: group
@@ -92,7 +93,8 @@ export function DirectoryManager({
             unitName(x.Target),
             groupName(x.Group),
             x.Percent + "%",
-            x.From + " – " + x.Through,
+            ...(edit ? [x.From + " – " + x.Through]:[]),
+
           ].join(" · ")
         : x.Accounts?.join(", ");
   const months = portfolioMonths;
@@ -239,7 +241,7 @@ export function DirectoryManager({
               : edit.ID
                 ? labels[kind] + " · " + modify
                 : create[kind]
-            : labels[kind]}
+            : kind==="policy"?<>{d.Month} · {active.some(x=>x.From<=d.Month && d.Month<=x.Through)?t("Active policies","적용 정책","السياسات السارية")+" "+active.filter(x=>x.From<=d.Month && d.Month<=x.Through).length:t("No custom policy applies","적용 중인 사용자 정책 없음","لا توجد سياسة مخصصة سارية")}</>:labels[kind]}
         </h2>
         {!edit && (
           <Button
@@ -501,6 +503,7 @@ export function DirectoryManager({
               head={[
                 name,
                 t("Details", "설정 내역", "التفاصيل"),
+                ...(kind==="policy"?[t("Effective period","적용 기간","فترة السريان")]:[]),
                 t("Actions", "관리", "إجراءات"),
               ]}
               rows={active.map((x) => ({
@@ -508,6 +511,7 @@ export function DirectoryManager({
                 cells: [
                   <bdi>{x.Name}</bdi>,
                   <bdi>{line(x)}</bdi>,
+                  ...(kind==="policy"?[<><bdi>{x.From===x.Through?x.From:x.From+" – "+x.Through}</bdi><small>{policyState(x,d.Month,t)}</small></>]:[]),
                   <div className="pf-tools">
                     <Button onClick={() => open(x)}>{modify}</Button>
                     <Button onClick={() => open(x, true)}>{remove}</Button>

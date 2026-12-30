@@ -1,5 +1,7 @@
 import { AdministratorGuide, guideTitle } from "./AdministratorGuide";
 import { operationsSuffix } from "../shared/scope-query";
+import {operationsPage,OperationsBar} from "./MSPOperations";
+import {ScheduleInbox} from "./RecurringInvoices";
 import {Portfolio} from "./Portfolio";
 import {PortfolioNav} from "./PortfolioNav";
 import {costSearchTerms,inspectionParams,portfolioProfile,periods,menus,labels as portfolioLabels,tr as portfolioText} from "./portfolio-model";
@@ -199,6 +201,8 @@ export default function App() {
   const business=privateAdmin && businessPage(navigationId??"",params);
   const demoFocusAccess = !privateAdmin && demoServer && serviceSession?.session.role==="administrator" && audience==="admin" && !developer;
   const profile=portfolioProfile(activeSession?.user??"",params);
+  const operator=demoFocusAccess && activeSession?.user==="sample-admin" && profile==="msp" && params.get("practice")==="1";
+  const ops=operator && screen && !route.denied && !route.objectId && !route.cloud && !route.tab && !route.step && !route.tool ? operationsPage(screen.id,params) : undefined;
   const returnMonth=periods.find(month=>month===params.get("returnMonth"));
   const toolsContext = demoFocusAccess ? operationsSuffix(params) : "";
   const backToOverview = <a className="df-shortcut" href={"#/home?lang="+l+"&portfolio="+profile+(returnMonth?"&cycle-month="+returnMonth:"")}>{local(l,["운영 홈으로","Operations home","الرئيسية"])}</a>;
@@ -209,7 +213,8 @@ export default function App() {
   const focusDemo = demoFocusAccess && (live.cloudOnboarding && params.get("setup")!=="manual" || screen?.id==="S04" && params.get("demoFocus")==="1");
   const sbDemo=screen?.id==="B03"&&!privateAdmin&&audience==="admin"&&(!serviceSession&&mode==="synthetic"||demoServer);
   const sbOpen=sbDemo&&params.get("showback")==="1";
-  const pageTitle = directoryMode && screen ? portfolioLabels(profile,portfolioText(l))[screen.id] : (privateAdmin||sbOpen)&&navigationId==="B03"?local(l,["서비스별 비용","Costs by service","التكاليف حسب الخدمة"]):privateAdmin && navigationId==="S02"?local(l,["계정 추가","Add account","إضافة حساب"]):privateAdmin && navigationId==="R01"?analysisTitle(l):privateAdmin && navigationId==="I01"?invoiceTitle(l,business):navigationId ? pageTitleOf(l, navigationId, operating.profile) : "";
+  const scheduleInbox = demoFocusAccess && activeSession && ["sample-admin","sample-admin-2"].includes(activeSession.user) && screen?.id==="B09" && !route.objectId && !route.denied;
+  const pageTitle = scheduleInbox ? local(l,["일반 업무 승인함","General approvals","اعتمادات العمل العامة"]) : directoryMode && screen ? portfolioLabels(profile,portfolioText(l))[screen.id] : (privateAdmin||sbOpen)&&navigationId==="B03"?local(l,["서비스별 비용","Costs by service","التكاليف حسب الخدمة"]):privateAdmin && navigationId==="S02"?local(l,["계정 추가","Add account","إضافة حساب"]):privateAdmin && navigationId==="R01"?analysisTitle(l):privateAdmin && navigationId==="I01"?invoiceTitle(l,business):navigationId ? pageTitleOf(l, navigationId, operating.profile) : "";
   const portfolioKey = JSON.stringify([l,profile,screen?.id,...["cycle-month","area","unit","analysis","group"].map(k=>params.get(k))]);
   const screenKey = directoryMode ? portfolioKey : `${liveService}:${screen?.id ?? route.path}:${audience}:${scopeSignature(screen?.id ?? "", screen?.scopeKeys ?? [], params)}:${scope}:${route.objectId ?? ""}:${mode}:${scenario}:${persona}:${liveOverview || liveCollectedSource || liveReadWorkbench || liveSourceData || liveEvidence || liveOnboarding || connectionInspection ? params.toString() : ""}`;
   const tabs = directoryMode || cycle || screen?.id === "U02" || privateAdmin || sbOpen ? [] : (screen?.tabs ?? []);
@@ -256,13 +261,13 @@ export default function App() {
     setDirty(false);
     const keys = Object.keys(changes);
     const languageOnly = keys.length === 1 && keys[0] === "lang";
-    const next = languageOnly && directoryMode && location.hash.split("?")[0] === "#" + route.path
+    const next = languageOnly && (directoryMode||ops) && location.hash.split("?")[0] === "#" + route.path
       ? inspectionParams()
       : new URLSearchParams(params);
     if (connectionInspection)
       for (const key of [...next.keys()])
         if (key.startsWith("connection-")) next.delete(key);
-    const url = planningUrl(route.path, next, { ...changes, view: tab });
+    const url = planningUrl(route.path, next, { ...changes, view: ops?params.get("view")??"":tab });
     if (languageOnly) {
       history.replaceState(history.state, "", url);
       window.dispatchEvent(new HashChangeEvent("hashchange"));
@@ -366,6 +371,7 @@ export default function App() {
     <>
       <ServiceNavigation
         locale={l}
+        ledger={operator}
         entries={filtered}
         business={business}
         caseQueue={caseAccess}
@@ -925,9 +931,10 @@ export default function App() {
           />
         )}
         <main data-operations={demoFocusAccess && params.get("practice")==="1" || undefined} data-page={developer ? undefined : screen?.id} id="main" tabIndex={-1} className="planning-main">
-          {!privateAdmin && (directoryMode || cycle || focusDemo || (collector && params.has("schedule")) ? <div hidden>{demoData}</div> : demoData)}
-          {demoFocusAccess && !directoryMode && !cycle && backToOverview}
-          {directoryMode && screen && activeSession ? <Portfolio key={activeSession.csrf+portfolioKey} profile={profile} admin={activeSession.user==="sample-admin"} params={params} csrf={activeSession.csrf} l={l} screen={screen.id}/> : !privateAdmin && route.tool ? (
+          {scheduleInbox && activeSession && <ScheduleInbox key={activeSession.csrf} l={l} csrf={activeSession.csrf}/>}
+          {!privateAdmin && (ops || demoFocusAccess && screen?.id==="B09" || directoryMode || cycle || focusDemo || (collector && params.has("schedule")) ? <div hidden>{demoData}</div> : demoData)}
+          {operator && screen ? <OperationsBar l={l} params={params} id={screen.id} sharedPage={!!ops}/> : demoFocusAccess && !directoryMode && !cycle && backToOverview}
+          {ops && activeSession ? <Portfolio key={activeSession.csrf+portfolioKey+ops.id+ops.screen} profile="msp" admin params={ops.scope} csrf={activeSession.csrf} l={l} screen={ops.screen} operation={ops.id}/> : directoryMode && screen && activeSession ? <Portfolio key={activeSession.csrf+portfolioKey} profile={profile} admin={activeSession.user==="sample-admin"} params={params} csrf={activeSession.csrf} l={l} screen={screen.id}/> : !privateAdmin && route.tool ? (
             <>
               <PageHeader
                 l={l}

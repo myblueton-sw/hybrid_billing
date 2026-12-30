@@ -4,7 +4,7 @@ title: Hybrid Billing source wiki
 description: Technical overview, document guide and source paths for console and API contributors.
 status: draft
 ticket: HYB-568
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Hybrid Billing source wiki
@@ -29,6 +29,8 @@ With the scheduler enabled, the [primary demo](menus.md#msp-billing-from-schedul
 | What blocks a close? | Open `#/billing-runs/<YYYY-MM>`. Select a contract with `?row=<contract>`. | [Month view](../../apps/console/src/modules/calculation/pages/billing-runs/MonthPage.tsx) uses period details. Check run blockers and close readiness separately from each row's status and hold reason. [Status derivation](../../apps/api/server/billrunstatus.go) |
 | Where did a charge come from? | Open `#/billing-runs/<YYYY-MM>/<contract>`. | [Explanation client](../../apps/console/src/modules/calculation/pages/billing-runs/explain-api.ts) supplies the contract identifier to [GET /api/v1/bill-runs/{period}/customers/{id}](../../apps/api/server/billrunexplain.go). Compare amounts within each currency. |
 | Who can close the month? | Closing (U02) shows progress. Bill runs (B08) contains the close actions. | The [screen specification](../ui/screens/B08/spec.md) separates proposal and approval between two people. Trace [controls](../../apps/console/src/modules/calculation/pages/billing-runs/CloseActions.tsx) and [server checks](../../apps/api/server/billrunclose.go). |
+
+In the sample administrator’s MSP view, **All operations tools** keeps the portfolio month and common filters. Compare customer allocations, settlement and issued amounts with **Reconciliation → Odoo entries**. Separate exercises have their own records and an explicit return link.
 
 For multiple customers, use [recurring MSP issuance](install-and-build.md#manage-the-schedule-in-connections) to follow an approved contract schedule from a locked allocation through independent finance posting.
 

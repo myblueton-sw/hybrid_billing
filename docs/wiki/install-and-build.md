@@ -4,7 +4,7 @@ title: Build Hybrid Billing and run the local demo
 description: Build the Go API and React console from a clean checkout, load synthetic usage and inspect a monthly bill run.
 status: draft
 ticket: HYB-567
-updated: 2026-12-30
+updated: 2026-12-31
 sources:
   - resource: ../../go.mod
   - resource: ../../apps/api/cmd/hb-api/main.go
@@ -164,9 +164,9 @@ Submit the proposal. The other operator opens the same settings, checks the save
 
 For **Recurring invoices** in the metered Mirae MSP demo, enable persistent sample data, the FOCUS scheduler and `-demo-issuance`. Install the updated Odoo 19 companion in the dedicated local USD database `hyb538msp`. Set the server's `HB_MSP_ODOO_ORIGIN` to an HTTPS origin on 127.0.0.1 with a port, `HB_MSP_ODOO_CA` to the private CA certificate path and `HB_MSP_ODOO_TOKEN` to the dedicated service credential. Supply `HB_MSP_ODOO_MAPPING` as a JSON object with positive integer IDs for Company, Product and Tax and a Customers object mapping C0001 through C1000 to distinct Odoo partner IDs. Use the same identifiers on restart.
 
-Configure the Odoo service binding as in [ERP Connect](#erp-connect), using sample-workspace, Mirae, USD, connection msp and Customer 0 as a placeholder. Add a top-level Customers map from partner ID strings to the corresponding C-prefixed customer codes. Use a zero-percent demo sales tax and aggregate delivery. Preserve the private `msp-odoo` directory beside the portfolio ledger. Uncertain submissions use the same key for status checks. Reconcile failed records before considering another submission.
+Configure the Odoo service binding as in [ERP Connect](#erp-connect), using sample-workspace, Mirae, USD, connection msp and Customer 0 as a placeholder. Add a top-level Customers map from partner ID strings to the corresponding C-prefixed customer codes. Use a zero-percent demo sales tax and aggregate delivery. Before binding, select a dedicated zero-rate tax group or a neutral group label. A group named for another rate can mislead the reviewer even when the tax amount is zero. Preserve the private `msp-odoo` directory beside the portfolio ledger. Uncertain submissions use the same key for status checks. Reconcile failed records before considering another submission.
 
-The first sample administrator proposes the default or a contract override. The second approves or rejects it from Connections. A contract override replaces the default until removed. The day is in the following UTC month and clips to its last day. Approval includes overdue locked periods within the selected range. Every eligible allocation retains its own invoice and its own Odoo draft. Finance approves each draft in Odoo. Refresh the results to see the posted entry. Renew expired demo permissions before further processing. No automatic month close or publication occurs.
+The first sample administrator proposes the default or a contract override. The second opens Approval inbox and reviews the schedule separately from general requests. The Connections shortcut remains available. A contract override replaces the default until removed. The day is in the following UTC month and clips to its last day. Approval includes overdue locked periods within the selected range. Every eligible allocation retains its own invoice and its own Odoo draft. Finance approves each draft in Odoo. Refresh the results to see the posted entry. Renew expired demo permissions before further processing. No automatic month close or publication occurs.
 
 For a single scheduled invoice in the persistent sample workspace, start the API with the existing sample data directory, `-demo-issuance` and `-demo-odoo-month YYYY-MM`. Use the previous calendar month in Asia/Seoul. Omit the separate invoice scheduler, unattended, plan and evidence flags. This opt-in uses only the Korean lab contract `demo-odoo-kr` for KRW 15, including KRW 1 tax. The host requires a private `demo-odoo-YYYY-MM` directory inside its data directory. Preserve the files after the run to prevent repeated issuance.
 

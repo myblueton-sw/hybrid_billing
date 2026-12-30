@@ -36,7 +36,8 @@ type recurringHost struct {
 	registry     erpconnect.Registry
 	revision     int
 	jobs         []recurringJob
-	cursor       int
+	cursor       [3]int
+	queue        map[string]int
 	next         map[string]time.Time
 	results      map[string]erpconnect.Result
 }
@@ -50,14 +51,15 @@ type scheduleResult struct {
 	Charge                                          int64
 }
 type recurringPage struct {
-	Version   string
-	Reviewer  bool
-	Periods   []string
-	Rules     map[string]approvedSchedule
-	Pending   *approvedSchedule
-	Customers map[string]string
-	Results   []scheduleResult
-	Locked    []string
+	LedgerVersion string `json:",omitempty"`
+	Version       string
+	Reviewer      bool
+	Periods       []string
+	Rules         map[string]approvedSchedule
+	Pending       *approvedSchedule
+	Customers     map[string]string
+	Results       []scheduleResult
+	Locked        []string
 }
 
 func (s *Server) startRecurring() error {
@@ -219,6 +221,7 @@ func (s *Server) recurringView(active session, a identity.Answer, cmd ledgerComm
 	if v.Reviewer {
 		return v, nil
 	}
+	v.LedgerVersion = l.version()
 	for n := 1; n <= 1000; n++ {
 		v.Customers[fmt.Sprintf("C%04d", n)] = portfolioCustomer(n)
 	}
@@ -233,7 +236,8 @@ func (s *Server) recurringView(active session, a identity.Answer, cmd ledgerComm
 			if status == "" {
 				status = "queued"
 			}
-			if job.Binding != host.binding {
+			if job.Binding != host.binding || status == "posted" && (result.ID <= 0 || result.Key != job.Key || result.Number == "" || result.Number == "/") {
+				result.Number = ""
 				status = "reconcile"
 			}
 			v.Results = append(v.Results, scheduleResult{m, job.Contract, job.Account, job.Number, status, result.Number, job.Charge})

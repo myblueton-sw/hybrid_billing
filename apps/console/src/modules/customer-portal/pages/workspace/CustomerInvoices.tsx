@@ -31,8 +31,9 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
   const result = read?.session === session && read.turn === turn ? read.result : "loading";
   const data = typeof result === "object" ? result : null;
   const inquiries = location.hash.split("?")[0] === "#/portal/cases";
-  const requested = new URLSearchParams(location.hash.split("?")[1]).get("invoice");
-  const [number, choose] = useState(requested ?? "");
+  const ids = new URLSearchParams(location.hash.slice(location.hash.indexOf("?") + 1)).getAll("invoice");
+  const requested = ids.length > 1 ? "" : ids[0];
+  const [number, choose] = useState<string | undefined>(requested);
   const [showList, toggleList] = useState(false);
   const successors = new Map(Object.entries(data?.replacements ?? {}));
   const predecessors = new Map([...successors].map(([old, replacement]) => [replacement, old]));
@@ -47,12 +48,17 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
   const [search, setSearch] = useState<{session: Session; text: string}>();
   const query = search?.session === session && shownInvoices.length > 1 ? search.text : "";
   const matches = shownInvoices.filter(v => matchesInvoice(v, query));
-  const invoice = shownInvoices.find(v => v.Number === number)
-    ?? shownInvoices.find(v => v.Number === successors.get(number))
-    ?? currentInvoices[0];
+  const invoice = number === undefined ? currentInvoices[0] : shownInvoices.find(v => v.Number === number)
+    ?? shownInvoices.find(v => v.Number === successors.get(number));
   const multiple = !data?.statement && shownInvoices.length > 1;
-  const pending = !history && !!data?.statement;
+  const pending = !history && !!data?.statement && number === undefined;
   const doc = pending ? data?.statement : invoice;
+  const unavailable = !!data && !inquiries && !doc && number !== undefined;
+  const missingTitle = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (unavailable) missingTitle.current?.focus();
+  }, [unavailable]);
+  const filteredOut = !!doc && !!query && !matches.includes(doc);
   const grant = (v: Invoice) => {
     if (!data) return;
     if (data.demo && data.case_document) {
@@ -62,6 +68,8 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
     if (v !== data.statement && v.Number && data.case_documents && Object.hasOwn(data.case_documents, v.Number)) return data.case_documents[v.Number];
   };
   const current = pending ? undefined : doc?.Number;
+  const target = current ?? number;
+  const suffix = target === undefined ? "" : "&invoice=" + encodeURIComponent(target);
   const csvKey = current && data?.csv_documents && Object.hasOwn(data.csv_documents, current) ? data.csv_documents[current] : undefined;
   const evidence = current && data?.allocations?.[current];
   const next = current && successors.get(current);
@@ -144,15 +152,15 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
     <div className="recipient" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <header>
         <img src={logo} alt="Hybrid Billing" />
-        <select aria-label={t("언어","Language","اللغة")} value={locale} onChange={e => { location.hash = location.hash.split("?")[0] + "?lang=" + e.target.value + (doc?.Number ? "&invoice="+encodeURIComponent(doc.Number) : ""); }}>
+        <select aria-label={t("언어","Language","اللغة")} value={locale} onChange={e => { location.hash = location.hash.split("?")[0] + "?lang=" + e.target.value + suffix; }}>
           <option value="ko">한국어</option><option value="en">English</option><option value="ar">العربية</option>
         </select>
         <button onClick={signOut}>{t("로그아웃","Sign out","تسجيل الخروج")}</button>
       </header>
       <main>
         <nav>
-          <a aria-current={!history && !inquiries ? "page" : undefined} href={"#/portal/overview?lang="+locale}>{title}</a>
-          <a aria-current={history ? "page" : undefined} href={"#/portal/documents?lang="+locale}>{all}</a>
+          <a aria-current={!history && !inquiries ? "page" : undefined} href={"#/portal/overview?lang="+locale+(data?.statement ? "" : suffix)}>{title}</a>
+          <a aria-current={history ? "page" : undefined} href={"#/portal/documents?lang="+locale+suffix}>{all}</a>
           <a aria-current={inquiries ? "page" : undefined} href={"#/portal/cases?lang="+locale+(current ? "&invoice="+encodeURIComponent(current) : "")}>{cases}</a>
         </nav>
         <div className="recipient-title">
@@ -195,6 +203,10 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
             {selectedCase && selectedToken && <CasePanel onCompleted={reconcileCompletion} onReissued={openReissued} key={selectedToken} session={session} locale={locale} token={selectedToken} issued={selectedCase !== data.statement} archived={successors.has(selectedCase.Number)} replacement={!!data.allocations && predecessors.has(selectedCase.Number)}/>}
             </div>
           </>}
+        </section> : unavailable ? <section className="recipient-unavailable" role="alert">
+          <a href={"#/portal/documents?lang="+locale}>{t("발행 내역으로 돌아가기","Back to invoice history","العودة إلى سجل الفواتير")}</a>
+          <h2 tabIndex={-1} ref={missingTitle}>{t("청구서를 볼 수 없습니다","Invoice not available","الفاتورة غير متاحة")}</h2>
+          <p>{t("발행 내역에서 청구서 번호를 확인하세요.","Check the invoice number in your invoice history.","تحقق من رقم الفاتورة في سجل الفواتير.")}</p>
         </section> : !doc ? <section className="recipient-empty">
           <h2>{history ? t("발행 내역이 없습니다.","No invoice history","لا يوجد سجل فواتير") : t("아직 공개된 명세서가 없습니다.","No statement shared yet","لم تتم مشاركة كشف بعد")}</h2>
           <p>{history ? t("발행된 청구서를 월별로 확인할 수 있습니다.","Issued invoices will appear here by month.","ستظهر الفواتير الصادرة هنا حسب الشهر.") : t("명세가 공개되면 서비스별 요금과 할인을 확인할 수 있습니다.","See charges and discounts by service once a statement is shared.","ستظهر الرسوم والخصومات حسب الخدمة عند مشاركة الكشف.")}</p>
@@ -254,7 +266,10 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
                 {previous && <button type="button" onClick={() => openReissued(previous)}>{t("이전 청구서 보기","View previous invoice","عرض الفاتورة السابقة")} · <bdi>{previous}</bdi></button>}
                 {next && <button type="button" onClick={() => openReissued(next)}>{t("재발행본 보기","View replacement","عرض الفاتورة البديلة")} · <bdi>{next}</bdi></button>}
               </div>}
-              {(csvKey || caseToken) && <div className="recipient-actions">
+              {filteredOut && <p role="status">{!matches.length
+                ? t("현재 청구서로 돌아가려면 검색을 지우세요.","Clear the search to return to this invoice.","امسح البحث للعودة إلى هذه الفاتورة.")
+                : t("현재 청구서는 검색 결과에 없습니다. 검색 결과에서 청구서를 선택하거나 검색을 지우세요.","This invoice is outside the results. Select a match or clear the search.","هذه الفاتورة ليست ضمن نتائج البحث. اختر فاتورة من النتائج أو امسح البحث.")}</p>}
+              {!filteredOut && (csvKey || caseToken) && <div className="recipient-actions">
               {csvKey && <Download key={csvKey} id={csvKey} csrf={session.csrf} filename={doc.Number.replace(/[^A-Za-z0-9_-]/g, "_").slice(-80)} t={t}
                 denied={() => { notify(true); refresh(); }}/>}
               {caseToken && !next && <button className="recipient-ask" type="button" onClick={()=>{
@@ -263,7 +278,7 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
                 heading?.scrollIntoView({block:"center"});
               }}>{t("이 문서에 문의하기","Ask about this document","استفسر عن هذا المستند")}</button>}
               </div>}
-              {!history && <a href={"#/portal/documents?lang="+locale}>{t("전체 발행 내역 보기","View all invoices","عرض كل الفواتير")}</a>}
+              {!history && <a href={"#/portal/documents?lang="+locale+suffix}>{t("전체 발행 내역 보기","View all invoices","عرض كل الفواتير")}</a>}
               </div>
               {evidence && <CustomerAllocation value={evidence} t={t}/>}
               <table>

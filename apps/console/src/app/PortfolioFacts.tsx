@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { chargeLabel, format, type Panel } from "./portfolio-model";
+import { CostSummary } from "./PortfolioCostSummary";
+import { chargeLabel, portfolioCost, type Panel } from "./portfolio-model";
 export function Lead({
   label,
   value,
@@ -41,118 +42,34 @@ export function Ratio({ value, total }: { value: number; total: number }) {
     </span>
   );
 }
-export function Summary({ data: d, t, screen, params, names }: Panel) {
-  const s = d.Summary;
-  const m = d.Profile === "msp",
-    g = d.Profile === "group",
-    e = d.Profile === "single_enterprise";
-  const chargesFirst = screen === "B08" || screen === "O04",
-    allocation = screen === "B03";
-  const filtered = ["state", "q", "manager"].some((k) => params.get(k));
-  const cost = m
-    ? t("Supplier cost", "공급 원가", "تكلفة المزوّد")
-    : g
-      ? t("Assigned cost", "귀속 원가", "التكلفة المخصصة")
-      : ["area", "business", "provider", "account"].some((k) =>
-            params.get(k),
-          ) || d.Role !== "all"
-        ? t("Cost in scope", "선택 범위 비용", "التكلفة ضمن النطاق")
-        : t("Total service cost", "전체 서비스 비용", "إجمالي تكلفة الخدمات");
-  const billed = chargeLabel(t, d.Phase);
-  const budget = t("Budget", "예산", "الميزانية");
-  const internal = t(
-    "Internal share of assigned cost",
-    "귀속 원가 중 내부 부담액",
-    "الحصة الداخلية ضمن التكلفة المخصصة",
-  );
-  const delta = s.Cost - s.Prior;
-  if (
-    screen === "M01" ||
-    screen === "I01" ||
-    screen === "U04" ||
-    (filtered && screen !== "S04" && !(e && allocation))
-  )
-    return null;
-  const primary =
-    m && chargesFirst ? s.Charge : g && allocation ? s.Transfer : s.Cost;
-  const label = m && chargesFirst ? billed : g && allocation ? internal : cost;
-  const variance = (
-    <>
-      <bdi>{d.Month}</bdi>
-      {d.Analysis.History.length > 1 && (
-        <>
-          {" "}
-          · {t("Cost change", "전월 대비 원가 증감", "التغير في التكلفة")}{" "}
-          <bdi dir="ltr">
-            {delta > 0 ? "+" : ""}
-            {format(delta)} USD
-          </bdi>
-        </>
-      )}
-    </>
-  );
-  const facts: [string, ReactNode][] =
-    screen === "S04"
-      ? (d.Providers ?? [])
-          .slice(0, 2)
-          .map((x) => [x.Name, <bdi dir="ltr">{format(x.Cost)} USD</bdi>])
-      : m
-        ? [
-            [
-              chargesFirst ? cost : billed,
-              <bdi dir="ltr">
-                {format(chargesFirst ? s.Cost : s.Charge)} USD
-              </bdi>,
-            ],
-            [
-              t("Margin", "마진", "الهامش"),
-              <bdi dir="ltr">{format(s.Margin)} USD</bdi>,
-            ],
-          ]
-        : g
-          ? [
-              [
-                allocation ? cost : internal,
-                <bdi dir="ltr">
-                  {format(allocation ? s.Cost : s.Transfer)} USD
-                </bdi>,
-              ],
-              [budget, <bdi dir="ltr">{format(s.Budget)} USD</bdi>],
-            ]
-          : [
-              [budget, <bdi dir="ltr">{format(s.Budget)} USD</bdi>],
-              [
-                s.Cost > s.Budget
-                  ? t("Over budget by", "예산 초과액", "مقدار التجاوز")
-                  : t("Remaining", "남은 예산", "المتبقي"),
-                <bdi dir="ltr">{format(Math.abs(s.Budget - s.Cost))} USD</bdi>,
-              ],
-            ];
-  return (
-    <Lead
-      label={label}
-      value={format(primary)}
-      hint={
-        (m && chargesFirst) || (g && allocation) ? (
-          <bdi>{d.Month}</bdi>
-        ) : (
-          variance
-        )
-      }
-    >
-      {screen === "S04" && facts.length > 0 && (
-        <small>
-          {t("Top providers", "비용 상위 공급사", "أعلى المزوّدين تكلفة")}
-        </small>
-      )}
-      {facts.map(([k, v]) => (
-        <div key={k}>
-          <span>{k}</span>
-          {v}
-        </div>
-      ))}
-    </Lead>
-  );
+export function Summary(p: Panel) {
+  const { data: d, t, screen, params } = p;
+  if (!d.Detail && (screen === "M01" || screen === "U04")) return null;
+  const filtered = ["state", "q", "manager"].some((key) => params.get(key));
+  const s = d.Detail ?? (filtered ? d.Filtered : d.Summary);
+  const msp = d.Profile === "msp";
+  const internal = d.Profile === "group" || d.Profile === "single_enterprise";
+  const items: [string, number, number?][] = [
+    [internal ? t("Assigned cost", "귀속 원가", "التكلفة المخصصة") : portfolioCost(t, d), s.Cost, s.Prior],
+  ];
+  if (msp) {
+    items.push(
+      [chargeLabel(t, d.Phase, !d.Detail && filtered), s.Charge],
+      [t("Margin", "마진", "الهامش"), s.Charge - s.Cost],
+    );
+  } else {
+    if (internal) items.push([t("Internal share", "내부 부담액", "الحصة الداخلية"), s.Transfer]);
+    if (s.Budget > 0) {
+      items.push([t("Budget", "예산", "الميزانية"), s.Budget]);
+      if (!internal) items.push([
+        s.Cost > s.Budget
+          ? t("Over budget by", "예산 초과액", "مقدار التجاوز")
+          : t("Remaining", "남은 예산", "المتبقي"),
+        Math.abs(s.Budget - s.Cost),
+      ]);
+    }
+  }
+  return <CostSummary p={p} items={items} />;
 }
 export function Access({ t, names, data: d, href }: Panel) {
   const units = d.Units ?? [];
@@ -166,9 +83,9 @@ export function Access({ t, names, data: d, href }: Panel) {
         hint={
           d.Role === "all"
             ? t(
-                "You can reassign February service costs.",
-                "2월 서비스 비용의 배분 대상을 변경할 수 있습니다.",
-                "يمكنك تغيير توزيع تكاليف خدمات فبراير.",
+                "All teams in this workspace.",
+                "이 업무 공간의 모든 팀을 조회할 수 있습니다.",
+                "جميع الفرق في مساحة العمل هذه.",
               )
             : t(
                 "Only assigned teams are visible. Read only.",

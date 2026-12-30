@@ -1,11 +1,11 @@
-import { CostSummary } from "./PortfolioCostSummary";
 import { isValidElement, useState, type ReactNode } from "react";
-import { DetailAmounts, DetailButton, DetailDrawer } from "./PortfolioWorkspace";
+import { DetailButton, DetailDrawer } from "./PortfolioWorkspace";
 import { AllocationAmounts, CostEvidence } from "./PortfolioEvidence";
-import { Ratio } from "./PortfolioFacts";
+import { Ratio, Summary } from "./PortfolioFacts";
 import { Button } from "../shared/controls/Button";
 import {
   chargeLabel,
+  clearScope,
   portfolioCost,
   directory,
   invoiceForLine,
@@ -135,8 +135,9 @@ export function download(
 function contractRates(d: Panel["data"], r: { ID: string; Contracts: number; Rate: number }) {
   if (!d.ContractRates) return r.Rate + "%";
   return Array.from({ length: r.Contracts }, (_, i) => {
-    const id = r.ID + "-0" + (i + 1);
-    return <bdi dir="ltr" key={id}>{i > 0 && " · "}{id} {d.ContractRates?.[id]}%</bdi>;
+    const id = r.ID + "-" + String(i + 1).padStart(2, "0");
+    const rate = d.ContractRates?.[id];
+    return <bdi dir="ltr" key={id}>{i > 0 && " · "}{id} {rate == null ? "—" : rate + "%"}</bdi>;
   });
 }
 
@@ -391,16 +392,7 @@ export function PortfolioTable(p: Panel) {
           )}
         </p>
       )}
-      {g && (
-        <p>
-          {t(
-            "Each row shows directly assigned cost including the internal share. The selected total counts each subunit once.",
-            "각 행은 내부 부담액을 포함한 직접 귀속 원가입니다. 선택 합계에는 하위 조직을 한 번씩만 포함합니다.",
-            "يعرض كل صف التكلفة المخصصة مباشرة بما فيها الحصة الداخلية. تُحتسب كل وحدة فرعية مرة واحدة في المجموع المحدد.",
-          )}
-        </p>
-      )}
-      {!home && !work && d.Matches !== 1 && d.Filtered && (
+      {screen === "U04" && d.Matches !== 1 && d.Filtered && (
         <div role="status" className="pf-result">
           <span>
             {t("Matches", "조회 결과", "مطابق")} {d.Matches.toLocaleString()} /{" "}
@@ -540,12 +532,16 @@ export function PortfolioDetails(p: Panel) {
     account: d.SourceAccounts?.[selected.Account] ?? selected.Account,
     business: m ? selected.ID : "", inspect: selected.Account,
   };
-  const amounts: [string, number][] = [[
-    m ? portfolioCost(t, d) : t("Service cost", "서비스 비용", "تكلفة الخدمة"), r.Cost,
-  ]];
-  if (m) amounts.push([
-    chargeLabel(t, d.Phase), r.Charge,
-  ]);
+  const contracts = new Map<string, { cost: number; charge: number }>();
+  if (m && screen === "O03") {
+    for (const line of lines) {
+      if (!line.Contract || line.Owner !== r.ID) continue;
+      const group = contracts.get(line.Contract) ?? { cost: 0, charge: 0 };
+      group.cost += line.Cost;
+      group.charge += line.Charge;
+      contracts.set(line.Contract, group);
+    }
+  }
   const head = [
     e ? t("Service", "서비스", "الخدمة") : t("Provider", "공급사", "المزوّد"),
     d.SourceAccounts ? t("Allocation ID", "배분 ID", "معرّف التوزيع") : t("Account", "계정", "الحساب"),
@@ -587,23 +583,20 @@ export function PortfolioDetails(p: Panel) {
       "청구 전 적용 계약을 확인하세요.",
       "راجع العقد قبل الفوترة.",
     ),
-    review: t(
-      "Compare with the previous month.",
-      "전월 대비 증가한 공급사 비용을 확인하세요.",
-      "قارن تكاليف المزوّدين مع الشهر السابق.",
-    ),
-    ready: t(
-      "Charges are calculated and awaiting review.",
-      "청구액 계산을 마쳤습니다. 정산 검토가 필요합니다.",
-      "اكتمل الحساب بانتظار المراجعة.",
-    ),
   };
   return (
     <section className="pf-list pf-detail">
       <div className="pf-row">
-        <a href={href(screen, { unit: "" }, true)}>
-          {t("Back to list", "목록으로", "العودة للقائمة")}
-        </a>
+        <div className="pf-tools">
+          <a href={href(screen, { unit: "" }, true)}>
+            {t("Back to list", "목록으로", "العودة للقائمة")}
+          </a>
+          {Object.keys(clearScope).some(key => p.params.get(key)) && (
+            <small>{m
+              ? t("Full customer total · all contracts", "고객 전체 · 모든 계약", "إجمالي العميل · كل العقود")
+              : t("Full details · list filters excluded", "전체 내역 · 목록 필터 제외", "التفاصيل الكاملة دون فلاتر القائمة")}</small>
+          )}
+        </div>
         <Button
           size="compact"
           onClick={() =>
@@ -632,16 +625,39 @@ export function PortfolioDetails(p: Panel) {
           {state(r.Status, p)}
         </div>
       </div>
-      {settlement ? <CostSummary p={p} items={[
-        [portfolioCost(t,d),r.Cost,r.Prior],
-        [chargeLabel(t,d.Phase),r.Charge],
-        [t("Margin","마진","الهامش"),r.Charge-r.Cost],
-      ]}/> : (!lone || lone.Cost !== r.Cost || (m && lone.Charge !== r.Charge)) && <DetailAmounts items={amounts} />}
+      <Summary {...p} />
       {!settlement && <div className="pf-tools">
-        <bdi>{m ? r.Manager : (names[r.Division] ?? r.Division)}</bdi>
-        {m && <span>{t("Contract markup", "계약 가산율", "نسبة الزيادة التعاقدية")} {contractRates(d, r)}</span>}
+        {m ? <span>{t("Owner", "담당자", "المسؤول")} <bdi>{r.Manager}</bdi></span> : <bdi>{names[r.Division] ?? r.Division}</bdi>}
+        {m && !contracts.size && <span>{t("Contract markup", "계약 가산율", "نسبة الزيادة التعاقدية")} {contractRates(d, r)}</span>}
       </div>}
-      {m && (!settlement || ["mapping","contract"].includes(r.Status)) && reasons[r.Status] && <p>{reasons[r.Status]}</p>}
+      {m && reasons[r.Status] && <p>{reasons[r.Status]}</p>}
+      {contracts.size > 0 && <section className="pf-contracts">
+        <h2>{t("Contract totals", "계약별 합계", "المجاميع حسب العقد")} <small>USD</small></h2>
+        <Grid
+          title={names.O03}
+          t={t}
+          head={[
+            t("Contract", "계약", "العقد"),
+            t("Markup", "가산율", "نسبة الزيادة"),
+            portfolioCost(t, d),
+            chargeLabel(t, d.Phase),
+            t("Margin", "마진", "الهامش"),
+          ]}
+          rows={[...contracts].sort(([a], [b]) => a.localeCompare(b)).map(([id, group]) => {
+            const rate = d.ContractRates?.[id] ?? (r.Contracts === 1 ? r.Rate : undefined);
+            return {
+              id,
+              cells: [
+                <bdi>{id}</bdi>,
+                <bdi dir="ltr" className="pf-num">{rate == null ? "—" : rate + "%"}</bdi>,
+                num(group.cost),
+                num(group.charge),
+                num(group.charge - group.cost),
+              ],
+            };
+          })}
+        />
+      </section>}
       {bills && (
         <small>
           {t(
@@ -699,7 +715,7 @@ export function PortfolioDetails(p: Panel) {
             close={lone ? undefined : () => select(undefined)}
             t={t}
           >
-            {settlement && lone ? <details className="pf-evidence">
+            {lone ? <details className="pf-evidence">
               <summary>{t("Calculation","계산 내역","تفاصيل الحساب")}</summary>
               <AllocationAmounts p={p} row={selected} base={invoice?.Base} />
             </details> : <AllocationAmounts p={p} row={selected} base={invoice?.Base} />}

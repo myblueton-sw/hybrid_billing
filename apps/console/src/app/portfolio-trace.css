@@ -2,23 +2,13 @@
   font-size: var(--text-24);
   line-height: var(--text-32-lh);
 }
-#main #content .pf :is(.pf-unit-detail, .pt-change) :is(h3, h4) {
+#main #content .pf .pf-unit-detail :is(h3, h4) {
   font-size: var(--text-16);
   margin: 0;
   line-height: var(--text-20-lh);
 }
-.pf-unit-detail,
-.pt-change {
+.pf-unit-detail {
   container-type: inline-size;
-}
-#main
-  #content
-  .pf
-  :is(.pt-change dl, .pt-change dd) {
-  margin: 0;
-}
-.pt-change dt {
-  color: var(--text-muted);
 }
 .pt-owners {
   display: flex;
@@ -26,7 +16,6 @@
   flex-wrap: wrap;
   gap: var(--space-4) var(--space-16);
 }
-.pt-change,
 .pt-calculation {
   display: grid;
   grid-template-columns: minmax(0, 35rem) minmax(0, 1fr);
@@ -34,26 +23,12 @@
   border-block: 1px solid var(--border-divider);
   padding-block: var(--space-16);
 }
-.pt-change dl > div {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-8);
-  padding-block-start: var(--space-4);
-}
-.pt-change dl > div:last-child {
-  border-block-start: 1px solid var(--border-divider);
-  margin-block-start: var(--space-8);
-  font-weight: var(--weight-strong);
-}
-.pt-change > div + div,
 .pt-evidence,
 .pt-calculation > div {
   display: grid;
   align-content: start;
   gap: var(--space-8);
 }
-.pt-change summary,
 .pt-evidence summary,
 .pt-gone summary {
   cursor: pointer;
@@ -128,8 +103,7 @@
   text-align: end;
 }
 @container (max-width:52rem) {
-  .pt-calculation,
-  .pf-unit-detail .pt-change {
+  .pt-calculation {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-12);
   }
@@ -170,11 +144,5 @@
   }
   .pt-facts > div > div:nth-child(2) {
     text-align: start;
-  }
-}
-@media (max-width: 62rem) {
-  .pt-change {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-12);
   }
 }

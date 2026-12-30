@@ -188,17 +188,12 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
     </span>
   </>;
   const main = screen === "U01";
-  const summaryView = ["B03","B08","S04"].includes(screen) || (internal && screen==="I01");
   const e = profile === "single_enterprise",
     m = profile === "msp";
   return (
     <div id="content" data-workspace-page={screen} className="pf-wrap">
       <section
-        className={
-          ["I01", "B03", "B08", "S03", "S04"].includes(screen) || (screen === "R01" && params.get("analysis") === "ai")
-            ? "pf pf-workspace"
-            : "pf"
-        }
+        className="pf pf-workspace"
         data-profile={profile}
         data-menu-page={screen}
       >
@@ -279,6 +274,29 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
                   "عينة متعددة الخدمات",
                 )}
               </small>
+            )}
+            {data?.Basis && !error && !pending && allowed && !manage && (
+              <div className="pf-basis">
+                <details>
+                  <summary>{t("Cost basis", "집계 기준", "أساس التكلفة")}</summary>
+                  <div className="pf-tools">{basisAmounts}</div>
+                  <p>{t(
+                    "Scheduled FOCUS billed costs. Usage-only records and estimates are excluded. Profiles simulate different assignments of the same costs and quantities. List searches narrow the rows only.",
+                    "자동 수집한 FOCUS 청구 비용에서 사용량 전용 자료와 추정액을 제외했습니다. 각 이용 유형은 같은 원가와 수량을 다르게 배분한 데모입니다. 목록 검색은 표시할 행만 좁힙니다.",
+                    "تكاليف الفوترة المجمّعة تلقائيًا من FOCUS، باستثناء بيانات الاستخدام وحدها والتقديرات. يعرض كل نمط توزيعًا تجريبيًا مختلفًا للتكاليف والكميات نفسها. يقتصر بحث القائمة على الصفوف المعروضة."
+                  )}</p>
+                  {profile === "group" && <p>{t(
+                    "Each row includes only direct assignments. Subunits count once in the total.",
+                    "각 행은 직접 귀속 원가이며 하위 조직은 합계에 한 번만 포함됩니다.",
+                    "يعرض كل صف التخصيص المباشر وتُحتسب كل وحدة فرعية مرة واحدة في المجموع."
+                  )}</p>}
+                  {internal && <p>{t(
+                    "Internal shares are included in cost. This source requires separate approval. Earlier demo approvals have not been carried over.",
+                    "내부 부담액은 원가에 포함됩니다. 이 원본은 별도 승인이 필요하며 이전 데모 승인 내역은 승계하지 않습니다.",
+                    "التكلفة تشمل الحصص الداخلية. يتطلب هذا المصدر اعتمادًا منفصلًا ولا تنتقل إليه اعتمادات البيانات التجريبية السابقة."
+                  )}</p>}
+                </details>
+              </div>
             )}
           </div>
           <div className="pf-tools">
@@ -369,25 +387,6 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
             </RefreshButton>
           </div>
         </div>
-        {data?.Basis && !error && !pending && allowed && !manage && (
-          <div className="pf-basis">
-            {!summaryView && basisAmounts}
-            <details>
-              <summary>{t("Cost basis", "집계 기준", "أساس التكلفة")}</summary>
-              {summaryView && <div className="pf-tools">{basisAmounts}</div>}
-              <p>{t(
-                "Scheduled FOCUS billed costs. Usage-only records and estimates are excluded. Profiles simulate different assignments of the same costs and quantities. List searches narrow the rows only.",
-                "자동 수집한 FOCUS 청구 비용에서 사용량 전용 자료와 추정액을 제외했습니다. 각 이용 유형은 같은 원가와 수량을 다르게 배분한 데모입니다. 목록 검색은 표시할 행만 좁힙니다.",
-                "تكاليف الفوترة المجمّعة تلقائيًا من FOCUS، باستثناء بيانات الاستخدام وحدها والتقديرات. يعرض كل نمط توزيعًا تجريبيًا مختلفًا للتكاليف والكميات نفسها. يقتصر بحث القائمة على الصفوف المعروضة."
-              )}</p>
-              {internal && <p>{t(
-                "Internal shares are included in cost. This source requires separate approval. Earlier demo approvals have not been carried over.",
-                "내부 부담액은 원가에 포함됩니다. 이 원본은 별도 승인이 필요하며 이전 데모 승인 내역은 승계하지 않습니다.",
-                "التكلفة تشمل الحصص الداخلية. يتطلب هذا المصدر اعتمادًا منفصلًا ولا تنتقل إليه اعتمادات البيانات التجريبية السابقة."
-              )}</p>}
-            </details>
-          </div>
-        )}
         {!manage && allowed &&
           !error &&
           flow &&
@@ -437,16 +436,6 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
           ) : data.Detail ? (
             <>
               {internal && <InternalSummary {...flow} />}
-              {!internal && !(m && screen === "I01" && data.Split) &&
-                Object.keys(clearScope).some((k) => params.get(k)) && (
-                  <small>
-                    {t(
-                      "Full details · List filters do not apply.",
-                      "전체 상세 내역 · 목록 필터는 적용되지 않습니다.",
-                      "التفاصيل الكاملة · لا تنطبق فلاتر القائمة.",
-                    )}
-                  </small>
-                )}
               {m && screen === "I01" && data.Invoices?.length ? (
                 <SplitInvoices
                   {...flow}

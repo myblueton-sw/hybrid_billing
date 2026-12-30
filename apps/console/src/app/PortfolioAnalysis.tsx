@@ -1,4 +1,4 @@
-import { CostChange } from "./PortfolioTrace";
+import { CostDrivers } from "./PortfolioCostSummary";
 import { Lead, Ratio } from "./PortfolioFacts";
 import { CostPlot } from "./PortfolioOverview";
 import { Button } from "../shared/controls/Button";
@@ -62,7 +62,7 @@ export function CostAnalysis(p: Panel) {
       {active === "trend" ? (
         <>
           <CostPlot {...p} view="trend" />
-          <CostChange {...p} />
+          <CostDrivers {...p} />
           <ServiceTable {...p} />
         </>
       ) : active === "changes" ? (
@@ -118,7 +118,7 @@ function Changes(p: Panel) {
         )}
       </p>
     );
-  const items = [...(d.Providers ?? [])].sort(
+  const items = (d.Providers ?? []).filter((x) => x.Cost !== x.Prior).sort(
     (x, y) => Math.abs(y.Cost - y.Prior) - Math.abs(x.Cost - x.Prior),
   );
   const matched = ["manager", "state", "q"].some((key) => params.get(key));
@@ -150,7 +150,7 @@ function Changes(p: Panel) {
       )}
       {!matched && (
         <>
-          <CostChange {...p} />
+          <CostDrivers {...p} />
           <h2>
             {t(
               "Changes by provider",
@@ -159,7 +159,7 @@ function Changes(p: Panel) {
             )}{" "}
             · USD
           </h2>
-          <Grid
+          {!items.length ? <p>{t("Unchanged", "변동 없음", "دون تغيير")}</p> : <Grid
             t={t}
             title={n.changes}
             head={[
@@ -181,7 +181,7 @@ function Changes(p: Panel) {
                 </bdi>,
               ],
             }))}
-          />
+          />}
         </>
       )}
     </section>
@@ -208,10 +208,10 @@ function AI({ data: d, t, href }: Panel) {
           <dt>{t("AI share of filtered cost", "조회 원가 중 AI 비중", "نسبة الذكاء الاصطناعي من التكلفة المحددة")}</dt>
           <dd><bdi dir="ltr">{share(a.AI, d.Summary.Cost)}</bdi></dd>
         </div>
-        <div>
+        {(pending.length > 0 || a.Unattributed !== 0) && <div>
           <dt>{t("Unconfirmed use · excluded", "AI 용도 미확인 · 제외", "استخدام غير مؤكد · مستبعد")}</dt>
           <dd><bdi dir="ltr">{format(a.Unattributed)}<small>USD</small></bdi></dd>
-        </div>
+        </div>}
         <div>
           <dt>{t("Usage groups", "사용량 집계 항목", "مجموعات الاستخدام")}</dt>
           <dd>{count(rows.length)}</dd>
@@ -244,11 +244,6 @@ function AI({ data: d, t, href }: Panel) {
               id:k, cells:[n[k], <bdi dir="ltr" className="pf-num">{share(a.Categories[k].Cost, a.AI)}</bdi>, num(a.Categories[k].Cost)]
             }))}
           />}
-          {a.Categories.mapped && <p>{t(
-            "Mapped costs are assigned to AI workloads through allocation. They are included once in AI costs.",
-            "업무 서비스가 AI로 지정돼 포함된 비용은 ‘AI 업무 서비스 배분’으로 구분합니다. AI 비용 합계에 이미 포함된 금액입니다.",
-            "تشمل تكاليف الذكاء الاصطناعي المبالغ المخصصة لأعبائه مرة واحدة فقط.",
-          )}</p>}
       <details className="pf-evidence">
         <summary>
           {t(
@@ -257,6 +252,11 @@ function AI({ data: d, t, href }: Panel) {
             "طريقة تصنيف تكاليف الذكاء الاصطناعي",
           )}
         </summary>
+          {a.Categories.mapped && <p>{t(
+            "Mapped costs are assigned to AI workloads through allocation. They are included once in AI costs.",
+            "업무 서비스가 AI로 지정돼 포함된 비용은 ‘AI 업무 서비스 배분’으로 구분합니다. AI 비용 합계에 이미 포함된 금액입니다.",
+            "تشمل تكاليف الذكاء الاصطناعي المبالغ المخصصة لأعبائه مرة واحدة فقط.",
+          )}</p>}
         <p>
           {d.Policy ? t(
             "Supplier AI categories and purpose tags take priority. Other costs assigned to AI workloads are shown separately. GPU and vector services without confirmed AI use are excluded.",
@@ -333,20 +333,17 @@ function GPU({ data: d, t }: Panel) {
   const purpose = t("Purpose", "용도", "الغرض");
   return (
     <section className="pf-list">
-      <Lead
-        label={t("GPU cost", "GPU 비용", "تكلفة GPU")}
-        value={matches.length ? format(total) : "—"}
-        unit={matches.length ? "USD" : ""}
-      >
+      <dl className="pf-measures">
         <div>
-          {t("Billed hours", "과금 시간", "الساعات المفوترة")}
-          <bdi dir="ltr">{matches.length ? count(hours) + " " + unit : "—"}</bdi>
+          <dt>{t("GPU cost", "GPU 비용", "تكلفة GPU")}</dt>
+          <dd><bdi dir="ltr">{matches.length ? <>{format(total)}<small>USD</small></> : "—"}</bdi></dd>
         </div>
         <div>
-          {t("Matching records", "조회 결과", "السجلات المطابقة")}
-          <bdi>{count(matches.length)}</bdi>
+          <dt>{t("Billed hours", "과금 시간", "الساعات المفوترة")}</dt>
+          <dd><bdi dir="ltr">{matches.length ? <>{count(hours)}<small>{unit}</small></> : "—"}</bdi></dd>
         </div>
-      </Lead>
+        <div><dt>{t("Matching records", "조회 결과", "السجلات المطابقة")}</dt><dd>{count(matches.length)}</dd></div>
+      </dl>
       <details>
         <summary>
           {t(
@@ -509,29 +506,18 @@ function Tags({ data: d, t }: Panel) {
   });
   return (
     <section className="pf-list">
-      <Lead
-        label={t(
-          "Tagged share of total cost",
-          "전체 비용 중 태그가 있는 비중",
-          "نسبة التكلفة الموسومة من الإجمالي",
-        )}
-        value={share(tagged, d.Summary.Cost)}
-        unit=""
-        hint={
-          <bdi dir="ltr">
-            {format(tagged)} / {format(d.Summary.Cost)} USD
-          </bdi>
-        }
-      >
+      <dl className="pf-measures">
         <div>
-          {n.empty}
-          <bdi dir="ltr">{format(empty)} USD</bdi>
+          <dt>{t("Tagged cost", "태그가 있는 비용", "التكلفة الموسومة")}</dt>
+          <dd><bdi dir="ltr">{format(tagged)}<small>USD</small></bdi></dd>
         </div>
         <div>
-          {n.unknown}
-          <bdi dir="ltr">{format(unknown)} USD</bdi>
+          <dt>{t("Tagged share of filtered cost", "조회 원가 중 태그 비중", "نسبة التكلفة الموسومة من التكلفة المحددة")}</dt>
+          <dd><bdi dir="ltr">{share(tagged, d.Summary.Cost)}</bdi></dd>
         </div>
-      </Lead>
+        <div><dt>{n.empty}</dt><dd><bdi dir="ltr">{format(empty)}<small>USD</small></bdi></dd></div>
+        <div><dt>{n.unknown}</dt><dd><bdi dir="ltr">{format(unknown)}<small>USD</small></bdi></dd></div>
+      </dl>
       <details>
         <summary>
           {t(

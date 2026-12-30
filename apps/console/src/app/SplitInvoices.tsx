@@ -6,6 +6,7 @@ import {
   useFilterDraft,
 } from "../shared/controls/LiveFilterForm";
 import { Grid, download, num } from "./PortfolioTable";
+import { CostSummary } from "./PortfolioCostSummary";
 import { Measures, DetailButton, DetailDrawer, Pager } from "./PortfolioWorkspace";
 import type { InvoiceRow } from "./portfolio-model";
 import { useEffect, useState } from "react";
@@ -419,6 +420,7 @@ export function SplitInvoices(p: FlowProps) {
         " · " + entries.filter((x) => lifecycle(x) === s).length}
     </span>
   );
+  const adjusted = filtered.some(row => row.Total !== row.Base);
   const primary = t("Total billed", "청구 합계", "إجمالي الفواتير");
   return (
     <>
@@ -441,7 +443,7 @@ export function SplitInvoices(p: FlowProps) {
             "count",
           ],
           [count, filtered.length, "count"],
-          [change, adjustment(filtered), "change"],
+          ...(adjusted ? [[change, adjustment(filtered), "change"] as [string, number, "change"]] : []),
         ]}
       />}
       <div className="pf-inspect pf-invoice-list">
@@ -510,7 +512,7 @@ export function SplitInvoices(p: FlowProps) {
               contract,
               count,
               t("Owner", "담당자", "المسؤول"),
-              change,
+              ...(adjusted ? [change] : []),
               money,
               status,
             ]}
@@ -528,7 +530,7 @@ export function SplitInvoices(p: FlowProps) {
                   </bdi>,
                   <bdi className="pf-num">{group.length}</bdi>,
                   group[0].Manager,
-                  num(adjustment(group), true),
+                  ...(adjusted ? [num(adjustment(group), true)] : []),
                   num(total(group)),
                   badge(
                     group.some((x) => x.Pending)
@@ -627,7 +629,15 @@ export function SplitInvoices(p: FlowProps) {
               : t("Internal only", "내부 조회 전용", "للاستخدام الداخلي")}
           </small>
           </div>
-          <AllocationAmounts p={p} row={line} base={doc.Base} />
+          <CostSummary p={p} items={[
+            [money, doc.Total],
+            [t("Cost", "원가", "التكلفة"), line.Cost],
+            ...(doc.Total !== doc.Base ? [[change, doc.Total - doc.Base] as [string, number]] : []),
+          ]} />
+          <details className="pf-evidence">
+            <summary>{t("Calculation", "계산 내역", "تفاصيل الحساب")}</summary>
+            <AllocationAmounts p={p} row={line} base={doc.Base} />
+          </details>
           <CostEvidence p={p} row={line} />
           <details className="pf-evidence">
             <summary>{t("Issue history", "발행 이력", "سجل الإصدار")}</summary>

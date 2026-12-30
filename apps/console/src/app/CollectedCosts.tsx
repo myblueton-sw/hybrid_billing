@@ -1,3 +1,5 @@
+import { CostAssistant } from "./CostAssistant";
+import type { Evidence } from "./cost-assistant";
 import { useEffect, useState } from "react";
 import type { Locale } from "../shared/types";
 import { text } from "../shared/copy";
@@ -21,6 +23,7 @@ type Detail = {
   source: Entry;
   key: string;
   groups: Group[] | null;
+  evidence?: Evidence;
 };
 type Props = {
   api: string;
@@ -156,9 +159,25 @@ export function CollectedCosts({
     if (!record || !total) return;
     const ac = new AbortController();
     const [period, unit, kind, expected] = total;
-    const report = (groups: Group[] | null) => {
+    const report = (groups: Group[] | null, evidence?: Evidence) => {
       if (!ac.signal.aborted)
-        setDetail({ source: record, key: selection, groups });
+        setDetail({ source: record, key: selection, groups, evidence });
+    };
+    const query = {
+      view: "supplier",
+      connections: [record.id],
+      revision: record.revision,
+      window: record.start,
+      time: {
+        basis: "receipt",
+        zone: "UTC",
+        from: record.start,
+        until: record.end,
+      },
+      measure: "BilledCost",
+      filters: { BillingMonth: [period], BillingCurrency: [unit] },
+      groupBy: ["ServiceName"],
+      bucket: billing ? "month" : "day",
     };
     void fetch(api + "/query", {
       method: "POST",
@@ -170,26 +189,11 @@ export function CollectedCosts({
         "X-CSRF-Token": csrf,
       },
       signal: ac.signal,
-      body: JSON.stringify({
-        view: "supplier",
-        connections: [record.id],
-        revision: record.revision,
-        window: record.start,
-        time: {
-          basis: "receipt",
-          zone: "UTC",
-          from: record.start,
-          until: record.end,
-        },
-        measure: "BilledCost",
-        filters: { BillingMonth: [period], BillingCurrency: [unit] },
-        groupBy: ["ServiceName"],
-        bucket: "month",
-      }),
+      body: JSON.stringify(query),
     })
       .then(async (response) => {
         if (!response.ok) throw Error();
-        const { partitions } = await response.json();
+        const { partitions, snapshot } = await response.json();
         const part = partitions[0];
         if (
           partitions.length !== 1 ||
@@ -199,11 +203,11 @@ export function CollectedCosts({
           part.sum !== expected ||
           !Array.isArray(part.groups)
         ) throw Error();
-        report(part.groups);
+        report(part.groups, { query, snapshot, part });
       })
       .catch(() => report(null));
     return () => ac.abort();
-  }, [api, csrf, selection, record, total]);
+  }, [api, csrf, selection, record, total, billing]);
   const rows = detail && detail.source === record && detail.key === selection
     ? detail.groups
     : undefined;
@@ -218,8 +222,9 @@ export function CollectedCosts({
   useEffect(() => {
     onState(JSON.stringify([id, record?.revision, index, error]), [
       billing ? "B08:schedule:input" : "S04:schedule:costs",
+      ...(!billing && total && total[2] !== "estimate" ? ["S04:schedule:assistant"] : []),
     ]);
-  }, [id, record?.revision, index, error, billing, onState]);
+  }, [id, record?.revision, index, error, billing, onState, total]);
   return (
     <section className="fs-schedule">
       <div className="fs-controls fs-cost-head">
@@ -478,6 +483,10 @@ export function CollectedCosts({
                       ))}
                     </tbody>
                   </table>
+                  {!billing && total[2] !== "estimate" && detail?.evidence?.snapshot && (
+                    <CostAssistant key={JSON.stringify([selection, record.start, record.revision, refresh, detail.evidence.snapshot])}
+                      api={api} csrf={csrf} demo={demo} l={l} evidence={detail.evidence} />
+                  )}
                 </>
               )}
             </>

@@ -1,0 +1,298 @@
+import { Fragment, useEffect, useRef, useState } from "react";
+import { text } from "../shared/copy";
+import { Button } from "../shared/controls/Button";
+import type { Locale } from "../shared/types";
+import "./cost-assistant.css";
+
+import {
+  checkedAnswer,
+  topics,
+  type Answer,
+  type Evidence,
+} from "./cost-assistant";
+
+export function CostAssistant({
+  api,
+  csrf,
+  demo,
+  l,
+  evidence,
+}: {
+  api: string;
+  csrf: string;
+  demo: boolean;
+  l: Locale;
+  evidence: Evidence;
+}) {
+  const t = (en: string, ko: string, ar: string) => text(l, en, ko, ar);
+  const [question, ask] = useState("");
+  const [answer, show] = useState<Answer>();
+  const [state, setState] = useState("idle");
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => {
+    show(undefined);
+    setState("idle");
+    ask("");
+    return () => pending.current?.abort();
+  }, [csrf, evidence]);
+  const busy = state === "pending";
+  async function submit() {
+    if (busy || (demo && !question.trim())) return;
+    pending.current?.abort();
+    const ac = new AbortController();
+    pending.current = ac;
+    setState("pending");
+    show(undefined);
+    try {
+      const r = await fetch(api + "/query", {
+        method: "POST",
+        cache: "no-store",
+        signal: ac.signal,
+        headers: {
+          "Content-Type": "application/json",
+          "X-HB-Local-Client": "1",
+          "X-HB-Client": "console",
+          "X-CSRF-Token": csrf,
+        },
+        body: JSON.stringify({
+          ...evidence.query,
+          snapshot: evidence.snapshot,
+          assistant: { question: demo ? question.trim() : "Cost overview" },
+        }),
+      });
+      if (!r.ok) throw Error();
+      const result = checkedAnswer(evidence, await r.json());
+      if (!ac.signal.aborted) {
+        show(result);
+        setState("ready");
+      }
+    } catch {
+      if (!ac.signal.aborted) setState("error");
+    }
+  }
+  const money = (value: string) => (
+    <bdi dir="ltr">
+      {value} {evidence.part.unit}
+    </bdi>
+  );
+  const title = t("Cost assistant", "비용 분석 도우미", "مساعد تحليل التكاليف");
+  const missing = t("Insufficient data", "데이터 부족", "بيانات غير كافية");
+  const checks = {
+    concentration: t(
+      "The leading service accounts for at least half of positive service totals. Check its usage and rates first.",
+      "가장 큰 서비스가 양수인 서비스별 순비용 합계의 절반 이상을 차지합니다. 이 서비스의 사용량과 요율부터 확인하세요.",
+      "تمثل الخدمة الأعلى تكلفة نصف مجموع تكاليف الخدمات الموجبة على الأقل. راجع استخدامها وأسعارها أولًا.",
+    ),
+    rates: t(
+      "Compare unit prices and quantities for the same service and unit.",
+      "같은 서비스와 단위를 기준으로 단가와 사용량을 비교하세요.",
+      "قارن أسعار الوحدات والكميات للخدمة والوحدة نفسيهما.",
+    ),
+    change: t(
+      "Daily cost changed. Compare the services billed on the first and last days.",
+      "일별 비용이 달라졌습니다. 첫날과 마지막 날에 청구된 서비스를 비교하세요.",
+      "تغيرت التكلفة اليومية. قارن الخدمات المفوترة في اليومين الأول والأخير.",
+    ),
+    history: t(
+      "Check the delivery for gaps or credits before forecasting.",
+      "예측 전에 수집 기간의 누락과 크레딧을 확인하세요.",
+      "تحقق من الفجوات والأرصدة الدائنة قبل التوقع.",
+    ),
+    baseline: t(
+      "Check whether the last week included one-time charges before using this projection.",
+      "예상 비용을 사용하기 전에 지난 7일에 일회성 요금이 있었는지 확인하세요.",
+      "تحقّق من الرسوم غير المتكررة في الأيام السبعة الماضية قبل استخدام التوقع.",
+    ),
+    coverage: t(
+      "Check which usage is already covered before comparing new commitments.",
+      "추가 약정을 비교하기 전에 기존 약정이 적용된 사용량을 확인하세요.",
+      "تحقق من الاستخدام المشمول حاليًا قبل مقارنة الالتزامات الجديدة.",
+    ),
+    utilization: t(
+      "Review hourly utilization before reducing capacity.",
+      "용량을 줄이기 전에 시간대별 사용률을 검토하세요.",
+      "راجع الاستخدام لكل ساعة قبل تقليل السعة.",
+    ),
+  };
+  const sections = {
+    cost: (
+      <>
+        <dt>
+          {t(
+            "Largest positive service cost",
+            "순비용이 가장 큰 서비스",
+            "أكبر تكلفة خدمة موجبة",
+          )}
+        </dt>
+        <dd>
+          {answer?.top ? (
+            <>
+              <bdi>
+                {answer.top.key[0] || t("Unspecified", "미지정", "غير محدد")}
+              </bdi>{" "}
+              · {money(answer.top.sum)}
+            </>
+          ) : (
+            t("No positive cost", "양수 비용 없음", "لا توجد تكلفة موجبة")
+          )}
+        </dd>
+        <dt>
+          {t(
+            "Last day minus first",
+            "마지막 날과 첫날의 비용 차이",
+            "تكلفة آخر يوم ناقص أول يوم",
+          )}
+        </dt>
+        <dd>{answer?.change != null ? money(answer.change) : missing}</dd>
+      </>
+    ),
+    forecast: (
+      <>
+        <dt>
+          {t("Next 7 days", "향후 7일 예상 비용", "توقع الأيام السبعة التالية")}
+        </dt>
+        <dd>
+          {answer?.nextSeven != null ? money(answer.nextSeven) : missing} ·{" "}
+          {t(
+            "Assumes the last 7 days repeat. Requires full UTC days without gaps or negative daily totals. Net costs may include credits.",
+            "직전 7일의 비용이 반복된다고 가정합니다. UTC 기준으로 누락되거나 순비용이 음수인 날이 없어야 합니다. 순비용에는 크레딧이 포함될 수 있습니다.",
+            "بافتراض تكرار آخر 7 أيام كاملة بالتوقيت العالمي دون فجوات أو مجاميع يومية سالبة. قد تشمل التكاليف الصافية أرصدة دائنة.",
+          )}
+        </dd>
+      </>
+    ),
+    commitments: (
+      <>
+        <dt>RI · Savings Plans</dt>
+        <dd>
+          {t(
+            "Compare eligible hourly demand with existing coverage. Rates, fees and term are needed to estimate net savings.",
+            "시간별 약정 대상 사용량과 기존 약정 적용량을 비교하세요. 순절감액 계산에는 요율, 수수료, 약정 기간이 필요합니다.",
+            "قارن الاستخدام المؤهل كل ساعة بالتغطية الحالية. يتطلب تقدير صافي التوفير الأسعار والرسوم ومدة الالتزام.",
+          )}
+        </dd>
+      </>
+    ),
+    operations: (
+      <>
+        <dt>{t("Other savings", "약정 외 절감 방법", "طرق أخرى للتوفير")}</dt>
+        <dd>
+          {t(
+            "Check utilization before resizing or scheduling shutdowns. Review storage retention and retrieval charges before changing tiers.",
+            "사양 조정이나 예약 중지 전에는 사용률을 확인하세요. 스토리지 등급 변경 전에는 보관 기간과 데이터 조회 요금을 비교하세요.",
+            "تحقّق من الاستخدام قبل تغيير الحجم أو جدولة الإيقاف. راجع مدة الاحتفاظ ورسوم الاسترجاع قبل تغيير فئة التخزين.",
+          )}
+        </dd>
+      </>
+    ),
+  };
+  return (
+    <section className="fs-assist" aria-label={title}>
+      <h3>{title}</h3>
+      <p id="cost-help">
+        {demo
+          ? t(
+              "Local Qwen prioritizes topics. Ask about costs, forecasts or savings. Omit sensitive information.",
+              "로컬 Qwen이 질문에 맞는 항목을 먼저 보여줍니다. 비용, 예측, 절감 방법을 질문하세요. 민감한 정보는 입력하지 마세요.",
+              "يرتب Qwen المحلي المواضيع حسب السؤال. اسأل عن التكلفة أو التوقعات أو التوفير دون معلومات حساسة.",
+            )
+          : t(
+              "Calculated locally without Qwen.",
+              "Qwen 없이 계산합니다.",
+              "تُحسب النتائج محليًا دون Qwen.",
+            )}
+      </p>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        {demo && (
+          <input
+            dir="auto"
+            required
+            pattern=".*\S.*"
+            aria-label={t("Question", "질문", "السؤال")}
+            aria-describedby="cost-help"
+            placeholder={t(
+              "What could next week cost?",
+              "다음 주 예상 비용은?",
+              "ما التكلفة المتوقعة للأسبوع المقبل؟",
+            )}
+            maxLength={300}
+            value={question}
+            readOnly={busy}
+            onChange={(event) => {
+              ask(event.target.value);
+              show(undefined);
+              setState("idle");
+            }}
+          />
+        )}
+        <Button type="submit" busy={busy} variant="primary">
+          {busy
+            ? t("Analyzing…", "분석 중…", "جارٍ التحليل…")
+            : state === "error"
+              ? t("Retry", "다시 시도", "إعادة المحاولة")
+              : t("Analyze", "분석", "تحليل")}
+        </Button>
+        {demo && <small dir="ltr">{question.length}/300</small>}
+      </form>
+      {state === "error" && (
+        <p role="alert">
+          {t(
+            "Analysis unavailable. Refresh the source and retry.",
+            "분석할 수 없습니다. 원본을 새로 고친 후 다시 시도하세요.",
+            "التحليل غير متاح. حدّث المصدر وأعد المحاولة.",
+          )}
+        </p>
+      )}
+      <div role="status" aria-live="polite">
+        {answer && (
+          <>
+            {demo && (
+              <p>
+                {answer.focus
+                  ? t(
+                      "Topic order by Qwen and rules",
+                      "Qwen과 규칙에 따른 표시 순서",
+                      "ترتيب المواضيع حسب Qwen والقواعد",
+                    )
+                  : t(
+                      "Qwen unavailable. Showing calculated results.",
+                      "Qwen을 사용할 수 없어 계산 결과만 표시합니다.",
+                      "Qwen غير متاح. تُعرض النتائج المحسوبة.",
+                    )}
+              </p>
+            )}
+            {answer.check && (
+              <p>
+                <strong>
+                  {t("Qwen suggests", "Qwen 추천", "اقتراح Qwen")}
+                </strong>{" "}
+                · {checks[answer.check]}
+              </p>
+            )}
+            <dl>
+              {[...new Set([answer.focus, ...topics])].map(
+                (k) => k && <Fragment key={k}>{sections[k]}</Fragment>,
+              )}
+            </dl>
+            <p>
+              {t(
+                "Charge start · UTC · revision",
+                "비용 발생 시작 시각 · UTC · 수집본 버전",
+                "بداية الرسوم · UTC · الإصدار",
+              )}{" "}
+              {evidence.query.revision} ·{" "}
+              <bdi dir="ltr">
+                {evidence.query.time.from} – {evidence.query.time.until}
+              </bdi>
+            </p>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}

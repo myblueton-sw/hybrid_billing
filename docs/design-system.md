@@ -102,3 +102,7 @@ The console now exposes a per-screen review control and stable IDs for the curre
 ## OS-independent installation and operation
 
 The owner requires installation and operation without dependence on a particular OS. The [platform rule](../.agents/rules/platform-independence.md) governs all designs. Frontend preview tooling uses portable Node/npm commands and standard browser APIs, with local fonts/assets and explicit storage capability failures. macOS execution evidence does not certify Windows, Linux, every browser or production installations; those combinations remain unverified until tested.
+
+## S04 cost assistant
+
+The [S04 assistant](features/HYB-558/plan.md) follows the source table with a neutral divider. Keep its prompt and action together, use logical alignment and isolate amounts LTR. The result list collapses at 820px.

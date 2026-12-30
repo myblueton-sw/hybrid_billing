@@ -77,3 +77,9 @@ For a partial invoice credit, follow the [tax correction rules](../features/HYB-
 This reference describes source and documented intent. It does not certify deployment, browser acceptance, permissions in a particular workspace or live financial outcomes.
 
 Source snapshot [1be2e7a6](https://github.com/myblueton-sw/hybrid_billing/tree/1be2e7a6f51c8a25784eeb04063d5858545fd959) · [HYB-539](https://linear.app/myblueton/issue/HYB-539). Runtime behavior remains UNVERIFIED.
+
+## Ask about one collected source
+
+In the scheduled [cost explorer](menus.md), authorized administrators select a verified delivery, billing month and currency. The [cost assistant](../../apps/console/src/app/CostAssistant.tsx) submits a pinned daily BilledCost query through the existing schedule API. No new permission is granted. The [analysis module](../../modules/focus_import/cost_assistant.py) computes exact net amounts. Forecasts assume the last seven days repeat. Daily or sparse deliveries often lack sufficient history.
+
+For optional synthetic demo question routing, run Ollama with the locally installed model `qwen3:0.6b` at 127.0.0.1 port 11434 on the API host. No model download occurs in the application. Use only synthetic questions. When you submit, the question and coarse cost signals reach that local process. Model selection and explicit commitment terms prioritize the topics. A second constrained selection recommends a check from the available evidence, such as reviewing a dominant service or checking missing history. The model cannot supply amounts or execute an action. A model failure leaves the calculated results available. Outside demo, only calculated analysis is offered. See the [contract and limits](../features/HYB-558/plan.md).

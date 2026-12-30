@@ -1,0 +1,52 @@
+.fs-assist, .fs-assist form, .fs-assist dl {
+  display: grid;
+  gap: var(--space-12);
+  min-inline-size: 0;
+}
+.fs-assist {
+  border-block-start: 1px solid var(--border-divider);
+  padding-block-start: var(--space-16);
+}
+.fs-assist h3, .fs-assist dl, .fs-assist dd {
+  margin: 0;
+  font-size: var(--text-14);
+}
+.fs-assist form {
+  grid-template-columns: minmax(0, 1fr) auto;
+  max-inline-size: min(100%, 48rem);
+  gap: var(--space-8);
+}
+.fs-assist input, .fs-assist button {
+  min-block-size: var(--space-40);
+}
+.fs-assist input {
+  font: inherit;
+  border: 1px solid var(--border-input);
+  padding-inline: var(--space-12);
+  min-inline-size: 0;
+}
+.fs-assist small {
+  grid-column: 1 / -1;
+  text-align: end;
+  color: var(--text-muted);
+  font-size: var(--text-13);
+}
+.fs-assist dl {
+  grid-template-columns: 12rem minmax(0, 1fr);
+}
+.fs-assist p, .fs-assist dd {
+  max-inline-size: 72ch;
+}
+.fs-assist dt, .fs-assist h3 {
+  font-weight: var(--weight-strong);
+}
+@media (max-width: 820px) {
+  .fs-assist dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+}
+.fs-assist [role="status"]:not(:empty) {
+  display: grid;
+  gap: var(--space-16);
+}

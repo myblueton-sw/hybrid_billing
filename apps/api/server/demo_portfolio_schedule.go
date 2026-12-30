@@ -95,6 +95,7 @@ func scheduledExport(input []scheduledInput) (sampleExport, error) {
 	if e := meteredExport(&out, by); e != nil {
 		return out, e
 	}
+	out.scheduled = input
 	return out, nil
 }
 

@@ -121,7 +121,14 @@ class Receipt(models.Model):
         move = receipt.move
         require((move.state == "draft" and not receipt.approver and fingerprint(move) == receipt.original)
                 or (move.state == "posted" and receipt.approver and receipt.number == move.name))
-        return {"Key": invoice["Key"], "ID": move.id, "State": move.state, "Number": receipt.number or ""}
+        totals = (move.amount_untaxed, move.amount_tax, move.amount_total)
+        require(move.company_id.id == scope["Company"] and move.currency_id.name == scope["Currency"])
+        require(move.partner_id.id == scope["Customer"] and move.ref == invoice["Key"])
+        require(all(Decimal(str(v)) == Decimal(invoice[k]) for k, v in zip(("Net", "Tax", "Gross"), totals)))
+        return {"Key": invoice["Key"], "ID": move.id, "State": move.state, "Number": receipt.number or "",
+                "Currency": move.currency_id.name,
+                **{k: format(Decimal(str(v)), f".{move.currency_id.decimal_places}f")
+                   for k, v in zip(("Net", "Tax", "Gross"), totals)}}
 
 
 class Invoice(models.Model):

@@ -190,10 +190,6 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return
 		}
-		internal := sim
-		if sim.fixtures != nil && !active.alternateSample {
-			internal = sim.fixtures
-		}
 		reviewer := s.portfolioMember(active, answer, replayReviewUser)
 		if post && (payload.InternalProfile != "" || payload.Entry != nil || payload.Saved != nil || cmd.Action == "approve-internal" || cmd.Action == "submit-internal") {
 			admin := active.directDemo && answer.Workspace() == SampleWorkspace && answer.Role() == identity.Administrator && answer.User() == SampleAdmin && !s.held() && s.sampleWriteAllowed(answer)
@@ -201,7 +197,10 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 				err = errPortfolioDenied
 				return
 			}
-			l, e := internal.ledger(active, s.clock())
+			l, e := sim.ledger(active, s.clock())
+			if e == nil && l.common != nil {
+				l = l.common
+			}
 			if e != nil {
 				err = e
 				return
@@ -249,7 +248,10 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 				err = errPortfolioDenied
 				return
 			}
-			l, e := internal.ledger(active, s.clock())
+			l, e := sim.ledger(active, s.clock())
+			if e == nil && l.common != nil {
+				l = l.common
+			}
 			if e != nil {
 				err = e
 				return
@@ -287,11 +289,10 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 			err = errPortfolioDenied
 			return
 		}
-		viewSim := sim
-		if sim.fixtures != nil && !active.alternateSample && ((!post && q.Profile != "msp") || (post && (cmd.Action == "" || cmd.Action == "switch" && cmd.Version != "" && sim.fixtures.ledgers[0] != nil && cmd.Version == sim.fixtures.ledgers[0].version()))) {
-			viewSim = sim.fixtures
+		ledger, loadErr := sim.ledger(active, s.clock())
+		if loadErr == nil && ledger.common != nil && ((!post && q.Profile != "msp") || (post && (cmd.Action == "" || cmd.Action == "switch" && cmd.Version == ledger.common.version()))) {
+			ledger = ledger.common
 		}
-		ledger, loadErr := viewSim.ledger(active, s.clock())
 		if loadErr != nil {
 			err = loadErr
 			return

@@ -3,7 +3,7 @@ type: Reference
 title: Console menu and action reference
 description: Screen names, routes, related work, profile differences and unavailable actions.
 status: draft
-ticket: HYB-562
+ticket: HYB-564
 updated: 2026-12-30
 ---
 
@@ -122,7 +122,7 @@ Administrators can open **Automatic collection** at `#/onboarding?schedule=1`. C
 
 | Screen | Menu label | Route | Parent or audience | Task and availability |
 | --- | --- | --- | --- | --- |
-| [S01](../../apps/console/src/modules/onboarding/screens.json) | 연결 / Connections | `#/connections` | Direct entry | In the administrator hub, expand **ERP connection guide · Odoo 19** for roles, installation, commands, approval and copyable examples. [Read the runbook](install-and-build.md#erp-connect). Source connections and permissions remain separate. |
+| [S01](../../apps/console/src/modules/onboarding/screens.json) | 연결 / Connections | `#/connections` | Direct entry | Choose **Help → Administrator guide → Connections** and expand **Odoo 19 setup** for roles, installation, commands, approval and copyable examples. [Read the runbook](install-and-build.md#erp-connect). Source connections and permissions remain separate. |
 | [S02](../../apps/console/src/modules/onboarding/screens.json) · [spec](../../docs/ui/screens/S02/spec.md) | 온보딩 / Onboarding | `#/onboarding` | S01 | Set up a new cloud billing source step by step and hand it over for activation. |
 | [S03](../../apps/console/src/modules/sources/screens.json) · [spec](../../docs/ui/screens/S03/spec.md) | 수집 내역 / Received inputs | `#/imports` | Direct entry | Check received source files, quarantined files and whether each period is complete. |
 | [S05](../../apps/console/src/modules/sources/screens.json) | 증빙 / Evidence | `#/evidence` | S03 | Find the original source files and preserved evidence behind collected data. |
@@ -176,7 +176,11 @@ In the private console, use **Add account → FOCUS services → Open another FO
 
 The demo account button requests the current login for the selected identity, even if the server restarted after loading the page. While the first portfolio is being validated, the console waits and repeats only the portfolio read for up to two minutes.
 
-For the primary demo tenant with the scheduler enabled, open Automatic collection and choose an account and month. Follow **MSP allocations** in the scheduled cost explorer. The MSP home, cost explorer and Showback use the same four months of collected data. The billing account filter selects a provider account such as aws-02. Each allocation ID belongs to one such account. The supplier files contain monthly totals. Synthetic subaccounts and customer tags link demo service usage to contracts. Conflicting ownership blocks allocation. Direct cost follows metered consumption. Shared costs are distributed within each billing account and service in proportion to usage by default. Usage-only reports and estimates stay outside the billable total.
+For the primary demo tenant with the scheduler enabled, open Automatic collection and choose an account and month. Follow **MSP allocations** in the scheduled cost explorer. MSP, enterprise, group and personal portfolio menus use the same four months of collected data. The billing account filter selects a provider account such as aws-02. Each allocation ID belongs to one such account. The scheduler verifies daily entries and aggregates them by billing account and month. Synthetic subaccounts and customer tags link demo service usage to contracts. Conflicting ownership blocks allocation. Direct cost follows metered consumption. Shared costs are distributed within each billing account and service in proportion to usage by default. Usage-only reports and estimates stay outside the billable total.
+
+In the [portfolio header](../../apps/console/src/app/Portfolio.tsx), compare **Monthly source cost** (full access only) with **Assigned cost in scope**. The account count covers distinct billed accounts, not allocation lines. A provider or account filter narrows the assigned cost. List search affects matching rows. Expand **Cost basis** for exclusions. Each profile simulates a different assignment of the same quantities and costs. The [Cost explorer CSV](../../apps/console/src/app/PortfolioSources.tsx) separates billing account and allocation ID. Neither estimates nor usage-only inputs increase billed cost.
+
+In enterprise and group views the assigned amount includes the internal share. Never add that share to the assigned cost. Earlier approvals on unrelated sample costs do not authorize this source. February remains a preview. Other tenants and standalone fixtures can have different totals.
 
 Select an allocation ID or account in Automatic collection, Cost explorer, Allocation and Showback, or a customer's Monthly settlement lines. In Invoices, open the customer and select an invoice number. On a wide screen, select another row to compare records beside the list. On a narrow screen, close the full-screen detail to return to the row. Switching records clears unsubmitted edits. Expand **Usage and source details** for the available meter or source evidence. [Cost breakdowns](../../apps/console/src/app/PortfolioEvidence.tsx) show direct and shared costs when supplied, separately from customer charges. In an open month, choose **Edit allocation** in Showback to change the assignment.
 

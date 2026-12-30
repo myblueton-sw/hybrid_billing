@@ -9,7 +9,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/apps/api/demoload"
 )
 
-func TestScheduledMSP(t *testing.T) {
+func scheduledTestRows() []scheduledInput {
 	var input []scheduledInput
 	for _, p := range demoload.FocusProfiles() {
 		for i := 1; i <= 2; i++ {
@@ -22,6 +22,11 @@ func TestScheduledMSP(t *testing.T) {
 			}
 		}
 	}
+	return input
+}
+
+func TestScheduledMSP(t *testing.T) {
+	input := scheduledTestRows()
 	if _, e := scheduledExport(input[1:]); e == nil {
 		t.Fatal("accepted incomplete source")
 	}

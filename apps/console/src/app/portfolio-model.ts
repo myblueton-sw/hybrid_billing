@@ -114,6 +114,7 @@ export type View = {
     Used: number; SharedUnits: number; Direct: number; Shared: number;
     Rate: number; Manual: boolean; Scope?: string; Method?: string;
   }>;
+  Basis?: { Accounts: number; Source?: number };
   SourceAccounts?: Record<string, string>;
   Locked?: boolean;
   Supplemental?: Pick<Account, "Provider" | "Account" | "Name">[];

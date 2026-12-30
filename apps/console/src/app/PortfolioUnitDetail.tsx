@@ -37,7 +37,7 @@ export function UnitDetail(p: Panel) {
             "معاينة غير معتمدة",
           );
   const headers = [
-    t("Provider · account", "공급사 · 계정", "المزوّد والحساب"),
+    d.Basis ? t("Account · allocation", "청구 계정 · 배분 ID", "الحساب والتوزيع") : t("Provider · account", "공급사 · 계정", "المزوّد والحساب"),
     t("Source → recipient", "원천 → 배분 대상", "المصدر والمستفيد"),
     t("Policy · period", "정책 · 적용 기간", "السياسة والفترة"),
     cost,
@@ -64,7 +64,7 @@ export function UnitDetail(p: Panel) {
     add(x.Source, x.Cost - x.Share);
   }
   const csv = entries.map((x) => [
-    x.Provider + " · " + x.Account,
+    (d.SourceAccounts?.[x.Account] ?? x.Provider) + " · " + x.Account,
     name(x.Source) + " → " + name(x.Beneficiary),
     [rule(x).label, rule(x).group, rule(x).period].filter(Boolean).join(" · "),
     format(x.Cost),
@@ -101,7 +101,7 @@ export function UnitDetail(p: Panel) {
                 <bdi>
                   {providers.length <= 3
                     ? providers.join(", ")
-                    : entries.length + " " + t("accounts", "계정", "حسابات")}
+                    : entries.length + " " + (d.Basis ? t("allocations", "배분 항목", "توزيعات") : t("accounts", "계정", "حسابات"))}
                 </bdi>
               </>
             )}
@@ -207,7 +207,7 @@ export function UnitDetail(p: Panel) {
         <>
           <div className="pf-row">
             <h3>
-              {t("Account breakdown", "계정별 배분 근거", "تفاصيل الحسابات")} ·
+              {d.Basis ? t("Allocation breakdown", "항목별 배분 근거", "تفاصيل التوزيع") : t("Account breakdown", "계정별 배분 근거", "تفاصيل الحسابات")} ·
               USD
             </h3>
             <small>
@@ -245,7 +245,7 @@ export function UnitDetail(p: Panel) {
                           <bdi>{x.Account}</bdi>
                         </button>
                         <small>
-                          <bdi>{x.Provider}</bdi>
+                          <bdi>{d.SourceAccounts?.[x.Account] ?? x.Provider}</bdi>
                           {x.Service !== x.Provider && (
                             <>
                               {" "}

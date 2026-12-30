@@ -145,6 +145,9 @@ func (s *Server) executeScheduledInvoice(v scheduledInvoice) (status string) {
 }
 
 func (s *Server) startInvoiceScheduler() {
+	if s.cfg.UnattendedInvoices {
+		s.startAutomation()
+	}
 	s.invoiceQueue = make(map[[2]string]scheduledInvoice)
 	s.workers.Add(1)
 	go func() {

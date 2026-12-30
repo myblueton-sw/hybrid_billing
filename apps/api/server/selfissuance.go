@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/myblueton-sw/hybrid_billing/modules/approvals"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/draftauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
@@ -92,12 +93,15 @@ func selfRows(c chargeCandidate, proof *adjustmentProof) ([]financialERPResultRo
 }
 
 func (s *Server) selfChargeSource(ws, request, digest, actor string) (financialIssuanceSourceView, error) {
-	bad := func() (financialIssuanceSourceView, error) {
-		return financialIssuanceSourceView{}, commands.Fail(commands.EvidenceStale)
-	}
 	sub, err := s.currentFinancialChargeLocked(ws, request, digest, actor)
 	if err != nil {
 		return financialIssuanceSourceView{}, err
+	}
+	return s.selfSourceFacts(ws, request, digest, sub, func(b *financialIssuanceSource) error { return s.bindSelfTax(b, actor) })
+}
+func (s *Server) selfSourceFacts(ws, request, digest string, sub approvals.Subject, bind func(*financialIssuanceSource) error) (financialIssuanceSourceView, error) {
+	bad := func() (financialIssuanceSourceView, error) {
+		return financialIssuanceSourceView{}, commands.Fail(commands.EvidenceStale)
 	}
 	r, b, err := s.financialChargeRecord(ws, request)
 	scale, supported := selfCurrencyScale(sub.Currency)
@@ -154,7 +158,7 @@ func (s *Server) selfChargeSource(ws, request, digest, actor string) (financialI
 		zero = "0"
 	}
 	basis := financialIssuanceSource{Schema: selfSchema, Workspace: ws, Profile: selfProfile, FinalRequest: request, FinalDigest: digest, Subject: sub, Decision: r.Decisions[0], Contract: o.Contract, BillingProfile: o.BillingProfile, BillingRevision: link.BillingRevision, Document: o.Document, Candidate: in.ID, CandidateDigest: c.Digest, Customer: in.Customer, Period: link.Period, Net: documentFixed(n, scale), Tax: zero, Scale: scale, Rows: rows, Contributors: contributors, Adjustment: proof}
-	if (s.taxBook != nil || sub.Currency != "USD") && s.bindSelfTax(&basis, actor) != nil {
+	if (s.taxBook != nil || sub.Currency != "USD") && bind(&basis) != nil {
 		return bad()
 	}
 	hash, err := financialEvidenceDigest("issuance_source", basis)

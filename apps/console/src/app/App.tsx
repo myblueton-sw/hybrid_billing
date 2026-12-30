@@ -1,3 +1,4 @@
+import { AdministratorGuide, guideTitle } from "./AdministratorGuide";
 import { operationsSuffix } from "../shared/scope-query";
 import {Portfolio} from "./Portfolio";
 import {PortfolioNav} from "./PortfolioNav";
@@ -94,6 +95,12 @@ export default function App() {
   const operating = useOperatingMode();
   const workDisclosure = useHeaderDisclosure();
   const helpDisclosure = useHeaderDisclosure();
+  const [guideOpen,setGuideOpen]=useState(false);
+  const openGuide=()=>{
+    const menu=helpDisclosure.current;
+    if(menu?.open){menu.open=false;menu.querySelector("summary")?.focus()}
+    setGuideOpen(true);
+  };
   const [mobile, setMobile] = useState(() => window.innerWidth < 768);
   const [wide, setWide] = useState(() => window.innerWidth >= 1024);
   const [navOpen, setNavOpen] = useState(false);
@@ -501,6 +508,7 @@ export default function App() {
           <span className="shell-chevron" aria-hidden="true" />
         </summary>
         <div className="shell-popover">
+          {audience==="admin" && place.tools==="header" && <button type="button" data-guide-entry="help" onClick={openGuide}>{guideTitle(l)}</button>}
           <button type="button" onClick={() => navigate("/help/contribute")}>
             {local(l, [
               "기여·지원",
@@ -540,6 +548,7 @@ export default function App() {
     tasks: [local(l, ["내 작업·알림", "My work and notifications", "أعمالي والإشعارات"]), () => navigate("/tasks")],
     jobs: [local(l, ["실행 중 작업", "Background jobs", "المهام الخلفية"]), openJobs],
     assistant: ["AI Assistant", () => navigate("/assistant")],
+    guide: [guideTitle(l),openGuide],
     support: [local(l, ["기여·지원", "Contribution and support", "المساهمة والدعم"]), () => navigate("/help/contribute")],
     security: [local(l, titles.M05), () => navigate("/my-security")],
     developer: [local(l, ["개발 모드 종료", "Exit developer mode", "إنهاء وضع المطور"]), () => changeScope({ review: "" })],
@@ -552,7 +561,7 @@ export default function App() {
       environment={privateAdmin ? local(l, ["개인 관리자","Private administrator","المسؤول الخاص"]) : environment}
       preview={privateAdmin ? undefined : <PreviewLabel l={l} />}
       onSignOut={serviceSession?.signOut}
-      actions={privateAdmin ? [] : accountActionKeys({ developer, toolsInAccount: place.tools === "account", tasks: hasTasks, assistant: hasAssistant }).map((key) => ({
+      actions={privateAdmin ? [] : accountActionKeys({ developer, guide: audience==="admin" && place.tools!=="header", toolsInAccount: place.tools === "account", tasks: hasTasks, assistant: hasAssistant }).map((key) => ({
         key,
         label: accountLabels[key][0],
         onSelect: accountLabels[key][1],
@@ -1202,6 +1211,7 @@ export default function App() {
           )}
         </main>
       </div>
+      {guideOpen && audience === "admin" && <AdministratorGuide l={l} onClose={()=>setGuideOpen(false)} />}
       {jobsOpen && (
         <Dialog
           l={l}

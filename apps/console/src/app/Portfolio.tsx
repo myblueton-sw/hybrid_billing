@@ -5,6 +5,7 @@ import { RefreshButton } from "../shared/controls/Button";
 import type { Locale } from "../shared/types";
 import {
   address,
+  format,
   labels,
   menus,
   modes,
@@ -346,6 +347,34 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
             </RefreshButton>
           </div>
         </div>
+        {data?.Basis && !error && !pending && allowed && !manage && (
+          <div className="pf-basis">
+            {data.Basis.Source != null && (
+              <span>{t("Monthly source cost", "월 전체 원가", "إجمالي تكلفة المصدر للشهر")}
+                <bdi dir="ltr">{format(data.Basis.Source)} USD</bdi>
+              </span>
+            )}
+            <span>{t("Billing accounts in scope", "선택 범위 청구 계정", "حسابات الفوترة في النطاق")}
+              <bdi dir="ltr">{data.Basis.Accounts}</bdi>
+            </span>
+            <span>{t("Assigned cost in scope", "선택 범위 귀속 원가", "التكلفة المخصصة للنطاق")}
+              <bdi dir="ltr">{format((data.Detail ?? data.Summary).Cost)} USD</bdi>
+            </span>
+            <details>
+              <summary>{t("Cost basis", "집계 기준", "أساس التكلفة")}</summary>
+              <p>{t(
+                "Scheduled FOCUS billed costs. Usage-only records and estimates are excluded. Profiles simulate different assignments of the same costs and quantities. List searches narrow the rows only.",
+                "자동 수집한 FOCUS 청구 비용에서 사용량 전용 자료와 추정액을 제외했습니다. 각 이용 유형은 같은 원가와 수량을 다르게 배분한 데모입니다. 목록 검색은 표시할 행만 좁힙니다.",
+                "تكاليف الفوترة المجمّعة تلقائيًا من FOCUS، باستثناء بيانات الاستخدام وحدها والتقديرات. يعرض كل نمط توزيعًا تجريبيًا مختلفًا للتكاليف والكميات نفسها. يقتصر بحث القائمة على الصفوف المعروضة."
+              )}</p>
+              {internal && <p>{t(
+                "Internal shares are included in cost. This source requires separate approval. Earlier demo approvals have not been carried over.",
+                "내부 부담액은 원가에 포함됩니다. 이 원본은 별도 승인이 필요하며 이전 데모 승인 내역은 승계하지 않습니다.",
+                "التكلفة تشمل الحصص الداخلية. يتطلب هذا المصدر اعتمادًا منفصلًا ولا تنتقل إليه اعتمادات البيانات التجريبية السابقة."
+              )}</p>}
+            </details>
+          </div>
+        )}
         {!manage && allowed &&
           !error &&
           flow &&
@@ -461,7 +490,11 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
                               "USD",
                             ],
                             [
-                              data.Rows.length !== data.Matches &&
+                              data.Basis
+                                ? data.Rows.length !== data.Matches && data.Total !== data.Matches
+                                  ? t("Allocations before list filters", "목록 필터 전 배분 항목", "التوزيعات قبل تصفية القائمة")
+                                  : t("Allocations", "배분 항목", "التوزيعات")
+                                : data.Rows.length !== data.Matches &&
                               data.Total !== data.Matches
                                 ? t(
                                     "Accounts before list filters",

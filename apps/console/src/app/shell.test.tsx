@@ -43,7 +43,7 @@ test("header utilities stay in one row: the panel takes them below 1024px, and t
   assert.deepEqual(utilityPlace("none", true, false), { tools: "header", language: "header" });
   assert.deepEqual(utilityPlace("none", false, false), { tools: "account", language: "header" });
   assert.deepEqual(utilityPlace("none", false, true), { tools: "account", language: "header" });
-  assert.deepEqual(accountActionKeys({ developer: false, toolsInAccount: true, tasks: true, assistant: false }), ["tasks", "jobs", "support", "security"]);
+  assert.deepEqual(accountActionKeys({ developer: false, guide: true, toolsInAccount: true, tasks: true, assistant: false }), ["tasks", "jobs", "guide", "support", "security"]);
   assert.deepEqual(accountActionKeys({ developer: false, toolsInAccount: false, tasks: true, assistant: true }), ["security"]);
 });
 

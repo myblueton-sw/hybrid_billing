@@ -24,6 +24,9 @@ func (l *sampleLedger) scopes(profile string) (scopeBook, error) {
 	}
 	var saved scopeBook
 	e := readPortfolioLedger(l.file+"."+profile+".views", &saved)
+	if errors.Is(e, os.ErrNotExist) && l.legacy != "" {
+		e = readPortfolioLedger(l.legacy+"."+profile+".views", &saved)
+	}
 	if errors.Is(e, os.ErrNotExist) {
 		return b, nil
 	}
@@ -84,6 +87,9 @@ func (l *sampleLedger) changeScope(profile string, revision int, view portfolioS
 				providers[s.Provider] = true
 				services[s.Service] = true
 				accounts[s.Account] = true
+				if s.Parent != "" {
+					accounts[s.Parent] = true
+				}
 			}
 		}
 		if !validScopeItems(view.Area, areas) || !validScopeItems(view.Provider, providers) || !validScopeItems(view.Business, services) || !validScopeItems(view.Account, accounts) {

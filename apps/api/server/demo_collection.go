@@ -42,7 +42,7 @@ type simulationFile struct {
 type focusSimulation struct {
 	pollInputs func() ([]scheduledInput, error)
 	inputs     func() ([]scheduledInput, error)
-	fixtures   *focusSimulation
+
 	ledgers    [2]*sampleLedger
 	nextPoll   time.Time
 	background bool

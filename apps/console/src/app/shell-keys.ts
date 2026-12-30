@@ -40,9 +40,10 @@ export function utilityPlace(mode: NavMode, persistent: boolean, narrow: boolean
   return { tools: "header", language: "header" };
 }
 
-export type AccountActionKey = "tasks" | "jobs" | "assistant" | "support" | "security" | "developer" | "signin-preview";
+export type AccountActionKey = "tasks" | "jobs" | "assistant" | "guide" | "support" | "security" | "developer" | "signin-preview";
 
-export function accountActionKeys({ developer, toolsInAccount, tasks, assistant }: {
+export function accountActionKeys({ developer, toolsInAccount, tasks, assistant, guide }: {
+  guide?: boolean;
   developer: boolean;
   toolsInAccount: boolean;
   tasks: boolean;
@@ -53,8 +54,9 @@ export function accountActionKeys({ developer, toolsInAccount, tasks, assistant 
     if (tasks) keys.push("tasks");
     keys.push("jobs");
     if (assistant) keys.push("assistant");
-    keys.push("support");
   }
+  if (guide) keys.push("guide");
+  if (toolsInAccount) keys.push("support");
   keys.push("security");
   if (developer) keys.push("developer", "signin-preview");
   return keys;

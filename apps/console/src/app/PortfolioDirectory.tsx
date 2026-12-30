@@ -1,3 +1,4 @@
+import {Catalog, type Reading} from "./PortfolioCatalog";
 import {Organizations, type ProductBasis, type ProductSplit, type ProductInput} from "./PortfolioOrganizations";
 import { useState } from "react";
 import type { FlowProps } from "./PortfolioFlow";
@@ -21,7 +22,9 @@ export type Policy = {
 };
 type Kind = "unit" | "group" | "policy";
 export type Entry = Policy & {
-  Kind: Kind | "org" | "split";
+  Kind: Kind | "org" | "split" | "product" | "service" | "meter";
+  Metric?:string;
+  Meter?:Reading;
   Split?:ProductSplit;
   Accounts: string[] | null;
   Target: string;
@@ -44,7 +47,7 @@ export function DirectoryManager({
   p: FlowProps;
   book: Directory;
   kind: Kind;
-  mode?: "org" | "split";
+  mode?: "org" | "split" | "catalog" | "meter";
 }) {
   const { t, data: d, names, href, screen } = p;
   const group = d.Profile === "group";
@@ -219,9 +222,13 @@ export function DirectoryManager({
           </a>
         ))}
         {group && <a href={href("O04",{manage:"org"})} aria-current={mode==="org"?"page":undefined}>{t("Organization tree","조직도","الهيكل التنظيمي")}</a>}
+        {group && !!book.Inputs && <>
+          <a href={href("B03",{manage:"catalog"})} aria-current={mode==="catalog"?"page":undefined}>{t("Products and services","제품·서비스 관리","المنتجات والخدمات")}</a>
+          <a href={href("B03",{manage:"meter"})} aria-current={mode==="meter"?"page":undefined}>{t("Monthly usage","월별 사용량","الاستهلاك الشهري")}</a>
+        </>}
         {group && !!book.Inputs && <a href={href("B03",{manage:"split"})} aria-current={mode==="split"?"page":undefined}>{t("Product allocation","제품·서비스 배분","توزيع المنتجات والخدمات")}</a>}
       </nav>
-      {mode ? <Organizations p={p} book={book} mode={mode}/> : <>
+      {mode==="catalog"||mode==="meter" ? <Catalog p={p} book={book} mode={mode}/> : mode ? <Organizations p={p} book={book} mode={mode}/> : <>
       <div className="pf-row">
         <h2>
           {edit

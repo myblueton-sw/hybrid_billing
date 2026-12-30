@@ -10,7 +10,9 @@ import (
 )
 
 type managedEntry struct {
-	Split                                                  *serviceSplit `json:",omitempty"`
+	Metric                                                 string             `json:",omitempty"`
+	Meter                                                  *organizationMeter `json:",omitempty"`
+	Split                                                  *serviceSplit      `json:",omitempty"`
 	ID, Kind, Name, Division, Target, Group, From, Through string
 	Accounts                                               []string
 	Percent                                                int
@@ -102,6 +104,7 @@ func (d unitDirectory) valid(l *sampleLedger) bool {
 	if len(d.Entries) > 128 || d.Tenant != l.export.Tenant {
 		return false
 	}
+	meters := map[string]bool{}
 	ids, names, units, accounts := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, x := range portfolioUnits(d.Profile, "all") {
 		names["unit/"+strings.ToLower(x.Name)] = true
@@ -125,6 +128,15 @@ func (d unitDirectory) valid(l *sampleLedger) bool {
 		}
 		names[key] = true
 		ids[x.ID] = true
+		if x.Kind != "service" && x.Metric != "" || x.Kind != "meter" && x.Meter != nil {
+			return false
+		}
+		if x.Kind == "product" || x.Kind == "service" || x.Kind == "meter" {
+			if !d.validCatalog(x, meters) {
+				return false
+			}
+			continue
+		}
 		if x.Kind == "org" || x.Kind == "split" {
 			continue
 		}
@@ -208,6 +220,9 @@ func (l *sampleLedger) changeDirectory(profile string, revision int, action stri
 	if d.Revision != revision {
 		return errSimulationConflict
 	}
+	if x.Kind == "meter" && x.Meter != nil {
+		x.Name = x.Meter.ServiceID + "/" + x.Meter.ProductID + "/" + x.Meter.Unit
+	}
 	if action == "save-entry" && x.ID == "" {
 		x.ID = fmt.Sprintf("D%04d", d.Revision)
 		d.Entries = append(d.Entries, x)
@@ -234,9 +249,23 @@ func (l *sampleLedger) changeDirectory(profile string, revision int, action stri
 			if x.Kind == "org" && d.Entries[i].Division != x.Division {
 				return errSimulationConflict
 			}
+			old := d.Entries[i]
+			if x.Kind == "service" && old.Metric != x.Metric && slices.ContainsFunc(d.Entries, func(r managedEntry) bool {
+				return r.Meter != nil && r.Meter.ServiceID == x.ID || r.Split != nil && r.Split.ServiceID == x.ID
+			}) {
+				return errSimulationConflict
+			}
+			if x.Kind == "meter" && old.Name != x.Name {
+				return errSimulationConflict
+			}
 			d.Entries[i] = x
 		default:
 			return errSimulation
+		}
+	}
+	for i, r := range d.Entries {
+		if r.Kind == "split" && r.Split != nil && r.Split.ServiceID != "" {
+			d.Entries[i].Name = d.get(r.Split.ServiceID).Name
 		}
 	}
 	d.Revision++

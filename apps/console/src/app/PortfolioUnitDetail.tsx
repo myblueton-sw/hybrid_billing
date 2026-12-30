@@ -2,7 +2,7 @@ import { Fragment, useState } from "react";
 import { Button } from "../shared/controls/Button";
 import { type Panel, type TraceAccount, format } from "./portfolio-model";
 import { download } from "./PortfolioTable";
-import { CostChange, Evidence } from "./PortfolioTrace";
+import { CostChange, Evidence, allocationRatio } from "./PortfolioTrace";
 
 export function UnitDetail(p: Panel) {
   const { data: d, t, href, names, screen } = p;
@@ -52,7 +52,7 @@ export function UnitDetail(p: Panel) {
     return {
       label: (a?.Product ? t("Recovery rate", "내부 부담률", "نسبة التحميل") + " " : "") + x.Percent + "% · " + (a?.Name || fallback),
       period: a?.From ? a.From + " – " + a.Through : d.Month,
-      group: a?.Product ? a.Product.Product+" · "+t("Weight","배분율","الوزن")+" "+a.Product.Weight+"% · "+a.Product.Owner : a?.Group,
+      group: a?.Product ? a.Product.Product+" · "+(a.Product.Meter?t("Recorded usage","등록 사용량","الاستهلاك المسجّل")+" "+allocationRatio(a.Product)+" "+a.Product.Meter.Metric:t("Weight","배분율","الوزن")+" "+allocationRatio(a.Product))+" · "+a.Product.Owner : a?.Group,
     };
   };
   const amounts = new Map<string, number>();

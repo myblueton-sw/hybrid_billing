@@ -121,7 +121,13 @@ func (v *costTrace) record(s *sampleReceipt, h int, current, prior bool, owner, 
 		if prior || detail && x.PriorSourceCost != nil {
 			previous = s.Facts[h-1]
 		}
-		effect := v.measure(&x, s.Facts[h], previous, restricted, detail, prior)
+		metered := rule.Product != nil && rule.Product.Meter != nil
+		effect := v.measure(&x, s.Facts[h], previous, restricted, detail, prior && !metered)
+		if prior && metered {
+			shift := rule.Product.Meter.priorBasis - x.PriorCost
+			v.Allocation += shift
+			v.Other -= shift
+		}
 		if prior {
 			v.Usage += effect
 			v.Other += x.Cost - x.PriorCost - effect
@@ -135,7 +141,13 @@ func (v *costTrace) record(s *sampleReceipt, h int, current, prior bool, owner, 
 		} else if h > 0 {
 			x.Arrived = true
 			v.Arrivals++
-			v.Allocation += x.Cost
+			if metered && rule.From < portfolioPeriods[h] {
+				basis := rule.Product.Meter.priorBasis
+				v.Allocation += basis
+				v.Other += x.Cost - basis
+			} else {
+				v.Allocation += x.Cost
+			}
 		}
 	} else {
 		x.Departed = true

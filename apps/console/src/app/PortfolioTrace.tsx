@@ -1,5 +1,11 @@
+import type {ProductBasis} from "./PortfolioOrganizations";
 import { type Panel, type TraceAccount, format } from "./portfolio-model";
 import "./portfolio-trace.css";
+
+export function allocationRatio(p: ProductBasis) {
+  const m = p.Meter;
+  return m ? m.Quantity.toLocaleString("en-US") + " / " + m.Total.toLocaleString("en-US") : p.Weight + "%";
+}
 
 export function delta(value: number) {
   return (value > 0 ? "+" : "") + format(value);
@@ -20,7 +26,7 @@ export function CostChange({ data: d, t }: Panel) {
   const lines = [
     [x.PreviousMonth, format(x.Prior)],
     [
-      t("Allocation change", "배분 대상 변경", "تغير التوزيع"),
+      t("Allocation change", "배분 변동", "تغير التوزيع"),
       delta(x.Allocation),
     ],
     [
@@ -66,9 +72,9 @@ export function CostChange({ data: d, t }: Panel) {
         {x.Arrivals + x.Departures > 0 && (
           <p>
             {t(
-              "Transferred accounts count as allocation changes, even if their usage changed.",
-              "편입·이탈한 계정의 금액은 모두 배분 변경으로 집계합니다. 실제 사용량 증감과 다를 수 있습니다.",
-              "تُحتسب الحسابات المنقولة ضمن تغير التوزيع ولو تغير الاستهلاك.",
+              "Allocation changes include transfers and changes to usage shares.",
+              "배분 변동에는 계정 편입·이탈과 조직별 사용량 비중 변화가 포함됩니다.",
+              "تشمل تغيرات التوزيع نقل الحسابات وتغير حصص الاستهلاك.",
             )}
           </p>
         )}
@@ -110,6 +116,7 @@ export function CostChange({ data: d, t }: Panel) {
               "للحسابات المستمرة نضرب فرق الكمية في متوسط تكلفة الوحدة السابق لكل خدمة ورمز ووحدة ومورد متطابق مع التقريب للسنت. البنود غير المطابقة ضمن التغيّرات الأخرى. تعني — عدم توفر مقارنة.",
             )}
           </p>
+          {Object.values(d.Applied ?? {}).some(r=>r.Product?.Meter) && <p>{t("For metered rules, the allocation effect uses the prior source cost at this month’s usage shares. Source cost changes appear under other changes.","사용량 배분은 전월 원천 원가에 당월 사용량 비중을 적용해 배분 변동을 계산합니다. 원천 원가 차이는 기타 변동에 포함합니다.","يُحسب أثر التوزيع بتطبيق حصص الاستهلاك الحالية على تكلفة المصدر السابقة. يندرج فرق تكلفة المصدر ضمن التغيرات الأخرى.")}</p>}
         </details>
       </div>
     </section>
@@ -138,8 +145,9 @@ export function Evidence({
         <p>{t("Service owner","서비스 담당 조직","مالك الخدمة")} · <bdi>{product.Owner}</bdi></p>
         <p>{t("Consumer","비용 부담 조직","الوحدة المستفيدة")} · <bdi>{product.Consumer}</bdi></p>
         <p>{t("Allocation rule ID","배분 규칙 ID","معرّف قاعدة التوزيع")} · <bdi>{d.Applied?.[x.Account]?.ID}</bdi></p>
-        <p><bdi>{product.Account}</bdi> · <bdi dir="ltr">{format(product.SourceCost)} × {product.Weight}% ≈ {format(x.Cost)} USD</bdi></p>
-        <small>{t("Usage is apportioned by weight. Recovery is rounded once before distribution.","사용량은 배분율로 나눈 추정치입니다. 전체 내부 부담액을 먼저 반올림한 뒤 나눕니다.","الاستهلاك تقديري حسب الوزن. يقرّب إجمالي الحصة قبل التوزيع.")}</small>
+        {product.Meter&&<p>{t("Recorded usage / total", "조직 사용량 / 합계", "الاستهلاك المسجّل / الإجمالي")} · <bdi dir="ltr">{allocationRatio(product)} {product.Meter.Metric}</bdi> · <bdi>{product.Meter.ReadingID}</bdi></p>}
+        <p><bdi>{product.Account}</bdi> · <bdi dir="ltr">{format(product.SourceCost)} × ({allocationRatio(product)}) ≈ {format(x.Cost)} USD</bdi></p>
+        <small>{t("Allocated FOCUS usage is an estimate. Recovery is rounded once before distribution.","배분된 FOCUS 사용량은 추정치입니다. 전체 내부 부담액을 먼저 반올림한 뒤 나눕니다.","الاستهلاك تقديري حسب الوزن. يقرّب إجمالي الحصة قبل التوزيع.")}</small>
       </div>}
       <div className="pt-calculation">
         <div>

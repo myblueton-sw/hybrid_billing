@@ -153,7 +153,8 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
     };
   }, [request, csrf, refresh, month, profile, allowed]);
   const directoryPage = profile==="group" ? "O04" : "O01";
-  const mode = groupPolicies && params.get("manage")==="split" ? "split" : profile==="group"&&screen==="O04"&&params.get("manage")==="org"?"org":undefined;
+  const section = params.get("manage");
+  const mode = groupPolicies && (section==="catalog" || section==="meter" || section==="split") ? section : profile==="group"&&screen==="O04"&&params.get("manage")==="org"?"org":undefined;
   const manage = mode==="org" ? "unit" : groupPolicies ? "policy" : screen===directoryPage && internal && data?.Directory && !data.Detail ? params.get("manage") : "";
   const pending = snapshot?.request !== request || snapshot.refresh !== refresh;
   const p: Panel | undefined = data

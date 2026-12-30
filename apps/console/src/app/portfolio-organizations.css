@@ -67,3 +67,14 @@
     justify-self: start;
   }
 }
+.org-months {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--space-16);
+}
+.org-months input {
+  text-align: end;
+}
+.org-map > p {
+  max-inline-size: 72ch;
+}

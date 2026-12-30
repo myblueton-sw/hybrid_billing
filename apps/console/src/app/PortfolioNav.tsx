@@ -1,6 +1,7 @@
 import type { Locale } from "../shared/types";
 import {
   address,
+  costSearchTerms,
   labels,
   menus,
   tr,
@@ -36,14 +37,14 @@ export function PortfolioNav({
     S04: "costs",
     S03: "data",
     S01: "data",
-    B03: "invoices",
+    B03: profile === "group" ? "administration" : "invoices",
     B08: "billing",
     I01: "invoices",
     R01: "reports",
     M01: "administration",
   };
   const items = menus[profile].filter((id) =>
-    names[id].toLowerCase().includes(search.trim().toLowerCase()),
+    [names[id], costSearchTerms(profile, id)].join(" ").toLowerCase().includes(search.trim().toLowerCase()),
   );
   const sections = [
     { id: "customers", title: t("Customers", "고객 관리", "إدارة العملاء"), pages: ["U04","O04","O03"] },

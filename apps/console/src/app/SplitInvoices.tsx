@@ -733,7 +733,7 @@ export function CorrectionReview({
   return (
     <main className="pf pf-review" lang={l} dir={l === "ar" ? "rtl" : "ltr"}>
       <div className="pf-row">
-        <h1>{t("Chargeback and corrections", "내부 청구 및 정정 검토", "مراجعة التحميل الداخلي والتصحيحات")}</h1>
+        <h1>{t("Internal cost statements and corrections", "내부 부담 명세서 및 정정 검토", "مراجعة كشوف التكاليف الداخلية والتصحيحات")}</h1>
         <div className="pf-tools">
           <Button onClick={() => { refresh(x => x+1); void load(); }} blocked={busy}>
             {t("Refresh", "새로 고침", "تحديث")}
@@ -749,8 +749,8 @@ export function CorrectionReview({
             {t("Correction review unavailable.", "정정 검토 목록을 불러오지 못했습니다.", "تعذر تحميل مراجعات التصحيح.")}
           </p>
         )}
-        {queue === null && <p role="alert">{t("Chargeback review unavailable.", "내부 청구 검토 목록을 불러오지 못했습니다.", "تعذر تحميل مراجعات التحميل الداخلي.")}</p>}
-        {queue && !queue.Internal?.length && <p role="status">{t("No pending chargebacks", "승인 대기 중인 내부 청구가 없습니다.", "لا توجد طلبات تحميل داخلي معلقة.")}</p>}
+        {queue === null && <p role="alert">{t("Internal cost statements are unavailable for review.", "내부 부담 명세서 검토 목록을 불러오지 못했습니다.", "تعذّر تحميل كشوف التكاليف الداخلية للمراجعة.")}</p>}
+        {queue && !queue.Internal?.length && <p role="status">{t("No internal cost statements awaiting approval", "승인 대기 중인 내부 부담 명세서가 없습니다.", "لا توجد كشوف تكاليف داخلية بانتظار الاعتماد.")}</p>}
         {queue?.Internal?.map(row => <InternalReview key={row.Digest} row={row} csrf={csrf} version={queue.InternalVersion} t={t} reload={() => refresh(x => x+1)} />)}
         {data?.Pending.length === 0 && (
           <p role="status">

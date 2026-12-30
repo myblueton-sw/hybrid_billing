@@ -19,8 +19,8 @@ export const approvalLabel = known({
 }, ["Unknown approval", "알 수 없는 승인 상태", "حالة اعتماد غير معروفة"]);
 
 export const purposeLabel = known({
-  chargeback: ["Chargeback", "내부 비용 청구", "التحميل الداخلي للتكاليف"],
-  showback: ["Showback", "비용 보고(쇼백)", "عرض التكاليف"],
+  chargeback: ["Internal allocation", "내부 비용 배분", "التوزيع الداخلي للتكاليف"],
+  showback: ["Cost reporting", "비용 보고", "عرض التكاليف"],
   simulation: ["Simulation", "시뮬레이션", "محاكاة"],
 }, ["Other purpose", "기타 목적", "غرض آخر"]);
 
@@ -83,7 +83,7 @@ export const holdLabel = known({
 export const withdrawReasonLabel = known({
   entered_in_error: ["Entered in error", "잘못 입력함", "أُدخل خطأً"],
   operator: ["Withdrawn by an administrator", "관리자가 철회함", "سحبه مسؤول"],
-  superseded: ["Replaced by a later chargeback", "이후 내부 비용 청구로 대체됨", "استُبدل بتحميل داخلي لاحق"],
+  superseded: ["Replaced by a later internal allocation", "이후 내부 비용 배분으로 대체됨", "استُبدل بتوزيع داخلي لاحق"],
 }, ["Other reason", "기타 사유", "سبب آخر"]);
 
 export const reasonText = known({
@@ -95,10 +95,10 @@ export const reasonText = known({
   attribution_mismatch: ["A target was staged with two different bearers, so the run is held.", "한 대상이 서로 다른 부담 주체로 입력되어 실행이 보류되었습니다.", "أُدخل هدف بجهتي تحمّل مختلفتين، لذا عُلّق التشغيل."],
   settlement_pending: ["A settlement is proposed and waits for another administrator's approval.", "정산이 제안되어 다른 관리자의 승인을 기다리고 있습니다.", "اقتُرحت تسوية وهي بانتظار اعتماد مسؤول آخر."],
   publication_pending: ["The run is sealed and waits for publication.", "실행이 확정되어 게시를 기다리고 있습니다.", "التشغيل مختوم وبانتظار النشر."],
-  review_pending: ["The chargeback is sealed and waits for review.", "내부 비용 청구가 확정되어 검토를 기다리고 있습니다.", "التحميل الداخلي مختوم وبانتظار المراجعة."],
+  review_pending: ["The internal allocation is sealed and waits for review.", "내부 비용 배분이 확정되어 검토를 기다리고 있습니다.", "التوزيع الداخلي مختوم وبانتظار المراجعة."],
   entered_in_error: ["This run was withdrawn as entered in error. It is not used.", "이 실행은 잘못 입력되어 철회되었습니다. 사용되지 않습니다.", "سُحب هذا التشغيل لأنه أُدخل خطأً. لا يُستخدم."],
   operator: ["An administrator withdrew this run. It is not used.", "관리자가 이 실행을 철회했습니다. 사용되지 않습니다.", "سحب مسؤول هذا التشغيل. لا يُستخدم."],
-  superseded: ["A later chargeback for the same period replaced this run. It is not used.", "같은 기간의 이후 내부 비용 청구가 이 실행을 대체했습니다. 사용되지 않습니다.", "استبدل تحميل داخلي لاحق للفترة نفسها هذا التشغيل. لا يُستخدم."],
+  superseded: ["A later internal allocation for the same period replaced this run. It is not used.", "같은 기간의 이후 내부 비용 배분이 이 실행을 대체했습니다. 사용되지 않습니다.", "استبدل توزيع داخلي لاحق للفترة نفسها هذا التشغيل. لا يُستخدم."],
 }, ["Another reason was reported.", "다른 사유가 보고되었습니다.", "أُبلغ عن سبب آخر."]);
 
 export const reasonNext = known({
@@ -109,11 +109,11 @@ export const reasonNext = known({
   over_capacity: ["Withdraw this run and start one whose weights fit the capacity, or open a version with more capacity.", "이 실행을 철회하고 용량 안의 가중치로 새 실행을 시작하거나, 용량을 늘린 버전을 여세요.", "اسحب هذا التشغيل وابدأ تشغيلًا تناسب أوزانه السعة، أو افتح إصدارًا بسعة أكبر."],
   attribution_mismatch: ["Withdraw this run and stage each target with one bearer.", "이 실행을 철회하고 대상마다 부담 주체 하나로 입력하세요.", "اسحب هذا التشغيل وأدخل كل هدف بجهة تحمّل واحدة."],
   settlement_pending: ["An administrator other than the proposer approves it under Actions.", "제안자가 아닌 관리자가 작업 영역에서 승인합니다.", "يعتمدها ضمن الإجراءات مسؤولٌ غير المقترِح."],
-  publication_pending: ["Publish it under Actions. A chargeback is published by an administrator who did not prepare it.", "작업 영역에서 게시하세요. 내부 비용 청구는 준비에 참여하지 않은 관리자가 게시합니다.", "انشره ضمن الإجراءات. يَنشر التحميلَ الداخلي مسؤولٌ لم يشارك في إعداده."],
+  publication_pending: ["Publish it under Actions. An internal allocation is published by an administrator who did not prepare it.", "작업 영역에서 게시하세요. 내부 비용 배분은 준비에 참여하지 않은 관리자가 게시합니다.", "انشره ضمن الإجراءات. يَنشر التحميلَ الداخلي مسؤولٌ لم يشارك في إعداده."],
   review_pending: ["An administrator who did not open the version, start the run, stage a chunk or propose a settlement reviews it under Actions.", "버전 생성자가 아니고, 실행을 시작하거나, 묶음을 입력하거나, 정산을 제안하지 않은 관리자가 작업 영역에서 검토합니다.", "يراجعه ضمن الإجراءات مسؤولٌ لم يفتح الإصدار ولم يبدأ التشغيل ولم يُدخل دفعة ولم يقترح تسوية."],
   entered_in_error: ["Start a new run if this allocation is still needed.", "이 배분이 여전히 필요하면 새 실행을 시작하세요.", "ابدأ تشغيلًا جديدًا إن كان هذا التوزيع لا يزال مطلوبًا."],
   operator: ["Start a new run if this allocation is still needed.", "이 배분이 여전히 필요하면 새 실행을 시작하세요.", "ابدأ تشغيلًا جديدًا إن كان هذا التوزيع لا يزال مطلوبًا."],
-  superseded: ["See the chargeback that replaced it.", "대체한 내부 비용 청구를 확인하세요.", "راجع التحميل الداخلي الذي استبدله."],
+  superseded: ["See the internal allocation that replaced it.", "대체한 내부 비용 배분을 확인하세요.", "راجع التوزيع الداخلي الذي استبدله."],
 }, ["Check the run.", "실행을 확인하세요.", "تحقّق من التشغيل."]);
 
 const via: Record<string, string> = {
@@ -133,17 +133,17 @@ export const gateText = known({
   you_started: ["You started this run, so another administrator must do this.", "내가 시작한 실행이므로 다른 관리자가 해야 합니다.", "أنت من بدأ هذا التشغيل، لذا يجب أن يقوم بذلك مسؤول آخر."],
   you_proposed: ["You proposed a settlement in this run, so another administrator must do this.", "이 실행에서 정산을 제안했으므로 다른 관리자가 해야 합니다.", "اقترحت تسوية في هذا التشغيل، لذا يجب أن يقوم بذلك مسؤول آخر."],
   you_proposed_pending: ["You proposed this settlement, so another administrator must approve it.", "내가 제안한 정산이므로 다른 관리자가 승인해야 합니다.", "أنت من اقترح هذه التسوية، لذا يجب أن يعتمدها مسؤول آخر."],
-  not_reviewed: ["A chargeback is published only after its review is recorded. Review it first.", "내부 비용 청구는 검토가 기록된 뒤에만 게시됩니다. 먼저 검토하세요.", "لا يُنشر التحميل الداخلي إلا بعد تسجيل مراجعته. راجعه أولًا."],
-  purpose_not_served: ["A showback is published only from an approved version. Record the version's approval first.", "비용 보고는 승인된 버전에서만 게시됩니다. 먼저 버전 승인을 기록하세요.", "لا يُنشر عرض التكاليف إلا من إصدار معتمد. سجّل اعتماد الإصدار أولًا."],
+  not_reviewed: ["An internal allocation is published only after its review is recorded. Review it first.", "내부 비용 배분은 검토가 기록된 뒤에만 게시됩니다. 먼저 검토하세요.", "لا يُنشر التوزيع الداخلي إلا بعد تسجيل مراجعته. راجعه أولًا."],
+  purpose_not_served: ["A cost report is published only from an approved version. Record the version's approval first.", "비용 보고는 승인된 버전에서만 게시됩니다. 먼저 버전 승인을 기록하세요.", "لا يُنشر عرض التكاليف إلا من إصدار معتمد. سجّل اعتماد الإصدار أولًا."],
   share_in_use: ["Shares of this run are in use, so it cannot be withdrawn.", "이 실행의 배분액이 사용 중이어서 철회할 수 없습니다.", "حصص هذا التشغيل مستخدمة، لذا لا يمكن سحبه."],
   viewer_unknown: ["Your sign-in could not be confirmed. Sign in again to act.", "로그인을 확인할 수 없습니다. 다시 로그인한 뒤 진행하세요.", "تعذّر تأكيد تسجيل دخولك. سجّل الدخول مجددًا للمتابعة."],
 }, ["This action is not available.", "이 작업을 할 수 없습니다.", "هذا الإجراء غير متاح."]);
 
 export const refusalText = known({
   self_approval_denied: ["The server refused: you took part in preparing this, so another administrator must do it.", "서버가 거부했습니다. 준비에 참여했으므로 다른 관리자가 해야 합니다.", "رفض الخادم: شاركت في إعداد هذا، لذا يجب أن يقوم به مسؤول آخر."],
-  run_unreviewed: ["The chargeback has no recorded review. Review it before publishing.", "내부 비용 청구에 기록된 검토가 없습니다. 게시 전에 검토하세요.", "لا توجد مراجعة مسجّلة للتحميل الداخلي. راجعه قبل النشر."],
+  run_unreviewed: ["The internal allocation has no recorded review. Review it before publishing.", "내부 비용 배분에 기록된 검토가 없습니다. 게시 전에 검토하세요.", "لا توجد مراجعة مسجّلة للتوزيع الداخلي. راجعه قبل النشر."],
   review_stale: ["The digest sent does not match the review on record for this run. Reload the pool; publication then names the digest of the recorded review. If it is still refused, give the pool and run to your administrator.", "보낸 다이제스트가 이 실행에 기록된 검토와 맞지 않습니다. 풀을 다시 불러오면 게시할 때 기록된 검토의 다이제스트를 지정합니다. 그래도 거부되면 풀과 실행을 관리자에게 알리세요.", "لا يطابق الملخّص المُرسل المراجعة المسجّلة لهذا التشغيل. أعد تحميل التجمّع؛ عندها يذكر النشر ملخّص المراجعة المسجّلة. وإن استمر الرفض فأبلغ مسؤولك بالتجمّع والتشغيل."],
-  chargeback_overlap: ["Another chargeback is published for an overlapping period. Only a chargeback for the same period can replace it.", "기간이 겹치는 다른 내부 비용 청구가 게시되어 있습니다. 같은 기간의 내부 비용 청구만 대체할 수 있습니다.", "نُشر تحميل داخلي آخر لفترة متداخلة. لا يستبدله إلا تحميل داخلي للفترة نفسها."],
+  chargeback_overlap: ["Another internal allocation is published for an overlapping period. Only an internal allocation for the same period can replace it.", "기간이 겹치는 다른 내부 비용 배분이 게시되어 있습니다. 같은 기간의 내부 비용 배분만 대체할 수 있습니다.", "نُشر توزيع داخلي آخر لفترة متداخلة. لا يستبدله إلا توزيع داخلي للفترة نفسها."],
   share_in_use: ["Shares are in use, so this cannot be done.", "배분액이 사용 중이어서 할 수 없습니다.", "الحصص مستخدمة، لذا لا يمكن ذلك."],
   purpose_not_served: ["This version does not serve that purpose. A stepped version serves simulation only.", "이 버전은 그 목적에 쓸 수 없습니다. 단계형 버전은 시뮬레이션 전용입니다.", "هذا الإصدار لا يخدم ذلك الغرض. الإصدار المتدرّج للمحاكاة فقط."],
   rejected: ["The run or version is not in a state that allows this.", "실행이나 버전이 이 작업을 허용하는 상태가 아닙니다.", "التشغيل أو الإصدار ليس في حالة تسمح بذلك."],
@@ -177,10 +177,10 @@ export const c = {
   colPool: w("Pool", "풀", "التجمّع"),
   colApproval: w("Version approval", "버전 승인", "اعتماد الإصدار"),
   colRuns: w("Runs of the latest version", "최신 버전의 실행", "تشغيلات أحدث إصدار"),
-  colChargebacks: w("Published chargebacks", "게시된 내부 비용 청구", "التحميلات الداخلية المنشورة"),
+  colChargebacks: w("Published internal allocations", "게시된 내부 비용 배분", "التوزيعات الداخلية المنشورة"),
   versionOf: (l: Locale, v: number, n: number) => fill(pick(l, ["v{v} of {n}", "v{v} / 전체 {n}", "الإصدار {v} من {n}"]), { v, n }),
   noRuns: w("No run yet", "아직 실행 없음", "لا يوجد تشغيل بعد"),
-  noChargebacks: w("No chargeback is published", "게시된 내부 비용 청구 없음", "لا يوجد تحميل داخلي منشور"),
+  noChargebacks: w("No internal allocation is published", "게시된 내부 비용 배분 없음", "لا يوجد توزيع داخلي منشور"),
   approvedBy: (l: Locale, who: string) => fill(pick(l, ["by {who}", "승인자 {who}", "بواسطة {who}"]), { who: isolate(who) }),
   shownMore: (l: Locale, n: number) => fill(pick(l, ["{n} shown; more may exist", "{n}개 표시, 더 있을 수 있음", "عُرض {n}؛ قد يوجد المزيد"]), { n }),
   shownEnd: (l: Locale, n: number) => fill(pick(l, ["{n} shown; end of list", "{n}개 표시, 목록 끝", "عُرض {n}؛ نهاية القائمة"]), { n }),
@@ -273,7 +273,7 @@ export const c = {
   exactLine: (l: Locale, a: string, u: string, t: string) => fill(pick(l, ["Shown at currency precision. Exact: {a} + {u} = {t}.", "통화 단위로 표시했습니다. 정확한 값: {a} + {u} = {t}.", "معروض بدقة العملة. القيم الدقيقة: {a} + {u} = {t}."]), { a: isolate(a), u: isolate(u), t: isolate(t) }),
   notCalculated: w("Not calculated, this is not zero.", "계산되지 않았습니다. 0이 아닙니다.", "غير مُحتسب، وهذا ليس صفرًا."),
   notCalculatedShort: w("Not calculated", "계산 안 됨", "غير مُحتسب"),
-  conservationWhy: w("Shares are readable once a chargeback is sealed or any run is published. Until then allocated and unallocated are not calculated.", "배분액은 내부 비용 청구가 확정되거나 실행이 게시되면 볼 수 있습니다. 그 전까지 배분액과 미배분액은 계산되지 않은 상태입니다.", "تصبح الحصص مقروءة عند ختم تحميل داخلي أو نشر أي تشغيل. حتى ذلك الحين لا يُحتسب المُوزّع ولا غير الموزّع."),
+  conservationWhy: w("Shares are readable once an internal allocation is sealed or any run is published. Until then allocated and unallocated are not calculated.", "배분액은 내부 비용 배분이 확정되거나 실행이 게시되면 볼 수 있습니다. 그 전까지 배분액과 미배분액은 계산되지 않은 상태입니다.", "تصبح الحصص مقروءة عند ختم توزيع داخلي أو نشر أي تشغيل. حتى ذلك الحين لا يُحتسب المُوزّع ولا غير الموزّع."),
   conservationWithdrawn: w("This run was withdrawn before its shares were readable.", "이 실행은 배분액을 볼 수 있기 전에 철회되었습니다.", "سُحب هذا التشغيل قبل أن تصبح حصصه مقروءة."),
   byBearer: w("Who bears the amount", "금액 부담 주체", "مَن يتحمّل المبلغ"),
   byBearerNote: w("Service provider and unattributed amounts are not billed to an organization.", "서비스 제공자와 미귀속 금액은 조직에 청구하지 않습니다.", "لا تُفوتر مبالغ مزوّد الخدمة وغير المُسند لمؤسسة."),
@@ -320,19 +320,19 @@ export const c = {
   colActor: w("By", "처리자", "بواسطة"),
   colTaken: w("Taken", "사용 시각", "وقت الأخذ"),
   reviewTitle: w("Review", "검토", "المراجعة"),
-  reviewNotChargeback: w("Only a chargeback is reviewed. Showback and simulation runs are published without review.", "내부 비용 청구만 검토합니다. 비용 보고와 시뮬레이션 실행은 검토 없이 게시합니다.", "لا يُراجَع إلا التحميل الداخلي. تُنشر تشغيلات عرض التكاليف والمحاكاة دون مراجعة."),
-  reviewNotYet: w("The chargeback is not sealed yet, so there is nothing to review.", "내부 비용 청구가 아직 확정되지 않아 검토할 내용이 없습니다.", "لم يُختم التحميل الداخلي بعد، لذا لا شيء للمراجعة."),
+  reviewNotChargeback: w("Only internal allocations require review. Cost reports and simulations are published without review.", "내부 비용 배분만 검토합니다. 비용 보고와 시뮬레이션 실행은 검토 없이 게시합니다.", "لا يُراجَع إلا التوزيع الداخلي. تُنشر تشغيلات عرض التكاليف والمحاكاة دون مراجعة."),
+  reviewNotYet: w("The internal allocation is not sealed yet, so there is nothing to review.", "내부 비용 배분이 아직 확정되지 않아 검토할 내용이 없습니다.", "لم يُختم التوزيع الداخلي بعد، لذا لا شيء للمراجعة."),
   reviewNone: w("Not reviewed yet.", "아직 검토하지 않았습니다.", "لم تتم المراجعة بعد."),
   reviewedBy: w("Reviewed by", "검토자", "راجعه"),
   reviewDigest: w("Digest to publish", "게시할 다이제스트", "الملخّص المطلوب نشره"),
-  comparedWith: (l: Locale, ref: ReactNode) => nodes(pick(l, ["Compared with the published chargeback {ref} for the same period. Publishing replaces it.", "같은 기간에 게시된 내부 비용 청구 {ref}와 비교했습니다. 게시하면 그것을 대체합니다.", "مقارنة بالتحميل الداخلي المنشور {ref} للفترة نفسها. النشر يستبدله."]), { ref }),
-  comparedNone: w("No chargeback is published for this period, so each target's amount is new.", "이 기간에 게시된 내부 비용 청구가 없어 대상별 금액이 모두 새로 생깁니다.", "لا يوجد تحميل داخلي منشور لهذه الفترة، لذا مبلغ كل هدف جديد."),
+  comparedWith: (l: Locale, ref: ReactNode) => nodes(pick(l, ["Compared with the published internal allocation {ref} for the same period. Publishing replaces it.", "같은 기간에 게시된 내부 비용 배분 {ref}와 비교했습니다. 게시하면 그것을 대체합니다.", "مقارنة بالتوزيع الداخلي المنشور {ref} للفترة نفسها. النشر يستبدله."]), { ref }),
+  comparedNone: w("No internal allocation is published for this period, so each target's amount is new.", "이 기간에 게시된 내부 비용 배분이 없어 대상별 금액이 모두 새로 생깁니다.", "لا يوجد توزيع داخلي منشور لهذه الفترة، لذا مبلغ كل هدف جديد."),
   differencesTitle: w("Differences per target", "대상별 차이", "الفروق لكل هدف"),
   colThisRun: w("This run", "이 실행", "هذا التشغيل"),
-  colPublished: w("Published chargeback", "게시된 내부 비용 청구", "التحميل الداخلي المنشور"),
+  colPublished: w("Published internal allocation", "게시된 내부 비용 배분", "التوزيع الداخلي المنشور"),
   colDifference: w("Difference", "차이", "الفرق"),
   notInRun: w("Not in this run", "이 실행에 없음", "ليس في هذا التشغيل"),
-  notInPublished: w("Not in the published chargeback", "게시본에 없음", "ليس في المنشور"),
+  notInPublished: w("Not in the published internal allocation", "게시본에 없음", "ليس في المنشور"),
   publicationTitle: w("Publication", "게시", "النشر"),
   publishedBy: (l: Locale, who: ReactNode) => nodes(pick(l, ["Published by {who}. The shares are fixed.", "게시자: {who}. 배분액이 고정되었습니다.", "نشره {who}. الحصص ثابتة."]), { who }),
   notPublished: w("Not published. Shares of an unpublished run are not used.", "게시되지 않았습니다. 게시되지 않은 실행의 배분액은 사용하지 않습니다.", "غير منشور. لا تُستخدم حصص تشغيل غير منشور."),
@@ -351,13 +351,13 @@ export const c = {
     "قاعدة الأعين الأربع للإصدار: يسجّل اعتماده مسؤولٌ غير من فتحه ({opener}).",
   ]), { opener }),
   runRule: (l: Locale, opener: string, starter: string, proposers: string) => fill(pick(l, proposers ? [
-    "Four-eyes rule for the chargeback, so that no one releases shares they prepared: review and publication are done by an administrator who did not open the version ({opener}), start the run ({starter}), stage a weight chunk or propose a settlement ({proposers}).",
-    "직접 준비한 배분액을 스스로 내보내지 않도록 내부 비용 청구에 4-eyes 원칙을 적용합니다. 검토와 게시는 버전 생성자({opener}), 실행 시작자({starter}), 가중치 묶음 입력자, 정산 제안자({proposers})가 아닌 관리자가 합니다.",
-    "قاعدة الأعين الأربع للتحميل الداخلي، كي لا يُطلق أحد حصصًا أعدّها: يقوم بالمراجعة والنشر مسؤولٌ لم يفتح الإصدار ({opener}) ولم يبدأ التشغيل ({starter}) ولم يُدخل دفعة أوزان ولم يقترح تسوية ({proposers}).",
+    "Four-eyes rule for the internal allocation, so that no one releases shares they prepared: review and publication are done by an administrator who did not open the version ({opener}), start the run ({starter}), stage a weight chunk or propose a settlement ({proposers}).",
+    "직접 준비한 배분액을 스스로 내보내지 않도록 내부 비용 배분에 4-eyes 원칙을 적용합니다. 검토와 게시는 버전 생성자({opener}), 실행 시작자({starter}), 가중치 묶음 입력자, 정산 제안자({proposers})가 아닌 관리자가 합니다.",
+    "قاعدة الأعين الأربع للتوزيع الداخلي، كي لا يُطلق أحد حصصًا أعدّها: يقوم بالمراجعة والنشر مسؤولٌ لم يفتح الإصدار ({opener}) ولم يبدأ التشغيل ({starter}) ولم يُدخل دفعة أوزان ولم يقترح تسوية ({proposers}).",
   ] : [
-    "Four-eyes rule for the chargeback, so that no one releases shares they prepared: review and publication are done by an administrator who did not open the version ({opener}), start the run ({starter}) or stage a weight chunk.",
-    "직접 준비한 배분액을 스스로 내보내지 않도록 내부 비용 청구에 4-eyes 원칙을 적용합니다. 검토와 게시는 버전 생성자({opener}), 실행 시작자({starter}), 가중치 묶음 입력자가 아닌 관리자가 합니다.",
-    "قاعدة الأعين الأربع للتحميل الداخلي، كي لا يُطلق أحد حصصًا أعدّها: يقوم بالمراجعة والنشر مسؤولٌ لم يفتح الإصدار ({opener}) ولم يبدأ التشغيل ({starter}) ولم يُدخل دفعة أوزان.",
+    "Four-eyes rule for the internal allocation, so that no one releases shares they prepared: review and publication are done by an administrator who did not open the version ({opener}), start the run ({starter}) or stage a weight chunk.",
+    "직접 준비한 배분액을 스스로 내보내지 않도록 내부 비용 배분에 4-eyes 원칙을 적용합니다. 검토와 게시는 버전 생성자({opener}), 실행 시작자({starter}), 가중치 묶음 입력자가 아닌 관리자가 합니다.",
+    "قاعدة الأعين الأربع للتوزيع الداخلي، كي لا يُطلق أحد حصصًا أعدّها: يقوم بالمراجعة والنشر مسؤولٌ لم يفتح الإصدار ({opener}) ولم يبدأ التشغيل ({starter}) ولم يُدخل دفعة أوزان.",
   ]), { opener, starter, proposers }),
   stagersUnseen: w("This screen cannot see who staged weight chunks; the server checks that as well and refuses a stager.", "이 화면은 가중치 묶음을 입력한 사람을 볼 수 없습니다. 서버가 이를 함께 확인해 입력한 사람을 거부합니다.", "لا ترى هذه الشاشة من أدخل دفعات الأوزان؛ يتحقق الخادم من ذلك أيضًا ويرفض من أدخلها."),
   settleRule: (l: Locale, proposer: string, mine: boolean) => fill(pick(l, mine ? ["Settlement proposed by {proposer}. It needs approval by another administrator; you cannot approve it.", "정산 제안자: {proposer}. 다른 관리자의 승인이 필요하며, 내가 승인할 수 없습니다.", "اقترح التسوية: {proposer}. تحتاج إلى اعتماد مسؤول آخر؛ ولا يمكنك اعتمادها."] : ["Settlement proposed by {proposer}. It needs approval by an administrator other than the proposer.", "정산 제안자: {proposer}. 제안자가 아닌 관리자가 승인합니다.", "اقترح التسوية: {proposer}. يعتمدها مسؤول غير المقترح."]), { proposer }),
@@ -371,13 +371,13 @@ export const c = {
   runAuthoring: w("Staging, sealing and proposing a settlement are done through the shared pool API until this screen supports them.", "가중치 입력, 확정, 정산 제안은 이 화면에서 지원하기 전까지 공유 원가 풀 API로 처리합니다.", "يتم الإدخال والختم واقتراح التسوية عبر واجهة تجمّعات التكلفة المشتركة إلى أن تدعمها هذه الشاشة."),
   reload: w("Reload the pool", "풀 다시 불러오기", "إعادة تحميل التجمّع"),
   approve: w("Record version approval", "버전 승인 기록", "تسجيل اعتماد الإصدار"),
-  review: w("Review chargeback", "내부 비용 청구 검토", "مراجعة التحميل الداخلي"),
+  review: w("Review internal allocation", "내부 비용 배분 검토", "مراجعة التوزيع الداخلي"),
   publish: w("Publish run", "실행 게시", "نشر التشغيل"),
   settle: w("Approve settlement", "정산 승인", "اعتماد التسوية"),
   withdraw: w("Withdraw run", "실행 철회", "سحب التشغيل"),
-  approveNote: w("You record the approval as yourself. The server refuses it if you opened this version. Runs for chargeback and showback can then use it.", "본인 이름으로 승인을 기록합니다. 이 버전의 생성자라면 서버가 거부합니다. 이후 내부 비용 청구와 비용 보고 실행에 쓸 수 있습니다.", "تسجّل الاعتماد باسمك. يرفضه الخادم إن كنت فتحت هذا الإصدار. بعدها يمكن لتشغيلات التحميل الداخلي وعرض التكاليف استخدامه."),
+  approveNote: w("You record the approval as yourself. The server refuses it if you opened this version. Runs for internal cost allocation and cost reporting can then use it.", "본인 이름으로 승인을 기록합니다. 이 버전의 생성자라면 서버가 거부합니다. 이후 내부 비용 배분과 비용 보고 실행에 쓸 수 있습니다.", "تسجّل الاعتماد باسمك. يرفضه الخادم إن كنت فتحت هذا الإصدار. بعدها يمكن لعمليات احتساب التكاليف الداخلية وعرض التكاليف استخدامه."),
   reviewNote: w("You review the sealed shares as yourself. The server records the run digest; publication must name that digest.", "본인 이름으로 확정된 배분액을 검토합니다. 서버가 실행 다이제스트를 기록하며, 게시할 때 그 다이제스트를 지정해야 합니다.", "تراجع الحصص المختومة باسمك. يسجّل الخادم ملخّص التشغيل؛ ويجب أن يذكر النشر ذلك الملخّص."),
-  publishNote: w("You publish as yourself. The shares become fixed and may be used by charges. For a chargeback the reviewed digest is sent, and a chargeback already published for the same period is replaced.", "본인 이름으로 게시합니다. 배분액이 고정되어 청구에 쓰일 수 있습니다. 내부 비용 청구는 검토한 다이제스트를 보내며, 같은 기간에 이미 게시된 내부 비용 청구를 대체합니다.", "تنشر باسمك. تصبح الحصص ثابتة ويمكن أن تستخدمها الرسوم. للتحميل الداخلي يُرسل الملخّص المُراجَع، ويُستبدل أي تحميل داخلي منشور للفترة نفسها."),
+  publishNote: w("You publish as yourself. The shares become fixed and may be used by charges. For an internal allocation the reviewed digest is sent, and an internal allocation already published for the same period is replaced.", "본인 이름으로 게시합니다. 배분액이 고정되어 청구에 쓰일 수 있습니다. 내부 비용 배분은 검토한 다이제스트를 보내며, 같은 기간에 이미 게시된 내부 비용 배분을 대체합니다.", "تنشر باسمك. تصبح الحصص ثابتة ويمكن أن تستخدمها الرسوم. للتوزيع الداخلي يُرسل الملخّص المُراجَع، ويُستبدل أي توزيع داخلي منشور للفترة نفسها."),
   settleNote: w("You approve the proposed settlement as yourself. The server refuses it if you proposed it. The run is recalculated with the settlement.", "본인 이름으로 제안된 정산을 승인합니다. 직접 제안했다면 서버가 거부합니다. 실행은 정산을 반영해 다시 계산됩니다.", "تعتمد التسوية المقترحة باسمك. يرفضها الخادم إن كنت من اقترحها. يُعاد احتساب التشغيل مع التسوية."),
   withdrawNote: w("Withdrawing stops this run from being used. It is kept for the record and cannot be undone.", "철회하면 이 실행은 더 이상 사용되지 않습니다. 기록으로 남으며 되돌릴 수 없습니다.", "السحب يوقف استخدام هذا التشغيل. يُحتفظ به للسجل ولا يمكن التراجع عنه."),
   refused: w("The server refused this action", "서버가 이 작업을 거부했습니다", "رفض الخادم هذا الإجراء"),

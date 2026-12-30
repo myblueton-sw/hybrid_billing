@@ -75,8 +75,8 @@ test("labels follow the mode, and the menu label equals the page title in every 
   assert.match(html("msp"), /Customers Customers Contracts Organization structure/);
   assert.match(html("msp"), /Monthly billing Approvals Closing Invoices/);
   assert.match(html("single_enterprise"), /Departments Departments Organization structure Contracts/);
-  assert.match(html("single_enterprise"), /Chargeback runs Approvals Closing Statements Chargeback statements/);
-  assert.match(html("single_enterprise"), /Costs Allocation Cost explorer/);
+  assert.match(html("single_enterprise"), /Internal cost runs Approvals Closing Statements Internal cost statements/);
+  assert.match(html("single_enterprise"), /Costs Cost allocation Cost explorer/);
   assert.match(html("group"), /Group companies Organization structure Group companies Contracts/);
   assert.match(html("group"), /Monthly billing Approvals Closing Invoices Invoices and internal statements/);
   assert.match(visible(nav("ko", known("single_enterprise"), "O04")), /부서 부서 조직 구조 계약/);
@@ -271,7 +271,7 @@ test("enterprise and group U01 and O04 name no customer, and enterprise names no
     assert.match(hubText(l, "msp"), nouns[l].customer, `O04 msp ${l}`);
     assert.match(homeText(l, "msp"), nouns[l].run, `U01 msp run ${l}`);
   }
-  assert.match(homeText("en", "single_enterprise"), /Chargeback run .*4 departments in this chargeback run/);
+  assert.match(homeText("en", "single_enterprise"), /Internal cost run .*4 departments in this internal cost run/);
   assert.match(hubText("en", "single_enterprise"), /Departments that need action come first/);
   assert.match(hubText("en", "group"), /Group companies that need action come first.*Status in the bill run/);
 });

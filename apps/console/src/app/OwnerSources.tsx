@@ -93,7 +93,7 @@ export function OwnerSources({l,update,save,sources,busy,reload,setup,ready,prov
       {s.state!=="paused"&&<p>{t(l,"Next check","다음 확인","التحقق التالي")} <bdi>{stamp(s.next)}</bdi></p>}
     </div>
     <div className="provider-strip">
-      {s.state==="received"&&<a href={"#/allocations?lang="+l+"&source="+encodeURIComponent(s.id)}>Showback</a>}
+      {s.state==="received"&&<a href={"#/allocations?lang="+l+"&source="+encodeURIComponent(s.id)}>{t(l,"Costs by service","서비스별 비용","التكاليف حسب الخدمة")}</a>}
       {s.received&&<Button blocked={busy} onClick={()=>view(s)}>{t(l,"View costs","비용 보기","عرض التكاليف")}</Button>}
       {s.state!=="paused"&&s.state!=="checking"&&<Button blocked={busy} onClick={()=>change("refresh",s.id)}>{t(l,"Check now","지금 확인","تحقق الآن")}</Button>}
       <Button blocked={busy} onClick={()=>change(s.state==="paused"?"resume":"pause",s.id)}>{s.state==="paused"?t(l,"Resume","재개","استئناف"):t(l,"Pause","일시 정지","إيقاف مؤقت")}</Button>

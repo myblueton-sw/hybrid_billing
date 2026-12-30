@@ -1191,6 +1191,25 @@ Terms of the O04 customer hub, which reads `GET /api/v1/customers` and `/{id}` (
 | needs-action order | 처리가 필요한 고객 먼저 | Customers that need action come first | العملاء الذين يحتاجون إلى إجراء أولًا | The list order: release hold, calculate, decide approval, request approval, record closing approval, add to the bill run, start a contract, then nothing to do; then by name. Applied to the loaded rows only. | O04 list |
 | provider not recorded | 기록되지 않음 | Not recorded | غير مسجّل | No provider is recorded on the account assignment. Not "no provider" and not an error. | O04 Accounts |
 
+## Portfolio cost labels (HYB-538)
+
+The portfolio uses [profile-specific names](../../../apps/console/src/app/portfolio-model.ts). Search accepts Showback and Chargeback for their relevant destinations. A user looking for a cost breakdown needs to know whose cost is shown. A reviewer needs to know whether a share is estimated or approved. The internal share is part of assigned cost. Adding the two would count it twice.
+
+| View | KO | EN | AR candidate |
+| --- | --- | --- | --- |
+| MSP B03 and operator B03 | 비용 배분 | Cost allocation | توزيع التكاليف |
+| Enterprise B03 | 서비스 매핑 | Service mapping | ربط الخدمات |
+| Group B03 | 비용 배분 정책 | Cost allocation policies | سياسات توزيع التكاليف |
+| Enterprise B08 | 팀별 비용 | Costs by team | التكاليف حسب الفريق |
+| Group B08 | 계열사별 비용 | Costs by affiliate | تكاليف الشركات التابعة |
+| Enterprise and group I01 | 내부 부담 명세서 | Internal cost statements | كشوف التكاليف الداخلية |
+| Cost assigned to a unit | 귀속 원가 | Assigned cost | التكلفة المخصصة |
+| Before approval | 예상 내부 부담액 | Estimated internal share | الحصة الداخلية المقدّرة |
+| After approval | 승인된 내부 부담액 | Approved internal share | الحصة الداخلية المعتمدة |
+| Reviewer action for every unit and provider | 월 전체 승인 | Approve full month | اعتماد الشهر بالكامل |
+
+The Arabic allocation label follows [Microsoft Cost Management usage](https://learn.microsoft.com/ar-sa/azure/cost-management-billing/costs/allocate-costs). Native-language acceptance remains pending. The operator workspace below processes monthly runs separately.
+
 ## Mode labels (HYB-492 step S5.3)
 
 Labels that follow the session's workspace operating profile (`workspace_profile` on `GET /api/v1/session`: `msp`, `single_enterprise` or `group`), per [HYB-492 design section 3](../../features/HYB-492/design.md#3-customer-type-navigation-modes). The mode is presentation only: the section order, amounts, rates, actions, permissions and tenant scope are the same in every mode, and the language never selects the mode. Labels not listed here are the MSP labels in every mode. One label source per screen and mode (`apps/console/src/app/service-ia.ts`) feeds both the menu entry and the page title. KO and AR are AI drafts pending the separate read-only TW review and native-language review (`../design-system/terminology.md`, rule 7).
@@ -1199,8 +1218,8 @@ Labels that follow the session's workspace operating profile (`workspace_profile
 | --- | --- | --- | --- | --- | --- |
 | customers section, enterprise / O04 | 부서 | Departments | الأقسام | The Customers section and the O04 hub in an enterprise chargeback workspace, whose default list is internal units. Not an HR department register and not a legal entity. Kept over "Cost centers" after the TW review (design Q-4): "Cost centers" would imply an ERP cost-center binding that does not exist. | Navigation, O04 title, purpose line, breadcrumb, search, add action, back link, list, detail, empty and failure states; U01 counts, actions, notes and scope line |
 | customers section, group / O04 | 계열사 | Group companies | شركات المجموعة | The Customers section and the O04 hub in a corporate group workspace. Same noun as the O04 type "Group company" (그룹 계열사); it does not assert that every listed party is a separate legal entity, because the group default list also contains internal units. | Navigation, O04 (title, purpose line, list, detail, empty and failure states), U01 (counts, actions, notes, scope line) |
-| bill-run, enterprise / B08 | 내부 비용 청구 실행 | Chargeback runs | تشغيلات التحميل الداخلي للتكاليف | B08 in an enterprise workspace: the same monthly run as "Bill runs", carrying internal chargeback. Not an issued document, payment or ERP posting. KO uses 내부 비용 청구 everywhere, including the O01, O03 and O04 issuance-path label (formerly 내부 비용 배부). | B08 menu and title; U01 "Chargeback run" card, jump link, counts, refusals and source notes; O04 "Status in the chargeback run" column, run line and absent-charge notes |
-| invoices, enterprise / I01 | 내부 비용 청구 명세서 | Chargeback statements | كشوف التحميل الداخلي للتكاليف | I01 in an enterprise workspace. The document noun of an individual document still comes from its billing profile's issuance path, not from this label (design section 3.3). | I01 menu and title |
+| bill-run, enterprise / B08 | 내부 비용 정산 | Internal cost runs | عمليات احتساب التكاليف الداخلية | Monthly processing for internal units. The run does not issue a customer invoice or post an ERP journal. | Operator menu, home, run links, status and source notes |
+| invoices, enterprise / I01 | 내부 부담 명세서 | Internal cost statements | كشوف التكاليف الداخلية | I01 in an enterprise workspace. The document noun of an individual document still comes from its billing profile's issuance path, not from this label (design section 3.3). | I01 menu and title |
 | invoices, group / I01 | 청구서·내부 명세서 | Invoices and internal statements | الفواتير والكشوف الداخلية | I01 in a group workspace, where external invoices and internal statements coexist. | I01 menu and title |
 | operating profile | 운영 프로필 | Operating profile | ملف التشغيل | The workspace setting `workspace_profile` (`msp`, `single_enterprise` or `group`) that selects the mode labels on this page. Presentation only: it never changes amounts, rates, actions, permissions or tenant scope, and the language never selects it. | Mode notice; this table |
 | operating profile not set | 운영 프로필이 설정되지 않았습니다. 메뉴 이름은 MSP 구성을 따르며 금액에는 영향이 없습니다. | Operating profile not set. Labels follow the MSP layout; amounts are unaffected. | لم يُضبط ملف التشغيل. تتبع التسميات تخطيط MSP، ولا تتأثر المبالغ. | One notice line at the top of the side navigation, and once on U01 beside the scope line, when a signed-in session's profile is null, missing or unrecognized. Labels fall back to MSP. Not an error and not a permission refusal. The signed-out example workspace is the MSP sample and shows no notice. | Side navigation; U01 scope line |
@@ -1209,7 +1228,7 @@ Labels that follow the session's workspace operating profile (`workspace_profile
 Recorded limits, not resolved here:
 
 - Home cards by mode (enterprise: Cost, Charged back, Not yet charged back; group: per legal entity and intercompany status) are not built: the settlement summary read carries no uncharged remainder, per-legal-entity split or intercompany status. U01 keeps Cost, Charge and Margin in every mode.
-- U01 and O04 use one noun per screen: in enterprise and group workspaces no customer noun remains, and in enterprise workspaces "bill run" becomes "chargeback run" (test `apps/console/src/app/operating-modes.test.tsx`). The O04 type label "External customer" and party names are data, not the page noun, and stay as they are.
+- U01 and O04 use one noun per screen: in enterprise and group workspaces no customer noun remains, and in enterprise workspaces "bill run" becomes "internal cost run" (test `apps/console/src/app/operating-modes.test.tsx`). The O04 type label "External customer" and party names are data, not the page noun, and stay as they are.
 - The enterprise home keeps the Margin tile; whether margin belongs on an internal chargeback home is a filed follow-up (TW review N1).
 - The customer-portal labels by mode (C01 to C03) are not applied, because the portal is outside the side navigation and not yet built.
 
@@ -1220,7 +1239,7 @@ HYB-533 (HYB-492 step S6.4b) shows FOCUS v10 charges converted by `pricing_polic
 | Concept | EN | KO | AR candidate | Meaning and forbidden implications |
 | --- | --- | --- | --- | --- |
 | rated total / `rating_total` | Rated total | 과금 계산 후보 합계 | إجمالي نتيجة احتساب الرسوم المبدئية | The candidate's rated result in the source currency, before conversion. The bill run's charge. Never added to the billed total. |
-| billed total / `converted_total` | Billed total (enterprise: Chargeback total) | 청구 합계 (기업: 내부 비용 청구 합계) | الإجمالي المفوتر (المؤسسة: إجمالي التحميل الداخلي للتكاليف) | The recorded converted total in the billing currency, used by approval and the document. Not a current-rate estimate. |
+| billed total / `converted_total` | Billed total (enterprise: Total internal share) | 청구 합계 (기업: 내부 부담액 합계) | الإجمالي المفوتر (المؤسسة: إجمالي التوزيع الداخلي للتكاليف) | The recorded converted total in the billing currency, used by approval and the document. Not a current-rate estimate. |
 | source currency | Source currency | 원천 통화 | عملة المصدر | The currency the cost data and the rated total are in (FOCUS PricingCurrency sense). Not the billing currency. |
 | billing currency | Billing currency | 청구 통화 | عملة الفوترة | The billing profile's currency that the charge is billed in (FOCUS BillingCurrency sense). |
 | spread | Spread | 스프레드 | فارق سعر الصرف | The policy's spread built into the sales rate. Distinct from margin (الهامش); its amount is not recorded per charge. |
@@ -1238,14 +1257,14 @@ HYB-535 (HYB-492 step S9.3) reports cost, charge and margin by month, customer a
 | provisional / `provisional` | Provisional | 잠정 | مؤقت | Figures of an open or close-pending bill run: the current calculations, which can still change. Not a forecast and not final. |
 | converted at quoted rate / `at_quoted` | Converted at quoted rate | 고시 환율 환산액 | المحوَّل بالسعر المُعلن | The recorded converted amount at the snapshot's quoted rate before spread. One part of "Converted at quoted rate + Spread + FX fee = Billed total". |
 | spread amount / `spread` | Spread (column); Spread amount (prose) | 스프레드 금액 | مبلغ فارق سعر الصرف | Converted amount at the sales rate minus the amount at the quoted rate, summed per line from the recorded conversion. A selling-side FX component, not margin. |
-| no bill run / `no_bill_run` | No bill run | 청구 실행 없음 | لا يوجد تشغيل فوترة | The month has no bill-run cycle. Not calculated; never shown as zero. Enterprise: No chargeback run. |
+| no bill run / `no_bill_run` | No bill run | 청구 실행 없음 | لا يوجد تشغيل فوترة | The month has no bill-run cycle. Not calculated; never shown as zero. Enterprise: No internal cost run. |
 | waived (live) / `waived_live` | Waived (live) | 면제(실시간) | معفى (مباشر) | The live charge of waived customers in a provisional month. Final months show only the count of waived customers. |
 | not resale / `not_resale` | Margin applies to resale only | 재판매 아님 | ليس إعادة بيع | Margin is not applicable because the recorded transaction path is direct or unknown. Not a zero margin. |
 | line rounding (included) | Line rounding (included) | 청구 항목 금액 처리 차이(포함됨) | فرق تقريب البنود (مشمول) | The line rounding difference shown in the detail beside the FX equation. Already inside the billed total; never added again. KO follows B05 ("청구 항목 금액 처리"), not the older `line-rounding-difference` row (행 반올림 차이). |
 | cost FX | Cost FX: Not applicable. Cost is not converted. | 비용 환산: 해당 없음. 비용은 환산하지 않습니다. | تحويل التكلفة: لا ينطبق. لا تُحوَّل التكلفة. | Fixed line under the FX table and each FX equation (OWNER-2). Cost stays in its own currency; no cost FX component exists. |
 
 R01 wording choices recorded by the HYB-535 screen review (2026-12-13):
-- **Rated total.** KO and AR use the B05 rated-total terms (과금 계산 후보 합계, إجمالي نتيجة احتساب الرسوم المبدئية). The EN column stays "Charge (rated)" rather than "Rated total" because R01 sets it beside Cost and Margin, where "Charge" names the selling side and "(rated)" keeps it apart from the billed total. Chargeback groups read "Charged back (rated)" (KO 내부 비용 청구 과금 계산 후보 합계).
+- **Rated total.** KO and AR use the B05 rated-total terms (과금 계산 후보 합계, إجمالي نتيجة احتساب الرسوم المبدئية). The EN column stays "Charge (rated)" rather than "Rated total" because R01 sets it beside Cost and Margin, where "Charge" names the selling side and "(rated)" keeps it apart from the billed total. Internal allocation groups read "Calculated internal share" (KO 계산된 내부 부담액). Approval is a separate decision.
 - **Billed total.** AR uses الإجمالي المفوتر, as in B05.
 - **Snapshot.** KO uses 스냅샷, as in B05. The shared Amount component still says 스냅숏; that divergence is a TW follow-up outside R01.
 - **FX records link.** "FX records › Converted charges" / "환율 운영 기록 › 환산된 청구 후보" / "سجلات الصرف › الرسوم المحوّلة", the B05 title and tab names.
@@ -1264,12 +1283,12 @@ Terms for corrections of an issued document after its bill run closes, per [S7.2
 | document chain | 문서 체인 | Document chain | سلسلة المستندات | The original and each replacement, in order, with each document's total, credits and net of credits. | I01 |
 | net of credits | 크레딧 반영 후 금액 | Net of credits | الصافي بعد الإشعارات الدائنة | A document's total minus its applied credit notes. Not a balance due. | I01 chain table |
 | net invoiced after corrections | 정정 후 순 청구액 | Net invoiced after corrections | صافي المفوتر بعد التصحيحات | The current document of a chain after its credits, per currency; each document counts once. Never added across currencies. Not revenue or cash. | I01 chain totals, Corrections tab |
-| invoiced / net, enterprise | 내부 청구액 / 정정 후 순 내부 청구액 | Charged back / Net charged back after corrections | المُحمَّل داخليًا / صافي التحميل الداخلي بعد التصحيحات | The chain totals "Invoiced" and "Net invoiced after corrections" in an enterprise chargeback workspace, where no invoice is issued. Same figures. | I01 chain totals |
+| invoiced / net, enterprise | 명세서상 내부 부담액 / 정정 후 순 내부 부담액 | Internal statement amount / Net internal share after corrections | مبلغ كشف التكاليف الداخلية / صافي الحصة الداخلية بعد التصحيحات | Statement amount and net share after corrections. The enterprise uses an internal statement. | I01 chain totals |
 | corrections tab / I01 | 정정 | Corrections | التصحيحات | The I01 tab of one closed month's corrections (`view=corrections`); the KO label was "원문·정정" and now matches the section noun. | I01 tab |
-| not applied to a receivable | 아직 매출채권에 적용되지 않음 | Not applied to a receivable yet | لم يُطبَّق على ذمة مدينة بعد | A credit note is recorded but not posted against a receivable. Enterprise: "Not applied to a chargeback balance yet" (아직 내부 비용 청구 잔액에 적용되지 않음). | I01 credit note line |
+| not applied to a receivable | 아직 매출채권에 적용되지 않음 | Not applied to a receivable yet | لم يُطبَّق على ذمة مدينة بعد | A credit note is recorded but not posted against a receivable. Enterprise: "Not applied to an internal cost balance yet" (아직 내부 부담 잔액에 적용되지 않음). | I01 credit note line |
 | correction states | 승인 대기 / 적용됨 / 철회됨 | Waiting for approval / Applied / Withdrawn | بانتظار الاعتماد / مُطبَّق / مسحوب | `requested`, `applied`, `withdrawn`. Applied means approved and recorded, not delivered. | I01 |
 
-In enterprise workspaces the run noun is "chargeback run" and the document noun "statement" in the section sentences; the credit-note and reissue nouns are unchanged.
+In enterprise workspaces the run noun is "internal cost run" and the document noun "statement" in the section sentences; the credit-note and reissue nouns are unchanged.
 
 ## I03 file handoff (HYB-534)
 
@@ -1285,7 +1304,7 @@ HYB-534 (HYB-492 step S8.1a) builds I03 under the `handoff-and-delivery` entry a
 | workbook-exact | Workbook (exact) | 통합 문서(정확한 값) | مصنف (قيم دقيقة) | The XLSX file; amounts are text cells, so a spreadsheet never rounds them. |
 | viewing-copy | Viewing copy (CSV, may round in spreadsheets) | 보기용 사본(CSV, 스프레드시트에서 반올림될 수 있음) | نسخة للعرض (CSV، قد تُقرَّب في جداول البيانات) | The CSV for people; a spreadsheet may display it rounded. Not the exact record. |
 | machine-copy | Machine copy (CSV, exact) | 기계 처리용 사본(CSV, 정확한 값) | نسخة آلية (CSV، قيم دقيقة) | The CSV for import tools, with exact decimal strings. |
-| document-replaced | Document replaced in the bill run (enterprise: Statement replaced in the chargeback run) | 청구 실행에서 문서 교체됨 | استُبدل المستند في تشغيل الفوترة | The file's source document is no longer the one recorded as issued. The file stays valid evidence of the document it was built from; it can no longer be confirmed. |
+| document-replaced | Document replaced in the bill run (enterprise: Statement replaced in the internal cost run) | 청구 실행에서 문서 교체됨 | استُبدل المستند في تشغيل الفوترة | The file's source document is no longer the one recorded as issued. The file stays valid evidence of the document it was built from; it can no longer be confirmed. |
 | source-not-loaded | Source document not loaded on the server | 원본 문서가 서버에 로드되지 않음 | المستند المصدر غير محمّل على الخادم | The server no longer holds the document, so it cannot check it. The file stays valid evidence. |
 | data-digest | Data digest | 데이터 다이제스트 | بصمة البيانات | The SHA-256 over the file's rows; the confirmer checks it. Not a signature. |
 

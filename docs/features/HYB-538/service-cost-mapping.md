@@ -306,3 +306,17 @@ The [profile labels](../../../apps/console/src/app/portfolio-model.ts) mix an at
 | MSP B08 and I01 | Monthly settlement and Invoices | Customer charges and issued documents |
 
 The independent terminology reviewer agreed with these distinctions. Approval covers the full month and does not post an ERP journal. This naming recommendation changes no navigation labels or routes.
+
+#### Navigation label implementation
+
+2026-12-30 · HYB-538 · mac_mini. The owner authorized merging #980 and applying the reviewed terminology across menus and details, fixing the ERP type token and checking Korean, English and Arabic in the browser with Fable review. Main c33790f1 contains the expected merge tree and wiki. No financial action or additional merge is authorized.
+
+Use cost allocation for the MSP workflow and allocation policies for the group editor. Show team or affiliate costs for internal reporting. Separate estimated and approved internal shares from external customer invoices. Keep the operator processing run distinct from the read view. Keep screen IDs, links, contracts and calculations stable. Preserve discovery through specialist search aliases. Reuse the existing navigation layout and the references above. Root owns console copy, related tests, ERP token, glossary and wiki. Independent technical writing and Fable review cover meaning and fit. Check desktop and mobile in three languages against an isolated demo. February must stay open.
+
+#### Navigation verification
+
+The group policy entry now opens the existing policy directory for authorized administrators. It omits cost-list filters and shows a route to affiliate costs when administration is unavailable. The internal cost breakdown uses assigned cost consistently. The statement detail shows the approval state beside its month or document. The reviewer action identifies the complete month and all units and providers. The [glossary](../../ui/terminology/product-glossary.md#portfolio-cost-labels-hyb-538) records the terms. The ERP guide uses shared typography tokens.
+
+Root verified the demo in Chromium in Korean, English and Arabic. The four portfolio profiles covered 90 menu and language combinations. The operator workspace covered 26 menu destinations per language, including the service cost view under allocation. The sample contract name containing “chargeback” is stored data. Search aliases, policy navigation, scoped detail links and the ERP guide were exercised. February G01 displayed 30,340.44 USD assigned and 4,551.08 USD internal share. T01 displayed 20,343.29 USD for both. No approval, close or invoice action was performed.
+
+Claude Fable 5.2 reviewed rendered screens. Its blocking findings on policy navigation, the cost column and the approval fact passed targeted review after correction. The policy detail exceeded its 342 px content area by 25 px at a 390 px viewport. Wrapping brought all three languages within bounds. Fable confirmed the English and Arabic first row and actions fit. The independent terminology reviewer passed the corrected approval scope and glossary. Type checking and 88 scoped tests passed. The affected 27 tests and nine style checks passed after the respective corrections. These checks cover navigation and selected details, not every conditional action. Native-language and owner acceptance remain separate.

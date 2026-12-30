@@ -166,7 +166,7 @@ function RecordDetails({ p, r }: { p: FlowProps; r: Account }) {
                 area: "", customer: r.Owner, provider: r.Provider,
                 business: r.Service, group: "accounts", inspect: r.Account,
               })}>
-                {t("Showback for this allocation", "이 항목 Showback", "عرض تكلفة هذا التوزيع")} ›
+                {t("View allocation details", "배분 상세 보기", "عرض تكلفة هذا التوزيع")} ›
               </a>
             )}
             {screen === "B03" && <Pricing p={p} row={r} />}
@@ -433,14 +433,14 @@ export function Sources(p: FlowProps) {
                   {
                     [
                       t(
-                        "Service Showback",
-                        "서비스별 Showback",
-                        "عرض حسب الخدمة",
+                        "Costs by service",
+                        "서비스별 비용",
+                        "التكاليف حسب الخدمة",
                       ),
                       t(
-                        "Customer Showback",
-                        "고객별 Showback",
-                        "عرض حسب العميل",
+                        "Costs by customer",
+                        "고객별 비용",
+                        "التكاليف حسب العميل",
                       ),
                       t("Allocation details", "배분 상세", "تفاصيل التوزيع"),
                     ][i]
@@ -487,7 +487,7 @@ export function Sources(p: FlowProps) {
             <a href={href(map ? "B08" : "S04", {})}>{names[map ? "B08" : "S04"]} ›</a>
           ) : (
             <a href={href("B03", { group: "services", keyword: text })}>
-              {t("Showback for these results", "조회 범위 Showback", "عرض تكاليف هذه النتائج")} ›
+              {t("View cost allocation", "비용 배분 보기", "عرض تكاليف هذه النتائج")} ›
             </a>
           )}
         </div>
@@ -498,9 +498,9 @@ export function Sources(p: FlowProps) {
             {map ? (
               aggregate ? (
                 t(
-                  "Showback uses supplier cost before markup.",
-                  "Showback은 계약 가산 전 원가를 기준으로 합니다.",
-                  "يعرض التكلفة قبل الزيادة.",
+                  "Allocated costs exclude contract markup.",
+                  "배분 원가에는 계약 가산액이 포함되지 않습니다.",
+                  "لا تشمل التكاليف الموزعة هامش الزيادة التعاقدي.",
                 )
               ) : d.Phase === "open" ? (
                 t(
@@ -560,9 +560,9 @@ export function Sources(p: FlowProps) {
                 )
               : map
                 ? t(
-                    "Showback · before markup",
-                    "Showback · 가산 전 원가",
-                    "عرض التكاليف قبل هامش الزيادة",
+                    "Cost before markup",
+                    "가산 전 원가",
+                    "التكلفة قبل هامش الزيادة",
                   )
                 : t(
                     "Service costs by provider",
@@ -684,7 +684,7 @@ export function Sources(p: FlowProps) {
             ) : aggregate ? (
               <Grid
                 t={t}
-                title="Showback"
+                title={group === "services" ? t("Costs by service", "서비스별 비용", "التكاليف حسب الخدمة") : t("Costs by customer", "고객별 비용", "التكاليف حسب العميل")}
                 total={totals.size}
                 head={[
                   group === "services" ? title : customer,

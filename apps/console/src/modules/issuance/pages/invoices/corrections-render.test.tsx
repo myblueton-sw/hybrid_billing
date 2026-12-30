@@ -105,8 +105,8 @@ test("Korean and Arabic render the section, and the enterprise mode changes the 
   assert.match(visible(ar), /الإشعار الدائن cn-cor-1/);
   assert.match(ar, /<bdi dir="ltr" class="amount-value">5\.25<\/bdi>/);
   const enterprise = visible(section("single_enterprise", read(applied)));
-  assert.match(enterprise, /A closed chargeback run is never reopened\./);
-  assert.match(enterprise, /belongs to the 2026-11 chargeback run · Not applied to a chargeback balance yet/);
+  assert.match(enterprise, /A closed internal cost run is never reopened\./);
+  assert.match(enterprise, /belongs to the 2026-11 internal cost run · Not applied to an internal cost balance yet/);
   assert.match(enterprise, /USD 16\.00 USD 5\.25 USD 10\.75 Current document/);
 });
 
@@ -144,7 +144,7 @@ test("the Corrections tab shows the closed month's corrections, chains, totals a
   assert.match(partial, /could not be read, so they are unknown, not none/);
   assert.doesNotMatch(partial, /Approved documents not yet used/);
   const missing = visible(within("single_enterprise", <MonthBody l="en" docs={docs} run={{ kind: "missing" }} corrections={null} period="2026-11" query={new URLSearchParams()} />));
-  assert.match(missing, /There is no chargeback run for 2026-11/);
+  assert.match(missing, /There is no internal cost run for 2026-11/);
   const unknown = visible(within("msp", <MonthBody l="en" docs={docs} run={loadedRun([], "closed")} corrections={{ kind: "failed", code: "period_unknown" }} period="2026-11" query={new URLSearchParams()} />));
   assert.match(unknown, /Corrections could not be read, so they are unknown, not none\..*period_unknown/);
 });

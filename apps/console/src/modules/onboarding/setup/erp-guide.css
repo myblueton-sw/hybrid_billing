@@ -5,7 +5,7 @@
 }
 .erp-guide summary {
   cursor: pointer;
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   min-block-size: 44px;
   padding-block: var(--space-12);
 }

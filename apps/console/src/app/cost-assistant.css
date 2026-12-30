@@ -1,140 +1,270 @@
-.fs-assist,
-.fs-assist form,
-.fs-assist dl {
-  display: grid;
-  gap: var(--space-12);
-  min-inline-size: 0;
-}
 .fs-assist {
-  border-block-start: 1px solid var(--border-divider);
-  padding-block-start: var(--space-16);
-}
-.fs-assist h3,
-.fs-assist dl,
-.fs-assist dd {
-  margin: 0;
-  font-size: var(--text-14);
-}
-.fs-assist form {
-  grid-template-columns: minmax(0, 1fr) auto;
-  max-inline-size: min(100%, 48rem);
-  gap: var(--space-8);
-}
-.fs-assist input,
-.fs-assist button {
-  min-block-size: var(--space-40);
-}
-.fs-assist input {
-  font: inherit;
-  border: 1px solid var(--border-input);
-  padding-inline: var(--space-12);
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
+  padding-block: var(--space-16);
   min-inline-size: 0;
+  color: var(--text-body);
+  font-size: var(--text-14);
+  line-height: var(--text-14-lh);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
-.fs-assist small {
-  grid-column: 1 / -1;
-  text-align: end;
+.fs-assist :is(h3, h4, p, dl, dd) {
+  margin: 0;
+}
+.fs-heading,
+.fs-question span,
+.fs-comparison section p,
+.fs-bars > div {
+  display: flex;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.fs-assist h3 {
+  font-size: var(--text-20);
+  line-height: var(--text-20-lh);
+}
+.fs-heading bdi,
+.fs-assist > p,
+.fs-quote p,
+.fs-question span bdi,
+.fs-insight p:first-child,
+.fs-forecast p,
+.fs-comparison > p,
+.fs-assist dl + p {
   color: var(--text-muted);
   font-size: var(--text-13);
+  font-weight: var(--weight-regular);
 }
-.fs-assist dl {
-  grid-template-columns: 12rem minmax(0, 1fr);
-}
-.fs-assist p,
-.fs-assist dd {
-  max-inline-size: 72ch;
-}
-.fs-assist dt,
-.fs-assist h3 {
-  font-weight: var(--weight-strong);
-}
-@media (max-width: 820px) {
-  .fs-assist dl {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-8);
-  }
-}
-.fs-assist [role="status"]:not(:empty) {
-  display: grid;
-  gap: var(--space-16);
-}
+.fs-assist form,
 .fs-assist .fs-quote,
+.fs-question,
+.fs-assist label,
+.fs-assist [role="status"]:not(:empty),
+.fs-breakdown,
+.fs-assist dl,
 .fs-comparison,
 .fs-comparison > div {
   display: grid;
-  gap: var(--space-12) var(--space-16);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-}
-.fs-comparison {
+  gap: var(--space-16);
+  min-inline-size: 0;
   grid-template-columns: minmax(0, 1fr);
 }
-.fs-comparison > div {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.fs-assist form,
+.fs-topic,
+.fs-breakdown,
+.fs-insight {
+  padding: var(--space-24);
+  border: 1px solid var(--border-container);
+  background: var(--surface-base);
 }
-.fs-comparison h4 {
-  margin: 0;
-  font-size: var(--text-14);
+.fs-assist form {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: end;
 }
-.fs-comparison strong {
-  font-size: var(--text-20);
-  font-weight: var(--weight-strong);
-}
-.fs-assist .fs-quote,
-.fs-quote p,
-.fs-quote .fs-confirm,
-.fs-assist .fs-file {
-  grid-column: 1/-1;
-}
-.fs-assist .fs-quote label,
-.fs-assist .fs-file {
-  display: grid;
-  gap: var(--space-4);
-  min-inline-size: 0;
-}
-.fs-assist .fs-quote .fs-confirm {
-  display: flex;
-  align-items: center;
+.fs-question {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
   gap: var(--space-8);
 }
-.fs-assist .fs-file input,
-.fs-assist .fs-quote select {
-  max-inline-size: 100%;
-  min-block-size: var(--space-40);
+.fs-question:first-child,
+.fs-compare,
+.fs-quote,
+.fs-quote p,
+.fs-confirm,
+.fs-commitments,
+.fs-operations {
+  grid-column: 1/-1;
+}
+.fs-assist label {
+  gap: var(--space-4);
+  font-weight: var(--weight-strong);
+  font-size: var(--text-13);
+}
+.fs-assist :is(input:not([type="checkbox"]), select) {
+  width: 100%;
+  min-inline-size: 0;
+  block-size: var(--space-40);
+  box-sizing: border-box;
+  color: var(--text-body);
+  background: var(--surface-base);
+  border: 1px solid var(--border-input);
+  border-radius: 0;
+  padding-inline: var(--space-12);
   font: inherit;
+  font-weight: var(--weight-regular);
+  font-size: var(--text-14);
+}
+.fs-question button {
+  min-block-size: var(--space-40);
+  padding-inline: var(--space-24);
 }
 .fs-assist .fs-file input {
-  padding: var(--space-8);
-  width: 100%;
-  box-sizing: border-box;
+  padding: 0;
 }
-.fs-assist .fs-quote select {
-  border: 1px solid var(--border-input);
-  background: var(--surface-base);
+.fs-file input::file-selector-button {
+  height: 100%;
+  border: 0;
+  border-inline-end: 1px solid var(--border-input);
+  background: var(--surface-muted);
   color: var(--text-body);
+  margin-inline-end: var(--space-12);
+  padding-inline: var(--space-12);
+  cursor: pointer;
+  font: inherit;
 }
-.fs-assist .fs-quote input[type="checkbox"] {
-  min-inline-size: var(--space-16);
+.fs-assist .fs-quote {
+  border-block-start: 1px solid var(--border-divider);
+  padding-block-start: var(--space-16);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-12);
+}
+.fs-assist .fs-quote input[readonly] {
+  background: var(--surface-muted);
+}
+.fs-assist :is(.fs-compare, .fs-confirm) {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+}
+.fs-assist [role="alert"] {
+  color: var(--status-danger-fg);
+}
+.fs-insight {
+  padding-block: var(--space-16);
+  display: grid;
+  gap: var(--space-4);
+}
+.fs-insight p:not(:first-child) {
+  font-size: var(--text-16);
+  line-height: var(--text-16-lh);
+}
+.fs-insight strong {
+  color: var(--text-link);
+}
+.fs-breakdown {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  padding: 0;
+  gap: 0;
+}
+.fs-total {
+  background: var(--topbar-bg);
+  color: var(--topbar-text);
+  padding: var(--space-24);
+  display: grid;
+  align-content: space-between;
+  gap: var(--space-24);
+}
+.fs-total strong {
+  font-size: var(--text-14);
+  color: inherit;
+}
+.fs-total strong bdi {
+  display: block;
+  font-size: var(--text-24);
+  line-height: var(--text-24-lh);
+  margin-block-start: var(--space-4);
+}
+.fs-bars {
+  display: grid;
+  gap: var(--space-16);
+  font-size: var(--text-13);
+}
+.fs-bars span {
+  width: 100%;
+  background: var(--topbar-search-bg);
+}
+.fs-bars i {
+  display: block;
+  background: var(--topbar-text-secondary);
+  height: var(--space-8);
 }
 .fs-matrix {
-  overflow-x: auto;
   min-inline-size: 0;
+  overflow-x: auto;
+  padding: var(--space-16);
 }
 .fs-matrix table {
-  width: 100%;
+  inline-size: 100%;
   white-space: nowrap;
+  border-collapse: collapse;
   text-align: end;
+}
+.fs-matrix caption {
+  padding: var(--space-8);
+  font-weight: var(--weight-strong);
+  text-align: start;
 }
 .fs-matrix th {
   text-align: start;
 }
-.fs-matrix :is(th, td) {
-  padding: var(--space-8);
-}
 .fs-matrix :is(td, th:not(:first-child)) {
   text-align: end;
 }
-.fs-assist [role="status"] {
+.fs-matrix :is(th, td) {
+  padding: var(--space-8);
+  border-block-end: 1px solid var(--border-divider);
+}
+.fs-matrix thead,
+.fs-matrix tbody tr:last-child {
+  background: var(--surface-muted);
+  font-weight: var(--weight-strong);
+}
+.fs-assist dl {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.fs-topic:only-child,
+.fs-topic:last-child:nth-child(odd) {
+  grid-column: 1/-1;
+}
+.fs-topic dt {
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
+  margin-block-end: var(--space-8);
+}
+.fs-topic dt:not(:first-child),
+.fs-forecast p {
+  margin-block-start: var(--space-16);
+}
+.fs-topic dd > bdi[dir="ltr"] {
+  font-weight: var(--weight-strong);
+  font-size: var(--text-18);
+}
+.fs-comparison {
+  gap: var(--space-8);
+}
+.fs-comparison > div {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block: var(--space-8);
+}
+.fs-comparison section {
+  padding: var(--space-16);
+  background: var(--surface-muted);
   min-inline-size: 0;
-  grid-template-columns: minmax(0, 1fr);
+}
+.fs-comparison h4 {
+  font-size: var(--text-14);
+}
+.fs-comparison strong {
+  display: block;
+  font-size: var(--text-24);
+  line-height: var(--text-24-lh);
+  color: var(--text-link);
+  margin-block: var(--space-8) var(--space-16);
+}
+.fs-comparison [data-loss] strong {
+  color: var(--status-danger-fg);
+}
+.fs-comparison section p {
+  color: var(--text-muted);
+  margin-block-start: var(--space-4);
+}
+.fs-comparison section p bdi {
+  color: var(--text-body);
 }
 .fs-group-upload summary {
   cursor: pointer;
@@ -142,34 +272,61 @@
   font-weight: var(--weight-strong);
   padding-block: var(--space-12);
 }
-.fs-group-upload {
-  min-inline-size: 0;
-}
-@media (max-width: 820px) {
-  .fs-comparison > div {
+@container (max-width: 64rem) {
+  .fs-assist .fs-quote {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .fs-breakdown {
     grid-template-columns: minmax(0, 1fr);
   }
-  .fs-comparison section + section {
-    border-block-start: 1px solid var(--border-divider);
-    padding-block-start: var(--space-12);
+  .fs-total {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: center;
   }
-  .fs-group-upload form {
+}
+@container (max-width: 44rem) {
+  .fs-assist form,
+  .fs-assist dl,
+  .fs-comparison > div,
+  .fs-total {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fs-assist form,
+  .fs-topic,
+  .fs-insight,
+  .fs-total {
+    padding: var(--space-16);
+  }
+  .fs-assist .fs-quote {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fs-matrix {
+    padding: var(--space-8);
+  }
+  .fs-question button {
+    padding-inline: var(--space-12);
+  }
+}
+@container (max-width: 22rem) {
+  .fs-assist .fs-quote,
+  .fs-question {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.fs-assist .fs-compare {
-  grid-column: 1/-1;
-  display: flex;
-  align-items: center;
-  gap: var(--space-8);
+.fs-assist > p,
+.fs-assist .fs-quote p,
+.fs-assist .fs-insight p {
+  max-inline-size: none;
 }
-@media (min-width: 821px) {
-  #main #content .fs-schedule .fs-matrix tr :is(td, th:not(:first-child)) {
-    direction: ltr;
-    text-align: end;
+@container (max-width: 36rem) {
+  .fs-matrix table {
+    font-size: var(--text-12);
   }
-}
-.fs-matrix > strong {
-  display: block;
-  padding-block-start: var(--space-12);
+  .fs-matrix :is(th, td) {
+    padding-inline: var(--space-4);
+  }
+  .fs-matrix th[scope="row"] {
+    white-space: normal;
+    max-inline-size: 7em;
+  }
 }

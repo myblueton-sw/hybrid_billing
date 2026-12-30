@@ -82,7 +82,11 @@ func (l *sampleLedger) changeScope(profile string, revision int, view portfolioS
 				areas[u.Division] = true
 			}
 		}
-		for _, s := range l.export.Sources {
+		sources, e := d.sources(l)
+		if e != nil {
+			return e
+		}
+		for _, s := range sources {
 			if s.Profile == profile {
 				providers[s.Provider] = true
 				services[s.Service] = true

@@ -126,12 +126,21 @@ export function Evidence({
   name: (id: string) => string;
 }) {
   const { t, data: d } = p;
+  const product=d.Applied?.[x.Account]?.Product;
   const source = name(x.Source);
   const beneficiary = name(x.Beneficiary);
   const prior = d.Trace?.PreviousMonth;
   const qty = (v: number) => v.toLocaleString("en-US");
   return (
     <div className="pt-evidence">
+      {product && <div>
+        <h4><bdi>{product.Product} · {product.Service}</bdi></h4>
+        <p>{t("Service owner","서비스 담당 조직","مالك الخدمة")} · <bdi>{product.Owner}</bdi></p>
+        <p>{t("Consumer","비용 부담 조직","الوحدة المستفيدة")} · <bdi>{product.Consumer}</bdi></p>
+        <p>{t("Allocation rule ID","배분 규칙 ID","معرّف قاعدة التوزيع")} · <bdi>{d.Applied?.[x.Account]?.ID}</bdi></p>
+        <p><bdi>{product.Account}</bdi> · <bdi dir="ltr">{format(product.SourceCost)} × {product.Weight}% ≈ {format(x.Cost)} USD</bdi></p>
+        <small>{t("Usage is apportioned by weight. Recovery is rounded once before distribution.","사용량은 배분율로 나눈 추정치입니다. 전체 내부 부담액을 먼저 반올림한 뒤 나눕니다.","الاستهلاك تقديري حسب الوزن. يقرّب إجمالي الحصة قبل التوزيع.")}</small>
+      </div>}
       <div className="pt-calculation">
         <div>
           <h4>
@@ -150,13 +159,13 @@ export function Evidence({
               USD
             </bdi>
           </p>
-          <small>
+          {!product && <small>
             {t(
               "Rounded to cents per account.",
               "계정별로 센트 단위까지 반올림합니다.",
               "يقرّب كل حساب إلى أقرب سنت.",
             )}
-          </small>
+          </small>}
         </div>
         <div>
           <h4>{t("Allocation history", "배분 이력", "سجل التوزيع")}</h4>
@@ -172,7 +181,7 @@ export function Evidence({
           </p>
           {x.PriorSourceCost != null && (
             <p>
-              {t("Source cost change", "원천 원가 증감", "تغير تكلفة المصدر")}{" "}
+              {product ? t("Assigned cost change", "귀속 원가 증감", "تغير التكلفة المخصصة") : t("Source cost change", "원천 원가 증감", "تغير تكلفة المصدر")}{" "}
               <bdi dir="ltr">{delta(x.Cost - x.PriorSourceCost)} USD</bdi>
             </p>
           )}
@@ -186,7 +195,7 @@ export function Evidence({
       </div>
       <div className="pf-row">
         <h4>
-          {t("Source usage", "원천 사용량", "استهلاك المصدر")} ·{" "}
+          {product ? t("Allocated usage (estimate)", "배분 사용량(추정)", "الاستهلاك الموزع (تقديري)") : t("Source usage", "원천 사용량", "استهلاك المصدر")} ·{" "}
           <bdi>{source}</bdi>
         </h4>
         <small>FOCUS {x.Version} · BilledCost · USD</small>

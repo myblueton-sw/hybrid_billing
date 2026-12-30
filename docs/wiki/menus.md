@@ -63,6 +63,13 @@ February remains open for previews. Internal approval creates no customer invoic
 4. Open the recipient in the cost breakdown. Compare its assigned cost with the total across matching units. Check each account, policy and period in the breakdown. Switch to **Internal cost statements** to check the share and approval status. A restricted user sees only authorized source accounts, even if another account moves to that team.
 5. Edit or remove unused entries from their management tab. Remove references first. Submitted and approved months cannot be changed by editing recipients, rates or group membership. Use February 2026 to preview new rules without approval.
 
+### Share a product across affiliate organizations
+
+1. In **Group**, open **Organization tree** from the affiliate directory. Select an affiliate and add a parent organization. Add its children with effective months within the parent term. For a transfer, end the current entry and create a successor under its new parent.
+2. Open **Cost allocation policies** and choose **Product allocation**. Select a source allocation, the receiving affiliate, the business service and its owner. Check the source budget separately. A source can have only one product or service group rule for a month.
+3. Enter the product name and weight for each consuming organization within the receiving affiliate. Use up to 16 distinct recipients with positive whole weights totaling 100%. Set the recovery rate separately. For example, with 1,000 USD of source cost, a 60% weight assigns 600 USD. An 80% recovery rate assigns 480 USD of that amount to the internal statement. The remaining 120 USD stays with the source.
+4. Review the monthly amounts before saving. Open a recipient in **Costs by affiliate**, then **Internal cost statements**. Each row shows the amount assigned directly to that recipient. Selecting a parent includes descendants once, even when a child is also selected. Expand the allocation to inspect the original account, rule ID, service owner, consumer, estimated usage and calculation.
+
 ## 홈 / Home
 
 | Screen | Menu label | Route | Parent or audience | Task and availability |

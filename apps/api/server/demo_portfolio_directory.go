@@ -10,6 +10,7 @@ import (
 )
 
 type managedEntry struct {
+	Split                                                  *serviceSplit `json:",omitempty"`
 	ID, Kind, Name, Division, Target, Group, From, Through string
 	Accounts                                               []string
 	Percent                                                int
@@ -22,6 +23,7 @@ type unitDirectory struct {
 }
 
 type directoryOptions struct {
+	Inputs   []serviceInput `json:",omitempty"`
 	Revision int
 	Entries  []managedEntry
 	Accounts []sampleChoice
@@ -29,6 +31,7 @@ type directoryOptions struct {
 }
 
 type appliedPolicy struct {
+	Product                        *productBasis `json:",omitempty"`
 	ID, Name, Group, From, Through string
 	Percent                        int
 }
@@ -37,7 +40,7 @@ func (d unitDirectory) units(role string) []portfolioUnit {
 	units := portfolioUnits(d.Profile, role)
 	if role == "all" {
 		for _, x := range d.Entries {
-			if x.Kind == "unit" {
+			if x.Kind == "org" || x.Kind == "unit" {
 				units = append(units, portfolioUnit{x.ID, x.Name, x.Division})
 			}
 		}
@@ -77,6 +80,9 @@ func (d unitDirectory) options(l *sampleLedger, m portfolioMapping) (*directoryO
 	o := &directoryOptions{Revision: d.Revision, Entries: d.Entries}
 	for _, s := range l.export.Sources {
 		if s.Profile == d.Profile {
+			if d.Profile == "group" && l.original != nil && len(s.Facts[0]) > 0 {
+				o.Inputs = append(o.Inputs, serviceInput{s.Account, s.Parent, s.Owner, s.Name, s.Facts[0][0].ServiceName, s.Cost})
+			}
 			o.Accounts = append(o.Accounts, sampleChoice{Provider: s.Provider, Name: s.Name, Account: s.Account, Service: s.Service, Owner: s.Owner})
 		}
 	}
@@ -108,11 +114,23 @@ func (d unitDirectory) valid(l *sampleLedger) bool {
 	}
 	for _, x := range d.Entries {
 		key := x.Kind + "/" + strings.ToLower(x.Name)
+		if x.Kind == "org" {
+			key = x.Division + "/" + key
+		}
+		if x.Kind == "split" {
+			key = "split/" + x.ID
+		}
 		if x.ID == "" || ids[x.ID] || names[key] || x.Name == "" || strings.TrimSpace(x.Name) != x.Name || len([]rune(x.Name)) > 64 || strings.IndexFunc(x.Name, func(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) }) >= 0 {
 			return false
 		}
 		names[key] = true
 		ids[x.ID] = true
+		if x.Kind == "org" || x.Kind == "split" {
+			continue
+		}
+		if x.Split != nil {
+			return false
+		}
 		if x.Kind != "unit" && x.Division != "" || x.Kind != "group" && len(x.Accounts) > 0 || x.Kind != "policy" && (x.Percent != 0 || x.Target+x.Group+x.From+x.Through != "") {
 			return false
 		}
@@ -143,6 +161,12 @@ func (d unitDirectory) valid(l *sampleLedger) bool {
 	}
 	used := map[string]bool{}
 	for _, x := range d.Entries {
+		if x.Kind == "org" || x.Kind == "split" {
+			if !d.validOrg(l, x, used) {
+				return false
+			}
+			continue
+		}
 		if x.Kind != "policy" {
 			continue
 		}
@@ -194,7 +218,7 @@ func (l *sampleLedger) changeDirectory(profile string, revision int, action stri
 		}
 		switch action {
 		case "retire-entry":
-			if x.Kind == "unit" {
+			if x.Kind == "org" || x.Kind == "unit" {
 				b, err := l.scopes(profile)
 				if err != nil {
 					return err
@@ -207,6 +231,9 @@ func (l *sampleLedger) changeDirectory(profile string, revision int, action stri
 			}
 			d.Entries = slices.Delete(d.Entries, i, i+1)
 		case "save-entry":
+			if x.Kind == "org" && d.Entries[i].Division != x.Division {
+				return errSimulationConflict
+			}
 			d.Entries[i] = x
 		default:
 			return errSimulation
@@ -216,6 +243,14 @@ func (l *sampleLedger) changeDirectory(profile string, revision int, action stri
 	if !d.valid(l) {
 		return errSimulation
 	}
+	if d.Profile == "group" && l.original != nil {
+		if !l.original.validInput() {
+			return errSimulationConflict
+		}
+		if _, err := d.sources(l); err != nil {
+			return err
+		}
+	}
 	if _, err := d.options(l, m); err != nil {
 		return err
 	}
@@ -223,6 +258,15 @@ func (l *sampleLedger) changeDirectory(profile string, revision int, action stri
 }
 
 func (d unitDirectory) resolve(s *sampleReceipt, month string, a customerAssignment) (customerAssignment, appliedPolicy) {
+	if h := slices.Index(portfolioPeriods, month); h >= 0 {
+		if !s.active(h) {
+			return customerAssignment{}, appliedPolicy{}
+		}
+		if rule := s.rules[h]; rule != nil {
+			a.Customer = s.recipient
+			return a, *rule
+		}
+	}
 	rate := 100
 	if d.Profile == "group" {
 		rate = 15
@@ -243,7 +287,7 @@ func (d unitDirectory) resolve(s *sampleReceipt, month string, a customerAssignm
 		} else if r.Target != a.Customer {
 			continue
 		}
-		decision = appliedPolicy{r.ID, r.Name, group, r.From, r.Through, r.Percent}
+		decision = appliedPolicy{nil, r.ID, r.Name, group, r.From, r.Through, r.Percent}
 		if r.Group != "" {
 			break
 		}
@@ -252,5 +296,8 @@ func (d unitDirectory) resolve(s *sampleReceipt, month string, a customerAssignm
 }
 
 func (r appliedPolicy) share(cents int64) int64 {
+	if r.Product != nil {
+		return r.Product.Amount
+	}
 	return cents/100*int64(r.Percent) + (cents%100*int64(r.Percent)+50)/100
 }

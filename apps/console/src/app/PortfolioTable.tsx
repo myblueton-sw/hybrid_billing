@@ -160,7 +160,7 @@ export function PortfolioTable(p: Panel) {
     : e
       ? t("Team", "팀", "الفريق")
       : g
-        ? t("Affiliate", "계열사", "الشركة")
+        ? t("Affiliate or organization", "계열사·조직", "الشركة أو الوحدة")
         : t("Account", "계정", "الحساب");
   const count = home ? Math.min(d.Rows.length, 5) : d.Rows.length;
   const title = home
@@ -201,7 +201,7 @@ export function PortfolioTable(p: Panel) {
       : bills
         ? [
             t("Document", "문서 번호", "المستند"),
-            cost,
+            g || e ? t("Assigned cost", "귀속 원가", "التكلفة المخصصة") : cost,
             ...(m ? [shownCharge] : g || e ? [share] : []),
           ]
         : contracts
@@ -393,9 +393,9 @@ export function PortfolioTable(p: Panel) {
       {g && (
         <p>
           {t(
-            "The internal share is included in assigned cost.",
-            "내부 부담액은 귀속 원가에 포함됩니다.",
-            "الحصة الداخلية مشمولة في التكلفة المخصصة.",
+            "Each row shows directly assigned cost including the internal share. The selected total counts each subunit once.",
+            "각 행은 내부 부담액을 포함한 직접 귀속 원가입니다. 선택 합계에는 하위 조직을 한 번씩만 포함합니다.",
+            "يعرض كل صف التكلفة المخصصة مباشرة بما فيها الحصة الداخلية. تُحتسب كل وحدة فرعية مرة واحدة في المجموع المحدد.",
           )}
         </p>
       )}

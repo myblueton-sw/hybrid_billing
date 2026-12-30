@@ -102,7 +102,7 @@ func (v *costTrace) record(s *sampleReceipt, h int, current, prior bool, owner, 
 		v.Prior += x.PriorCost
 		v.PriorShare += oldRule.share(x.PriorCost)
 	}
-	if h > 0 && (prior || !restricted) {
+	if h > 0 && s.active(h-1) && (prior || !restricted) {
 		x.PriorPercent = oldRule.Percent
 		x.PriorSourceCost = &s.Cost[h-1]
 		x.Previous = oldOwner
@@ -125,7 +125,9 @@ func (v *costTrace) record(s *sampleReceipt, h int, current, prior bool, owner, 
 		if prior {
 			v.Usage += effect
 			v.Other += x.Cost - x.PriorCost - effect
-			x.RateEffect = x.Share - oldRule.share(x.Cost)
+			if rule.Percent != oldRule.Percent {
+				x.RateEffect = x.Share - (appliedPolicy{Percent: oldRule.Percent}).share(x.Cost)
+			}
 			v.RateEffect += x.RateEffect
 			if owner != oldOwner {
 				v.Moves++

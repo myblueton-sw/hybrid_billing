@@ -36,8 +36,12 @@ type chargeBindingRequest struct {
 }
 
 func uniqueJSONKeys(d *json.Decoder, depth int) bool {
+	return boundedJSONKeys(d, depth, 3)
+}
+
+func boundedJSONKeys(d *json.Decoder, depth, limit int) bool {
 	token, err := d.Token()
-	if err != nil || depth > 3 {
+	if err != nil || depth > limit {
 		return false
 	}
 	switch token {
@@ -46,7 +50,9 @@ func uniqueJSONKeys(d *json.Decoder, depth int) bool {
 		for d.More() {
 			key, err := d.Token()
 			name, ok := key.(string)
-			if err != nil || !ok || slices.ContainsFunc(seen, func(other string) bool { return other == name || depth == 0 && strings.EqualFold(other, name) }) || !uniqueJSONKeys(d, depth+1) {
+			if err != nil || !ok || slices.ContainsFunc(seen, func(other string) bool {
+				return other == name || (depth == 0 || limit > 3) && strings.EqualFold(other, name)
+			}) || !boundedJSONKeys(d, depth+1, limit) {
 				return false
 			}
 			seen = append(seen, name)
@@ -55,7 +61,7 @@ func uniqueJSONKeys(d *json.Decoder, depth int) bool {
 		return err == nil
 	case json.Delim('['):
 		for d.More() {
-			if !uniqueJSONKeys(d, depth+1) {
+			if !boundedJSONKeys(d, depth+1, limit) {
 				return false
 			}
 		}

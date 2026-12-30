@@ -146,8 +146,21 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 		}
 	}
 	rows := map[string]*portfolioRow{}
+	scopeOK := portfolioSelection(q.Scope)
+	if internalProfile(q.Profile) && q.Scope != "" {
+		permitted := map[string]bool{}
+		for _, u := range units {
+			permitted[u.ID] = true
+			if u.Division != "" {
+				permitted[u.Division] = true
+			}
+		}
+		if !validScopeItems(q.Scope, permitted) {
+			return v, errPortfolioDenied
+		}
+	}
 	for i, u := range units {
-		if q.Scope != "" && u.Division != q.Scope && u.ID != q.Scope {
+		if q.Scope != "" && !scopeOK(u.Division) && !scopeOK(u.ID) {
 			continue
 		}
 		r := sampleUnit(q.Profile, u, i)
@@ -394,7 +407,7 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 			if full.Cost > r.Budget {
 				r.Status = "over"
 			}
-			if h < 3 {
+			if h < 3 && q.Profile == "personal" {
 				r.Document = q.Month + "-" + u.ID
 			}
 		}

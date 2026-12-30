@@ -18,6 +18,8 @@ import "./portfolio.css";
 import { Summary, Access } from "./PortfolioFacts";
 import "./portfolio-pages.css";
 import { PortfolioOverview } from "./PortfolioOverview";
+import { InternalSummary, ScopeViews } from "./PortfolioInternal";
+import { PortfolioMulti } from "./PortfolioMulti";
 import { PortfolioFilters } from "./PortfolioFilters";
 import { chargeLabel, clearScope, portfolioCost } from "./portfolio-model";
 import { Sources } from "./PortfolioSources";
@@ -74,7 +76,8 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
   )
     query.delete("sort");
   if (profile === "msp") query.delete("scope");
-  if (!query.has("id") && screen !== "M01") {
+  const internal = profile === "single_enterprise" || profile === "group";
+  if ((!query.has("id") || internal) && screen !== "M01") {
     query.set("slice", "1");
     for (const k of Object.keys(clearScope)) {
       const v =
@@ -282,13 +285,15 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
                 {area} · {t("All customers", "전체 고객 보기", "كل العملاء")}
               </a>
             )}
-            {!!data?.Units && data.Units.length > 1 && (
+            {internal && data?.Units && data.Units.length > 1 &&
+              <PortfolioMulti field="area" t={t} label={e ? t("Organization", "조직", "المؤسسة") : t("Affiliate", "계열사", "الشركة التابعة")}
+                value={area} options={new Map<string,string>([
+                  ...(e ? divisions.map(d => [d,names[d] ?? d] as const) : []),
+                  ...data.Units.map(u=>[u.ID,(e ? (names[u.Division] ?? u.Division)+" / ":"")+u.Name] as const),
+                ])} change={area=>update({area})} />}
+            {!internal && !!data?.Units && data.Units.length > 1 && (
               <label>
-                {e
-                  ? t("Organization", "조직", "المؤسسة")
-                  : profile === "group"
-                    ? t("Affiliate", "계열사", "الشركة")
-                    : t("Account", "계정", "الحساب")}
+                {t("Account", "계정", "الحساب")}
                 <select
                   data-area=""
                   value={area}
@@ -297,15 +302,8 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
                   <option value="">
                     {t("All in scope", "조회 범위 전체", "الكل ضمن النطاق")}
                   </option>
-                  {divisions.length > 1 &&
-                    divisions.map((d) => (
-                      <option value={d} key={d}>
-                        {names[d] ?? d}
-                      </option>
-                    ))}
                   {data.Units.map((u) => (
                     <option value={u.ID} key={u.ID}>
-                      {u.Division && e ? names[u.Division] + " / " : ""}
                       {u.Name}
                     </option>
                   ))}
@@ -383,7 +381,8 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
             />
           ) : data.Detail ? (
             <>
-              {!(m && screen === "I01" && data.Split) &&
+              {internal && <InternalSummary {...flow} />}
+              {!internal && !(m && screen === "I01" && data.Split) &&
                 Object.keys(clearScope).some((k) => params.get(k)) && (
                   <small>
                     {t(
@@ -409,7 +408,9 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
             </>
           ) : (
             <>
-              {data.Matches !== 1 && ["B08", "I01", "B03"].includes(screen) &&
+              {internal && screen !== "M01" && <ScopeViews {...flow} />}
+              {internal && <InternalSummary {...flow} />}
+              {data.Matches !== 1 && (!internal || screen === "B03") && ["B08", "I01", "B03"].includes(screen) &&
                 !sources &&
                 !(screen === "B03" && e) &&
                 !(m && screen === "I01") && (

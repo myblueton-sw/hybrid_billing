@@ -3,7 +3,7 @@ type: Reference
 title: Console menu and action reference
 description: Screen names, routes, related work, profile differences and unavailable actions.
 status: draft
-ticket: HYB-557
+ticket: HYB-559
 updated: 2026-12-30
 ---
 
@@ -34,6 +34,15 @@ On **Home**, select multiple providers, billing accounts or business services. M
 On **Home** or **Cost analysis**, use **Group by** when several fields have multiple selections. The [chart](../../apps/console/src/app/PortfolioColumns.tsx) assigns colors to the first five selections and combines additional selections under **Other**. Choose a legend entry to highlight its monthly costs. Choose it again to clear the highlight. The totals above the bars stay unchanged. The forecast bar shows a single estimate for the filtered scope.
 
 **Cost explorer** and **Showback** show the cost within the selection. **Monthly settlement** distinguishes the entire month's status from the filtered results. **Invoices** shows charges after pricing and corrections, so its total can differ from supplier cost. Reset the filters to restore the full accessible scope.
+
+### Compare Showback and Chargeback
+
+1. In the primary training workspace choose **Enterprise** or **Group** and January 2026. Open **Team Showback** or **Group Showback** for the assigned cost. Select multiple teams, divisions or affiliates, then narrow by provider, account and service. The scope line names up to five members and counts any others.
+2. As the demo administrator, open **Saved groups**, name this selection and save it. Reopen it in another month to compare the same units. Removing the group deletes the saved filters. Neither operation changes access, ownership or monthly approval.
+3. Open **Chargeback statements** from Showback. Enterprise uses the assigned team cost. The group demo includes 15% of each account in the internal share and shows the balance separately. Each account rounds to cents. Adding the share to the supplier cost would double count it.
+4. To review a complete historical month, choose **View full month** and **Request monthly approval** as the full demo administrator. Use a separate invoice reviewer session, open **Chargeback and corrections**, expand **Review units and providers** and check the recipients and account amounts before approving. Return to the administrator view and refresh. A confirmed internal statement has a CB number. A filtered view only explains the portion of the approved month in scope.
+
+February remains open for previews. Internal approval creates no customer invoice or ERP entry. MSP customer billing follows its own settlement process. Personal statements are read-only. See the [worked examples and remaining integration gaps](../features/HYB-538/assessment.md#showback-and-chargeback-across-the-service).
 
 ## 홈 / Home
 
@@ -131,8 +140,8 @@ Administrators can open **Automatic collection** at `#/onboarding?schedule=1`. C
 | [A01](../../apps/console/src/modules/assistant/screens.json) | AI 업무 Assistant / AI work assistant | `#/assistant` | admin | **Page pending** → S04. Ask the assistant to plan work, then review its proposed steps and results. |
 | [M05](../../apps/console/src/modules/identity/screens.json) | 내 보안·로그인·알림 / My security and notifications | `#/my-security` | admin+portal | Manage your own sign-in methods, recovery options, sessions and notifications. |
 | [U03](../../apps/console/src/modules/operations/screens.json) | 내 작업·알림함 / My work and notifications | `#/tasks` | admin+portal | **Page pending** → B09 `pending`. See the tasks assigned to you and the notifications sent to you. |
-| [C01](../../apps/console/src/modules/customer-portal/screens.json) | 내 정산 홈 / My settlement home | `#/portal/overview` | portal | See current charges, usage and notices for your organization. Search by number or billing month when several current invoices are available. |
-| [C02](../../apps/console/src/modules/customer-portal/screens.json) | 내 문서·사용량 / My documents and usage | `#/portal/documents` | portal | Find your invoices and statements, check their details and usage, and download them. Filter multiple invoices by invoice number or billing month. Clearing the search restores the authorized list. |
+| [C01](../../apps/console/src/modules/customer-portal/screens.json) | 내 정산 홈 / My settlement home | `#/portal/overview` | portal | See current charges, usage and notices for your organization. Search by number or billing month when several current invoices are available. Open invoice history to keep the selected issued invoice in view. |
+| [C02](../../apps/console/src/modules/customer-portal/screens.json) | 내 문서·사용량 / My documents and usage | `#/portal/documents` | portal | Find your invoices and statements, check their details and usage, and download them. Filter multiple invoices by invoice number or billing month. When the displayed invoice falls outside the results, select a match or clear the search to restore download actions. An unavailable link shows no invoice or download. Use Back to invoice history to recover. |
 | [C03](../../apps/console/src/modules/customer-portal/screens.json) | 내 문의·답변 / My cases and replies | `#/portal/cases` | portal | Ask a billing question, follow the replies and see how it was resolved. |
 | [L01](../../apps/console/src/modules/identity/screens.json) | 로그인 / Sign in | `#/login` | prelogin | Sign in to your workspace and confirm your identity with a second factor. |
 | [L02](../../apps/console/src/modules/identity/screens.json) | 최초 등록·초대 수락 / Activation and invitations | `#/activate` | prelogin | Accept an invitation or activate a new workspace and set up how you sign in. |

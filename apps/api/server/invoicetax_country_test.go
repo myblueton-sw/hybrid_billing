@@ -9,6 +9,10 @@ import (
 )
 
 func TestInvoiceTaxCountryScenarios(t *testing.T) {
+	runCountryScenarios(t, nil)
+}
+
+func runCountryScenarios(t *testing.T, cases *countryInvoices) {
 	f, _, _, _, _ := subjectWorld(t)
 	candidate, err := f.s.chargeProducer.candidates.financialCandidate(SampleWorkspace, "subject-candidate")
 	f.must(err)
@@ -54,6 +58,10 @@ func TestInvoiceTaxCountryScenarios(t *testing.T) {
 				l.Location, l.Jurisdiction = region.location, region.jurisdiction
 			}
 			b.Lines[1].TaxPoint = "2026-10-15"
+			var series *countrySeries
+			if cases != nil {
+				series = newCountrySeries(t, region.name, b.Scope.Contract, cases.now)
+			}
 			unit := int64(10000)
 			if region.scale == 2 {
 				unit *= 100
@@ -87,6 +95,13 @@ func TestInvoiceTaxCountryScenarios(t *testing.T) {
 							t.Fatal("unresolved treatment priced")
 						}
 					}
+					if cases != nil {
+						id := region.name + "-" + string(treatment)
+						series.issue(t, cases, id, v)
+						if total == nil {
+							cases.Blocked = append(cases.Blocked, id)
+						}
+					}
 					for _, l := range v.Calculation.Lines {
 						if l.Currency != region.currency || l.Treatment != treatment || (l.Split == nil) != (total == nil) {
 							t.Fatal(l.ID)
@@ -106,11 +121,17 @@ func TestInvoiceTaxCountryScenarios(t *testing.T) {
 				"scale":          func(x *taxBundle) { s := 1; x.Profile.Scale = &s },
 			} {
 				t.Run(name, func(t *testing.T) {
+					if cases != nil {
+						cases.Blocked = append(cases.Blocked, region.name+"-"+name)
+					}
 					bad := b
 					bad.Lines = append([]taxLineEvidence(nil), b.Lines...)
 					change(&bad)
 					if v, err := bindInvoiceTax(SampleWorkspace, digest, env, bad); err == nil || v.Calculation.Total != nil {
 						t.Fatal("invalid evidence priced")
+					}
+					if cases != nil {
+						series.blocked(t, region.name+"-"+name, digest)
 					}
 				})
 			}

@@ -90,7 +90,10 @@ export function PortfolioFilters({
   };
   const states = Object.keys(d.States);
   if (f.state && !states.includes(f.state)) states.push(f.state);
+  const area = d.Profile === "group" || d.Profile === "single_enterprise" ? init("area") : "";
+  const units = new Map(d.Units?.map(u => [u.ID, u.Name]));
   const active = [
+    area && summarizeSelection(area, new Map(area.split("|").map(id => [id, units.get(id) ?? names[id] ?? id]))),
     summarizeSelection(applied.provider, providers),
     summarizeSelection(applied.account),
     summarizeSelection(applied.business),
@@ -240,7 +243,7 @@ export function PortfolioFilters({
           {t("Reset", "초기화", "إعادة ضبط")}
         </Button>
       </LiveFilterForm>
-      {!pending && !!count && (
+      {!pending && (!!count || !!area) && (
         <div className="pf-match" role="status">
           <span>{active.join(" · ").replaceAll("|", ", ")}</span>
           {!sources && !compact && !(list && d.Matches === 1) && (

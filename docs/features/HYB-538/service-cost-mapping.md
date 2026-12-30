@@ -4,7 +4,7 @@ title: Service cost attribution, showback and chargeback
 description: Product requirements and proposed design for connecting provider scopes to services, responsible organizations, contracts and consolidated statements.
 status: draft
 ticket: HYB-538
-updated: 2026-12-28
+updated: 2026-12-30
 sources:
   - resource: assessment.md
   - resource: ../../planning/v1.16/requirements.md
@@ -179,3 +179,12 @@ Start with Showback for one complete period and a replayable evidence trail. Ena
 **Verification.** UNVERIFIED for runtime implementation. This document defines proposed behavior and expected results, not an implemented feature.
 
 Design review PASS for workspace isolation and recipient visibility. Financial and DBA design review passed after clarifying signed residuals, exact reversals and exclusion of overlapping claims. These results cover the proposal only.
+
+## Portfolio demo integration for HYB-538
+
+Scope is the local synthetic portfolio, with no external delivery. Root owns the change on fix/HYB-538-portfolio-mobile-context. Reviewers cover money, visibility, API and interaction. Reuse the existing authenticated sample actors and shared pool engine. Do not change the MSP close, production grants or historical source exports.
+
+- B08 explains Showback by team or affiliate. I01 identifies internal Chargeback separately from the unapproved cost preview. Keep the provider, account, service and eligible organization filters into internal details. Support named combinations of permitted teams or affiliates and services through the existing filters. These are views, never grants or posting batches.
+- One review unit per primary demo tenant, profile and historical month across all providers. The enterprise basis is assigned billed cost. For the group use only the existing included share, rounded per account, for internal cost reporting within each affiliate. Keep remaining cost explicit. No intercompany sale, second markup, ERP, payment or posting to accounting. Leave February preview-only. Personal costs remain read-only and MSP retains its separate commercial route.
+- In the primary training workspace only, the full administrator can submit the complete unfiltered month. Only the existing independent demo reviewer can approve the exact reviewed digest in a separate step after viewing the per-beneficiary amounts and provider breakdown. Reject unknown/altered identifiers, restricted actors, alternate tenant and stale scopes. Never trust input amounts. Persist the source references, unit, account, service, provider, cents, reviewer, timestamps and digest under the authenticated ledger path using the existing lock and atomic file writer. Verify on load and reject inconsistent state. Use the shared pool chargeback workflow on approval, require each target and sum to match. Replays cannot create another statement. Do not auto-approve any month.
+- Validate on synthetic current data with all-provider and provider cuts, restricted scope, excluded feeds, exact totals and independent review. Verify mobile layout in Korean, English and Arabic. No close in February.

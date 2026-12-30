@@ -1,9 +1,9 @@
 package server
 
 import (
-	"fmt"
 	"math/big"
 	"slices"
+	"strings"
 
 	"github.com/myblueton-sw/hybrid_billing/modules/invoicetax"
 	"github.com/myblueton-sw/hybrid_billing/modules/issuance"
@@ -83,9 +83,21 @@ func (s *Server) bindSelfTax(b *financialIssuanceSource, actor string) error {
 }
 
 func applySelfTax(b *financialIssuanceSource, digest string, p taxPreview) error {
+	if b.Scale != 2 || b.Subject.Currency != "USD" {
+		return errTaxEvidence
+	}
+	return applyScaledSelfTax(b, digest, p)
+}
+
+func applyScaledSelfTax(b *financialIssuanceSource, digest string, p taxPreview) error {
+	scale, ok := selfCurrencyScale(b.Subject.Currency)
+	if !ok || scale != b.Scale {
+		return errTaxEvidence
+	}
+	amount := func(n int64) string { return correctionFormat(big.NewInt(n), scale) }
 	doc := p.Calculation
 	profile := p.Evidence.Profile
-	if profile.Scale == nil || *profile.Scale != 2 || b.Scale != 2 || profile.Currency != "USD" || b.Subject.Currency != profile.Currency || doc.Total == nil || len(doc.Lines) != len(b.Rows) || doc.Total.Net <= 0 || doc.Total.Tax < 0 || doc.Total.Gross <= 0 || !validPlanHash(digest) {
+	if profile.Scale == nil || *profile.Scale != scale || b.Subject.Currency != profile.Currency || doc.Total == nil || len(doc.Lines) != len(b.Rows) || doc.Total.Net <= 0 || doc.Total.Tax < 0 || doc.Total.Gross <= 0 || !validPlanHash(digest) {
 		return errTaxEvidence
 	}
 	byID := map[string]invoicetax.Result{}
@@ -118,16 +130,27 @@ func applySelfTax(b *financialIssuanceSource, digest string, p taxPreview) error
 			}
 			quote = a.OriginalMinor
 		}
-		if row.Net != selfAmount(quote) || row.Tax != "0" {
+		if row.Net != amount(quote) || row.Tax != "0" {
 			return errTaxEvidence
 		}
-		rows[i].Net, rows[i].Tax = selfAmount(l.Split.Net), selfAmount(l.Split.Tax)
+		rows[i].Net, rows[i].Tax = amount(l.Split.Net), amount(l.Split.Tax)
 	}
 	if len(byID) != 0 {
 		return errTaxEvidence
 	}
-	fixed := func(v int64) string { return fmt.Sprintf("%d.%02d", v/100, v%100) }
+	fixed := func(v int64) string {
+		if scale == 0 {
+			return amount(v)
+		}
+		whole, fraction, _ := strings.Cut(amount(v), ".")
+		return whole + "." + fraction + strings.Repeat("0", scale-len(fraction))
+	}
 	b.Rows, b.Net, b.Tax = rows, fixed(doc.Total.Net), fixed(doc.Total.Tax)
-	b.TaxApproval, b.TaxGross = digest, selfAmount(doc.Total.Gross)
+	b.TaxApproval, b.TaxGross = digest, amount(doc.Total.Gross)
 	return nil
+}
+
+func selfCurrencyScale(currency string) (int, bool) {
+	scale, ok := map[string]int{"KRW": 0, "USD": 2, "AED": 2, "SAR": 2}[currency]
+	return scale, ok
 }

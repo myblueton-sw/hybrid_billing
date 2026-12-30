@@ -1,3 +1,4 @@
+import { InternalReview, type ReviewItem } from "./PortfolioInternal";
 import { providerNames } from "./provider-names";
 import { PortfolioMulti, inScope, summarizeSelection } from "./PortfolioMulti";
 import {
@@ -679,6 +680,22 @@ export function CorrectionReview({
     Pending: TrainingInvoice[];
     Version: string;
   }>();
+  const [queue, setQueue] = useState<{Internal: ReviewItem[] | null; InternalVersion: string} | null>();
+  const [revision, refresh] = useState(0);
+  useEffect(() => {
+    const ac = new AbortController();
+    setQueue(undefined);
+    void fetch("/api/v1/demo/portfolio?internal=pending", {
+      redirect: "error", headers: portfolioHeaders(csrf), signal: ac.signal,
+    }).then(async response => {
+      if (!response.ok) throw Error();
+      const result = await response.json();
+      if (!ac.signal.aborted) setQueue(result);
+    }).catch(() => {
+      if (!ac.signal.aborted) setQueue(null);
+    });
+    return () => ac.abort();
+  }, [csrf, revision]);
   const [busy, wait] = useState(false);
   const [error, fail] = useState(false);
   async function load(row?: TrainingInvoice) {
@@ -716,9 +733,9 @@ export function CorrectionReview({
   return (
     <main className="pf pf-review" lang={l} dir={l === "ar" ? "rtl" : "ltr"}>
       <div className="pf-row">
-        <h1>{t("Correction review", "청구서 정정 검토", "مراجعة التصحيح")}</h1>
+        <h1>{t("Chargeback and corrections", "내부 청구 및 정정 검토", "مراجعة التحميل الداخلي والتصحيحات")}</h1>
         <div className="pf-tools">
-          <Button onClick={() => void load()} blocked={busy}>
+          <Button onClick={() => { refresh(x => x+1); void load(); }} blocked={busy}>
             {t("Refresh", "새로 고침", "تحديث")}
           </Button>
           <Button onClick={signOut}>
@@ -729,13 +746,12 @@ export function CorrectionReview({
       <section className="pf-list pf-invoices">
         {error && (
           <p role="alert">
-            {t(
-              "Refresh to check the latest state.",
-              "새로 고침으로 승인 상태를 확인하세요.",
-              "حدّث للتحقق من الحالة.",
-            )}
+            {t("Correction review unavailable.", "정정 검토 목록을 불러오지 못했습니다.", "تعذر تحميل مراجعات التصحيح.")}
           </p>
         )}
+        {queue === null && <p role="alert">{t("Chargeback review unavailable.", "내부 청구 검토 목록을 불러오지 못했습니다.", "تعذر تحميل مراجعات التحميل الداخلي.")}</p>}
+        {queue && !queue.Internal?.length && <p role="status">{t("No pending chargebacks", "승인 대기 중인 내부 청구가 없습니다.", "لا توجد طلبات تحميل داخلي معلقة.")}</p>}
+        {queue?.Internal?.map(row => <InternalReview key={row.Digest} row={row} csrf={csrf} version={queue.InternalVersion} t={t} reload={() => refresh(x => x+1)} />)}
         {data?.Pending.length === 0 && (
           <p role="status">
             {t(

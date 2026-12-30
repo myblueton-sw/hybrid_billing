@@ -188,11 +188,30 @@ func (r *Registry) record(workspace string, s *space, d *draft, k *kind, number 
 }
 
 func (r *Registry) Issue(workspace, id string, actor Actor) (DocumentView, error) {
+	return r.issue(workspace, id, "", actor)
+}
+
+func (r *Registry) IssueApprovedSystem(workspace, id, digest string, actor Actor) (DocumentView, error) {
+	if actor.Kind != KindSystem || !validDigest(digest) {
+		return DocumentView{}, ErrInvalid
+	}
+	return r.issue(workspace, id, digest, actor)
+}
+
+func (r *Registry) issue(workspace, id, digest string, actor Actor) (DocumentView, error) {
 	now := r.enter()
 	defer r.leave()
 	s, d, k, err := r.prepare(workspace, id, actor)
 	if err != nil {
 		return DocumentView{}, err
+	}
+	if digest != "" {
+		if d.current.Digest != digest || d.document != nil && d.document.view.Snapshot.DraftDigest != digest {
+			return DocumentView{}, refuse(ReasonDigestChanged)
+		}
+		if d.document == nil && d.reserved != nil {
+			return DocumentView{}, refuse(ReasonAlreadyReserved)
+		}
 	}
 	if d.document != nil {
 		if snap := d.document.view.Snapshot; snap.Issuer == actor.ID && snap.IssuerKind == actor.Kind && !snap.External {

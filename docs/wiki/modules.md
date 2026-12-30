@@ -3,7 +3,7 @@ type: Reference
 title: Domain module index
 description: Responsibilities and source locations for the Go and Python domain modules.
 status: draft
-ticket: HYB-556
+ticket: HYB-560
 updated: 2026-12-30
 ---
 
@@ -64,6 +64,7 @@ Use this index to locate the code behind a question. Each link opens a source di
 | [Invoice discounts](../../modules/invoicetax/discount.go), [sample adapter](../../apps/api/server/invoicetax.go) | Allocate disjoint discounts by original quote in one jurisdiction and currency. Use the largest remainders with line ID ties. Preserve original amounts, allocated discounts and adjusted quotes. Reject stacked rating discounts and mixed price bases within an offer. |
 | [Tax approval](../../apps/api/server/invoicetaxfreeze.go), [tax journal](../../apps/api/server/invoicetaxfreezejournal.go), [appendjournal](../../modules/appendjournal/) | Review the frozen quote, adjustment and tax evidence for an approved sample charge. The journal recovers prior decisions. Reads require current access, matching evidence and a sufficient gross limit. Unresolved amounts remain blocked. |
 | [Invoice tax](../../modules/invoicetax/), [approved splits](../../apps/api/server/invoicetaxissue.go), [net detail](../../modules/issuance/netdetail.go) | Trace a synthetic self invoice from the original quote to the approved net and tax. The draft total includes tax. The detail digest covers only net rows and their identifying evidence. Internal chargeback bypasses sales tax. |
+| [System issuance](../../modules/issuance/issue.go), [portal release](../../apps/api/server/portal_issued.go), [country checks](../../apps/api/server/country_issue_test.go) | Issue an approved draft against its exact digest. A retry by the same job returns the same document. Reserved numbers require the existing manual path. A separate publication permit binds the customer session to a stored snapshot. CSV needs its own permission. The local integration covers KRW, USD, AED and SAR. It does not enable a production scheduler or expand the supported US setup. |
 | [ERP tax validation](../../apps/api/server/invoicetaxerp.go), [ledger binding](../../modules/erpledger/taxbinding.go) | Trace original and adjusted quotes, approved service and monthly fee splits, and retry identity. Approval belongs to the server. The ledger checks the ordered submission and verifies net plus tax against gross. |
 | [ERP sale journal](../../apps/api/server/invoicetaxsale.go), [receipt reconciliation](../../apps/api/server/invoicetaxresult.go), [issuance source](../../apps/api/server/financialissuancesource.go) | Follow an approved synthetic ERP submission through external receipt, application and final approval. The journal retains conflicts and prevents a second sale. Issuance uses the verified ERP number, net and tax. |
 | [Tax corrections](../../apps/api/server/correctionstax.go) | Validate remaining net and tax for each component, bind replacements and reject ERP credits without trusted evidence. |

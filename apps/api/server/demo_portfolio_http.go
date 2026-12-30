@@ -124,6 +124,7 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 		Team, Workload  string
 		InternalProfile string
 		Saved           *portfolioScope
+		Entry           *managedEntry
 	}
 	post := r.Method == http.MethodPost
 	if post {
@@ -194,7 +195,7 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 			internal = sim.fixtures
 		}
 		reviewer := s.portfolioMember(active, answer, replayReviewUser)
-		if post && (payload.InternalProfile != "" || payload.Saved != nil || cmd.Action == "approve-internal" || cmd.Action == "submit-internal") {
+		if post && (payload.InternalProfile != "" || payload.Entry != nil || payload.Saved != nil || cmd.Action == "approve-internal" || cmd.Action == "submit-internal") {
 			admin := active.directDemo && answer.Workspace() == SampleWorkspace && answer.Role() == identity.Administrator && answer.User() == SampleAdmin && !s.held() && s.sampleWriteAllowed(answer)
 			if !internalProfile(payload.InternalProfile) || (!admin && !reviewer) || payload.Team != "" || payload.Workload != "" {
 				err = errPortfolioDenied
@@ -209,7 +210,18 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 				err = errSimulationConflict
 				return
 			}
-			if payload.Saved != nil {
+			if payload.Entry != nil {
+				if !admin || !s.trainingPortal() || active.alternateSample || payload.Saved != nil || cmd != (ledgerCommand{Action: cmd.Action, Month: cmd.Month, Version: cmd.Version}) || !slices.Contains(portfolioPeriods, cmd.Month) {
+					err = errPortfolioDenied
+					return
+				}
+				mapping, e := portfolioLoad(l.orgFile)
+				if e != nil {
+					err = e
+					return
+				}
+				err = l.changeDirectory(payload.InternalProfile, payload.Revision, cmd.Action, *payload.Entry, mapping)
+			} else if payload.Saved != nil {
 				if !admin || cmd.Action != "save-view" && cmd.Action != "remove-view" {
 					err = errPortfolioDenied
 					return
@@ -310,6 +322,20 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 				}
 				s.sessions.mu.Unlock()
 			case "":
+				dir, e := ledger.directory("single_enterprise")
+				if e != nil {
+					err = e
+					return
+				}
+				for _, src := range ledger.export.Sources {
+					if src.Profile == "single_enterprise" && src.Workload == change.Workload {
+						_, rule := dir.resolve(&src, change.Month, customerAssignment{})
+						if rule.Group != "" {
+							err = errSimulationConflict
+							return
+						}
+					}
+				}
 				err = portfolioSave(path, state, change, answer.User())
 			default:
 				if (cmd.Action == "publish" || cmd.Action == "correct") && (!s.trainingPortal() || active.alternateSample) || !s.sampleWriteAllowed(answer) || cmd.Action == "inquire" && (s.cfg.PortalPublication != "" || s.closingReadAllowed(answer) != "") {
@@ -339,6 +365,16 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 				v.Saved = &book
 			}
 			if !active.alternateSample && s.trainingPortal() {
+				if canWrite {
+					d, e := ledger.directory(q.Profile)
+					if e != nil {
+						err = e
+						return
+					}
+					if v.Directory, err = d.options(ledger, state); err != nil {
+						return
+					}
+				}
 				if err = ledger.internalView(&v, q, state, canWrite); err != nil {
 					return
 				}

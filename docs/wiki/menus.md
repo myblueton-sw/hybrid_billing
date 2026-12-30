@@ -39,10 +39,18 @@ On **Home** or **Cost analysis**, use **Group by** when several fields have mult
 
 1. In the primary training workspace choose **Enterprise** or **Group** and January 2026. Open **Team Showback** or **Group Showback** for the assigned cost. Select multiple teams, divisions or affiliates, then narrow by provider, account and service. The scope line names up to five members and counts any others.
 2. As the demo administrator, open **Saved groups**, name this selection and save it. Reopen it in another month to compare the same units. Removing the group deletes the saved filters. Neither operation changes access, ownership or monthly approval.
-3. Open **Chargeback statements** from Showback. Enterprise uses the assigned team cost. The group demo includes 15% of each account in the internal share and shows the balance separately. Each account rounds to cents. Adding the share to the supplier cost would double count it.
-4. To review a complete historical month, choose **View full month** and **Request monthly approval** as the full demo administrator. Use a separate invoice reviewer session, open **Chargeback and corrections**, expand **Review units and providers** and check the recipients and account amounts before approving. Return to the administrator view and refresh. A confirmed internal statement has a CB number. A filtered view only explains the portion of the approved month in scope.
+3. Open **Chargeback statements** from Showback. Unless a dated policy applies, Enterprise assigns 100% and Group assigns 15% of each account as the internal share. The remaining cost is shown separately. Each account rounds to cents. Adding the share to the supplier cost would double count it.
+4. To review a complete historical month, choose **View full month** and **Request monthly approval** as the full demo administrator. Use a separate invoice reviewer session, open **Chargeback and corrections** at `#/home?review=split&lang=en`, expand **Review units and providers** and check the recipients and account amounts before approving. Return to the administrator view and refresh. A confirmed internal statement has a CB number. A filtered view only explains the portion of the approved month in scope.
 
 February remains open for previews. Internal approval creates no customer invoice or ERP entry. MSP customer billing follows its own settlement process. Personal statements are read-only. See the [worked examples and remaining integration gaps](../features/HYB-538/assessment.md#showback-and-chargeback-across-the-service).
+
+### Set up a dated internal allocation
+
+1. As the full administrator of the primary demo tenant, open the directory for **Enterprise** or **Group**. Choose **Manage teams** or **Manage affiliates**, add a name and select the parent division where applicable. Only custom entries are editable.
+2. In **Service groups**, select the billing accounts that belong together. Search by provider, service or account ID. A saved filter only changes what you see. A service group changes ownership when a policy uses it.
+3. In **Allocation policies**, choose the target, an optional group, a whole percentage from 1 to 100 and both months, inclusive. A group rule moves the full cost to the target. The percentage sets the share of that cost for Chargeback. A target default covers its other accounts. Rules at the same level cannot overlap for the same account or target.
+4. Open the recipient in Showback. Compare its assigned cost with the total across matching units. Check each account, policy and period in the breakdown. Switch to Chargeback to check the share and approval status. A restricted user sees only authorized source accounts, even if another account moves to that team.
+5. Edit or remove unused entries from their management tab. Remove references first. Submitted and approved months cannot be changed by editing recipients, rates or group membership. Use February 2026 to preview new rules without approval.
 
 ## 홈 / Home
 

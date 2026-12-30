@@ -60,6 +60,9 @@ export const clearScope = {
   business: "",
 };
 export type View = {
+  Directory?: import("./PortfolioDirectory").Directory;
+  Applied?: Record<string, import("./PortfolioDirectory").Policy>;
+  Managed?: Record<string, boolean>;
   Internal?: {Phase: "preview" | "pending" | "approved"; Digest?: string; Approved?: string};
   Saved?: {Revision: number; Views: import("./PortfolioInternal").SavedScope[] | null};
   Policy?: string;
@@ -222,6 +225,7 @@ export function labels(p: Profile, t: Translator): Record<string, string> {
     review: t("Cost surge", "비용 급증", "ارتفاع التكلفة"),
     ready: t("Ready for review", "정산 검토", "جاهز للمراجعة"),
     issued: t("Issued", "발행 완료", "صدرت"),
+    unbudgeted: t("No budget", "예산 미설정", "دون ميزانية"),
     normal: t("Within budget", "예산 이내", "ضمن الميزانية"),
     over: t("Over budget", "예산 초과", "تجاوز الميزانية"),
     Intelligence: t("AI & research", "AI연구본부", "الذكاء الاصطناعي والبحث"),

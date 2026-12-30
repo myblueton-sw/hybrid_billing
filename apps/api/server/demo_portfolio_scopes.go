@@ -69,7 +69,11 @@ func (l *sampleLedger) changeScope(profile string, revision int, view portfolioS
 			return errSimulation
 		}
 		areas, providers, services, accounts := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
-		for _, u := range portfolioUnits(profile, "all") {
+		d, err := l.directory(profile)
+		if err != nil {
+			return err
+		}
+		for _, u := range d.units("all") {
 			areas[u.ID] = true
 			if profile == "single_enterprise" {
 				areas[u.Division] = true

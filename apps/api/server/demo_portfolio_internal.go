@@ -15,6 +15,9 @@ import (
 type internalLine struct {
 	Unit, Provider, Service, Account, Reference string
 	Cost, Share                                 int64
+	Rule                                        *appliedPolicy `json:",omitempty"`
+	Recipient                                   string         `json:",omitempty"`
+	Division                                    string         `json:",omitempty"`
 }
 type internalBasis struct {
 	Tenant, Profile, Month, Currency string
@@ -36,13 +39,21 @@ func internalProfile(profile string) bool {
 	return profile == "single_enterprise" || profile == "group"
 }
 func (l *sampleLedger) internalMonth(profile, month string, m portfolioMapping) (internalRecord, string, error) {
+	d, e := l.directory(profile)
+	if e != nil {
+		return internalRecord{}, "", e
+	}
+	return l.basisFor(d, month, m)
+}
+func (l *sampleLedger) basisFor(d unitDirectory, month string, m portfolioMapping) (internalRecord, string, error) {
+	profile := d.Profile
 	h := slices.Index(portfolioPeriods, month)
 	if !internalProfile(profile) || h < 0 || h >= len(portfolioPeriods)-1 || l.state.Tenant != SampleWorkspace+"/"+ledgerNames[0] || l.export.Tenant != l.state.Tenant || m.Workspace != SampleWorkspace {
 		return internalRecord{}, "", errPortfolioDenied
 	}
 	b := internalBasis{Tenant: l.state.Tenant, Profile: profile, Month: month, Currency: "USD"}
 	units := map[string]bool{}
-	for _, u := range portfolioUnits(profile, "all") {
+	for _, u := range d.units("all") {
 		units[u.ID] = true
 	}
 	seen := map[string]bool{}
@@ -51,7 +62,7 @@ func (l *sampleLedger) internalMonth(profile, month string, m portfolioMapping) 
 		if s.Profile != profile {
 			continue
 		}
-		a := l.assignment(s, h, m)
+		a, rule := d.resolve(s, month, l.assignment(s, h, m))
 		cost := s.Cost[h]
 		var raw int64
 		for _, f := range s.Facts[h] {
@@ -61,11 +72,16 @@ func (l *sampleLedger) internalMonth(profile, month string, m portfolioMapping) 
 			return internalRecord{}, "", errSimulation
 		}
 		seen[s.Account] = true
-		share := cost
-		if profile == "group" {
-			share = rateLine(profile, cost, a.Customer).Transfer
+		share := rule.share(cost)
+		line := internalLine{Unit: a.Customer, Provider: s.Provider, Service: a.Service, Account: s.Account, Reference: s.References[h], Cost: cost, Share: share}
+		if rule.ID != "" {
+			line.Rule = &rule
 		}
-		b.Lines = append(b.Lines, internalLine{a.Customer, s.Provider, a.Service, s.Account, s.References[h], cost, share})
+		if x := d.get(a.Customer); x.Kind == "unit" {
+			line.Recipient = x.Name
+			line.Division = x.Division
+		}
+		b.Lines = append(b.Lines, line)
 		b.Amount += share
 		b.Cost += cost
 	}

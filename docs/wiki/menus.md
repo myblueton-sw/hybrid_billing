@@ -3,7 +3,7 @@ type: Reference
 title: Console menu and action reference
 description: Screen names, routes, related work, profile differences and unavailable actions.
 status: draft
-ticket: HYB-565
+ticket: HYB-567
 updated: 2026-12-30
 ---
 
@@ -146,6 +146,9 @@ Administrators can open **Automatic collection** at `#/onboarding?schedule=1`. C
 | [R02](../../apps/console/src/modules/history/screens.json) | 이력·감사 / History and audit | `#/history` | R01 | Find who changed which billing records, when, and with what result. |
 
 ## 관리 설정 / Administration
+
+For service administrators, **Connections → Invoice automation → Manage settings** opens [monthly issuance and Odoo settings](install-and-build.md#manage-the-schedule-in-connections). Select the contract and dates, check the connection and request approval. Another authorized operator reviews the same settings. Use **Help → Administrator guide → Connections** for Odoo setup.
+
 
 | Screen | Menu label | Route | Parent or audience | Task and availability |
 | --- | --- | --- | --- | --- |

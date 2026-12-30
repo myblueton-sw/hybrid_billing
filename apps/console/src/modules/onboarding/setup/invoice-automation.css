@@ -1,0 +1,132 @@
+.invoice-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-block: 20px;
+  border-block-start: 1px solid var(--border-divider);
+  margin-block-start: 16px;
+}
+.invoice-entry h2,
+.invoice-settings h3 {
+  font-size: 1.125rem;
+  margin: 0;
+}
+.invoice-entry p {
+  margin: 4px 0;
+}
+.invoice-entry button,
+.invoice-settings button {
+  min-block-size: 44px;
+}
+.invoice-grid,
+.invoice-time {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.invoice-time {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.invoice-grid fieldset {
+  margin: 20px 0 0;
+  padding: 0;
+  border: none;
+  min-inline-size: 0;
+}
+.invoice-grid legend {
+  padding: 0;
+  font-weight: 600;
+}
+.invoice-grid label {
+  display: grid;
+  gap: 4px;
+  margin-block: 10px;
+  min-inline-size: 0;
+}
+.invoice-grid textarea,
+.invoice-grid input,
+.invoice-grid select {
+  font: inherit;
+  min-block-size: 44px;
+  inline-size: 100%;
+  min-inline-size: 0;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  border: 1px solid var(--border-divider);
+  border-radius: 8px;
+  color: inherit;
+  background: transparent;
+}
+.invoice-grid :disabled {
+  opacity: 1;
+  -webkit-text-fill-color: currentColor;
+}
+.invoice-grid aside {
+  border-inline-start: 1px solid var(--border-divider);
+  padding-inline-start: 24px;
+}
+.invoice-settings [role="alert"] {
+  padding-block: 12px;
+}
+.invoice-grid :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+@media (max-width: 767px) {
+  .invoice-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .invoice-grid aside {
+    border: 0;
+    border-block-start: 1px solid var(--border-divider);
+    padding: 16px 0;
+  }
+  dialog.modal-dialog.invoice-settings {
+    inline-size: 100vw;
+    block-size: 100dvh;
+    max-block-size: 100dvh;
+  }
+  .invoice-settings .modal-dialog-footer {
+    flex-wrap: wrap;
+  }
+}
+
+.invoice-settings .modal-dialog-footer {
+  flex-wrap: wrap;
+}
+dialog.modal-dialog.invoice-settings .modal-dialog-footer [data-act="revoke"] {
+  margin-inline-end: auto;
+}
+.invoice-feedback {
+  flex: 1 0 100%;
+  font-weight: 600;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.invoice-grid textarea {
+  resize: vertical;
+}
+@media (min-width: 768px) and (min-height: 760px) {
+  .invoice-grid aside {
+    position: sticky;
+    inset-block-start: 0;
+    align-self: start;
+  }
+}
+.invoice-settings [role="alert"] button {
+  display: block;
+  margin-block-start: 8px;
+}
+@media (max-width: 767px) {
+  dialog.modal-dialog.invoice-settings .modal-dialog-footer [data-act="revoke"] {
+    order: 1;
+    flex-basis: 100%;
+  }
+}

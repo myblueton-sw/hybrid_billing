@@ -3,7 +3,7 @@ type: Runbook
 title: Build Hybrid Billing and run the local demo
 description: Build the Go API and React console from a clean checkout, load synthetic usage and inspect a monthly bill run.
 status: draft
-ticket: HYB-566
+ticket: HYB-567
 updated: 2026-12-30
 sources:
   - resource: ../../go.mod
@@ -154,13 +154,25 @@ Manual and timed original issuance in this mode share exclusive claim files by w
 
 Enable `--unattended-invoices` together with the scheduler, evidence and plan directories on the isolated sample host. Keep both directories private. Windows is disabled pending equivalent ownership checks. This feature handles approved original self-issued invoices only. Prepare and approve each period's charge, tax evidence and draft as usual. It does not file tax documents or close the cycle.
 
+### Manage the schedule in Connections
+
+On an enabled service host, open **Connections → Invoice automation → Manage settings**. Two different human operators need direct closing and issue rights for the customer, issuer, contract and applicable month. Select an approved original in an open period. Confirm the customer, issuer, currency and time zone. Set the last billing month and the local day and time in the following month. A missing calendar day moves to the last day. The host checks only on the scheduled local date.
+
+For Odoo, install or upgrade the [companion](../../integrations/odoo/hb_connect/__manifest__.py) to 19.0.1.3.0. Complete the [ERP Connect host setup](#erp-connect) first. Keep the API key on the service host. Match the displayed host and database, connection ID, company, customer, product, sales tax and rounding mode to the binding. Choose **Send draft after issue** to enable delivery. Saving only the connection leaves automatic delivery off. Enter a reason and check the connection. A check expires after five minutes. Correct mismatched IDs, rate or rounding before retrying.
+
+Submit the proposal. The other operator opens the same settings, checks the saved values and connection independently, enters a reason and approves. A finance reviewer separately approves posting inside Odoo. Revoke the policy before editing it. After a restart, submit and approve again for eligible periods. Preserve unresolved outbox records for reconciliation. Never replace an outstanding delivery with a new submission.
+
+The service owns the private `settings-<contract>.json` file. Keep each contract in one mode. The console treats existing host-managed files as read-only.
+
+### Host-managed alternative
+
 In the plan directory create an owner-only `auto-<contract>.json` beside the corresponding monthly plan. Use the exact field order below, replacing all sample values including the approved configuration digest. Use `"Route":null` for issuance alone.
 
 ```json
 {"Workspace":"sample-workspace","Contract":"sample-contract-01","Customer":"sample-customer","Issuer":"sample-le-seller","Currency":"USD","Configuration":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","Operator":"sample-admin","First":"2026-10","Last":"2027-09","Route":{"Scope":{"Workspace":"sample-workspace","Entity":"sample-le-seller","Connection":"one","Provider":"odoo19","Currency":"USD","Company":1,"Customer":2,"Product":3,"Tax":4},"Origin":"https://erp.example.invalid","Database":"example","Aggregate":true}}
 ```
 
-For delivery, first follow [ERP Connect](#erp-connect) through the mapping check. Use companion version 19.0.1.2.0 and supply the same connection environment to the API host. Verify that the ERP partner belongs to this customer and that the [regional delivery settings](#regional-odoo-setup) match the approved rounding method. Skip manual submission.
+For delivery, first follow [ERP Connect](#erp-connect) through the mapping check. Use companion version 19.0.1.3.0 and supply the same connection environment to the API host. Verify that the ERP partner belongs to this customer and that the [regional delivery settings](#regional-odoo-setup) match the approved rounding method. Skip manual submission.
 
 1. Using the authenticated command interface, target an open cycle containing the contract. Send `bill_run.automation` with a fresh request, revision, rationale and body `{"contract":"sample-contract-01","action":"inspect"}`. Independently check the plan and policy against the returned `policy_digest`.
 2. The named operator sends `accept` with the same contract and the additional `policy_digest` field. A different closing operator checks the files and sends `confirm` with the same digest. Both need current direct closing rights. The operator also needs issue authority for the relevant month and scope. Use `revoke` with the enrolled digest to stop future work. In-flight requests may still finish.

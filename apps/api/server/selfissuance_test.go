@@ -113,6 +113,9 @@ func runRegionalIssue(t *testing.T, taxed, discount bool, currency string) {
 	valid := gate.Validity{NotBefore: now, NotAfter: now.Add(time.Hour)}
 	f.must(f.s.admin.AddGrant(gate.Grant{ID: "self-console", ClientID: ConsoleClient, Terms: terms, Validity: valid}))
 	f.must(f.s.admin.AddGrant(gate.Grant{ID: "self-issuer", SubjectID: SampleAdmin, Terms: terms, Validity: valid}))
+	if f.s.automation != nil {
+		f.must(f.s.admin.AddGrant(gate.Grant{ID: "settings-reviewer", SubjectID: SampleAdmin2, Terms: terms, Validity: valid}))
+	}
 	if taxed {
 		h.revision++
 		if currency != "" {

@@ -64,6 +64,7 @@ func (s *Server) Document() ([]byte, error) {
 	for path, entry := range closingReadPaths() {
 		reads[path] = entry
 	}
+	reads["/bill-runs/automation/settings"] = invoiceSettingsPath()
 	for path, entry := range billRunReadPaths() {
 		reads[path] = entry
 	}

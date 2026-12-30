@@ -3,7 +3,7 @@ type: Reference
 title: Domain module index
 description: Responsibilities and source locations for the Go and Python domain modules.
 status: draft
-ticket: HYB-565
+ticket: HYB-567
 updated: 2026-12-30
 ---
 
@@ -59,6 +59,9 @@ Use this index to locate the code behind a question. Each link opens a source di
 | [commitment](../../modules/commitment/), [marketplace](../../modules/marketplace/) | Inspect allocation of commitment benefits and marketplace agreements, fees and payouts. |
 
 ## Billing and delivery
+
+[Invoice automation in Connections](install-and-build.md#manage-the-schedule-in-connections) binds an approved original to a monthly schedule and an optional ERP Connect mapping. Two authorized operators confirm the policy independently. A successful mapping check creates no accounting entry. Delivery can create only a draft. Posting remains a separate approval in Odoo.
+
 
 | Source | What to inspect |
 | --- | --- |

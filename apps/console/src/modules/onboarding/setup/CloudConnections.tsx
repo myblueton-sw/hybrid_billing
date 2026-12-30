@@ -1,3 +1,4 @@
+import { InvoiceAutomation } from "./InvoiceAutomation";
 import { InternalMonths } from "./InternalMonths";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "../../../shared/types";
@@ -294,8 +295,11 @@ type CloudProps = { l: Locale; route: CloudRoute | undefined; params: URLSearchP
 
 export default function CloudConnections(props: CloudProps) {
   const service = useService();
-  if (!service?.ownerCosts || props.route) return <DemoConnections {...props}/>;
-  return <AWSConnection csrf={service.session.csrf} l={props.l} onState={props.onState}/>;
+  if (props.route || !service) return <DemoConnections {...props}/>;
+  return <>
+    {service.ownerCosts ? <AWSConnection csrf={service.session.csrf} l={props.l} onState={props.onState}/> : <DemoConnections {...props}/>}
+    <InvoiceAutomation key={service.session.workspace+":"+service.session.user} l={props.l} user={service.session.user}/>
+  </>;
 }
 
 function DemoConnections({ l, route, params, onState, existing }: CloudProps) {

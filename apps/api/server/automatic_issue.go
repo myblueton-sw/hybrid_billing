@@ -91,7 +91,12 @@ func (s *Server) autoReady(m mandate, v scheduledInvoice, obs financialDraftObse
 	d := obs.Draft
 	cfg := d.Application.Configuration
 	b := d.Application.Source.Basis
-	if p.Route != nil {
+	if p.Route != nil && !m.Paused {
+		if m.Managed {
+			if _, ok := s.settingsRate(p, obs); !ok {
+				return "route"
+			}
+		}
 		if _, ok := deliveryLines(*p.Route, b); !ok {
 			return "route"
 		}
@@ -154,6 +159,9 @@ func (s *Server) attemptAutomatic(m mandate, now time.Time) string {
 		return "awaiting_approval"
 	}
 	d := obs.Draft
+	if m.Managed && period == p.First && d.Digest != m.SourceDigest {
+		return "stale"
+	}
 	job := "monthly-" + claim
 	v := scheduledInvoice{workspace: p.Workspace, operator: p.Operator, contract: p.Contract, draft: d.Spec.ID, digest: d.Digest, cycle: cycle, due: due, job: job}
 	if _, armed := s.invoiceQueue[[2]string{p.Workspace, v.draft}]; armed {
@@ -176,7 +184,7 @@ func (s *Server) attemptAutomatic(m mandate, now time.Time) string {
 		return "reconcile"
 	}
 	s.counter++
-	if m.Policy.Route != nil && !s.queueDispatch(m, d, issued.Snapshot) {
+	if !m.Paused && m.Policy.Route != nil && !s.queueDispatch(m, d, issued.Snapshot) {
 		return "reconcile"
 	}
 	receipt := scheduledReceipt{Number: issued.Snapshot.Number, Draft: v.draft, DraftDigest: v.digest, SnapshotDigest: issued.Snapshot.Digest}
@@ -224,7 +232,9 @@ func (s *Server) runAutomatic() {
 
 func (s *Server) startAutomation() {
 	s.automation = &automationState{policies: make(map[string]mandate), last: make(map[string]string), pending: make(map[string]dispatch)}
-	s.workers.Add(2)
+	s.automation.checks = make(map[string]*mappingCheck)
+	s.workers.Add(3)
+	go func() { defer s.workers.Done(); every(time.Second, s.stop, nil, s.runMappingCheck) }()
 	go func() { defer s.workers.Done(); every(time.Second, s.stop, nil, s.runAutomatic) }()
 	go func() { defer s.workers.Done(); every(time.Second, s.stop, nil, s.runDispatch) }()
 }

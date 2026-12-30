@@ -137,6 +137,8 @@ func runConsoleJourney(t *testing.T, f world, login, password string, cases coun
 	f.must(err)
 	server.Listener.Close()
 	server.Listener = listener
+	hosts := f.s.hosts
+	defer func() { f.s.hostMu.Lock(); f.s.hosts = hosts; f.s.hostMu.Unlock() }()
 	f.must(f.s.Bind(listener.Addr()))
 	f.s.origins["http://"+listener.Addr().String()] = true
 	server.Start()
@@ -146,6 +148,12 @@ func runConsoleJourney(t *testing.T, f world, login, password string, cases coun
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "node", "../../../tools/"+runner)
+	cmd.Env = []string{}
+	for _, key := range []string{"HOME", "PATH", "TMPDIR", "TEMP", "TMP", "SystemRoot", "HB_SETTINGS_BROWSER", "HB_SETTINGS_INPUT", "HB_SETTINGS_REVIEWER", "HB_PROJECTION_QA_PLAYWRIGHT", "HB_PROJECTION_QA_CHROMIUM", "HB_COUNTRY_QA_HEADED", "HB_COUNTRY_QA_OUTPUT", "HB_ERP_GUIDE_OUTPUT"} {
+		if value, ok := os.LookupEnv(key); ok {
+			cmd.Env = append(cmd.Env, key+"="+value)
+		}
+	}
 	cmd.Stdin = bytes.NewReader(packet)
 	cmd.Stdout = os.Stdout
 	if err := cmd.Run(); err != nil {

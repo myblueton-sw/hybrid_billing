@@ -1,3 +1,4 @@
+import type { FocusReading } from "./PortfolioFocusMeter";
 import {Catalog, type Reading} from "./PortfolioCatalog";
 import {Organizations, type ProductBasis, type ProductSplit, type ProductInput} from "./PortfolioOrganizations";
 import { useState } from "react";
@@ -31,6 +32,7 @@ export type Entry = Policy & {
   Division: string;
 };
 export type Directory = {
+  Focus?: FocusReading[];
   Inputs?: ProductInput[];
   Revision: number;
   Entries: Entry[] | null;

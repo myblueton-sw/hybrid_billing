@@ -1397,3 +1397,7 @@ In the [portfolio](../../../apps/console/src/app/portfolio-model.ts), “Monthly
 “Matching cost” / “조회 원가 합계” / “مجموع التكلفة المطابقة” sums every matching account across pages. “Share of matches” / “조회 원가 중 비중” / “حصة التكلفة المطابقة” uses that sum as the denominator. “Share of provider cost” / “공급사 내 비중” / “حصة تكلفة المزوّد” uses the full selected provider cost. “Excluded from billing” / “청구 제외” / “مستبعد من الفوترة” keeps supplemental usage and estimates visible outside the charge total. The four-month sample closes all customers of one tenant for a month regardless of list filters.
 
 “Selected scope cost” / “선택 범위 원가” / “تكلفة النطاق المحدد” is the cost for the shared portfolio filters. “Total cost before filters” / “필터 적용 전 원가” / “إجمالي التكلفة قبل التصفية” is the authorized scope before those selections. “Matching charges” / “조회 청구액” / “الرسوم المطابقة” are the charges attributable to the matching rows. Opening a document always shows its complete amount. A monthly close always covers the full tenant month.
+
+## S04 commitment comparison
+
+[HYB-568](../../features/HYB-568/plan.md) distinguishes October savings (10월 절감액, توفير أكتوبر) from the separate quarterly adjustment. No purchase (약정 안 함, دون شراء) means no positive offer. Excluded (약정 제외, مستبعد) retains baseline cost without asserting zero savings. September backtest (9월 예측 검증, اختبار توقع سبتمبر) compares a forecast using July and August only with actual September spend.

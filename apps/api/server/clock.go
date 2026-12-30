@@ -127,11 +127,12 @@ const (
 	scheduleTick
 	scheduleHTTP
 	scheduleERPDispatch
+	scheduleERPMappingCheck
 )
 
 func scheduleTimeout(op scheduleOperation) time.Duration {
 	switch op {
-	case scheduleRead:
+	case scheduleRead, scheduleERPMappingCheck:
 		return 12 * time.Second
 	case schedulePoll:
 		return time.Minute

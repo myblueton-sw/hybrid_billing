@@ -9,6 +9,7 @@ from .first_read import require
 from .group_cost import DAY, END, MONTHS, START
 from .provider_period import utc_text
 from .schedule import digest
+from .product_outlook import outlook
 
 FIELDS = "ProviderName SubAccountName ResourceId ServiceName SkuId RegionId PricingUnit BillingCurrency ChargePeriodStart ChargePeriodEnd PricingCategory PricingQuantity x_BilledUnitPrice BilledCost x_RedundantQuantity x_AlternativeUnitPrice".split()
 PROVIDERS = ("AWS", "Azure", "GCP", "OCI", "Alibaba", "VMware")
@@ -50,7 +51,7 @@ def add(values):
 def stream(key, days):
     provider, affiliate, resource, service, sku, region, unit = key
     require(len(days) == len(DATES))
-    costs, volumes, rates, covered = zip(*(days[i] for i in range(len(DATES))))
+    costs, volumes, rates, covered, prices = zip(*(days[i] for i in range(len(DATES))))
     volume, rate = add(volumes), add(rates)
     return dict(
         provider=provider, affiliate=affiliate, resource=resource, service=service,
@@ -58,6 +59,7 @@ def stream(key, days):
         monthly=[amount(sum(v for d, v in zip(DATES, costs) if d.month == m)) for m in (7, 8, 9)],
         total=amount(sum(costs)), forecast=amount(sum(costs[-7:])),
         volume=amount(volume), rate=amount(rate), savings=amount(add([volume, rate])),
+        outlook=outlook(key, costs, covered, prices),
         covered=sum(covered),
         coverageChange=any(a and not b for a, b in zip(covered, covered[1:])),
     )
@@ -79,7 +81,7 @@ def products(raw, question):
             index = WINDOW.get(tuple(row[8:10]))
             require(index is not None and index not in series[key] and len(series) <= 240)
             values = line(row[10:])
-            series[key][index] = values
+            series[key][index] = (*values, Decimal(row[12]))
             daily[index] += values[0]
             services[row[0], row[3]] += values[0]
             require(len(services) <= 120)

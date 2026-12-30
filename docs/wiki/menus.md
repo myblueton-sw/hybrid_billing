@@ -3,7 +3,7 @@ type: Reference
 title: Console menu and action reference
 description: Screen names, routes, related work, profile differences and unavailable actions.
 status: draft
-ticket: HYB-567
+ticket: HYB-568
 updated: 2026-12-30
 ---
 
@@ -124,7 +124,7 @@ Order for `single_enterprise` is B03 → S04 → B01 → B06 → B07.
 
 | Screen | Menu label | Route | Parent or audience | Task and availability |
 | --- | --- | --- | --- | --- |
-| [S04](../../apps/console/src/modules/sources/screens.json) | 비용 탐색기 / Cost explorer | `#/source-data` | Direct entry | Explore collected source costs by month, provider and account, and inspect the rows and runs behind them. In the scheduled view (`#/source-data?schedule=1`), administrators can choose Analyze below a verified supplier service table for cost changes, a seven-day scenario and savings checks. Qwen can suggest a next check supported by the cost data. Local Qwen can analyze categorical signals from verified costs. For AWS EC2, compare assumed quotes on one SKU. In **Product cost analysis**, [download and upload the six-provider example](README.md#product-cost-analysis) for a separate three-month simulation. Use **AWS EC2 · RI and Savings Plans calculator** for the single-SKU template. Estimates and usage-only deliveries are excluded. |
+| [S04](../../apps/console/src/modules/sources/screens.json) | 비용 탐색기 / Cost explorer | `#/source-data` | Direct entry | Explore collected source costs by month, provider and account, and inspect the rows and runs behind them. In the scheduled view (`#/source-data?schedule=1`), administrators can choose Analyze below a verified supplier service table for cost changes, a seven-day scenario and savings checks. Qwen can suggest a next check supported by the cost data. Local Qwen can analyze categorical signals from verified costs. For AWS EC2, compare assumed quotes on one SKU. In **Product cost analysis**, [download and upload the six-provider example](README.md#product-cost-analysis) to compare October costs, matched commitment offers, signed savings and the September backtest. Expand a product to inspect scope and excluded resources. Use **AWS EC2 · RI and Savings Plans calculator** for the single-SKU template. Estimates and usage-only deliveries are excluded. |
 | [B01](../../apps/console/src/modules/pricing/screens.json) · [spec](../../docs/ui/screens/B01/spec.md) | 인프라 원가 구성 / Infrastructure cost composition | `#/cost-pools` | Direct entry | See how infrastructure costs are composed before they are allocated. |
 | [B02](../../apps/console/src/modules/sources/screens.json) | 계측·자산 이력 / Metering and asset history | `#/meters` | B01 | Review VM collection, assets, daily usage records, attribution and usage statements. |
 | [B03](../../apps/console/src/modules/pricing/screens.json) · [spec](../../docs/ui/screens/B03/spec.md) | 비용 배분 / Cost allocation | `#/allocations` | Direct entry | Define how shared costs are split across organizations and contracts. |

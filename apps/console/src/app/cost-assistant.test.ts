@@ -128,6 +128,15 @@ test("product totals bind to source, dates, exact residual savings and coverage"
     total: "92",
     daily: Array(92).fill("1"),
     monthly: ["31", "31", "30"],
+    outlook: {
+      month: "2026-10",
+      validationMonth: "2026-09",
+      validation: "30",
+      daily: Array(31).fill("1"),
+      total: "31",
+      reason: "scope" as const,
+      offers: [],
+    },
     forecast: "7",
     volume: "1.005",
     rate: "-2",
@@ -143,6 +152,55 @@ test("product totals bind to source, dates, exact residual savings and coverage"
     assistant: { ...response.assistant, nextSeven: "7" },
   };
   assert.equal(checkedReport(r, "pin"), r);
+  const plan = {
+    name: "EC2 RI",
+    size: "2",
+    unit: "instances" as const,
+    discount: 30,
+    cost: "24",
+    saving: "7",
+  };
+  const other = {
+    name: "Compute SP",
+    size: "0.02",
+    unit: "budget" as const,
+    discount: 22,
+    cost: "28",
+    saving: "3",
+  };
+  const eligible = {
+    ...stream,
+    service: "Amazon EC2",
+    region: "ap-northeast-2",
+    sku: "AWS-0-01",
+    outlook: { ...stream.outlook, reason: null, offers: [plan, other] },
+  };
+  const included = checkedReport({ ...r, streams: [eligible] }, "pin").streams;
+  assert.equal(aggregate(included).commitment, 7000000n);
+  assert.equal(aggregate(included).forecast, 31000000n);
+  assert.equal(aggregate(included).validation, 30000000n);
+  assert.equal(aggregate([...included, stream]).after, 55000000n);
+  assert.equal(aggregate([stream]).commitment, null);
+  const loss = {
+    ...eligible,
+    outlook: {
+      ...eligible.outlook,
+      offers: [{ ...plan, cost: "32", saving: "-1" }],
+    },
+  };
+  assert.equal(aggregate([loss]).commitment, 0n);
+  assert.equal(aggregate([loss]).after, 31000000n);
+  for (const patch of [
+    { covered: 1 },
+    { outlook: { ...eligible.outlook, total: "30" } },
+    { outlook: { ...eligible.outlook, offers: [plan, plan] } },
+    { outlook: { ...eligible.outlook, offers: [{ ...plan, cost: "25" }] } },
+    { outlook: { ...eligible.outlook, validationMonth: "2026-10" } },
+  ]) {
+    assert.throws(() =>
+      checkedReport({ ...r, streams: [{ ...eligible, ...patch }] }, "pin"),
+    );
+  }
   assert.throws(() => checkedReport(r, "stale"));
   for (const patch of [
     { total: "91" },

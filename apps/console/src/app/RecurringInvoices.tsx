@@ -8,10 +8,12 @@ import {
   portfolioHeaders,
   tr,
   type Translator,
+  type View,
 } from "./portfolio-model";
 import "./recurring-invoices.css";
 
 type Rule = {
+  Operator?: string;
   Contract: string;
   Mode: string;
   First: string;
@@ -30,6 +32,7 @@ type Result = {
   Charge: number;
 };
 type Book = {
+  LedgerVersion?: string;
   Version: string;
   Periods: string[];
   Pending: Rule | null;
@@ -39,7 +42,7 @@ type Book = {
   Results: Result[] | null;
   Locked: string[] | null;
 };
-type Props = { l: Locale; csrf: string; reload?: () => void };
+type Props = { l: Locale; csrf: string; reload?: () => void; month?: string };
 const path = "/api/v1/demo/portfolio";
 const pad = (n: number) => String(n).padStart(2, "0");
 const time = (r: Rule) => pad(r.Hour) + ":" + pad(r.Minute);
@@ -73,7 +76,7 @@ const summary = (t: Translator, r?: Rule) =>
     </span>
   );
 
-export function RecurringInvoices({ l, csrf, reload }: Props) {
+export function RecurringInvoices({ l, csrf, reload, month }: Props) {
   const t = tr(l);
   const [open, setOpen] = useState(false);
   const [available, enable] = useState(false);
@@ -92,7 +95,11 @@ export function RecurringInvoices({ l, csrf, reload }: Props) {
     return () => c.abort();
   }, [csrf]);
   if (!available) return null;
-  const title = t("Recurring invoices", "계약별 자동 발행", "الفوترة الدورية");
+  const title = t(
+    "Recurring invoices by contract",
+    "계약별 자동 발행",
+    "الفوترة الدورية حسب العقد",
+  );
   return (
     <>
       <Button
@@ -108,6 +115,7 @@ export function RecurringInvoices({ l, csrf, reload }: Props) {
             l={l}
             csrf={csrf}
             title={title}
+            month={month}
             close={() => {
               setOpen(false);
               reload?.();
@@ -123,6 +131,7 @@ function Schedule({
   l,
   csrf,
   title,
+  month,
   close,
 }: Props & { title: string; close: () => void }) {
   const t = tr(l);
@@ -130,6 +139,22 @@ function Schedule({
   const [busy, wait] = useState(false);
   const [failed, fail] = useState(false);
   const [results, show] = useState(false);
+  const [period, selectPeriod] = useState(month ?? "");
+  const [asOf, setAsOf] = useState("");
+  useEffect(() => {
+    if (
+      !results ||
+      busy ||
+      failed ||
+      !book ||
+      !(book.Results ?? []).some((r) => r.Status !== "posted")
+    )
+      return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void request();
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [results, busy, book, failed]);
   const [selected, choose] = useState("*");
   async function request(Action?: string, r?: Rule) {
     if (busy) return;
@@ -153,6 +178,7 @@ function Schedule({
       const next = (await res.json()) as Book;
       if (!next.Version) throw Error();
       set(next);
+      setAsOf(new Date().toISOString().slice(11, 19));
     } catch {
       fail(true);
     } finally {
@@ -204,7 +230,7 @@ function Schedule({
         {book && (
           <>
             {!book.Reviewer && (
-              <div className="recurring-row">
+              <div className="recurring-row recurring-tabs">
                 <Button
                   aria-pressed={!results}
                   variant={!results ? "primary" : "secondary"}
@@ -219,18 +245,51 @@ function Schedule({
                   onClick={() => show(true)}
                 >
                   {t("Odoo results", "Odoo 처리 결과", "نتائج Odoo")} ·{" "}
-                  {book.Results?.length ?? 0}
+                  {(book.Results?.length ?? 0).toLocaleString()}
                 </Button>
               </div>
             )}
             {results ? (
-              <Receipts t={t} book={book} />
+              <>
+                <div className="recurring-row">
+                  <label>
+                    {t("Billing month", "청구 월", "شهر الفوترة")}{" "}
+                    <select
+                      dir="ltr"
+                      value={period}
+                      onChange={(e) => selectPeriod(e.target.value)}
+                    >
+                      <option value="">
+                        {t("All months", "전체 기간", "كل الأشهر")}
+                      </option>
+                      {book.Periods.map((m) => (
+                        <option key={m}>{m}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <AsOf t={t} value={asOf} />
+                </div>
+                <Receipts
+                  key={period}
+                  t={t}
+                  book={{
+                    ...book,
+                    Results: (book.Results ?? []).filter(
+                      (r) => !period || r.Month === period,
+                    ),
+                  }}
+                />
+              </>
             ) : (
               <>
                 <section className="recurring-block">
                   <strong>
-                    {t("Default schedule", "기본 일정", "الجدول الافتراضي")} ·{" "}
-                    <span>{summary(t, rules["*"])}</span>
+                    {t(
+                      "Applied default",
+                      "적용 중인 기본 일정",
+                      "الجدول الافتراضي المعتمد",
+                    )}{" "}
+                    · <span>{summary(t, rules["*"])}</span>
                   </strong>
                   {!book.Reviewer && (
                     <div>
@@ -246,12 +305,22 @@ function Schedule({
                 {p ? (
                   <section className="recurring-block" data-recurring="pending">
                     <h3>
-                      {t("Pending approval", "승인 대기", "بانتظار الاعتماد")}
+                      {t(
+                        "Proposed schedule · pending approval",
+                        "변경 요청 · 승인 대기",
+                        "الجدول المقترح بانتظار الاعتماد",
+                      )}
                     </h3>
                     <strong>
                       <bdi>{p.Contract === "*" ? all : p.Contract}</bdi> ·{" "}
                       <span>{summary(t, p)}</span>
                     </strong>
+                    <span>
+                      {t("Requested by", "요청자", "مقدم الطلب")}{" "}
+                      <bdi>{p.Operator}</bdi> ·{" "}
+                      {t("Approver", "승인 담당자", "المعتمد")}{" "}
+                      <bdi>sample-admin-2</bdi>
+                    </span>
                     {book.Reviewer ? (
                       <div className="recurring-row">
                         <Button
@@ -273,10 +342,20 @@ function Schedule({
                     ) : (
                       <p>
                         {t(
-                          "A second administrator must approve in Connections.",
-                          "연결 메뉴에서 다른 관리자의 승인이 필요합니다.",
-                          "يلزم اعتماد مسؤول آخر من صفحة الاتصالات.",
+                          "Another administrator must approve in the approval inbox.",
+                          "승인함에서 다른 관리자의 승인이 필요합니다.",
+                          "يلزم اعتماد مسؤول آخر من صندوق الاعتماد.",
                         )}
+                        <a
+                          href={
+                            "#/approvals?practice=1&portfolio=msp&lang=" +
+                            l +
+                            "&returnMonth=" +
+                            (month ?? "2026-02")
+                          }
+                        >
+                          {t("Approval inbox", "승인함", "صندوق الاعتماد")} ›
+                        </a>
                       </p>
                     )}
                   </section>
@@ -577,6 +656,7 @@ function Receipts({ book, t }: { book: Book; t: Translator }) {
   const [status, pick] = useState("");
   const [page, go] = useState(0);
   const labels: Record<string, string> = {
+    missing: t("No receipt", "회신 없음", "لا يوجد إيصال"),
     queued: t("Queued", "전송 대기", "قيد الانتظار"),
     draft: t("Draft", "초안", "مسودة"),
     posted: t("Posted", "전기 완료", "مُرحّل"),
@@ -597,6 +677,25 @@ function Receipts({ book, t }: { book: Book; t: Translator }) {
         .toLowerCase()
         .includes(q.trim().toLowerCase()),
   );
+  const posted = rows.filter((r) => r.Status === "posted");
+  const sum = (items: Result[]) =>
+    format(items.reduce((n, r) => n + r.Charge, 0));
+  const metrics: [string, Result[]][] = [
+    [t("Issued invoices", "청구서 발행", "الفواتير الصادرة"), rows],
+    [t("Posted in Odoo", "Odoo 전기 완료", "رُحّل في Odoo"), posted],
+    [
+      t("Draft or queued", "초안·전송 대기", "مسودة أو قيد الانتظار"),
+      rows.filter((r) => r.Status === "draft" || r.Status === "queued"),
+    ],
+    [
+      t(
+        "No receipt or mismatch",
+        "회신 없음·대조 필요",
+        "بلا إيصال أو غير مطابق",
+      ),
+      rows.filter((r) => r.Status === "missing" || r.Status === "reconcile"),
+    ],
+  ];
   const start =
     Math.min(page, Math.max(0, Math.ceil(rows.length / 10) - 1)) * 10;
   return (
@@ -636,10 +735,27 @@ function Receipts({ book, t }: { book: Book; t: Translator }) {
           </select>
         </label>
       </div>
-      <strong role="status">
-        {rows.length.toLocaleString()} ·{" "}
-        <bdi>{format(rows.reduce((v, r) => v + r.Charge, 0))} USD</bdi>
-      </strong>
+      <div className="receipt-metrics" role="status">
+        {metrics.map(([label, items]) => (
+          <div key={label}>
+            <span>{label}</span>
+            <strong>
+              <bdi>
+                {items.length.toLocaleString()} · {sum(items)} USD
+              </bdi>
+            </strong>
+          </div>
+        ))}
+      </div>
+      {!rows.length && (
+        <p>
+          {t(
+            "No matching issued invoices.",
+            "조건에 맞는 발행 청구서가 없습니다.",
+            "لا توجد فواتير صادرة مطابقة.",
+          )}
+        </p>
+      )}
       {!!rows.length && (
         <div className="recurring-result recurring-head">
           <strong>
@@ -647,7 +763,7 @@ function Receipts({ book, t }: { book: Book; t: Translator }) {
           </strong>
           <strong>{t("Invoice", "청구서", "الفاتورة")}</strong>
           <strong>{t("Odoo entry", "Odoo 전표", "قيد Odoo")}</strong>
-          <strong>{t("Amount", "청구액", "المبلغ")}</strong>
+          <strong>{t("Amount", "청구액", "المبلغ")} (USD)</strong>
         </div>
       )}
       {rows.slice(start, start + 10).map((r) => (
@@ -667,11 +783,15 @@ function Receipts({ book, t }: { book: Book; t: Translator }) {
             <bdi dir="ltr">{r.Number}</bdi>
           </div>
           <div>
-            <strong>{labels[r.Status]}</strong>
-            <bdi dir="ltr">{r.Entry || "—"}</bdi>
+            <strong className="pf-state">{labels[r.Status]}</strong>
+            <bdi dir="ltr">
+              {r.Entry ||
+                t("No number yet", "전표 번호 미부여", "لم يصدر رقم بعد")}
+            </bdi>
           </div>
           <strong>
-            <bdi>{format(r.Charge)} USD</bdi>
+            <bdi>{format(r.Charge)}</bdi>
+            <span className="receipt-unit"> USD</span>
           </strong>
         </article>
       ))}
@@ -680,7 +800,16 @@ function Receipts({ book, t }: { book: Book; t: Translator }) {
           <Button blocked={!start} onClick={() => go(start / 10 - 1)}>
             {t("Previous", "이전", "السابق")}
           </Button>
-          {start / 10 + 1} / {Math.ceil(rows.length / 10)}
+          <select
+            aria-label={t("Page", "페이지", "الصفحة")}
+            value={start / 10 + 1}
+            onChange={(e) => go(Number(e.target.value) - 1)}
+          >
+            {Array.from({ length: Math.ceil(rows.length / 10) }, (_, i) => (
+              <option key={i}>{i + 1}</option>
+            ))}
+          </select>{" "}
+          / {Math.ceil(rows.length / 10)}
           <Button
             blocked={start + 10 >= rows.length}
             onClick={() => go(start / 10 + 1)}
@@ -690,5 +819,222 @@ function Receipts({ book, t }: { book: Book; t: Translator }) {
         </div>
       )}
     </>
+  );
+}
+
+function AsOf({ t, value }: { t: Translator; value: string }) {
+  return (
+    <small>
+      {t("Last checked", "마지막 조회", "آخر تحقق")}{" "}
+      <bdi dir="ltr">{value} UTC</bdi>
+    </small>
+  );
+}
+
+function useReceiptBook(csrf: string, poll: boolean) {
+  const [book, set] = useState<Book>();
+  const [asOf, stamp] = useState("");
+  const [error, fail] = useState(false);
+  const [tick, refresh] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: number | undefined;
+    let initial = true;
+    async function read() {
+      try {
+        if (!document.hidden || initial) {
+          initial = false;
+          const res = await fetch(path + "?recurring=1", {
+            headers: portfolioHeaders(csrf),
+            cache: "no-store",
+            redirect: "error",
+            signal: controller.signal,
+          });
+          if (!res.ok) throw Error();
+          const next = (await res.json()) as Book;
+          if (controller.signal.aborted) return;
+          if (!next.Version) throw Error();
+          set(next);
+          stamp(new Date().toISOString().slice(11, 19));
+          fail(false);
+        }
+        if (poll) timer = window.setTimeout(read, 10000);
+      } catch {
+        if (!controller.signal.aborted) {
+          set(undefined);
+          fail(true);
+        }
+      }
+    }
+    void read();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [csrf, tick, poll]);
+  return { book, asOf, error, reload: () => refresh((n) => n + 1) };
+}
+
+export function ScheduleInbox({ l, csrf }: Props) {
+  const t = tr(l);
+  const { book, reload } = useReceiptBook(csrf, true);
+  const [open, toggle] = useState(false);
+  if (!book) return null;
+  const title = t(
+    "Invoice schedule approvals",
+    "자동 발행 승인",
+    "اعتماد جدول الفوترة",
+  );
+  const p = book.Pending;
+  return (
+    <section className="ops-context" data-inbox="recurring">
+      <bdi>Mirae · MSP</bdi>
+      <strong>{title}</strong>
+      {p && <strong>{t("1 pending schedule","승인 대기 1건","جدول واحد بانتظار الاعتماد")}</strong>}
+      {p ? (
+        <>
+          <bdi>
+            {p.Contract === "*"
+              ? t("All contracts", "전체 계약", "كل العقود")
+              : p.Contract}
+          </bdi>
+          {summary(t, p)}
+          <span>
+            {t("Requested by", "요청자", "مقدم الطلب")} <bdi>{p.Operator}</bdi>
+          </span>
+        </>
+      ) : (
+        t("No pending schedules", "승인 대기 일정 없음", "لا جداول معلقة")
+      )}
+      <Button
+        size="compact"
+        data-recurring="inbox"
+        onClick={() => toggle(true)}
+      >
+        {p
+          ? t("Review request", "요청 검토", "مراجعة الطلب")
+          : t("Review schedules", "일정 확인", "عرض الجداول")}
+      </Button>
+      {open &&
+        createPortal(
+          <Schedule
+            l={l}
+            csrf={csrf}
+            title={title}
+            close={() => {
+              toggle(false);
+              reload();
+            }}
+          />,
+          document.body,
+        )}
+    </section>
+  );
+}
+
+export function LedgerReceipts({
+  l,
+  csrf,
+  data,
+  refreshLedger,
+}: {
+  l: Locale;
+  csrf: string;
+  data: View;
+  refreshLedger: () => void;
+}) {
+  const t = tr(l);
+  if (data.Tenant !== "Mirae")
+    return (
+      <p>
+        {t(
+          "No Odoo connection for this tenant.",
+          "이 테넌트에 연결된 Odoo가 없습니다.",
+          "لا يوجد اتصال Odoo لهذا المستأجر.",
+        )}
+      </p>
+    );
+  return (
+    <JoinedReceipts
+      key={csrf + data.Month}
+      refreshLedger={refreshLedger}
+      t={t}
+      data={data}
+      csrf={csrf}
+    />
+  );
+}
+
+function JoinedReceipts({
+  t,
+  csrf,
+  data,
+  refreshLedger,
+}: {
+  t: Translator;
+  csrf: string;
+  data: View;
+  refreshLedger: () => void;
+}) {
+  const { book, asOf, error, reload } = useReceiptBook(csrf, true);
+  const stale = !!book?.LedgerVersion && book.LedgerVersion !== data.Version;
+  useEffect(() => {
+    if (stale) refreshLedger();
+  }, [stale, refreshLedger]);
+  if (error || book?.Reviewer || (book && !book.LedgerVersion))
+    return (
+      <p role="alert">
+        {t(
+          "Odoo results unavailable. Check connection and access.",
+          "Odoo 회신을 조회할 수 없습니다. 연결과 권한을 확인하세요.",
+          "تعذّر تحميل نتائج Odoo. تحقق من الاتصال والصلاحيات.",
+        )}{" "}
+        <Button onClick={reload}>
+          {t("Retry", "다시 시도", "إعادة المحاولة")}
+        </Button>
+      </p>
+    );
+  if (!book || stale)
+    return (
+      <p role="status">{t("Loading…", "불러오는 중…", "جارٍ التحميل…")}</p>
+    );
+  const source = new Map(
+    (book.Results ?? [])
+      .filter((r) => r.Month === data.Month)
+      .map((r) => [r.Account, r]),
+  );
+  const rows = (data.InvoiceIndex ?? []).map((x) => {
+    const r = source.get(x.Account);
+    if (
+      r &&
+      r.Number === x.Number &&
+      r.Contract === x.Contract &&
+      r.Charge === x.Total
+    )
+      return r;
+    return {
+      Month: data.Month,
+      Contract: x.Contract,
+      Account: x.Account,
+      Number: x.Number,
+      Charge: x.Total,
+      Entry: "",
+      Status: r ? "reconcile" : "missing",
+    };
+  });
+  return (
+    <div className="recurring-body">
+      <div className="recurring-row">
+        <strong>
+          {t(
+            "Issued invoices and Odoo entries",
+            "발행 청구서와 Odoo 전표",
+            "الفواتير الصادرة وقيود Odoo",
+          )}
+        </strong>
+        <AsOf t={t} value={asOf} />
+      </div>
+      <Receipts t={t} book={{ ...book, Results: rows }} />
+    </div>
   );
 }

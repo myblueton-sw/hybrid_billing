@@ -17,6 +17,7 @@ export function PortfolioNav({
   search,
   close,
   admin,
+  reviewer,
 }: {
   l: Locale;
   profile: Profile;
@@ -25,6 +26,7 @@ export function PortfolioNav({
   search: string;
   close: () => void;
   admin: boolean;
+  reviewer?:boolean;
 }) {
   const t = tr(l),
     names = labels(profile, t);
@@ -90,6 +92,7 @@ export function PortfolioNav({
           </p>
         )}
       </div>
+      {reviewer && !search && <div className="service-administration"><a onClick={close} href={"#/approvals?practice=1&lang="+l+back}>{t("Approval inbox","승인함","صندوق الاعتماد")}</a></div>}
       {admin && profile !== "personal" && !search && (
         <div className="service-administration">
           {profile === "msp" && (
@@ -100,7 +103,7 @@ export function PortfolioNav({
               {t("Customer inquiries", "고객 문의", "استفسارات العملاء")}
             </a>
           )}
-          <a onClick={close} href={"#/home?practice=1&lang=" + l + back}>
+          <a onClick={close} href={profile==="msp"?address(l,profile,params,"U01",{practice:"1",returnMonth:monthOf(params)}):"#/home?practice=1&lang=" + l + back}>
             {t("All operations tools", "전체 운영 도구", "كل أدوات التشغيل")}
           </a>
         </div>

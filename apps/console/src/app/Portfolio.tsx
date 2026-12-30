@@ -1,3 +1,4 @@
+import {Reconcile,ReconcileTabs} from "./MSPOperations";
 import { RecurringInvoices } from "./RecurringInvoices";
 import "./portfolio-cost-summary.css";
 import {DirectoryManager} from "./PortfolioDirectory";
@@ -41,11 +42,12 @@ type Props = {
   screen: string;
   csrf: string;
   admin: boolean;
+  operation?: string;
 };
 import { portfolioQuery } from "./portfolio-query";
 const endpoint = "/api/v1/demo/focus-schedule/query";
 import { portfolioHeaders } from "./portfolio-model";
-export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
+export function Portfolio({ l, profile, screen, params, csrf, admin,operation }: Props) {
   const t = tr(l),
     names = labels(profile, t);
   const [snapshot, setSnapshot] = useState<{
@@ -57,11 +59,17 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
   const [error, setError] = useState("");
   const [refresh, load] = useState(0);
   const month = monthOf(params);
+  const reconcile=operation==="S06";
   const href = (
     id: string,
     changes: Record<string, string> = {},
     keep = false,
-  ) => address(l, profile, params, id, changes, keep);
+  ) => {
+    if(operation && (id===screen||reconcile&&id==="S06") && changes.view===undefined) {
+      return address(l,profile,params,operation,reconcile?{...changes,view:params.get("view")!}:changes,keep);
+    }
+    return address(l, profile, params, id, changes, keep);
+  };
   const allowed = menus[profile].includes(screen);
   const groupPolicies = profile === "group" && screen === "B03";
   const query = new URLSearchParams({ profile, month });
@@ -97,7 +105,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
   if (screen === "U04" && !params.has("state")) query.set("state", "review");
   const invoiceList = screen === "I01" && profile === "msp" && !query.has("id");
   const [legacy, setLegacy] = useState("");
-  if (invoiceList && legacy !== month) {
+  if (invoiceList && (reconcile||legacy !== month)) {
     for (const k of ["q", "manager", "page", "sort"]) query.delete(k);
     query.set("documents", "1");
   }
@@ -136,7 +144,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
           throw new Error("scope");
         if (
           !ac.signal.aborted &&
-          query.has("documents") &&
+          !reconcile && query.has("documents") &&
           v.Phase === "issued" &&
           !v.Split
         ) {
@@ -202,7 +210,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
           <div className="pf-heading">
             {" "}
             <h1>
-              {main
+              {reconcile?t("MSP reconciliation","MSP 대사","مطابقة MSP"):operation==="B01"?t("Shared costs","공통 비용","التكاليف المشتركة"):operation==="U02"?t("Month close","월 마감","الإقفال الشهري"):groupPolicies?t("Group allocations","그룹 비용 배분","توزيع تكاليف المجموعة"):main
                 ? {
                     msp: t(
                       "Customer billing overview",
@@ -276,7 +284,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
                 )}
               </small>
             )}
-            {data?.Basis && !error && !pending && allowed && !manage && (
+            {data?.Basis && !error && !pending && allowed && (
               <div className="pf-basis">
                 <details>
                   <summary>{t("Cost basis", "집계 기준", "أساس التكلفة")}</summary>
@@ -383,13 +391,15 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
                 ))}
               </select>
             </label>
-            {m && invoiceList && admin && data?.Tenant==="Mirae" && <RecurringInvoices l={l} csrf={csrf} reload={()=>load(x=>x+1)}/>}
+            {m && !reconcile && invoiceList && admin && data?.Tenant==="Mirae" && <RecurringInvoices month={month} l={l} csrf={csrf} reload={()=>load(x=>x+1)}/>}
             <RefreshButton size="compact" onClick={() => load((x) => x + 1)}>
               {t("Refresh", "새로 고침", "تحديث")}
             </RefreshButton>
           </div>
         </div>
-        {!manage && allowed &&
+        {reconcile && flow && <ReconcileTabs p={flow}/>}
+        {reconcile && flow && !error && <PortfolioFilters {...flow} screen="S06" pending={pending}/>}
+        {!reconcile && !manage && allowed &&
           !error &&
           flow &&
           data &&
@@ -421,6 +431,8 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
             <p role="status">
               {t("Loading…", "불러오는 중…", "جارٍ التحميل…")}
             </p>
+          ) : reconcile ? (
+            <Reconcile p={flow} l={l} csrf={csrf}/>
           ) : data.Directory && (manage==="unit"||manage==="group"||manage==="policy") ? (
             <DirectoryManager key={data.Directory.Revision+manage+mode+month} mode={mode} p={flow} book={data.Directory} kind={manage}/>
           ) : groupPolicies ? (

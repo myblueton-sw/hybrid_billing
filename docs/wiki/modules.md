@@ -4,7 +4,7 @@ title: Domain module index
 description: Responsibilities and source locations for the Go and Python domain modules.
 status: draft
 ticket: HYB-572
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Domain module index
@@ -60,7 +60,9 @@ Use this index to locate the code behind a question. Each link opens a source di
 
 ## Billing and delivery
 
-The [MSP scheduler](../../apps/api/server/demo_recurring.go) reads locked USD allocations, persists partial issues with the ledger and preserves them during manual completion. The [dispatcher](../../apps/api/server/demo_recurring_dispatch.go) maps each customer to its Odoo partner and polls separately from ledger writes.
+The [MSP scheduler](../../apps/api/server/demo_recurring.go) reads locked USD allocations, persists partial issues with the ledger and preserves them during manual completion. The [dispatcher](../../apps/api/server/demo_recurring_dispatch.go) maps each customer to its Odoo partner and polls separately from ledger writes. It budgets local receipt recovery, status checks and new submissions independently. Status-only jobs cannot submit an invoice.
+
+[Operations](../../apps/console/src/app/MSPOperations.tsx) reuses the portfolio projections. [Receipt comparison](../../apps/console/src/app/RecurringInvoices.tsx) matches the selected invoice index against recurring results by month, allocation account, contract, invoice number and integer USD cents. A different ledger version invalidates the displayed comparison. Schedule reviewers receive no customer index, ledger version or receipt rows.
 
 The [persistent Odoo demo](../../apps/api/server/demo_odoo.go) limits scheduling to one synthetic contract and month. It uses the shared dispatch queue. After an attempted submission, recovery checks the original receipt without granting permission to issue again.
 

@@ -20,7 +20,7 @@ export function UnitDetail(p: Panel) {
       : t("Outside scope", "조회 범위 밖", "خارج النطاق");
   const cost = t("Assigned cost", "귀속 원가", "التكلفة المخصصة");
   const share = t("Internal share", "내부 부담액", "الحصة الداخلية");
-  const rest = t("Retained by source", "원천 예산 잔여액", "المتبقي للمصدر");
+  const rest = t("Remaining cost", "잔여 원가", "التكلفة المتبقية");
   const status = !entries.length
     ? t("No allocation", "배분 없음", "لا يوجد توزيع")
     : r.Document
@@ -50,9 +50,9 @@ export function UnitDetail(p: Panel) {
         ? t("Default", "기본 정책", "القاعدة الافتراضية")
         : t("Applied rate", "적용 부담률", "النسبة المطبقة");
     return {
-      label: x.Percent + "% · " + (a?.Name || fallback),
+      label: (a?.Product ? t("Recovery rate", "내부 부담률", "نسبة التحميل") + " " : "") + x.Percent + "% · " + (a?.Name || fallback),
       period: a?.From ? a.From + " – " + a.Through : d.Month,
-      group: a?.Group,
+      group: a?.Product ? a.Product.Product+" · "+t("Weight","배분율","الوزن")+" "+a.Product.Weight+"% · "+a.Product.Owner : a?.Group,
     };
   };
   const amounts = new Map<string, number>();
@@ -93,7 +93,7 @@ export function UnitDetail(p: Panel) {
             <bdi>{r.Name}</bdi> <small>{r.ID}</small>
           </h2>
           <span>
-            <bdi>{d.Month}</bdi> · {names[r.Division] ?? r.Division}
+            <bdi>{d.Month}</bdi> · {unit.get(r.Division) ?? names[r.Division] ?? r.Division}
             {providers.length > 0 && (
               <>
                 {" "}
@@ -174,7 +174,7 @@ export function UnitDetail(p: Panel) {
           <small>
             {t(
               "The share is part of cost. Remaining cost stays with the source budget.",
-              "내부 부담액은 귀속 원가에 포함됩니다. 잔여액은 원천 예산에 남습니다.",
+              "내부 부담액은 귀속 원가에 포함됩니다. 잔여 원가는 원천 예산에 남습니다.",
               "الحصة جزء من التكلفة ويتحمل المصدر المبلغ المتبقي.",
             )}
           </small>

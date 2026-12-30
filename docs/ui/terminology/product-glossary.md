@@ -1200,6 +1200,11 @@ The portfolio uses [profile-specific names](../../../apps/console/src/app/portfo
 | MSP B03 and operator B03 | 비용 배분 | Cost allocation | توزيع التكاليف |
 | Enterprise B03 | 서비스 매핑 | Service mapping | ربط الخدمات |
 | Group B03 | 비용 배분 정책 | Cost allocation policies | سياسات توزيع التكاليف |
+| Group organization management | 조직도 | Organization tree | الهيكل التنظيمي |
+| Group allocation rule | 제품·서비스 배분 | Product allocation | توزيع المنتجات والخدمات |
+| Recipient fraction of source cost | 배분율 | Weight | الوزن |
+| Internal share as a percentage of assigned cost | 내부 부담률 | Recovery rate | نسبة التحميل |
+| Cost left with the original budget | 잔여 원가 | Remaining cost | التكلفة المتبقية |
 | Enterprise B08 | 팀별 비용 | Costs by team | التكاليف حسب الفريق |
 | Group B08 | 계열사별 비용 | Costs by affiliate | تكاليف الشركات التابعة |
 | Enterprise and group I01 | 내부 부담 명세서 | Internal cost statements | كشوف التكاليف الداخلية |

@@ -130,7 +130,7 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 	if post {
 		data, err := io.ReadAll(io.LimitReader(r.Body, 8193))
 		dec := json.NewDecoder(bytes.NewReader(data))
-		if r.URL.RawQuery != "" || err != nil || len(data) > 8192 || !uniqueJSONKeys(dec, 0) || dec.Decode(new(any)) != io.EOF || strictDecode(data, &payload) != nil {
+		if r.URL.RawQuery != "" || err != nil || len(data) > 8192 || !boundedJSONKeys(dec, 0, 5) || dec.Decode(new(any)) != io.EOF || strictDecode(data, &payload) != nil {
 			fail(w, 400, "request_invalid", req)
 			return
 		}

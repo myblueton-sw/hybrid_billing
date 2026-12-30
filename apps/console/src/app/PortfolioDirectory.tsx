@@ -1,3 +1,4 @@
+import {Organizations, type ProductBasis, type ProductSplit, type ProductInput} from "./PortfolioOrganizations";
 import { useState } from "react";
 import type { FlowProps } from "./PortfolioFlow";
 import {
@@ -10,6 +11,7 @@ import { Grid } from "./PortfolioTable";
 import "./portfolio-directory.css";
 
 export type Policy = {
+  Product?: ProductBasis;
   Name: string;
   Group: string;
   From: string;
@@ -18,13 +20,15 @@ export type Policy = {
   ID: string;
 };
 type Kind = "unit" | "group" | "policy";
-type Entry = Policy & {
-  Kind: Kind;
+export type Entry = Policy & {
+  Kind: Kind | "org" | "split";
+  Split?:ProductSplit;
   Accounts: string[] | null;
   Target: string;
   Division: string;
 };
 export type Directory = {
+  Inputs?: ProductInput[];
   Revision: number;
   Entries: Entry[] | null;
   Locked: string[] | null;
@@ -35,14 +39,16 @@ export function DirectoryManager({
   p,
   book,
   kind,
+  mode,
 }: {
   p: FlowProps;
   book: Directory;
   kind: Kind;
+  mode?: "org" | "split";
 }) {
   const { t, data: d, names, href, screen } = p;
   const group = d.Profile === "group";
-  const units = d.Units ?? [];
+  const units = (d.Units ?? []).filter(u=>!group||u.Division==="Mirae Group");
   const divisions = Array.from(new Set(units.map((u) => u.Division)));
   const list = book.Entries ?? [];
   const active = list.filter((x) => x.Kind === kind);
@@ -207,12 +213,15 @@ export function DirectoryManager({
           <a
             key={k}
             href={href(group ? (k === "policy" ? "B03" : "O04") : screen, { manage: k })}
-            aria-current={kind === k ? "page" : undefined}
+            aria-current={!mode && kind === k ? "page" : undefined}
           >
             {labels[k]}
           </a>
         ))}
+        {group && <a href={href("O04",{manage:"org"})} aria-current={mode==="org"?"page":undefined}>{t("Organization tree","조직도","الهيكل التنظيمي")}</a>}
+        {group && !!book.Inputs && <a href={href("B03",{manage:"split"})} aria-current={mode==="split"?"page":undefined}>{t("Product allocation","제품·서비스 배분","توزيع المنتجات والخدمات")}</a>}
       </nav>
+      {mode ? <Organizations p={p} book={book} mode={mode}/> : <>
       <div className="pf-row">
         <h2>
           {edit
@@ -515,6 +524,7 @@ export function DirectoryManager({
           </a>
         </>
       )}
+      </>}
     </section>
   );
 }

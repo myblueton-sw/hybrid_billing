@@ -174,7 +174,9 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 		for _, u := range units {
 			permitted[u.ID] = true
 			if u.Division != "" {
-				permitted[u.Division] = true
+				if q.Profile != "group" || u.Division == "Mirae Group" {
+					permitted[u.Division] = true
+				}
 			}
 		}
 		if !validScopeItems(q.Scope, permitted) {
@@ -182,11 +184,11 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 		}
 	}
 	for i, u := range units {
-		if q.Scope != "" && !scopeOK(u.Division) && !scopeOK(u.ID) {
+		if q.Scope != "" && !scopeOK(u.Division) && !scopeOK(u.ID) && !directory.includes(u.ID, scopeOK) {
 			continue
 		}
 		r := sampleUnit(q.Profile, u, i)
-		if internal && directory.get(u.ID).Kind == "unit" {
+		if internal && (directory.get(u.ID).Kind == "unit" || directory.get(u.ID).Kind == "org") {
 			r.Budget = 0
 		}
 		rows[u.ID] = &r
@@ -204,7 +206,7 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 	name := strings.ToLower(strings.TrimSpace(q.Customer))
 	searchName := name != "" && !strings.Contains(name, "|") && !(len(name) == 5 && name[0] == 'c' && customerNumber(strings.ToUpper(name)) > 0)
 	matches := func(s *sampleReceipt, a customerAssignment) bool {
-		return !sliced || providerOK(s.Provider) && (accountOK(s.Account) || s.Parent != "" && accountOK(s.Parent)) && serviceOK(a.Service) && (customerOK(a.Customer) || searchName && strings.Contains(strings.ToLower(rows[a.Customer].Name), name))
+		return !sliced || providerOK(s.Provider) && (accountOK(s.Account) || s.sourceID != "" && accountOK(s.sourceID) || s.Parent != "" && accountOK(s.Parent)) && serviceOK(a.Service) && (customerOK(a.Customer) || searchName && strings.Contains(strings.ToLower(rows[a.Customer].Name), name))
 	}
 	plan, err := l.sharesThrough(h)
 	if err != nil {
@@ -213,8 +215,12 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 	numbers := map[string][]string{}
 	providers := map[string]portfolioService{}
 	apps := map[string]portfolioService{}
-	for i := range l.export.Sources {
-		s := &l.export.Sources[i]
+	sources, err := directory.sources(l)
+	if err != nil {
+		return v, err
+	}
+	for i := range sources {
+		s := &sources[i]
 		if s.Profile != q.Profile {
 			continue
 		}
@@ -284,6 +290,9 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 		var priorOwner, priorKey, previousOwner string
 		var previousRule appliedPolicy
 		for j := 0; j <= h; j++ {
+			if !s.active(j) {
+				continue
+			}
 			assignment, priorRule := directory.resolve(s, portfolioPeriods[j], l.assignment(s, j, m))
 			owner := assignment.Customer
 			if j == h-1 {
@@ -323,6 +332,9 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 			}
 			if multiAccount {
 				account := s.Account
+				if s.sourceID != "" && accountOK(s.sourceID) {
+					account = s.sourceID
+				}
 				if s.Parent != "" && accountOK(s.Parent) {
 					account = s.Parent
 				}
@@ -401,7 +413,7 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 					}
 					v.Lines = append(v.Lines, portfolioService{money, key, name, a.Customer, s.Provider, s.Account, a.Contract})
 				}
-				if q.Sources && providerOK(s.Provider) && (accountOK(s.Account) || s.Parent != "" && accountOK(s.Parent)) && serviceOK(a.Service) {
+				if q.Sources && providerOK(s.Provider) && (accountOK(s.Account) || s.sourceID != "" && accountOK(s.sourceID) || s.Parent != "" && accountOK(s.Parent)) && serviceOK(a.Service) {
 					x := sampleAccount{money, s.Account, s.Provider, s.Name, a.Customer, r.Name, a.Contract, a.Service, s.References[h], s.Version, s.Facts[h]}
 					if role != "all" {
 						x.Facts = slices.Clone(s.Facts[h])

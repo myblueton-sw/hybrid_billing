@@ -153,7 +153,8 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
     };
   }, [request, csrf, refresh, month, profile, allowed]);
   const directoryPage = profile==="group" ? "O04" : "O01";
-  const manage = groupPolicies ? "policy" : screen===directoryPage && internal && data?.Directory && !data.Detail ? params.get("manage") : "";
+  const mode = groupPolicies && params.get("manage")==="split" ? "split" : profile==="group"&&screen==="O04"&&params.get("manage")==="org"?"org":undefined;
+  const manage = mode==="org" ? "unit" : groupPolicies ? "policy" : screen===directoryPage && internal && data?.Directory && !data.Detail ? params.get("manage") : "";
   const pending = snapshot?.request !== request || snapshot.refresh !== refresh;
   const p: Panel | undefined = data
     ? { t, data, screen, params, names, href }
@@ -295,10 +296,10 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
               </a>
             )}
             {!manage && internal && data?.Units && data.Units.length > 1 &&
-              <PortfolioMulti field="area" t={t} label={e ? t("Organization", "조직", "المؤسسة") : t("Affiliate", "계열사", "الشركة التابعة")}
+              <PortfolioMulti field="area" t={t} label={e ? t("Organization", "조직", "المؤسسة") : t("Affiliate or team", "계열사·조직", "الشركة أو الوحدة")}
                 value={area} options={new Map<string,string>([
                   ...(e ? divisions.map(d => [d,names[d] ?? d] as const) : []),
-                  ...data.Units.map(u=>[u.ID,(e ? (names[u.Division] ?? u.Division)+" / ":"")+u.Name] as const),
+                  ...data.Units.map(u=>[u.ID,(e ? (names[u.Division] ?? u.Division)+" / ":u.Division==="Mirae Group"?"":u.Division+" / ")+u.Name+" · "+u.ID] as const),
                 ])} change={area=>update({area})} />}
             {!internal && !!data?.Units && data.Units.length > 1 && (
               <label>
@@ -330,6 +331,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
                     screen,
                     {
                       "cycle-month": ev.target.value,
+                      ...(mode ? { manage: mode, affiliate: params.get("affiliate") ?? "" } : {}),
                       page: "",
                       state: "",
                       sort:
@@ -412,7 +414,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
               {t("Loading…", "불러오는 중…", "جارٍ التحميل…")}
             </p>
           ) : data.Directory && (manage==="unit"||manage==="group"||manage==="policy") ? (
-            <DirectoryManager key={data.Directory.Revision+manage} p={flow} book={data.Directory} kind={manage}/>
+            <DirectoryManager key={data.Directory.Revision+manage+mode+month} mode={mode} p={flow} book={data.Directory} kind={manage}/>
           ) : groupPolicies ? (
             <p>
               {t("Policy management requires administrator access.", "비용 배분 정책 관리는 관리자 권한이 필요합니다.", "تتطلب إدارة السياسات صلاحيات المسؤول.")}{" "}
@@ -458,6 +460,8 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
                 <div className="pf-tools">
                   {screen===directoryPage && <a href={href(directoryPage,{manage:"unit",area:"",...clearScope})}>{e?t("Manage teams","조직 관리","إدارة الفرق"):t("Manage affiliates","계열사 관리","إدارة الشركات التابعة")}</a>}
                   {screen===directoryPage && <a href={href(directoryPage,{manage:"group",area:"",...clearScope})}>{t("Service groups","서비스 그룹","مجموعات الخدمات")}</a>}
+                  {profile==="group"&&<a href={href("O04",{manage:"org",area:"",...clearScope})}>{t("Organization tree","조직도","الهيكل التنظيمي")}</a>}
+                  {profile==="group"&&data.Directory.Inputs&&<a href={href("B03",{manage:"split",area:"",...clearScope})}>{t("Product allocation","제품·서비스 배분","توزيع المنتجات والخدمات")}</a>}
                   <a href={href(e ? directoryPage : "B03",{manage:"policy",area:"",...clearScope})}>{t("Manage cost allocation policies","비용 배분 정책 관리","إدارة سياسات توزيع التكاليف")}</a>
                 </div>
               )}

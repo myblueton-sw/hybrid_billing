@@ -20,6 +20,9 @@ var ledgerNames = [2]string{"Mirae", "Hanul"}
 var businessServices = []string{"Commerce", "Analytics", "Platform", "Operations", "AI"}
 
 type sampleReceipt struct {
+	recipient, sourceID                                                           string
+	rules                                                                         [4]*appliedPolicy
+	hidden                                                                        [4]bool
 	Meters                                                                        *[4]customerMeter `json:",omitempty"`
 	Parent                                                                        string            `json:",omitempty"`
 	Profile, Provider, Name, Account, Owner, Workload, Service, Contract, Version string

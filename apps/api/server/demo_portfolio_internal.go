@@ -61,8 +61,15 @@ func (l *sampleLedger) basisFor(d unitDirectory, month string, m portfolioMappin
 		units[u.ID] = true
 	}
 	seen := map[string]bool{}
-	for i := range l.export.Sources {
-		s := &l.export.Sources[i]
+	sources, e := d.sources(l)
+	if e != nil {
+		return internalRecord{}, "", e
+	}
+	for i := range sources {
+		s := &sources[i]
+		if !s.active(h) {
+			continue
+		}
 		if s.Profile != profile {
 			continue
 		}
@@ -81,7 +88,7 @@ func (l *sampleLedger) basisFor(d unitDirectory, month string, m portfolioMappin
 		if rule.ID != "" {
 			line.Rule = &rule
 		}
-		if x := d.get(a.Customer); x.Kind == "unit" {
+		if x := d.get(a.Customer); x.Kind == "unit" || x.Kind == "org" {
 			line.Recipient = x.Name
 			line.Division = x.Division
 		}
@@ -142,7 +149,9 @@ func (rec internalRecord) publish() (string, error) {
 	maker, reviewer := rec.Submitter, rec.Reviewer
 	grouped := map[string]int64{}
 	for _, x := range b.Lines {
-		grouped[x.Unit] += x.Share
+		if x.Share > 0 {
+			grouped[x.Unit] += x.Share
+		}
 	}
 	weights := []sharedpool.Weight{}
 	for _, id := range slices.Sorted(maps.Keys(grouped)) {
@@ -154,11 +163,15 @@ func (rec internalRecord) publish() (string, error) {
 	if e = r.ApproveVersion(ws, pool, 1, reviewer); e != nil {
 		return "", e
 	}
-	if _, e = r.StartRun(ws, pool, 1, sharedpool.RunSpec{ID: run, Purpose: sharedpool.Chargeback, Chunks: 1}, maker); e != nil {
+	if _, e = r.StartRun(ws, pool, 1, sharedpool.RunSpec{ID: run, Purpose: sharedpool.Chargeback, Chunks: (len(weights) + sharedPoolLimits.ChunkWeights - 1) / sharedPoolLimits.ChunkWeights}, maker); e != nil {
 		return "", e
 	}
-	if _, e = r.StageChunk(ws, pool, 1, run, 1, weights, maker); e != nil {
-		return "", e
+	chunk := 0
+	for batch := range slices.Chunk(weights, sharedPoolLimits.ChunkWeights) {
+		chunk++
+		if _, e = r.StageChunk(ws, pool, 1, run, chunk, batch, maker); e != nil {
+			return "", e
+		}
 	}
 	if _, e = r.Seal(ws, pool, 1, run, maker); e != nil {
 		return "", e
@@ -170,18 +183,25 @@ func (rec internalRecord) publish() (string, error) {
 	if _, e = r.Publish(ws, pool, 1, run, sharedpool.Approval{Approver: reviewer, Digest: digest}); e != nil {
 		return "", e
 	}
-	totals, e := r.Totals(ws, pool, 1, run, "", sharedPoolLimits.Page)
-	if e != nil || totals.More {
-		return "", errSimulation
-	}
-	for _, v := range totals.Items {
-		if v.Bearer == sharedpool.Unattributed && v.Amount == "0" {
-			continue
-		}
-		if v.Bearer != sharedpool.Organization || grouped[v.Target] <= 0 || v.Amount != internalUSD(grouped[v.Target]) {
+	after := ""
+	for {
+		totals, e := r.Totals(ws, pool, 1, run, after, sharedPoolLimits.Page)
+		if e != nil || len(totals.Items) == 0 {
 			return "", errSimulation
 		}
-		delete(grouped, v.Target)
+		for _, v := range totals.Items {
+			if v.Bearer == sharedpool.Unattributed && v.Amount == "0" {
+				continue
+			}
+			if v.Bearer != sharedpool.Organization || grouped[v.Target] <= 0 || v.Amount != internalUSD(grouped[v.Target]) {
+				return "", errSimulation
+			}
+			delete(grouped, v.Target)
+		}
+		if !totals.More {
+			break
+		}
+		after = totals.Items[len(totals.Items)-1].Target
 	}
 	if len(grouped) != 0 {
 		return "", errSimulation

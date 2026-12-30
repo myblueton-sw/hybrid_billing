@@ -320,3 +320,28 @@ The group policy entry now opens the existing policy directory for authorized ad
 Root verified the demo in Chromium in Korean, English and Arabic. The four portfolio profiles covered 90 menu and language combinations. The operator workspace covered 26 menu destinations per language, including the service cost view under allocation. The sample contract name containing “chargeback” is stored data. Search aliases, policy navigation, scoped detail links and the ERP guide were exercised. February G01 displayed 30,340.44 USD assigned and 4,551.08 USD internal share. T01 displayed 20,343.29 USD for both. No approval, close or invoice action was performed.
 
 Claude Fable 5.2 reviewed rendered screens. Its blocking findings on policy navigation, the cost column and the approval fact passed targeted review after correction. The policy detail exceeded its 342 px content area by 25 px at a 390 px viewport. Wrapping brought all three languages within bounds. Fable confirmed the English and Arabic first row and actions fit. The independent terminology reviewer passed the corrected approval scope and glossary. Type checking and 88 scoped tests passed. The affected 27 tests and nine style checks passed after the respective corrections. These checks cover navigation and selected details, not every conditional action. Native-language and owner acceptance remain separate.
+
+### Phase 2 · affiliate organizations and shared products
+
+HYB-538 · mac_mini · eaccf6c4. Root owns the demo portfolio server, console, focused tests and wiki. Independent review covers money, access and snapshot consistency. Claude Fable leads the screen review. No MSP invoice changes, posting or February close.
+
+Use the primary training group's existing administrator-only revisioned directory with dated organization nodes under an affiliate. A node has one immutable parent in the same entity. Limit validity to the parent interval and reject loops. A transfer requires a successor. Match an existing source allocation ID (provider account and workload), product and business service to a service owner and weighted consumers within that affiliate. Keep source budget distinct. Reject overlapping account rules, repeated targets, missing references, invalid dates and shares other than 100%. Use monthly boundaries only. The source owner keeps the balance.
+
+For each month before any filtering, split cost and quantity by deterministic largest remainder in stable target order. Allocate the rounded whole recoverable amount across attributed costs. Report allocated quantities as estimates. Keep unique recipient line IDs and original source references. Reuse the same lines for the assigned totals, history, cost explorer, analysis, unit detail, CSV and approval. Select descendants as a union. Never create a second source bill. Bind the organization paths, product, service owner, weights, basis and terms to the existing approval digest. Refuse changes affecting submitted months. Keep restricted enterprise and other tenants outside this group directory.
+
+Expose the organization tree and dated product allocations from group management. Offer a cost and recovery preview, retained balance and per-recipient shares. Check four periods with two consumers, parent plus child selection, overlapping periods and existing policies. Exercise multilingual desktop, mobile and RTL. Compare full totals and selected lines. Keep February unapproved.
+
+#### Phase 2 verification
+
+In an isolated copy of the primary training tenant, the administrator created a three-level hierarchy under G01. Rule D0009 links the G01-vercel source to a shared service owned by D0006 and two recipient products in D0007 and D0008. The recipients take 60% and 40% of cost at an 80% recovery rate. Both the service owner and the recipients belong to the selected affiliate. The original budget holds the remaining cost. A product is a label on a rule. The demo supports whole percentage weights, up to 16 distinct recipients and inclusive monthly terms.
+
+| Month | Assigned USD | Internal share USD | Remaining USD |
+| --- | ---: | ---: | ---: |
+| 2025-11 | 4,845.00 | 3,876.00 | 969.00 |
+| 2025-12 | 6,897.00 | 5,517.60 | 1,379.40 |
+| 2026-01 | 8,607.00 | 6,885.60 | 1,721.40 |
+| 2026-02 | 9,348.00 | 7,478.40 | 1,869.60 |
+
+Root checked the parent and child union in Chromium across home, affiliates, explorer, analysis, affiliate costs and statements for each month. February statements showed 4,487.04 and 2,991.36 USD. A product filter returned 5,608.80 USD assigned. The first recipient CSV included the product, 60% weight and 4,487.04 USD. The browser performed no approval, posting or close. February remained open. Korean, English and Arabic checks covered the organization and allocation screens at 390 px. Statement checks covered Korean desktop and English and Arabic mobile.
+
+The independent reviewer checked financial conservation, scope and approval integrity. After correction the review passed large recipient lists, history keys, frozen review details and bounded nested requests. Focused Go tests exercised those paths and existing directory and cost projections. The approval test used a temporary fixture. Type checking, portfolio result tests and shared style checks passed. Claude Fable 5.2 reviewed the design and seven renders, flagged inconsistent remaining cost terminology, then passed the four corrected renders including the rule ID and recovery rate. Owner acceptance and review of live data remain outside this demo verification.

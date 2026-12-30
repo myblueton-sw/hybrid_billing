@@ -93,8 +93,8 @@ export function InternalMonths({l,history=false}:{l:Locale;history?:boolean}) {
   const title=t("내부 청구 내역","Internal charges","التكاليف الداخلية");
   const saved=<><p>{t("최근 100건 · 월별 최신 버전만 표시합니다. 고객에게 발행되지 않습니다.","Latest 100 monthly records, current versions only. No invoice is issued.","أحدث 100 سجل شهري بالإصدار الحالي فقط. لا تصدر فواتير.")}</p><Results l={l} lines={data.History}/></>;
   if(history)return <details className="im-panel"><summary>{title} ({data.History.length})</summary>{saved}</details>;
-  return <section className="im-panel" aria-label="FOCUS">
-    <h2>FOCUS · {t("월 정산","Monthly settlement","التسوية الشهرية")}</h2>
+  return <details className="im-panel cloud-rest">
+    <summary>FOCUS · {t("월 정산","Monthly settlement","التسوية الشهرية")}</summary>
     <p>{data.Sample?t("데모 예시를 선택해 계약 자동 매칭과 저장을 확인하세요. 실제 파일은 사용하지 마세요.","Use demo examples only to check contract matching and saving.","استخدم الأمثلة التجريبية فقط لمطابقة العقود والحفظ."):t("AWS 수집분을 선택하거나 Azure, Google Cloud, OCI의 월 누적 CSV를 가져오세요.","Choose an AWS delivery or import a monthly Azure, Google Cloud or OCI CSV.","اختر بيانات AWS أو ملف CSV شهريًا من Azure أو Google Cloud أو OCI.")}</p>
     <form onSubmit={e=>{e.preventDefault();void run()}}>
       <label>{t("수집 원본","Source","المصدر")}<select disabled={busy} value={mode} onChange={e=>{reset();setFile(undefined);setMode(e.target.value)}}>
@@ -111,5 +111,5 @@ export function InternalMonths({l,history=false}:{l:Locale;history?:boolean}) {
     <p role="status">{messages[status]}</p>
     {pending&&<><Results l={l} lines={[data.Line]}/><Button busy={busy} variant="primary" onClick={()=>void run(true)}>{data.Line.Version>1?t("새 버전 저장","Save new version","حفظ إصدار جديد"):t("정산 저장","Save settlement","حفظ التسوية")}</Button></>}
     {data.History.length>0&&<><h3>{title}</h3>{saved}</>}
-  </section>
+  </details>
 }

@@ -1,3 +1,4 @@
+import { BackToTop } from "./BackToTop";
 import { AdministratorGuide, guideTitle } from "./AdministratorGuide";
 import { operationsSuffix } from "../shared/scope-query";
 import {Portfolio} from "./Portfolio";
@@ -544,6 +545,7 @@ export default function App() {
       {place.language === "nav" && language}
     </div>
   );
+  const supportPage = route.tool === "/help/contribute";
   const accountLabels: Record<AccountActionKey, [string, () => void]> = {
     tasks: [local(l, ["내 작업·알림", "My work and notifications", "أعمالي والإشعارات"]), () => navigate("/tasks")],
     jobs: [local(l, ["실행 중 작업", "Background jobs", "المهام الخلفية"]), openJobs],
@@ -932,26 +934,19 @@ export default function App() {
               <PageHeader
                 l={l}
                 crumbs={[]}
-                title={local(l, [
+                title={supportPage ? accountLabels.support[0] : local(l, [
                   "전체 화면 시안",
                   "All screen candidates",
                   "جميع معاينات الشاشات",
                 ])}
-                description={local(l, [
+                description={supportPage ? undefined : local(l, [
                   "기획 기준 49개 화면 · 각 화면에서 개별 검수",
                   "49 planning screens · review each screen separately",
                   "49 شاشة حسب التخطيط · مراجعة كل شاشة منفردة",
                 ])}
               />
-              {route.tool === "/help/contribute" ? (
-                <section className="planning-panel">
-                  <h2>
-                    {local(l, [
-                      "기여·지원",
-                      "Contribution and support",
-                      "المساهمة والدعم",
-                    ])}
-                  </h2>
+              {supportPage ? (
+                <div className="planning-panel support-panel">
                   <a
                     href="https://github.com/myblueton-sw/hybrid_billing"
                     target="_blank"
@@ -959,7 +954,7 @@ export default function App() {
                   >
                     GitHub
                   </a>
-                </section>
+                </div>
               ) : (
                 <div className="planning-directory">
                   {planningScreens.map((s) => (
@@ -1208,6 +1203,9 @@ export default function App() {
                 ])}
               </h1>
             </section>
+          )}
+          {serviceSession && audience === "admin" && !developer && (
+            <BackToTop label={local(l, ["맨 위로", "Back to top", "العودة إلى الأعلى"])} />
           )}
         </main>
       </div>

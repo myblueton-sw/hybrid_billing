@@ -359,8 +359,16 @@ function DemoConnections({ l, route, params, onState, existing }: CloudProps) {
   if (route?.kind === "wizard") return <WizardRoute l={l} id={route.id} params={params} client={client} live={live} say={say} conns={conns} check={check} pollNote={waiting && pollStopped ? "conn.pollStopped" : null} />;
   if (route?.kind === "new") return <StartRoute l={l} params={params} client={client} live={live} />;
   const close = () => go(params, hubPath);
+  const inspect = params.has("view") || params.has("connection");
+  const sources = !selected && (
+    <details className="section-rule cloud-rest" data-layout="containers" open={inspect || undefined}>
+      <summary>{t(l, "conn.sources")}</summary>
+      {existing(merged)}
+    </details>
+  );
   return (
     <div className="cloud-area">
+      {inspect && sources}
       <div className="cloud-split" data-panel={selected ? "open" : undefined}>
         <HubView
           l={l}
@@ -391,10 +399,7 @@ function DemoConnections({ l, route, params, onState, existing }: CloudProps) {
       </div>
       <LiveRegion message={live} />
       {!selected && <InternalMonths l={l} />}
-      {!selected && <details className="section-rule cloud-rest" data-layout="containers" open={params.has("view") || params.has("connection") || undefined}>
-        <summary>{t(l, "conn.sources")}</summary>
-        {existing(merged)}
-      </details>}
+      {!inspect && sources}
     </div>
   );
 }

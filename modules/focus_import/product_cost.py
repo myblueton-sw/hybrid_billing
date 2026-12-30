@@ -4,12 +4,12 @@ import re
 from collections import defaultdict
 from decimal import Decimal, localcontext
 
-from .cost_assistant import analyze
+from .product_inference import product_answer
 from .first_read import require
 from .group_cost import DAY, END, MONTHS, START
 from .provider_period import utc_text
 from .schedule import digest
-from .product_diagnostics import diagnose, effects
+from .product_diagnostics import effects
 from .product_outlook import outlook
 
 FIELDS = "ProviderName SubAccountName ResourceId ServiceName SkuId RegionId PricingUnit BillingCurrency ChargePeriodStart ChargePeriodEnd PricingCategory PricingQuantity x_BilledUnitPrice BilledCost x_RedundantQuantity x_AlternativeUnitPrice".split()
@@ -96,9 +96,7 @@ def products(raw, question):
             buckets=[dict(start=d.date().isoformat(), sum=amount(v), coverage="complete")
                      for d, v in zip(DATES, daily)],
         )
-        assistant = analyze(part, START, END, question, None)
-        if assistant["focus"]:
-            diagnose(streams, assistant["focus"])
+        assistant, ranking = product_answer(part, START, END, question, streams)
         return dict(version="product-v1", snapshot=digest(raw), months=MONTHS,
                     currency="USD", streams=streams, total=part["sum"],
-                    assistant=assistant)
+                    assistant=assistant, ranking=ranking)

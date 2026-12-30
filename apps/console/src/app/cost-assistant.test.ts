@@ -92,6 +92,7 @@ test("estimates bind to quoted prices, source digest and three months", () => {
 
 import { productSample } from "./product-sample";
 import {
+  rankingFor,
   drivers,
   peakIndex,
   aggregate,
@@ -153,6 +154,25 @@ test("product totals bind to source, dates, exact residual savings and coverage"
     assistant: { ...response.assistant, nextSeven: "7" },
   };
   assert.equal(checkedReport(r, "pin"), r);
+  const offline = {
+    ...r,
+    assistant: { ...r.assistant, focus: null, check: null },
+  };
+  assert.equal(rankingFor(offline, "다음 달 예측"), "forecast");
+  assert.equal(rankingFor(offline, "توقع التكلفة"), "forecast");
+  assert.equal(rankingFor(offline, "cost change"), "cost");
+  assert.equal(rankingFor(offline, "RI and SP"), "commitments");
+  assert.equal(
+    rankingFor({ ...offline, ranking: "forecast" }, "cost"),
+    "forecast",
+  );
+  assert.equal(
+    rankingFor(
+      { ...offline, assistant: { ...offline.assistant, focus: "cost" } },
+      "forecast",
+    ),
+    "cost",
+  );
   const plan = {
     name: "EC2 RI",
     size: "2",

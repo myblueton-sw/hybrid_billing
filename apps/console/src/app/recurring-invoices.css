@@ -51,7 +51,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
   border: 1px solid var(--border-input);
   border-radius: var(--radius-md);
   min-block-size: 40px;

@@ -3,8 +3,8 @@ type: Reference
 title: Hybrid Billing source wiki
 description: Technical overview, document guide and source paths for console and API contributors.
 status: draft
-ticket: HYB-572
-updated: 2026-12-30
+ticket: HYB-573
+updated: 2026-12-31
 ---
 
 # Hybrid Billing source wiki
@@ -99,6 +99,8 @@ The sample covers ten affiliates and ten products each for AWS, Azure, GCP, OCI,
 In **Compare providers**, select the leading product under a provider or choose any filtered product in **Product analysis**. Cost questions rank absolute September changes, forecasts rank October cost and savings questions rank positive modeled savings. The usage effect values each resource's quantity change at the preceding month's weighted average billed rate. The remainder is the effective rate effect, which may include discount changes. These figures do not establish operational causes. Check peak days against usage records.
 
 Review the September backtest before using the October projection. An absolute error of at least 10% of positive actual cost prompts a demand review. No percentage is shown for zero actual cost. Compare each resource's offers independently. Unused hours, prepaid balances, minimum licensed cores and overlapping coverage can reduce savings. Qwen prioritizes checks from anonymous categories. The application calculates amounts and displays localized guidance, including exclusions, even when the local model is offline.
+
+When the model is offline or exceeds its time budget, **Calculated analysis** uses the question category to rank the same filtered products. Forecast questions rank October estimates, cost questions rank the magnitude of the September change, and savings or commitment questions rank modeled savings. The model receives a normalized intent instead of the original question. Missing model checks do not remove the calculated figures. If the upload or calculation itself times out, retry the upload.
 
 Sort by October savings and expand a product to see every modeled commitment, paid quantity or budget and net cost. The [policy table](../features/HYB-568/plan.md#policy-evidence) lists the ten matched products and synthetic one-year offers. Unsupported resources and mixed coverage stay at forecast cost. A dash means no eligible comparison. Zero means no positive alternative. Compare negative savings before committing. Monthly estimates assume uniform use within each day and separate resource scopes. The July–September repricing and usage reduction scenario is independent. Do not add those savings to October. Qwen selects a diagnostic from categories. All amounts are calculated separately.
 

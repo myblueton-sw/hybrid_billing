@@ -185,14 +185,26 @@ func (s *Server) focusSchedule(w http.ResponseWriter, r *http.Request) {
 	if strings.HasSuffix(r.URL.Path, "/costs") {
 		a.Action = "costs"
 	}
-	if strings.HasSuffix(r.URL.Path, "/query") {
-		b, err := io.ReadAll(io.LimitReader(r.Body, 16385))
+	upload := strings.HasSuffix(r.URL.Path, "/scenario")
+	if strings.HasSuffix(r.URL.Path, "/query") || upload {
+		limit := 16384
+		if upload {
+			if !s.scheduleAuthorized(r) {
+				failCode(w, commands.PermissionDenied, req)
+				return
+			}
+			limit = maxBodyBytes
+		}
+		b, err := io.ReadAll(io.LimitReader(r.Body, int64(limit+1)))
 		dec := json.NewDecoder(bytes.NewReader(b))
-		if r.Method != http.MethodPost || err != nil || len(b) > 16384 || !uniqueJSONKeys(dec, 0) || dec.Decode(new(any)) != io.EOF || !bytes.HasPrefix(bytes.TrimSpace(b), []byte("{")) {
+		if r.Method != http.MethodPost || err != nil || len(b) > limit || !uniqueJSONKeys(dec, 0) || dec.Decode(new(any)) != io.EOF || !bytes.HasPrefix(bytes.TrimSpace(b), []byte("{")) {
 			fail(w, 400, "request_invalid", req)
 			return
 		}
 		a.Action = "query"
+		if upload {
+			a.Action = "scenario"
+		}
 		a.Query = b
 	} else if r.Method == http.MethodPost {
 		b, err := io.ReadAll(io.LimitReader(r.Body, 513))
@@ -252,7 +264,7 @@ func (s *Server) focusSchedule(w http.ResponseWriter, r *http.Request) {
 		failCode(w, commands.DependencyUnavailable, req)
 		return
 	}
-	if a.Action == "query" && !s.scheduleAuthorized(r) {
+	if (a.Action == "query" || upload) && !s.scheduleAuthorized(r) {
 		failCode(w, commands.PermissionDenied, req)
 		return
 	}

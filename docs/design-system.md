@@ -106,3 +106,5 @@ The owner requires installation and operation without dependence on a particular
 ## S04 cost assistant
 
 The [S04 assistant](features/HYB-558/plan.md) follows the source table with a neutral divider. Keep its prompt and action together, use logical alignment and isolate amounts LTR. The result list collapses at 820px.
+
+The synthetic upload uses S04:schedule:scenario-upload. The comparison fields belong to S04:schedule:scenario. Preserve a full-width summary and align LTR dollar values by the decimal point in each locale. Label each month in the stacked mobile view. Express losses with text and a sign.

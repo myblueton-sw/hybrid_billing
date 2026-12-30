@@ -42,6 +42,7 @@ def test_verified_source(tmp_path, monkeypatch):
     result = assistant.query_costs(s, q)
     assert result["partitions"][0]["sum"] == "9.999"
     a = result["assistant"]
+    assert a["scenario"] is None
     assert a["top"]["sum"] == "9.999"
     assert a["focus"] == "forecast" and a["nextSeven"] is a["change"] is None
     assert seen == [
@@ -83,10 +84,8 @@ def test_non_demo(monkeypatch):
     class Private:
         demo = False
 
-    def unexpected(*args):
-        pytest.fail("inference on a private source")
-
-    monkeypatch.setattr(assistant, "choose_focus", unexpected)
+    prompts = []
+    monkeypatch.setattr(assistant, "select", lambda *args: prompts.append(args))
     part, start, end = evidence(["1"] * 7)
     monkeypatch.setattr(
         assistant, "execute", lambda *args: dict(releases=[{}], partitions=[part])
@@ -96,7 +95,7 @@ def test_non_demo(monkeypatch):
         revision=1,
         window="w",
         snapshot="s",
-        assistant={"question": "cost"},
+        assistant={"question": "private-marker cost"},
         time={
             "basis": "receipt",
             "zone": "UTC",
@@ -106,6 +105,7 @@ def test_non_demo(monkeypatch):
         filters={"BillingCurrency": ["USD"], "BillingMonth": ["2026-01"]},
     )
     assert assistant.query_costs(Private(), q)["assistant"]["focus"] is None
+    assert prompts and "private-marker" not in str(prompts)
 
 
 def evidence(values):

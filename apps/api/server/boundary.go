@@ -219,6 +219,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /api/v1/demo/focus-schedule", s.focusSchedule)
 		mux.HandleFunc("GET /api/v1/demo/focus-schedule/costs", s.focusSchedule)
 		mux.HandleFunc("POST /api/v1/demo/focus-schedule/query", s.focusSchedule)
+		mux.HandleFunc("POST /api/v1/demo/focus-schedule/scenario", s.focusSchedule)
 		mux.HandleFunc("POST /api/v1/demo/focus-schedule", s.focusSchedule)
 		mux.HandleFunc("GET /api/v1/demo/focus-schedule/query", s.demoPortfolio)
 		mux.HandleFunc("GET /api/v1/demo/portfolio", s.demoPortfolio)
@@ -235,6 +236,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /api/v1/focus-schedule", s.focusSchedule)
 		mux.HandleFunc("GET /api/v1/focus-schedule/costs", s.focusSchedule)
 		mux.HandleFunc("POST /api/v1/focus-schedule/query", s.focusSchedule)
+		mux.HandleFunc("POST /api/v1/focus-schedule/scenario", s.focusSchedule)
 		mux.HandleFunc("POST /api/v1/focus-schedule", s.focusSchedule)
 	}
 	mux.HandleFunc("POST /api/v1/auth/login", s.login)

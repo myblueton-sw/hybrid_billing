@@ -1,3 +1,16 @@
+import {
+  Quote,
+  GroupSummary,
+  ComparisonView,
+  displayAmount,
+} from "./ScenarioFields";
+import {
+  sample,
+  blank,
+  pack,
+  checkedUpload,
+  verifyComparison,
+} from "./scenario";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { text } from "../shared/copy";
 import { Button } from "../shared/controls/Button";
@@ -6,6 +19,7 @@ import "./cost-assistant.css";
 
 import {
   checkedAnswer,
+  checkedTopics,
   topics,
   type Answer,
   type Evidence,
@@ -22,9 +36,14 @@ export function CostAssistant({
   csrf: string;
   demo: boolean;
   l: Locale;
-  evidence: Evidence;
+  evidence?: Evidence;
 }) {
   const t = (en: string, ko: string, ar: string) => text(l, en, ko, ar);
+  const upload = !evidence;
+  const currency = evidence?.part.unit ?? "USD";
+  const [offer, setOffer] = useState(upload ? sample : blank);
+  const [compare, setCompare] = useState(upload);
+  const file = useRef<HTMLInputElement>(null);
   const [question, ask] = useState("");
   const [answer, show] = useState<Answer>();
   const [state, setState] = useState("idle");
@@ -32,19 +51,27 @@ export function CostAssistant({
   useEffect(() => {
     show(undefined);
     setState("idle");
-    ask("");
+    ask(upload ? "RI / Savings Plans" : "");
+    setOffer(upload ? sample : blank);
+    setCompare(upload);
+    if (file.current) file.current.value = "";
     return () => pending.current?.abort();
-  }, [csrf, evidence]);
+  }, [csrf, evidence, api, upload]);
   const busy = state === "pending";
   async function submit() {
-    if (busy || (demo && !question.trim())) return;
+    if (busy || !question.trim()) return;
     pending.current?.abort();
     const ac = new AbortController();
     pending.current = ac;
     setState("pending");
     show(undefined);
     try {
-      const r = await fetch(api + "/query", {
+      const input = {
+        question: question.trim(),
+        ...(compare ? { scenario: offer } : {}),
+      };
+      const packed = upload ? await pack(file.current!.files![0]) : undefined;
+      const r = await fetch(api + (upload ? "/scenario" : "/query"), {
         method: "POST",
         cache: "no-store",
         signal: ac.signal,
@@ -54,14 +81,22 @@ export function CostAssistant({
           "X-HB-Client": "console",
           "X-CSRF-Token": csrf,
         },
-        body: JSON.stringify({
-          ...evidence.query,
-          snapshot: evidence.snapshot,
-          assistant: { question: demo ? question.trim() : "Cost overview" },
-        }),
+        body: JSON.stringify(
+          evidence
+            ? {
+                ...evidence.query,
+                snapshot: evidence.snapshot,
+                assistant: input,
+              }
+            : { csv: packed?.csv, ...input },
+        ),
       });
       if (!r.ok) throw Error();
-      const result = checkedAnswer(evidence, await r.json());
+      const data = await r.json();
+      const result = evidence
+        ? checkedAnswer(evidence, data)
+        : checkedTopics(checkedUpload(data, packed!.snapshot));
+      verifyComparison(compare ? offer : undefined, result.scenario);
       if (!ac.signal.aborted) {
         show(result);
         setState("ready");
@@ -72,7 +107,7 @@ export function CostAssistant({
   }
   const money = (value: string) => (
     <bdi dir="ltr">
-      {value} {evidence.part.unit}
+      {displayAmount(value)} {currency}
     </bdi>
   );
   const title = t("Cost assistant", "비용 분석 도우미", "مساعد تحليل التكاليف");
@@ -161,7 +196,14 @@ export function CostAssistant({
         </dd>
       </>
     ),
-    commitments: (
+    commitments: answer?.scenario ? (
+      <>
+        <dt>RI · Savings Plans</dt>
+        <dd>
+          <ComparisonView t={t} x={answer.scenario} currency={currency} />
+        </dd>
+      </>
+    ) : (
       <>
         <dt>RI · Savings Plans</dt>
         <dd>
@@ -188,48 +230,76 @@ export function CostAssistant({
   };
   return (
     <section className="fs-assist" aria-label={title}>
-      <h3>{title}</h3>
-      <p id="cost-help">
-        {demo
+      <h3>
+        {title}
+        {upload ? " · Hanul Group · 2026 Q3" : ""}
+      </h3>
+      <p id={upload ? "csv-help" : "cost-help"}>
+        {upload
           ? t(
-              "Local Qwen prioritizes topics. Ask about costs, forecasts or savings. Omit sensitive information.",
-              "로컬 Qwen이 질문에 맞는 항목을 먼저 보여줍니다. 비용, 예측, 절감 방법을 질문하세요. 민감한 정보는 입력하지 마세요.",
-              "يرتب Qwen المحلي المواضيع حسب السؤال. اسأل عن التكلفة أو التوقعات أو التوفير دون معلومات حساسة.",
+              "Synthetic file only. Analyze sends the CSV to this server without saving. Only categories reach local Qwen.",
+              "합성 파일 전용입니다. 분석 시 CSV를 서버에 전송하며 저장하지 않습니다. 로컬 Qwen에는 분류 정보만 전달됩니다.",
+              "ملف اصطناعي فقط. يُرسل للتحليل دون حفظ. لا يتلقى Qwen المحلي سوى الفئات.",
             )
-          : t(
-              "Calculated locally without Qwen.",
-              "Qwen 없이 계산합니다.",
-              "تُحسب النتائج محليًا دون Qwen.",
-            )}
+          : demo
+            ? t(
+                "Local Qwen prioritizes topics. Ask about costs, forecasts or savings. Omit sensitive information.",
+                "로컬 Qwen이 질문에 맞는 항목을 먼저 보여줍니다. 비용, 예측, 절감 방법을 질문하세요. 민감한 정보는 입력하지 마세요.",
+                "يرتب Qwen المحلي المواضيع حسب السؤال. اسأل عن التكلفة أو التوقعات أو التوفير دون معلومات حساسة.",
+              )
+            : t(
+                "Local Qwen receives only the question category and cost signals.",
+                "로컬 Qwen에는 질문 유형과 비용 변동 등 범주 정보만 전달합니다.",
+                "يتلقى Qwen المحلي فئة السؤال ومؤشرات التكلفة فقط.",
+              )}
       </p>
       <form
+        autoComplete="off"
+        onChange={() => {
+          show(undefined);
+          setState("idle");
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
         }}
       >
-        {demo && (
-          <input
-            dir="auto"
-            required
-            pattern=".*\S.*"
-            aria-label={t("Question", "질문", "السؤال")}
-            aria-describedby="cost-help"
-            placeholder={t(
-              "What could next week cost?",
-              "다음 주 예상 비용은?",
-              "ما التكلفة المتوقعة للأسبوع المقبل؟",
+        {upload && (
+          <label className="fs-file">
+            {t(
+              "Hanul Group CSV · July–September 2026",
+              "한울그룹 CSV · 2026년 7~9월",
+              "ملف Hanul Group · يوليو–سبتمبر 2026",
             )}
-            maxLength={300}
-            value={question}
-            readOnly={busy}
-            onChange={(event) => {
-              ask(event.target.value);
-              show(undefined);
-              setState("idle");
-            }}
-          />
+            <input
+              ref={file}
+              type="file"
+              accept=".csv,text/csv"
+              required
+              disabled={busy}
+            />
+          </label>
         )}
+        <input
+          dir="auto"
+          required
+          pattern=".*\S.*"
+          aria-label={t("Question", "질문", "السؤال")}
+          aria-describedby={upload ? "csv-help" : "cost-help"}
+          placeholder={t(
+            "What could next week cost?",
+            "다음 주 예상 비용은?",
+            "ما التكلفة المتوقعة للأسبوع المقبل؟",
+          )}
+          maxLength={300}
+          value={question}
+          readOnly={busy}
+          onChange={(event) => {
+            ask(event.target.value);
+            show(undefined);
+            setState("idle");
+          }}
+        />
         <Button type="submit" busy={busy} variant="primary">
           {busy
             ? t("Analyzing…", "분석 중…", "جارٍ التحليل…")
@@ -237,35 +307,66 @@ export function CostAssistant({
               ? t("Retry", "다시 시도", "إعادة المحاولة")
               : t("Analyze", "분석", "تحليل")}
         </Button>
-        {demo && <small dir="ltr">{question.length}/300</small>}
+        <small>
+          <bdi dir="ltr">{question.length}/300</bdi>
+        </small>
+        {!upload && evidence.query.connections[0].split("--")[0] === "aws" && (
+          <label className="fs-compare">
+            <input
+              type="checkbox"
+              disabled={busy}
+              checked={compare}
+              onChange={(e) => setCompare(e.target.checked)}
+            />
+            {t(
+              "Compare RI and Savings Plans",
+              "RI 및 Savings Plans 비교",
+              "مقارنة RI وSavings Plans",
+            )}
+          </label>
+        )}
+        {compare && (
+          <Quote
+            t={t}
+            offer={offer}
+            edit={setOffer}
+            upload={upload}
+            currency={currency}
+            busy={busy}
+          />
+        )}
       </form>
       {state === "error" && (
         <p role="alert">
-          {t(
-            "Analysis unavailable. Refresh the source and retry.",
-            "분석할 수 없습니다. 원본을 새로 고친 후 다시 시도하세요.",
-            "التحليل غير متاح. حدّث المصدر وأعد المحاولة.",
-          )}
+          {upload
+            ? t(
+                "Check the three-month CSV, rates and connection, then retry.",
+                "3개월치 CSV 형식과 요율, 연결을 확인하고 다시 시도하세요.",
+                "تحقق من ملف الأشهر الثلاثة والأسعار والاتصال ثم أعد المحاولة.",
+              )
+            : t(
+                "Analysis unavailable. Refresh the source and retry.",
+                "분석할 수 없습니다. 원본을 새로 고친 후 다시 시도하세요.",
+                "التحليل غير متاح. حدّث المصدر وأعد المحاولة.",
+              )}
         </p>
       )}
       <div role="status" aria-live="polite">
         {answer && (
           <>
-            {demo && (
-              <p>
-                {answer.focus
-                  ? t(
-                      "Topic order by Qwen and rules",
-                      "Qwen과 규칙에 따른 표시 순서",
-                      "ترتيب المواضيع حسب Qwen والقواعد",
-                    )
-                  : t(
-                      "Qwen unavailable. Showing calculated results.",
-                      "Qwen을 사용할 수 없어 계산 결과만 표시합니다.",
-                      "Qwen غير متاح. تُعرض النتائج المحسوبة.",
-                    )}
-              </p>
-            )}
+            <p>
+              {answer.focus
+                ? t(
+                    "Topic order by Qwen and rules",
+                    "Qwen과 규칙에 따른 표시 순서",
+                    "ترتيب المواضيع حسب Qwen والقواعد",
+                  )
+                : t(
+                    "Qwen unavailable. Showing calculated results.",
+                    "Qwen을 사용할 수 없어 계산 결과만 표시합니다.",
+                    "Qwen غير متاح. تُعرض النتائج المحسوبة.",
+                  )}
+            </p>
             {answer.check && (
               <p>
                 <strong>
@@ -274,22 +375,25 @@ export function CostAssistant({
                 · {checks[answer.check]}
               </p>
             )}
+            {answer.summary && <GroupSummary s={answer.summary} t={t} />}
             <dl>
               {[...new Set([answer.focus, ...topics])].map(
                 (k) => k && <Fragment key={k}>{sections[k]}</Fragment>,
               )}
             </dl>
-            <p>
-              {t(
-                "Charge start · UTC · revision",
-                "비용 발생 시작 시각 · UTC · 수집본 버전",
-                "بداية الرسوم · UTC · الإصدار",
-              )}{" "}
-              {evidence.query.revision} ·{" "}
-              <bdi dir="ltr">
-                {evidence.query.time.from} – {evidence.query.time.until}
-              </bdi>
-            </p>
+            {evidence && (
+              <p>
+                {t(
+                  "Charge start · UTC · revision",
+                  "비용 발생 시작 시각 · UTC · 수집본 버전",
+                  "بداية الرسوم · UTC · الإصدار",
+                )}{" "}
+                {evidence.query.revision} ·{" "}
+                <bdi dir="ltr">
+                  {evidence.query.time.from} – {evidence.query.time.until}
+                </bdi>
+              </p>
+            )}
           </>
         )}
       </div>

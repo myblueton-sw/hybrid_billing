@@ -20,6 +20,10 @@ def main():
     request["history"] = request["demo"]
     if request.get("profiles") != digest(PROFILE_BYTES):
         raise Hold("conflict")
+    if request["action"] == "scenario":
+        from modules.focus_import.group_cost import uploaded
+        print(json.dumps(uploaded(request["query"])))
+        return
     schedule = Schedule(request)
     if request["action"] == "query":
         print(json.dumps(query_costs(schedule, request["query"])))

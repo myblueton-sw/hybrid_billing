@@ -5,6 +5,7 @@ import json
 import re
 
 from .charge_query import date, execute, validate
+from .commitment_scenario import Scenario
 from .first_read import Hold, require
 
 FOCI = ("cost", "forecast", "commitments", "operations")
@@ -127,12 +128,51 @@ def summarize(part, start, end):
         ), signals
 
 
+def private_intent(question):
+    for pattern, intent in (
+        (
+            r"(?<![a-z0-9])(?:ri|sp)(?![a-z0-9])|savings? plans?|reserved instance|약정|예약|التزام|التوفير",
+            "RI and Savings Plans?",
+        ),
+        (r"forecast|predict|next|예측|예상|다음|توقع|المقبل", "Forecast next week"),
+        (
+            r"save|saving|waste|reduce|절감|줄이|최적화|توفير|خفض",
+            "How can I cut waste?",
+        ),
+    ):
+        if re.search(pattern, question, re.I):
+            return intent
+    return "Which service costs most?"
+
+
+def analyze(part, start, end, question, scenario, private=True):
+    answer, signals = summarize(part, start, end)
+    answer["scenario"] = None
+    if scenario:
+        result = scenario.result()
+        answer["scenario"] = result
+        if "reason" not in result:
+            for key in ("ri", "sp"):
+                net = Decimal(result[key]["savings"])
+                signals[key] = "saving" if net > 0 else "loss" if net < 0 else "even"
+        else:
+            signals["scenario"] = "insufficient"
+    focus = choose_focus(
+        private_intent(question) if private else question.strip(), signals
+    )
+    check = next_check(focus, signals) if focus else None
+    return dict(answer, focus=focus, check=check)
+
+
 def query_costs(schedule, request):
     if not isinstance(request, dict) or "assistant" not in request:
         return execute(schedule, request)
     q = request.copy()
     options = q.pop("assistant")
-    require(isinstance(options, dict) and set(options) == {"question"})
+    require(
+        isinstance(options, dict)
+        and set(options) in ({"question"}, {"question", "scenario"})
+    )
     question = options["question"]
     require(
         isinstance(question, str)
@@ -156,7 +196,11 @@ def query_costs(schedule, request):
         )
     except (KeyError, ValueError, TypeError, OverflowError):
         raise Hold("invalid_query") from None
-    out = execute(schedule, q)
+    scenario = None
+    if "scenario" in options:
+        require(q["connections"][0].split("--")[0] == "aws")
+        scenario = Scenario(options["scenario"], start, end, filters["BillingMonth"][0])
+    out = execute(schedule, q, scenario.observe) if scenario else execute(schedule, q)
     require(len(out["partitions"]) == len(out["releases"]) == 1)
     part = out["partitions"][0]
     require(
@@ -164,12 +208,7 @@ def query_costs(schedule, request):
         and part["coverage"] == "complete"
         and part["unit"] == filters["BillingCurrency"][0]
     )
-    answer, signals = summarize(part, start, end)
-    focus = choose_focus(question.strip(), signals) if schedule.demo else None
-    check = next_check(focus, signals) if focus else None
-    if schedule.demo:
-        out = execute(schedule, q)
-    out["assistant"] = dict(
-        answer, focus=focus, check=check, month=filters["BillingMonth"][0]
-    )
+    answer = analyze(part, start, end, question, scenario, not schedule.demo)
+    out = execute(schedule, q)
+    out["assistant"] = dict(answer, month=filters["BillingMonth"][0])
     return out

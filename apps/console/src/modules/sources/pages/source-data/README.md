@@ -11,3 +11,5 @@ Run `npm test`, `npm run build`, and `node tools/source-data-qa.mjs --url http:/
 ## Scheduled source view
 
 The separate `#/source-data?schedule=1` path renders the cost assistant below the service table for verified billed costs. See [HYB-558](../../../../../../../docs/features/HYB-558/plan.md) for scope and checks. This path relies on the authenticated schedule query. The local operator preview above does not provide that route.
+
+**Upload synthetic group CSV** sends only the selected file to the authorized scenario handler on Analyze. It is independent of the tab-only preview and does not register a billing source. Use the [three-month upload instructions](../../../../../../../docs/wiki/README.md#three-month-group-upload).

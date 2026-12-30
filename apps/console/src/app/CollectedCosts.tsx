@@ -222,6 +222,7 @@ export function CollectedCosts({
   useEffect(() => {
     onState(JSON.stringify([id, record?.revision, index, error]), [
       billing ? "B08:schedule:input" : "S04:schedule:costs",
+      ...(!billing ? ["S04:schedule:scenario-upload"] : []),
       ...(!billing && total && total[2] !== "estimate" ? ["S04:schedule:assistant"] : []),
     ]);
   }, [id, record?.revision, index, error, billing, onState, total]);
@@ -249,6 +250,10 @@ export function CollectedCosts({
           {t("Refresh", "새로 고침", "تحديث")}
         </Button>
       </div>
+      {!billing && <details className="fs-group-upload">
+        <summary>{t("Upload synthetic group CSV · Qwen and savings","가상 그룹 CSV 업로드 · Qwen 분석 및 절감액","تحميل بيانات المجموعة الاصطناعية · Qwen والتوفير")}</summary>
+        <CostAssistant api={api} csrf={csrf} demo={demo} l={l}/>
+      </details>}
       {error ? (
         <p role="alert">
           {t(

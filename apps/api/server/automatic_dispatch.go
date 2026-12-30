@@ -6,6 +6,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"time"
 
@@ -35,6 +36,10 @@ func (s *Server) queueDispatch(m mandate, d financialDraftRecord, v issuance.Sna
 		return false
 	}
 	invoice := erpconnect.Invoice{Key: v.Issuer, Date: v.IssuedAt.In(loc).Format(time.DateOnly), Net: b.Net, Tax: b.Tax, Gross: gross.FloatString(b.Scale)}
+	invoice.Lines, ok = deliveryLines(*m.Policy.Route, b)
+	if !ok {
+		return false
+	}
 	rec := dispatchRecord{v.Issuer, m.Digest, m.Policy.Contract, b.Period, v.Digest, erpconnect.Submission{Scope: m.Policy.Route.Scope, Invoice: invoice}}
 	raw, e := json.Marshal(rec)
 	if e != nil || exclusiveInvoiceFile(s.cfg.InvoicePlanDir, "outbox-"+v.Issuer+".json", raw) != nil {
@@ -94,7 +99,7 @@ func (s *Server) nextDispatch() (dispatchRecord, erpconnect.Registry, string) {
 		}
 		route := m.Policy.Route
 		var live dispatchRecord
-		if !readPrivate(dir, "outbox-"+key+".json", &live) || live != r || route.Scope != r.Submission.Scope || os.Getenv("HB_ODOO_ORIGIN") != route.Origin || os.Getenv("HB_ODOO_DATABASE") != route.Database {
+		if !readPrivate(dir, "outbox-"+key+".json", &live) || !reflect.DeepEqual(live, r) || route.Scope != r.Submission.Scope || os.Getenv("HB_ODOO_ORIGIN") != route.Origin || os.Getenv("HB_ODOO_DATABASE") != route.Database {
 			continue
 		}
 		token := os.Getenv("HB_ODOO_TOKEN")
@@ -165,4 +170,26 @@ func (s *Server) runDispatch() {
 		}
 	}
 	s.log.Info("erp_invoice", "job", r.Job, "result", status)
+}
+
+func deliveryLines(route autoRoute, b financialIssuanceSource) ([]erpconnect.InvoiceLine, bool) {
+	if route.Aggregate == route.PerLine {
+		return nil, false
+	}
+	if route.Aggregate {
+		return nil, route.Scope.Currency != "KRW" || len(b.Rows) <= 1
+	}
+	if len(b.Rows) == 0 || len(b.Rows) > 100 || b.Scale < 0 || b.Scale > 4 {
+		return nil, false
+	}
+	lines := make([]erpconnect.InvoiceLine, 0, len(b.Rows))
+	for _, row := range b.Rows {
+		n, ok := new(big.Rat).SetString(row.Net)
+		t, valid := new(big.Rat).SetString(row.Tax)
+		if !ok || !valid || n.Sign() <= 0 || t.Sign() < 0 || !sameAmount(row.Net, n.FloatString(b.Scale)) || !sameAmount(row.Tax, t.FloatString(b.Scale)) {
+			return nil, false
+		}
+		lines = append(lines, erpconnect.InvoiceLine{Net: n.FloatString(b.Scale), Tax: t.FloatString(b.Scale), Gross: new(big.Rat).Add(n, t).FloatString(b.Scale)})
+	}
+	return lines, true
 }

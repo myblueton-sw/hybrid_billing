@@ -19,6 +19,16 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()
 
 
+def check_lines(move, rows, scope):
+    lines = move.invoice_line_ids.sorted(lambda line: (line.sequence, line.id))
+    require(len(lines) == len(rows))
+    for line, row in zip(lines, rows):
+        require(line.product_id.id == scope["Product"] and line.tax_ids.ids == [scope["Tax"]])
+        require(line.quantity == 1 and line.discount == 0)
+        require(Decimal(str(line.price_subtotal)) == Decimal(row["Net"]))
+        require(Decimal(str(line.price_total)) == Decimal(row["Gross"]))
+
+
 def fingerprint(move):
     return digest([
         move.company_id.id, move.journal_id.id, move.partner_id.id, move.currency_id.id,
@@ -66,15 +76,19 @@ class Receipt(models.Model):
         env = self.sudo().with_context({}, allowed_company_ids=[s["Company"]]).env
         company = env["res.company"].browse(s["Company"])
         journal = env["account.journal"].browse(cfg["Journal"])
-        require(company.active and company.currency_id.name == s["Currency"] and company.currency_id.active)
-        require(journal.active and journal.company_id == company and journal.type == "sale")
+        require(company.exists() and company.active and company.currency_id.name == s["Currency"] and company.currency_id.active)
+        require(journal.exists() and journal.active and journal.company_id == company and journal.type == "sale")
         require(not journal.currency_id or journal.currency_id == company.currency_id)
         require(not getattr(journal, "edi_format_ids", False))
         partner = env["res.partner"].browse(s["Customer"])
         product = env["product.product"].browse(s["Product"])
         tax = env["account.tax"].browse(s["Tax"])
-        require(all(x.active and x.company_id == company for x in (partner, product, tax)))
-        require(product.sale_ok and tax.type_tax_use == "sale" and tax.amount_type == "percent" and not tax.price_include)
+        require(all(x.exists() and x.active and x.company_id == company for x in (partner, product, tax)))
+        require(product.sale_ok and tax.type_tax_use == "sale" and tax.amount_type == "percent")
+        included = cfg.get("PriceIncluded", False)
+        per_line = cfg.get("PerLine", False)
+        require(type(included) is bool and type(per_line) is bool and tax.price_include == included)
+        require(not per_line or company.tax_calculation_rounding_method == "round_per_line")
         require(tax.tax_group_id.id == cfg["TaxGroup"] and Decimal(str(tax.amount)) == Decimal(cfg["Rate"]))
         return env
 
@@ -85,7 +99,20 @@ class Receipt(models.Model):
         if operation == "check":
             return {"State": "mapping_checked"}
         require(operation in ("submit", "status"))
-        require(set(invoice) == {"Key", "Date", "Net", "Tax", "Gross"})
+        per_line = cfg.get("PerLine", False)
+        keys = {"Key", "Date", "Net", "Tax", "Gross"}
+        require(set(invoice) == (keys | {"Lines"} if per_line else keys))
+        rows = invoice["Lines"] if per_line else [invoice]
+        require(isinstance(rows, list) and 1 <= len(rows) <= 100)
+        amounts = ("Net", "Tax", "Gross")
+        if per_line:
+            require(all(isinstance(row, dict) and set(row) == set(amounts) for row in rows))
+        scale = env.company.currency_id.decimal_places
+        pattern = r"(?:0|[1-9][0-9]{0,10})" + (r"\.[0-9]{%d}" % scale if scale else "")
+        for row in [invoice, *rows]:
+            require(all(isinstance(row[k], str) and re.fullmatch(pattern, row[k]) for k in amounts))
+            require(Decimal(row["Net"]) > 0 and Decimal(row["Gross"]) == Decimal(row["Net"]) + Decimal(row["Tax"]))
+        require(all(sum(Decimal(row[k]) for row in rows) == Decimal(invoice[k]) for k in amounts))
         require(re.fullmatch(r"[A-Za-z0-9_.-]{1,96}", invoice["Key"]))
         ref = digest([scope["Workspace"], scope["Entity"], scope["Connection"], invoice["Key"]])
         receipt = env["hb.receipt"].search([("reference", "=", ref)])
@@ -93,24 +120,22 @@ class Receipt(models.Model):
             require(operation == "submit")
             date = fields.Date.to_date(invoice["Date"])
             require(date and date.isoformat() == invoice["Date"])
-            scale = env.company.currency_id.decimal_places
-            pattern = r"(?:0|[1-9][0-9]{0,10})" + (r"\.[0-9]{%d}" % scale if scale else "")
-            require(all(re.fullmatch(pattern, invoice[k]) for k in ("Net", "Tax", "Gross")))
-            require(Decimal(invoice["Net"]) > 0)
+            price = "Gross" if cfg.get("PriceIncluded", False) else "Net"
             with self.env.cr.savepoint():
                 move = env["account.move"].create({
                     "move_type": "out_invoice", "journal_id": cfg["Journal"], "company_id": scope["Company"],
                     "partner_id": scope["Customer"], "invoice_date": date, "date": date, "ref": invoice["Key"],
                     "currency_id": env.company.currency_id.id, "auto_post": "no",
                     "invoice_line_ids": [fields.Command.create({
-                        "product_id": scope["Product"], "quantity": 1, "price_unit": invoice["Net"],
+                        "product_id": scope["Product"], "quantity": 1, "price_unit": row[price],
                         "discount": 0, "tax_ids": [fields.Command.set([scope["Tax"]])],
-                    })],
+                    }) for row in rows],
                 })
                 env.flush_all()
                 require(move.state == "draft" and move.date == date and move.invoice_date == date)
                 require(move.company_id.id == scope["Company"] and move.partner_id.id == scope["Customer"])
                 require(move.invoice_line_ids.product_id.ids == [scope["Product"]] and move.invoice_line_ids.tax_ids.ids == [scope["Tax"]])
+                check_lines(move, rows, scope)
                 actual = (move.amount_untaxed, move.amount_tax, move.amount_total)
                 require(all(Decimal(str(v)) == Decimal(invoice[k]) for k, v in zip(("Net", "Tax", "Gross"), actual)))
                 receipt = env["hb.receipt"].create({
@@ -121,6 +146,7 @@ class Receipt(models.Model):
         move = receipt.move
         require((move.state == "draft" and not receipt.approver and fingerprint(move) == receipt.original)
                 or (move.state == "posted" and receipt.approver and receipt.number == move.name))
+        check_lines(move, rows, scope)
         totals = (move.amount_untaxed, move.amount_tax, move.amount_total)
         require(move.company_id.id == scope["Company"] and move.currency_id.name == scope["Currency"])
         require(move.partner_id.id == scope["Customer"] and move.ref == invoice["Key"])

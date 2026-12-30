@@ -3,7 +3,7 @@ type: Runbook
 title: Build Hybrid Billing and run the local demo
 description: Build the Go API and React console from a clean checkout, load synthetic usage and inspect a monthly bill run.
 status: draft
-ticket: HYB-564
+ticket: HYB-566
 updated: 2026-12-30
 sources:
   - resource: ../../go.mod
@@ -160,7 +160,7 @@ In the plan directory create an owner-only `auto-<contract>.json` beside the cor
 {"Workspace":"sample-workspace","Contract":"sample-contract-01","Customer":"sample-customer","Issuer":"sample-le-seller","Currency":"USD","Configuration":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","Operator":"sample-admin","First":"2026-10","Last":"2027-09","Route":{"Scope":{"Workspace":"sample-workspace","Entity":"sample-le-seller","Connection":"one","Provider":"odoo19","Currency":"USD","Company":1,"Customer":2,"Product":3,"Tax":4},"Origin":"https://erp.example.invalid","Database":"example","Aggregate":true}}
 ```
 
-For delivery, first follow [ERP Connect](#erp-connect) through the mapping check. Use companion version 19.0.1.1.0 and supply the same connection environment to the API host. Verify that the ERP partner belongs to this customer and that one aggregate line with the selected product and tax is appropriate. Skip manual submission.
+For delivery, first follow [ERP Connect](#erp-connect) through the mapping check. Use companion version 19.0.1.2.0 and supply the same connection environment to the API host. Verify that the ERP partner belongs to this customer and that the [regional delivery settings](#regional-odoo-setup) match the approved rounding method. Skip manual submission.
 
 1. Using the authenticated command interface, target an open cycle containing the contract. Send `bill_run.automation` with a fresh request, revision, rationale and body `{"contract":"sample-contract-01","action":"inspect"}`. Independently check the plan and policy against the returned `policy_digest`.
 2. The named operator sends `accept` with the same contract and the additional `policy_digest` field. A different closing operator checks the files and sends `confirm` with the same digest. Both need current direct closing rights. The operator also needs issue authority for the relevant month and scope. Use `revoke` with the enrolled digest to stop future work. In-flight requests may still finish.
@@ -192,3 +192,19 @@ Provide HB_ODOO_ORIGIN as an installation-controlled HTTPS origin without a trai
 
 3. The separate reviewer checks the invoice in Odoo and selects **Approve and post**. The linked draft rejects ordinary posting. Changed financial details require reconciliation. Existing Odoo correction workflows remain separate.
 4. Supply the identical submission to `hb-erp-connect status` to retrieve draft or posted state and the posted number. Exit 2 indicates an uncertain exchange. Even a precision mismatch rejected by the ERP may produce that result. Stop writes and reconcile by key. Never create a replacement key to retry. No automatic posting, payment, filing or email operation is provided.
+
+### Regional Odoo setup
+
+Use the tax record for the intended sale and verify the actual Odoo settings with finance. The examples below are synthetic tests on Odoo 19 local charts. They are not tax recommendations. The integration does not perform statutory filing or electronic delivery.
+
+| Test chart | Sales tax | Odoo parameter additions | Approved route fields |
+| --- | --- | --- | --- |
+| South Korea, KRW | 10% TI, included | `"PriceIncluded":true,"PerLine":true` | `"Aggregate":false,"PerLine":true` |
+| UAE, AED | 5% DU, excluded | `"PerLine":true` | `"Aggregate":false,"PerLine":true` |
+| Saudi Arabia, SAR | 15%, excluded | Neither option | `"Aggregate":true` |
+
+Use JSON booleans. Set the Odoo parameters alongside Journal and Rate. Set the route fields after Database. Omitted Odoo options default to false. A tax-inclusive mapping uses the approved gross as the unit price. The default uses net. Verify that the tax record matches the selected mode.
+
+For item rounding, enable per-line rounding in Odoo and set PerLine on both sides. This preserves up to 100 approved lines with one mapped product and percentage tax. More than 100 lines are refused. Multi-row KRW requires this mode. For manual delivery, append `Lines` after Gross inside Invoice. Each element has Net, Tax and Gross strings in that order with the exact currency precision. Supply the identical payload to status. Automatic delivery generates these fields from the approved rows.
+
+Use aggregation only if the approved single-line calculation matches. In the Dubai fixture, 9.76 and 4.52 yielded taxes of 0.49 and 0.23. Multiplying their combined 14.28 by 5% would produce 0.71 after rounding, one minor unit below the approved 0.72. Stop on any difference. Preserve the original claim and submission key for reconciliation. Do not edit approved amounts or switch modes on an existing draft. Complete or reconcile outstanding drafts before changing a mapping. Reauthorize changed policies.

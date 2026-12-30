@@ -2,12 +2,18 @@ package server
 
 import (
 	"encoding/json"
-	"github.com/myblueton-sw/hybrid_billing/apps/api/internal/erpconnect"
+	"encoding/pem"
+	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/myblueton-sw/hybrid_billing/apps/api/internal/erpconnect"
 )
 
 func TestAutomaticCountries(t *testing.T) {
@@ -19,7 +25,38 @@ func TestAutomaticOdoo(t *testing.T) {
 	if os.Getenv("HB_AUTO_OUT") == "" || os.Getenv("HB_AUTO_SCOPE") == "" {
 		t.Skip("isolated Odoo fixture required")
 	}
-	runRegionalIssue(t, true, false, "auto-USD")
+	var scope erpconnect.Scope
+	if json.Unmarshal([]byte(os.Getenv("HB_AUTO_SCOPE")), &scope) != nil {
+		t.Fatal("bad local scope")
+	}
+	r, ok := selfRegion(scope.Currency)
+	if !ok || r.Zone == "" {
+		t.Fatal("bad region")
+	}
+	db := os.Getenv("HB_ODOO_DATABASE")
+	if db != "hyb566"+strings.ToLower(r.Code) && !(db == "hblab" && r.Currency == "USD") {
+		t.Fatal("isolated test database required")
+	}
+	if port := os.Getenv("HB_AUTO_LOCAL_PORT"); port != "" {
+		n, e := strconv.ParseUint(port, 10, 16)
+		if e != nil || n < 1024 {
+			t.Fatal("local port")
+		}
+		target := &url.URL{Scheme: "http", Host: "127.0.0.1:" + port}
+		bridge := httptest.NewTLSServer(httputil.NewSingleHostReverseProxy(target))
+		defer bridge.Close()
+		path := filepath.Join(t.TempDir(), "test.pem")
+		if os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: bridge.Certificate().Raw}), 0600) != nil {
+			t.Fatal("TLS fixture")
+		}
+		t.Setenv("HB_ODOO_CA", path)
+		t.Setenv("HB_ODOO_ORIGIN", bridge.URL)
+	}
+	origin, e := url.Parse(os.Getenv("HB_ODOO_ORIGIN"))
+	if e != nil || origin.Hostname() != "127.0.0.1" || origin.Scheme != "https" || origin.Port() == "" || os.Getenv("HB_ODOO_CA") == "" {
+		t.Fatal("local TLS fixture required")
+	}
+	runRegionalIssue(t, true, false, "auto-"+r.Currency)
 }
 func exerciseAutomatic(t *testing.T, w issuedWorld, a actor, h *taxFixture) {
 	f := w.f
@@ -31,9 +68,13 @@ func exerciseAutomatic(t *testing.T, w issuedWorld, a actor, h *taxFixture) {
 	if t.Name() == "TestAutomaticOdoo" {
 		var scope erpconnect.Scope
 		f.must(json.Unmarshal([]byte(os.Getenv("HB_AUTO_SCOPE")), &scope))
-		p.Route = &autoRoute{scope, os.Getenv("HB_ODOO_ORIGIN"), os.Getenv("HB_ODOO_DATABASE"), true}
+		perLine := scope.Currency == "KRW" || scope.Currency == "AED"
+		p.Route = &autoRoute{Scope: scope, Origin: os.Getenv("HB_ODOO_ORIGIN"), Database: os.Getenv("HB_ODOO_DATABASE"), Aggregate: !perLine, PerLine: perLine}
 	}
-	r, _ := selfRegion(p.Currency)
+	r, ok := selfRegion(p.Currency)
+	if !ok || r.Zone == "" {
+		t.Fatal("unrecognized region")
+	}
 	loc, e := time.LoadLocation(r.Zone)
 	f.must(e)
 	when := s.clock().Add(time.Minute).In(loc)
@@ -159,13 +200,17 @@ func exerciseAutomatic(t *testing.T, w issuedWorld, a actor, h *taxFixture) {
 		}
 	}()
 	wait(func() bool { return readPrivate(dir, "draft-"+job+".json", &draft) })
+	f.must(os.WriteFile(filepath.Join(out, "date"), []byte(when.Format(time.DateOnly)), 0600))
 	f.must(os.WriteFile(filepath.Join(out, "draft"), []byte(strconv.Itoa(int(draft.ID))), 0600))
 	wait(func() bool { _, e := os.Stat(filepath.Join(out, "done")); return e == nil })
 	f.advance(time.Minute)
 	wait(func() bool { return readPrivate(dir, "posted-"+job+".json", &posted) })
-	if posted.ID != draft.ID || posted.Number == "" {
+	if posted.ID != draft.ID || posted.Number == "" || posted.Key != job || draft.Key != job || posted.State != "posted" || draft.State != "draft" {
 		t.Fatal("wrong ERP document")
 	}
+	data, e := json.Marshal(posted)
+	f.must(e)
+	f.must(os.WriteFile(filepath.Join(out, "posted"), data, 0600))
 }
 
 func TestInterruptedAutomaticClaim(t *testing.T) {
@@ -177,5 +222,37 @@ func TestInterruptedAutomaticClaim(t *testing.T) {
 	key, _ := normalizedDigest([]string{"w", "c", "2026-10"})
 	if s.claimInvoicePeriod("w", "c", "2026-10", "d", key, "monthly-"+key) != nil || automaticClaimState(dir, key) != "reconcile" {
 		t.Fatal("unconfirmed claim")
+	}
+}
+
+func TestRegionalDeliveryModes(t *testing.T) {
+	b := financialIssuanceSource{Rows: []financialERPResultRow{{Net: "10", Tax: "1"}, {Net: "4", Tax: "0"}}}
+	r := autoRoute{Scope: erpconnect.Scope{Currency: "KRW"}}
+	for _, pair := range [][2]bool{{false, false}, {true, true}, {true, false}} {
+		r.Aggregate, r.PerLine = pair[0], pair[1]
+		if _, ok := deliveryLines(r, b); ok {
+			t.Fatal("invalid route", pair)
+		}
+	}
+	r.Aggregate, r.PerLine = false, true
+	if lines, ok := deliveryLines(r, b); !ok || len(lines) != 2 || lines[0].Gross != "11" {
+		t.Fatal("valid KRW detail")
+	}
+	for _, bad := range []string{"0", "-1", "0.01"} {
+		b.Rows[0].Net = bad
+		if _, ok := deliveryLines(r, b); ok {
+			t.Fatal("invalid net", bad)
+		}
+	}
+	b.Rows = make([]financialERPResultRow, 100)
+	for i := range b.Rows {
+		b.Rows[i] = financialERPResultRow{Net: "10", Tax: "1"}
+	}
+	if lines, ok := deliveryLines(r, b); !ok || len(lines) != 100 {
+		t.Fatal("boundary rejected")
+	}
+	b.Rows = append(b.Rows, b.Rows[0])
+	if _, ok := deliveryLines(r, b); ok {
+		t.Fatal("too many lines")
 	}
 }

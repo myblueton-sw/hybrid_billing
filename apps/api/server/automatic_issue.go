@@ -91,6 +91,11 @@ func (s *Server) autoReady(m mandate, v scheduledInvoice, obs financialDraftObse
 	d := obs.Draft
 	cfg := d.Application.Configuration
 	b := d.Application.Source.Basis
+	if p.Route != nil {
+		if _, ok := deliveryLines(*p.Route, b); !ok {
+			return "route"
+		}
+	}
 	if !selfSetup(cfg.Spec) || cfg.Digest != p.Configuration || p.Customer != b.Customer || b.Document.IssuerLegalEntityID != p.Issuer || b.Subject.Currency != p.Currency || b.Adjustment != nil || !validPlanHash(b.TaxApproval) || b.Schema != selfSchema || d.Draft.Original != "" || obs.Review.Actor == p.Operator {
 		return "scope"
 	}

@@ -52,6 +52,14 @@ func runRegionalIssue(t *testing.T, taxed, discount bool, currency string) {
 	if currency == "KRW" {
 		net, tax = "14", "1"
 	}
+	if f.s.automation != nil {
+		switch currency {
+		case "AED":
+			net, tax = "14.28", "0.72"
+		case "SAR":
+			net, tax = "13.04", "1.96"
+		}
+	}
 	var h *taxFixture
 	if taxed {
 		h = prepareSelfTax(t, f, id, hash, discount)
@@ -73,7 +81,7 @@ func runRegionalIssue(t *testing.T, taxed, discount bool, currency string) {
 	if taxed {
 		d := p.Draft.Detail
 		if d == nil || d.Rows != 2 || d.Total != net || len(p.Draft.Lines) != map[bool]int{true: 3, false: 4}[currency == "KRW"] || src.Basis.Net != net || src.Basis.Tax != tax || src.Basis.TaxApproval != d.Artifact {
-			t.Fatal("net detail", d, src.Basis.Net, src.Basis.Tax)
+			t.Fatal("net detail", src.Basis.Net, src.Basis.Tax)
 		}
 		if _, err := (taxDetails{f.s}).Detail("other", d.Artifact); err == nil {
 			t.Fatal("foreign detail")

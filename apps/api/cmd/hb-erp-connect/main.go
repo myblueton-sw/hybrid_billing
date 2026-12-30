@@ -30,13 +30,13 @@ func run(args []string, input io.Reader, out io.Writer) error {
 			return err
 		}
 	}
-	raw, err := io.ReadAll(io.LimitReader(input, 4097))
+	raw, err := io.ReadAll(io.LimitReader(input, 16385))
 	var sub erpconnect.Submission
 	var s any = &sub
 	if args[0] == "check" {
 		s = &sub.Scope
 	}
-	if err != nil || len(raw) > 4096 || json.Unmarshal(raw, s) != nil {
+	if err != nil || len(raw) > 16384 || json.Unmarshal(raw, s) != nil {
 		return erpconnect.ErrCheck
 	}
 	canonical, err := json.Marshal(s)

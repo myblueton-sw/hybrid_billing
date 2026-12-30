@@ -113,8 +113,8 @@ test("Korean and Arabic render the section, and the enterprise mode changes the 
 test("the list marks documents under correction in the review column", () => {
   const docs = { rows: documents(), count: 4, snapshot: "s".repeat(64) };
   const html = within("msp", <ListTable l="en" docs={docs} run={loadedRun([runRow("sample-contract-01", "done")], "closed")} query={new URLSearchParams()} width="wide" corrections={read(applied)} />);
-  assert.match(visible(html), /North Holdings \(sample\) Document draft-north-01 Approved Correction: credited/);
-  assert.doesNotMatch(visible(html), /South Trading \(sample\) Document draft-south-01 In review Correction/);
+  assert.match(visible(html), /North Holdings \(sample\) Document ID draft-north-01 Approved Correction: credited/);
+  assert.doesNotMatch(visible(html), /South Trading \(sample\) Document ID draft-south-01 In review Correction/);
   const pending = within("msp", <ListTable l="en" docs={docs} run={loadedRun([runRow("sample-contract-01", "done")], "closed")} query={new URLSearchParams()} width="wide" corrections={read(listBody())} />);
   assert.match(pending, /data-tone="info"><span class="status-badge-dot" aria-hidden="true"><\/span><span class="status-badge-text"><span data-i01-marker="pending">Correction: waiting for approval<\/span>/);
   for (const l of ["en", "ko", "ar"] as const) {

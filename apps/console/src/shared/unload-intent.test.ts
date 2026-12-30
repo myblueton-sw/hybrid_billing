@@ -56,6 +56,6 @@ test("only explicit sign-out leaves deliberately, and a new session clears it (L
     .flatMap((p) => (readFileSync(p, "utf8").match(/leaveDeliberately\(/g) ?? []).map(() => p.slice(root.length + 1)));
   assert.deepEqual(callers, ["service/Service.tsx"]);
   const source = readFileSync(join(root, "service", "Service.tsx"), "utf8");
-  assert.match(source, /logout\(session\)[^\n]*\n\s*leaveDeliberately\(\);\n\s*location\.assign\(serviceUrl\("signin", l, "signed-out"\)\)/);
+  assert.match(source, /logout\(session\)[^\n]*\n\s*sessionChanged\(\);\n\s*leaveDeliberately\(\);\n\s*location\.assign\(serviceUrl\("signin", l, "signed-out"\) \+ \(portalRoute\(location\.hash\) \? "#\/portal\/overview" : ""\)\)/);
   assert.match(source, /if \(session\) stayAgain\(\);/);
 });

@@ -69,7 +69,9 @@ test("button: a busy label is shown in the button and announced in a polite live
 
 test("button: icons come only from the supplied icon set and are hidden from assistive technology", () => {
   const supplied = readdirSync(here("../../../../../packages/design-system/assets/icons/")).filter((n) => n.endsWith(".svg")).map((n) => n.replace(/\.svg$/, "")).sort();
-  assert.deepEqual(Object.keys(iconUrls).sort(), supplied);
+  const navigation = readFileSync(here("../workspace.css"), "utf8");
+  const sectionIcons = [...navigation.matchAll(/--section-icon: url\("[^"]*\/icons\/(nav-[a-z-]+)\.svg"\)/g)].map((m) => m[1]);
+  assert.deepEqual([...Object.keys(iconUrls), ...sectionIcons].sort(), supplied);
   for (const [name, url] of Object.entries(iconUrls)) assert.ok(url.endsWith(`/packages/design-system/assets/icons/${name}.svg`), url);
   const start = renderToStaticMarkup(<Button icon="close" aria-label="Close panel" />);
   assert.match(start, /<span class="icon-mask button-icon" data-icon="close" style="--icon-url:url\(&quot;[^"]+close\.svg&quot;\)" aria-hidden="true"><\/span>/);
@@ -129,7 +131,7 @@ test("no fill control draws its focus ring with a zero or negative offset", () =
   const css = readFileSync(here("./controls.css"), "utf8");
   const focus = rules(css).filter((r) => /:focus-visible/.test(r.selector) && /\.button/.test(r.selector));
   assert.ok(focus.length > 0);
-  for (const r of focus) assert.match(r.body, /outline-offset:\s*var\(--focus-offset\)/);
+  for (const r of focus) assert.match(r.body, /outline-offset:\s*(?:var\(--focus-offset\)|[1-9]\d*px)\s*;/);
   const offset = /--focus-offset:\s*([^;]+);/.exec(readFileSync(here("../../../../../packages/design-system/styles/console.css"), "utf8"));
   assert.ok(offset && parseFloat(offset[1]) > 0, `focus offset ${offset?.[1]}`);
   const walk = (dir: string): string[] => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? walk(join(dir, n)) : n.endsWith(".css") ? [join(dir, n)] : []));

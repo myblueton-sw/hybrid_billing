@@ -27,6 +27,8 @@ The [session profile](../../apps/console/src/service/api.ts) determines the labe
 | I01 | 청구서 / Invoices | 내부 비용 청구 명세서 / Chargeback statements | 청구서·내부 명세서 / Invoices and internal statements |
 | O04 | 고객 / Customers | 부서 / Departments | 계열사 / Group companies |
 
+On O04, select a customer in MSP mode, a department in enterprise mode or a group company in group mode to [review inquiries by month](../../apps/console/src/modules/organizations/pages/customer-hub/List.tsx).
+
 ## Compare costs in the demo portfolio
 
 On **Home**, select multiple providers, billing accounts or business services. MSP users can also select multiple customers. The [filters](../../apps/console/src/app/PortfolioFilters.tsx) update immediately. A row can match any selection in one field and must match every field in use. For example, selecting AWS and Google Cloud plus two customers limits the results to those providers for those customers.

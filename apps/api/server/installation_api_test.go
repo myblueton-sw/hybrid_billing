@@ -222,11 +222,11 @@ func TestInstallationNotConfiguredAndAccess(t *testing.T) {
 	f.code(t, "anonymous", f.installation(actor{}), 401, "unauthenticated")
 	f.code(t, "member approve", f.runWith(member, f.revision(f.as(AdminLogin)), "installation.approve", proposalAt(6), map[string]string{}), 403, "permission_denied")
 	root := f.as(AdminLogin)
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	if got := f.installation(root); got.status != 200 || got.body["state"] != "not_configured" {
 		t.Errorf("other workspace %s", got.raw)
 	}
-	f.s.bootWorkspace = SampleWorkspace
+	f.workspaceAfterAccess = ""
 	for _, kind := range []string{installApprove, installWithdraw, installPlan} {
 		h := installHandler{s: f.s, kind: kind}
 		target := proposalAt(6)

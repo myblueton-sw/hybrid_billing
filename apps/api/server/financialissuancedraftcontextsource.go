@@ -29,7 +29,11 @@ func (a *financialIssuance) draftContextEvidence(workspace, actor, request, dige
 		if err != nil {
 			return financialDraftContextEvidence{}, err
 		}
-		fields := map[string]string{"mode": "synthetic", "final_request": request, "final_digest": digest, "final_state": "approved", "customer_id": b.Customer, "period": b.Period, "currency": b.Subject.Currency, "scale": strconv.Itoa(b.Scale), "total": b.Net, "current_eligibility": "unchecked"}
+		total := b.Net
+		if b.TaxApproval != "" {
+			total = b.TaxGross
+		}
+		fields := map[string]string{"mode": "synthetic", "final_request": request, "final_digest": digest, "final_state": "approved", "customer_id": b.Customer, "period": b.Period, "currency": b.Subject.Currency, "scale": strconv.Itoa(b.Scale), "total": total, "current_eligibility": "unchecked"}
 		if existing != nil {
 			fields["existing_draft"], fields["existing_digest"] = existing.Draft.Spec.ID, existing.Draft.Digest
 		}

@@ -118,3 +118,30 @@ func sleepFor(ctx context.Context, wait time.Duration) error {
 		return ctx.Err()
 	}
 }
+
+type scheduleOperation uint8
+
+const (
+	scheduleRead scheduleOperation = iota
+	schedulePoll
+	scheduleTick
+	scheduleHTTP
+)
+
+func scheduleTimeout(op scheduleOperation) time.Duration {
+	switch op {
+	case scheduleRead:
+		return 12 * time.Second
+	case schedulePoll:
+		return time.Minute
+	case scheduleTick:
+		return 8 * time.Minute
+	case scheduleHTTP:
+		return 24 * time.Second
+	}
+	return 0
+}
+
+func scheduleDeadline(ctx context.Context, op scheduleOperation) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, scheduleTimeout(op))
+}

@@ -600,14 +600,14 @@ func TestRetentionAccess(t *testing.T) {
 	if _, res := (retentionHandler{s: f.s, kind: retentionHoldKind}).Resolve(SampleWorkspace, retentionTenantTarget+SampleWorkspace); res != commands.Found {
 		t.Error("tenant target")
 	}
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	if got := f.retentionRead(root); got.status != 200 || got.body["state"] != "not_configured" || got.body["policies"] != nil {
 		t.Errorf("other workspace %s", got.raw)
 	}
 	for kind, target := range targets {
 		f.code(t, "other workspace "+kind, f.runWith(root, f.s.Revision(), retentionCommand+kind, target, retFields(kind, fields)), 403, "permission_denied")
 	}
-	f.s.bootWorkspace = SampleWorkspace
+	f.workspaceAfterAccess = ""
 	for _, c := range []struct{ kind, target string }{
 		{retentionApproveKind, "retention-proposal-07"}, {retentionApproveKind, "retention-proposal-x"}, {retentionApproveKind, "retention-proposal-99"},
 		{retentionApproveKind, "7"}, {retentionWithdrawKind, "retention-proposal-"}, {retentionApproveKind, "retention-proposal-18446744073709551616"},

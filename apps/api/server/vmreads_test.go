@@ -103,7 +103,7 @@ func TestEveryVMHistoryReadIsDocumentedAndAdmitsOnlyTheVMRights(t *testing.T) {
 		}
 		f.code(t, path+" with an unknown parameter", f.vmGet(a, concrete+joined+"workspace=other-ws"), http.StatusUnprocessableEntity, string(commands.InvalidRequest))
 	}
-	f.s.bootWorkspace = "other-ws"
+	f.workspaceAfterAccess = "other-ws"
 	for _, path := range []string{"profile", "capacity"} {
 		f.code(t, path+" outside the installation workspace", f.vmGet(a, path), http.StatusForbidden, string(commands.PermissionDenied))
 	}
@@ -287,7 +287,7 @@ func TestAReaderOutsideTheInstallationMustNameTheOrganisationOfTheStatements(t *
 	if got := f.vmGet(a, "sources/vc-1/statements"); got.status != http.StatusOK || len(got.body["statements"].([]any)) != 1 {
 		t.Fatalf("an installation reader lists every organisation: %d %.300s", got.status, got.raw)
 	}
-	f.s.bootWorkspace = "other-ws"
+	f.workspaceAfterAccess = "other-ws"
 	f.code(t, "no organisation", f.vmGet(a, "sources/vc-1/statements"), http.StatusUnprocessableEntity, string(commands.InvalidRequest))
 	f.code(t, "an empty organisation", f.vmGet(a, "sources/vc-1/statements?organization="), http.StatusUnprocessableEntity, string(commands.InvalidRequest))
 	for organization, want := range map[string]int{"org-1": 1, "org-2": 0} {

@@ -4,6 +4,7 @@ import (
 	"github.com/myblueton-sw/hybrid_billing/modules/identity"
 	"net/url"
 	"testing"
+	"time"
 )
 
 func TestConsoleCostIsolation(t *testing.T) {
@@ -17,7 +18,7 @@ func TestConsoleCostIsolation(t *testing.T) {
 		t.Fatal("unregistered host")
 	}
 	config.Origins = []string{"http://127.0.0.1:5200"}
-	s := &Server{cfg: config, bootUser: EmptyAdmin, bootWorkspace: EmptyWorkspace}
+	s := &Server{cfg: config, clock: func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) }, bootUser: EmptyAdmin, bootWorkspace: EmptyWorkspace}
 	admin := readerScope{user: EmptyAdmin, workspace: EmptyWorkspace, role: string(identity.Administrator)}
 	for _, k := range []string{"workspace", "actor", "role", "query", "pending"} {
 		scope := admin

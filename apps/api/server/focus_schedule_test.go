@@ -79,6 +79,22 @@ func TestScheduleWithoutAWS(t *testing.T) {
 	if !f.s.scheduleAuthorized(r) {
 		t.Fatal("boot admin")
 	}
+	r.Method = http.MethodPost
+	r.URL.Path = "/api/v1/focus-schedule"
+	f.s.hold = &trustHold{}
+	if f.s.scheduleAuthorized(r) {
+		t.Fatal("held schedule write")
+	}
+	r.URL.Path += "/query"
+	if f.s.scheduleAuthorized(r) {
+		t.Fatal("held schedule query")
+	}
+	f.s.hold = nil
+	if !f.s.scheduleAuthorized(r) {
+		t.Fatal("released schedule query")
+	}
+	r.Method = http.MethodGet
+	r.URL.Path = "/api/v1/focus-schedule/costs"
 	r.Header.Set(csrfHeader, "other")
 	if f.s.scheduleAuthorized(r) {
 		t.Fatal("csrf")

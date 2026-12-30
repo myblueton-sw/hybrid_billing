@@ -203,7 +203,7 @@ func TestQuantityReadsPageRequireTheOrganisationOutsideTheInstallationAndMarkSup
 	if marks[0].(map[string]any)["superseded"] != true || marks[1].(map[string]any)["superseded"] != false || body["lines"].([]any)[0].(map[string]any)["remainder"] != "2800" {
 		t.Fatalf("%v", body)
 	}
-	f.s.bootWorkspace = "other-ws"
+	f.workspaceAfterAccess = "other-ws"
 	period := vmPeriodQuery("org-1", vmCreated, vmCreated.Add(day))
 	for _, path := range []string{"sources/vc-1/quantity-statements", "sources/vc-1/quantity-statements?organization=", "sources/vc-1/quantity-statements/draft" + strings.Replace(period, "org-1", "", 1),
 		"sources/vc-1/statements/draft" + strings.Replace(period, "org-1", "", 1)} {
@@ -212,7 +212,7 @@ func TestQuantityReadsPageRequireTheOrganisationOutsideTheInstallationAndMarkSup
 	if got := f.vmGet(a, "sources/vc-1/quantity-statements?organization=org-2"); got.status != http.StatusOK || len(got.body["statements"].([]any)) != 1 {
 		t.Fatalf("%d %s", got.status, got.raw)
 	}
-	f.s.bootWorkspace = SampleWorkspace
+	f.workspaceAfterAccess = ""
 	f.code(t, "a draft without its period", f.vmGet(a, "sources/vc-1/quantity-statements/draft?organization=org-1"), http.StatusUnprocessableEntity, string(commands.InvalidRequest))
 	f.code(t, "a draft of no whole days", f.vmGet(a, "sources/vc-1/quantity-statements/draft"+vmPeriodQuery("org-1", vmCreated.Add(time.Hour), vmCreated.Add(day))),
 		http.StatusUnprocessableEntity, string(commands.InvalidStage))

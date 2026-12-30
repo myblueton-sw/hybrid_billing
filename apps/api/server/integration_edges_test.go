@@ -429,6 +429,26 @@ func receiverName(fn *ast.FuncDecl) string {
 	return ""
 }
 
+func demoSealConfirmation(file string, fn *ast.FuncDecl, sel *ast.SelectorExpr) bool {
+	if file != "demo_seals.go" || fn.Name.Name != "restoreDemoSeals" || sel.Sel.Name != "Confirm" || fn.Recv == nil || len(fn.Recv.List) != 1 {
+		return false
+	}
+	ptr, ok := fn.Recv.List[0].Type.(*ast.StarExpr)
+	if !ok {
+		return false
+	}
+	typ, ok := ptr.X.(*ast.Ident)
+	if !ok || typ.Name != "Server" {
+		return false
+	}
+	owner, ok := sel.X.(*ast.SelectorExpr)
+	if !ok || owner.Sel.Name != "registry" {
+		return false
+	}
+	base, ok := owner.X.(*ast.Ident)
+	return ok && base.Name == "p"
+}
+
 func sourceIntakePublication(filename string, fn *ast.FuncDecl, sel *ast.SelectorExpr) bool {
 	if filename == "intakecmds.go" && fn.Name.Name == "publishSource" && sel.Sel.Name == "Publish" && fn.Recv != nil {
 		return true
@@ -589,7 +609,7 @@ func TestIntegrationActorsAndEffectsAreConfined(t *testing.T) {
 				}
 				owner, _ := sel.X.(*ast.SelectorExpr)
 				approvalSeed := src.name == "approvalseed.go" && fn.Name.Name == "seedApprovals" && name == "Confirm" && owner != nil && owner.Sel.Name == "approvals"
-				if restricted[name] && !approvalSeed && !sourceProtectedRulesConfirmation(src.name, fn, sel) && !sourceFinancialConfirmation(src.name, fn, sel) && !sourceApprovalReport(src.name, fn, sel) && !sourceFinancialAuthorityConfirmation(src.name, fn, sel) && !sourceInputCapabilityConstant(src.name, fn, sel) && !sourceDocumentCapabilityConstant(src.name, fn, sel) && !sourceResultCapabilityConstant(src.name, fn, sel) && !sourceInputConfirmation(src.name, fn, sel) && !sourceExportConfirmation(src.name, fn, sel) && !sourceIntakePublication(src.name, fn, sel) && fn.Name.Name != "seedIntegrations" && !(name == "Publish" && fn.Name.Name == "publishTrust") && !(name == "Publish" && src.name == "outbox.go" && fn.Name.Name == "relayPublish") &&
+				if restricted[name] && !approvalSeed && !demoSealConfirmation(src.name, fn, sel) && !sourceProtectedRulesConfirmation(src.name, fn, sel) && !sourceFinancialConfirmation(src.name, fn, sel) && !sourceApprovalReport(src.name, fn, sel) && !sourceFinancialAuthorityConfirmation(src.name, fn, sel) && !sourceInputCapabilityConstant(src.name, fn, sel) && !sourceDocumentCapabilityConstant(src.name, fn, sel) && !sourceResultCapabilityConstant(src.name, fn, sel) && !sourceInputConfirmation(src.name, fn, sel) && !sourceExportConfirmation(src.name, fn, sel) && !sourceIntakePublication(src.name, fn, sel) && fn.Name.Name != "seedIntegrations" && !(name == "Publish" && fn.Name.Name == "publishTrust") && !(name == "Publish" && src.name == "outbox.go" && fn.Name.Name == "relayPublish") &&
 					!(name == "Dispatch" && fn.Name.Name == "dispatchDeliveries") && !(src.name == "connectorcmds.go" && fn.Name.Name == "connectorTrust" && (name == "ApproveKey" || name == "RetireKey") && sourceTrustReceiver(sel)) && !(src.name == "webhooksender.go" && fn.Name.Name == "deliverWebhooks" && (name == "Confirm" || name == "Report")) {
 					owner, _ := sel.X.(*ast.SelectorExpr)
 					if name != "Report" || owner == nil || owner.Sel.Name != "installer" && !(owner.Sel.Name == "recovery" && fn.Name.Name == "seedRecovery") &&

@@ -3,8 +3,8 @@ type: Reference
 title: Domain module index
 description: Responsibilities and source locations for the Go and Python domain modules.
 status: draft
-ticket: HYB-539
-updated: 2026-12-29
+ticket: HYB-556
+updated: 2026-12-30
 ---
 
 # Domain module index
@@ -57,6 +57,14 @@ Use this index to locate the code behind a question. Each link opens a source di
 
 | Source | What to inspect |
 | --- | --- |
+| [invoicetax](../../modules/invoicetax/) | Split synthetic minor-unit quotes with one supplied rate and half-up rounding per line or price basis. A missing total means the whole document is unresolved. Exempt and zero-rated amounts have explicit zero tax on resolved documents. |
+| [Rating inputs](../../modules/rating/types.go), [supplier reconciliation](../../apps/api/server/invoicetax_supplier.go), [tax calculation](../../modules/invoicetax/) | The sample server binds each rated line to a contract term at its tax point. Supplier tax can affect the verified cost basis only. The customer calculation receives the rated quote and customer treatment. |
+| [Invoice discounts](../../modules/invoicetax/discount.go), [sample adapter](../../apps/api/server/invoicetax.go) | Allocate disjoint discounts by original quote in one jurisdiction and currency. Use the largest remainders with line ID ties. Preserve original amounts, allocated discounts and adjusted quotes. Reject stacked rating discounts and mixed price bases within an offer. |
+| [Tax approval](../../apps/api/server/invoicetaxfreeze.go), [tax journal](../../apps/api/server/invoicetaxfreezejournal.go), [appendjournal](../../modules/appendjournal/) | Review the frozen quote, adjustment and tax evidence for an approved sample charge. The journal recovers prior decisions. Reads require current access, matching evidence and a sufficient gross limit. Unresolved amounts remain blocked. |
+| [Invoice tax](../../modules/invoicetax/), [approved splits](../../apps/api/server/invoicetaxissue.go), [net detail](../../modules/issuance/netdetail.go) | Trace a synthetic self invoice from the original quote to the approved net and tax. The draft total includes tax. The detail digest covers only net rows and their identifying evidence. Internal chargeback bypasses sales tax. |
+| [ERP tax validation](../../apps/api/server/invoicetaxerp.go), [ledger binding](../../modules/erpledger/taxbinding.go) | Trace original and adjusted quotes, approved service and monthly fee splits, and retry identity. Approval belongs to the server. The ledger checks the ordered submission and verifies net plus tax against gross. |
+| [ERP sale journal](../../apps/api/server/invoicetaxsale.go), [receipt reconciliation](../../apps/api/server/invoicetaxresult.go), [issuance source](../../apps/api/server/financialissuancesource.go) | Follow an approved synthetic ERP submission through external receipt, application and final approval. The journal retains conflicts and prevents a second sale. Issuance uses the verified ERP number, net and tax. |
+| [Tax corrections](../../apps/api/server/correctionstax.go) | Validate remaining net and tax for each component, bind replacements and reject ERP credits without trusted evidence. |
 | [reconcile](../../modules/reconcile/), [corrections](../../modules/corrections/) | Investigate billing differences and links to corrected final records. |
 | [approvals](../../modules/approvals/), [closing](../../modules/closing/) | Inspect decision checks, calendar stages and close items. |
 | [claims](../../modules/claims/), [balances](../../modules/balances/), [adjustments](../../modules/adjustments/) | Trace holds and applications, balance lots and reversals, then adjustment drafts and releases. |

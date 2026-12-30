@@ -86,7 +86,7 @@ func (r *Registry) submissionForm(sub Submission) bool {
 }
 
 func sameSubmission(a, b Submission) bool {
-	if a.Key != b.Key || a.Connection != b.Connection || a.Purpose != b.Purpose || a.Customer != b.Customer || a.Period != b.Period ||
+	if a.TaxCandidate != b.TaxCandidate || a.TaxApproval != b.TaxApproval || a.TaxGross != b.TaxGross || a.TaxBinding != b.TaxBinding || a.Key != b.Key || a.Connection != b.Connection || a.Purpose != b.Purpose || a.Customer != b.Customer || a.Period != b.Period ||
 		a.Path != b.Path || a.Anchor != b.Anchor || len(a.Lines) != len(b.Lines) {
 		return false
 	}
@@ -110,7 +110,7 @@ func sourceKey(purpose, source string) string { return purpose + "|" + source }
 func (r *Registry) Prepare(workspace string, sub Submission, actor Actor) (SubmissionView, error) {
 	now := r.enter()
 	defer r.leave()
-	if !validID(workspace) || !r.submissionForm(sub) || !actor.valid() {
+	if !validID(workspace) || !r.submissionForm(sub) || !validTaxBinding(workspace, sub) || !actor.valid() {
 		return SubmissionView{}, ErrInvalid
 	}
 	s, c := r.connection(workspace, sub.Connection)
@@ -161,6 +161,9 @@ func submissionDigest(workspace string, v SubmissionView) string {
 	texts := []string{submissionLabel, workspace, sub.Key, sub.Connection, sub.Purpose, sub.Customer, sub.Period, sub.Path, sub.Anchor, strconv.Itoa(len(sub.Lines))}
 	for _, l := range sub.Lines {
 		texts = append(texts, l.ID, l.Source, l.Product, l.TaxCode, l.Quantity, l.Net, l.Tax)
+	}
+	if sub.TaxBinding != "" {
+		texts = append(texts, "erp_approved_tax_v1", sub.TaxBinding)
 	}
 	texts = append(texts, v.Mappings...)
 	texts = append(texts, v.Total.Net, v.Total.Tax, v.Total.Quantity, v.Author, v.Prepared.Format(time.RFC3339Nano))

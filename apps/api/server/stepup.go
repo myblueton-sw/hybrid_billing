@@ -28,6 +28,15 @@ type postRoute struct {
 }
 
 var postRoutes = []postRoute{
+	{"/api/v1/portal/cases", false},
+	{"/api/v1/portal/invoice-csv", false},
+	{"/api/v1/demo/portfolio", false},
+	{"/api/v1/demo/focus-cycle", false},
+	{"/api/v1/demo/focus", false},
+	{"/api/v1/demo/focus-schedule", false},
+	{"/api/v1/demo/focus-schedule/query", false},
+	{"/api/v1/focus-schedule", false},
+	{"/api/v1/focus-schedule/query", false},
 	{"/api/v1/commands/{command}", true},
 	{"/api/v1/me/sessions/end", true},
 	{"/api/v1/me/sessions/selections", false},

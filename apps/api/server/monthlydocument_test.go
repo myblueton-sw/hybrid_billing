@@ -44,6 +44,20 @@ func TestMonthlyDocumentThroughERP(t *testing.T) {
 	if err != nil || len(sub.Lines) != 3 || total.Net != "40.00" {
 		t.Fatal(err, total, billingUse(*in), in.From, in.To)
 	}
+	monthlyBasis := cloneDocumentValue(t, b)
+	evidence := erpTaxBundle(c, monthlyBasis)
+	taxed := testERPExplicitSplit(t, monthlyBasis, c, s, evidence)
+	if taxed.Calculation.Total.Gross != 4000 {
+		t.Fatal("monthly quote")
+	}
+	evidence.Lines[2].Jurisdiction = ""
+	if _, err := bindTaxQuotes(b.Workspace, c.Digest, c.Envelope, evidence, nil); err == nil {
+		t.Fatal("missing fee jurisdiction")
+	}
+	evidence.Lines = evidence.Lines[:2]
+	if _, err := bindTaxQuotes(b.Workspace, c.Digest, c.Envelope, evidence, nil); err == nil {
+		t.Fatal("missing monthly evidence")
+	}
 	packet := financialERPResultPacket{}
 	for i, l := range sub.Lines {
 		var product string

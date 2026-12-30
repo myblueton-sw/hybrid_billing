@@ -240,14 +240,13 @@ func TestLicenseCommandGuardsReplayAndSchema(t *testing.T) {
 		t.Fatal(again.raw)
 	}
 	f.code(t, "stale", f.runWith(root, revision, "licenses.select_mode", licenseTarget, map[string]string{"mode": "noncommercial"}), 409, "revision_conflict")
-	oldWorkspace := f.s.bootWorkspace
-	f.s.bootWorkspace = "other"
+	f.workspaceAfterAccess = "other"
 	read := f.licenseRead(root)
 	if read.status != 200 || read.body["state"] != "not_configured" || read.body["installation"] != nil {
 		t.Fatal(read.raw)
 	}
 	f.code(t, "foreign workspace", f.runWith(root, f.s.Revision(), "licenses.select_mode", licenseTarget, map[string]string{"mode": "noncommercial"}), 403, "permission_denied")
-	f.s.bootWorkspace = oldWorkspace
+	f.workspaceAfterAccess = ""
 	doc, err := f.s.Document()
 	if err != nil {
 		t.Fatal(err)

@@ -15,7 +15,7 @@ func (r *Registry) freshPreparation(s *space, c *connection, sub Submission, act
 	if err := actor.refusal(); err != nil {
 		return preparation{}, err
 	}
-	if c == nil {
+	if s == nil || c == nil {
 		return preparation{}, refuse(ReasonUnknownConnection)
 	}
 	scale := c.view.Connection.Scale
@@ -27,8 +27,25 @@ func (r *Registry) freshPreparation(s *space, c *connection, sub Submission, act
 		if !a || !b || !d {
 			return preparation{}, ErrInvalid
 		}
+		if sub.TaxBinding != "" && (net.Sign() <= 0 || tax.Sign() < 0 || quantity.Sign() <= 0) {
+			return preparation{}, ErrInvalid
+		}
 		lines[l.ID] = amounts{net, tax, quantity}
 		total.add(lines[l.ID])
+	}
+	if sub.TaxBinding != "" {
+		if scale != 2 || c.view.Connection.Currency != "USD" || !r.number(sub.TaxGross) {
+			return preparation{}, ErrInvalid
+		}
+		gross, ok := r.units(sub.TaxGross, scale)
+		if !ok || gross.Sub(gross, total.net).Cmp(total.tax) != 0 {
+			return preparation{}, ErrInvalid
+		}
+		for _, old := range s.submissions {
+			if old.view.Submission.TaxCandidate == sub.TaxCandidate {
+				return preparation{}, ErrConflict
+			}
+		}
 	}
 	if !c.caps[CommandPrepare] {
 		return preparation{}, refuse(ReasonUnsupported)
@@ -77,7 +94,7 @@ func (r *Registry) freshPreparation(s *space, c *connection, sub Submission, act
 func (r *Registry) CheckPreparation(workspace string, sub Submission, actor Actor) (PreparationCheck, error) {
 	r.enter()
 	defer r.leave()
-	if !validID(workspace) || !r.submissionForm(sub) || !actor.valid() {
+	if !validID(workspace) || !r.submissionForm(sub) || !validTaxBinding(workspace, sub) || !actor.valid() {
 		return PreparationCheck{}, ErrInvalid
 	}
 	s, c := r.connection(workspace, sub.Connection)

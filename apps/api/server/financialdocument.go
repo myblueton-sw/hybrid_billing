@@ -25,6 +25,8 @@ type financialDocumentLine struct {
 }
 
 type financialDocumentBasis struct {
+	TaxApproval                                                                                      string           `json:",omitempty"`
+	TaxGross                                                                                         string           `json:",omitempty"`
 	Adjustment                                                                                       *adjustmentProof `json:"adjustment,omitempty"`
 	ID, Mode, Profile, Evidence, Workspace, Request, RequestDigest, Candidate, CandidateDigest, Path string
 	Document                                                                                         organizations.DocumentKey
@@ -62,6 +64,10 @@ func documentNumber(profile decimal.Profile, text string, scale int, positive bo
 }
 
 func documentSubmission(b financialDocumentBasis, c chargeCandidate, subject approvals.Subject, key string) (erpledger.Submission, erpledger.Amounts, error) {
+	return documentWithTax(b, c, subject, key, nil)
+}
+
+func documentWithTax(b financialDocumentBasis, c chargeCandidate, subject approvals.Subject, key string, approved *taxPreview) (erpledger.Submission, erpledger.Amounts, error) {
 	bad := func() (erpledger.Submission, erpledger.Amounts, error) {
 		return erpledger.Submission{}, erpledger.Amounts{}, errCandidateInvalid
 	}
@@ -87,6 +93,13 @@ func documentSubmission(b financialDocumentBasis, c chargeCandidate, subject app
 		return bad()
 	}
 	if restateAdjustment(b.Adjustment, c, charges, conn.Scale) != nil {
+		return bad()
+	}
+	if approved == nil {
+		if b.TaxApproval != "" || b.TaxGross != "" {
+			return bad()
+		}
+	} else if !applyERPTax(b, charges, *approved) {
 		return bad()
 	}
 	profile, err := decimal.NewProfile(candidateProfile())
@@ -127,10 +140,17 @@ func documentSubmission(b financialDocumentBasis, c chargeCandidate, subject app
 		seen[line.Line] = true
 		sub.Lines = append(sub.Lines, erpledger.Line{ID: "line-" + source, Source: "source-" + source, Product: line.Product, TaxCode: line.TaxCode, Quantity: line.Quantity, Net: charge.Amount, Tax: line.Tax})
 	}
-	matches := net.String() == subject.Amount && b.ExpectedNet == net.String()
-	if b.Adjustment != nil {
+	var matches bool
+	if approved != nil {
+		gross, e := decimal.Add(profile, net, tax)
+		matches = e == nil && gross.String() == b.TaxGross && b.ExpectedNet == net.String()
+		sub.TaxApproval, sub.TaxCandidate, sub.TaxGross = b.TaxApproval, b.CandidateDigest, b.TaxGross
+		sub.TaxBinding = erpledger.TaxBinding(b.Workspace, sub)
+	} else if b.Adjustment != nil {
 		_, parseErr := documentNumber(profile, b.ExpectedNet, conn.Scale, true)
 		matches = parseErr == nil && sameAmount(net.String(), b.Adjustment.Total) && sameAmount(net.String(), b.ExpectedNet)
+	} else {
+		matches = net.String() == subject.Amount && b.ExpectedNet == net.String()
 	}
 	if !matches || b.ExpectedTax != tax.String() {
 		return bad()
@@ -207,10 +227,7 @@ func documentCandidateShape(c chargeCandidate, subject approvals.Subject, connec
 			return bad()
 		}
 		rows[row.Line] = row.Key
-		source, err := normalizedDigest(struct {
-			Schema, Workspace, Target string
-			Row                       normalize.RowKey
-		}{"hb_erp_economic_source_v1", in.Workspace, subject.Target, row.Key})
+		source, err := documentEconomicSource(in.Workspace, subject.Target, row.Key)
 		if err != nil || seen[source] {
 			return bad()
 		}
@@ -333,6 +350,9 @@ func issuanceDraftFromEvidence(kind issuance.Kind, mode, sourceProfile string, s
 				if source.Schema == selfSchema {
 					label = map[string]string{"en": "Cloud services", "ko": "클라우드 서비스", "ar": "الخدمات السحابية"}[language]
 				}
+				if source.TaxApproval != "" && component.tax {
+					label = map[string]string{"en": "Tax", "ko": "세금", "ar": "الضريبة"}[language]
+				}
 				if row.Line == "line-"+monthlySource(source.Workspace, source.Contract.ContractID, source.Period) {
 					label = "Monthly service fee"
 					if language == "ko" {
@@ -353,5 +373,24 @@ func issuanceDraftFromEvidence(kind issuance.Kind, mode, sourceProfile string, s
 		return fail()
 	}
 	d.Total = gross.String()
+	if source.TaxApproval != "" || source.TaxGross != "" {
+		if kind.Class != issuance.ClassSelf || source.Schema != selfSchema || source.Adjustment != nil || d.Total != source.TaxGross {
+			return fail()
+		}
+		detail, err := selfNetDetail(source)
+		if err != nil || detail.Total != net.String() {
+			return fail()
+		}
+		d.Detail = &detail
+	} else if source.Schema == selfSchema && tax.Sign() != 0 {
+		return fail()
+	}
 	return d, nil
+}
+
+func documentEconomicSource(ws, target string, key normalize.RowKey) (string, error) {
+	return normalizedDigest(struct {
+		Schema, Workspace, Target string
+		Row                       normalize.RowKey
+	}{"hb_erp_economic_source_v1", ws, target, key})
 }

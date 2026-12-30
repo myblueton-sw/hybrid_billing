@@ -85,7 +85,7 @@ func TestEvidenceReplacementsAreSearchedBeyondTheTwentyOfTheMainRead(t *testing.
 		t.Errorf("the read needs the roster: %d", without.status)
 	}
 	f.s.fault = nil
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	if out := f.readAs(root, path); out.status != 422 {
 		t.Errorf("another workspace: %d", out.status)
 	}

@@ -18,7 +18,7 @@ var guardedStore = map[string]bool{"drop": true, "remove": true, "prune": true, 
 
 type expiryCall struct{ file, function, method string }
 
-var allowedExpiry = map[expiryCall]bool{{"signin.go", "signInOutcome", "prune"}: true}
+var allowedExpiry = map[expiryCall]bool{{"signin.go", "signInLocked", "prune"}: true}
 
 func sessionEndViolations(t *testing.T, extra map[string]string) []string {
 	t.Helper()

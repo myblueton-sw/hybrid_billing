@@ -251,9 +251,10 @@ func TestOnlySignInOpensSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	callers := map[string]map[string]int{
-		"s.demoRun(":        {"demogrants.go": 2},
-		"s.demoTwoPerson(":  {"demogrants.go": 5},
-		"s.seedDemoGrants(": {"seed.go": 1},
+		"s.demoRun(":             {"demogrants.go": 2},
+		"s.demoTwoPerson(":       {"demogrants.go": 15},
+		"s.seedReplayERPGrants(": {"demogrants.go": 1},
+		"s.seedDemoGrants(":      {"seed.go": 1},
 	}
 	for _, e := range entries {
 		name := e.Name()
@@ -267,7 +268,23 @@ func TestOnlySignInOpensSessions(t *testing.T) {
 			}
 		}
 		if name == "demogrants.go" {
-			body := string(data)[strings.Index(string(data), "func (s *Server) demoRun("):]
+			function := func(method string) string {
+				t.Helper()
+				_, rest, found := strings.Cut(string(data), "\nfunc (s *Server) "+method+"(")
+				body, _, closed := strings.Cut(rest, "\n}")
+				if !found || !closed {
+					t.Fatalf("missing demo method %s", method)
+				}
+				return body
+			}
+			seed := function("seedDemoGrants")
+			if strings.Count(seed, "s.demoTwoPerson(") != 5 || strings.Count(function("seedReplayERPGrants"), "s.demoTwoPerson(") != 10 {
+				t.Error("unexpected two-person grant sites in demo or ERP provisioning")
+			}
+			if !strings.Contains(seed, "if s.issuanceRoles() {\n\t\tif err := s.seedReplayERPGrants(now, ceilings); err != nil {") {
+				t.Error("ERP provisioning must be gated by issuance roles")
+			}
+			body := function("demoRun")
 			check := strings.Index(body, "s.cfg.Seed != SeedSample || !s.cfg.DemoGrants")
 			if check < 0 || check > strings.Index(body, "s.openSession(") {
 				t.Error("demoRun opens a session before checking the sample demo start")

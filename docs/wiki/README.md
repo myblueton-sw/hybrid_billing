@@ -3,8 +3,8 @@ type: Reference
 title: Hybrid Billing source wiki
 description: Technical overview, document guide and source paths for console and API contributors.
 status: draft
-ticket: HYB-539
-updated: 2026-12-28
+ticket: HYB-556
+updated: 2026-12-30
 ---
 
 # Hybrid Billing source wiki
@@ -29,6 +29,30 @@ With the scheduler enabled, the [primary MSP demo](menus.md#msp-billing-from-sch
 | What blocks a close? | Open `#/billing-runs/<YYYY-MM>`. Select a contract with `?row=<contract>`. | [Month view](../../apps/console/src/modules/calculation/pages/billing-runs/MonthPage.tsx) uses period details. Check run blockers and close readiness separately from each row's status and hold reason. [Status derivation](../../apps/api/server/billrunstatus.go) |
 | Where did a charge come from? | Open `#/billing-runs/<YYYY-MM>/<contract>`. | [Explanation client](../../apps/console/src/modules/calculation/pages/billing-runs/explain-api.ts) supplies the contract identifier to [GET /api/v1/bill-runs/{period}/customers/{id}](../../apps/api/server/billrunexplain.go). Compare amounts within each currency. |
 | Who can close the month? | Closing (U02) shows progress. Bill runs (B08) contains the close actions. | The [screen specification](../ui/screens/B08/spec.md) separates proposal and approval between two people. Trace [controls](../../apps/console/src/modules/calculation/pages/billing-runs/CloseActions.tsx) and [server checks](../../apps/api/server/billrunclose.go). |
+
+## FOCUS requests during a trust hold
+
+While the workspace is on hold, the [schedule handler](../../apps/api/server/focus_schedule.go) refuses POST requests for schedule actions and queries on both regular and demo routes. The [demo collection handler](../../apps/api/server/demo_collection_http.go) also refuses POST requests to change the collection or cycle. These checks return permission denied for an otherwise authorized request. They do not cancel work already admitted. Resolve the hold before retrying and check the current revision first.
+
+## Verify an invoice tax split
+
+The [integration record](../features/HYB-556/design.md) covers controlled fixtures. The server needs an injected resolver and journal. No live jurisdiction or external ERP connection is enabled.
+
+The [offline tax calculator](../../modules/invoicetax/) tests synthetic inclusive and exclusive quotes separately from live billing. See the [calculation rules](../features/HYB-547/design.md) for rounding boundaries and unresolved tax. It has no API, demo or issuance integration.
+
+The [internal invoice tax check](../../apps/api/server/invoicetax.go) revalidates sample charge evidence and checks supplier amounts separately from the customer quote. It requires approval view and candidate cost access. The [step B design](../features/HYB-548/design.md) covers fixture limitations. The check has no public endpoint and does not alter issued documents.
+
+The [synthetic discount calculation](../../modules/invoicetax/discount.go) runs after sample charge reconciliation and before invoice tax. Only explicitly eligible lines participate. See the [allocation design](../features/HYB-549/design.md) for document boundaries and rounding. This check does not change live bills.
+
+The [synthetic tax approval](../../apps/api/server/invoicetaxfreeze.go) requires a current approved charge and separate confirmation of the tax snapshot. The [design](../features/HYB-550/design.md) explains why evidence changes or insufficient gross coverage block use. The private sample coordinator has no HTTP endpoint or live issuance path.
+
+The [sample self-issuance adapter](../../apps/api/server/invoicetaxissue.go) uses the latest confirmed [tax snapshot](../../apps/api/server/invoicetaxfreeze.go) after the private sample host attempts to open its journal. It holds external drafts when evidence is unavailable. The [HYB-551 design](../features/HYB-551/design.md) describes the limits of this in-memory experiment. No production route enables it.
+
+The [sample ERP preparation path](../../apps/api/server/invoicetaxerp.go) checks a separate tax approval when the private sample journal is enabled. It checks the rated quote before deriving the approved net and tax for the ledger. This [experiment](../features/HYB-552/design.md) stops at preparation. It does not send an invoice or apply an external result.
+
+In the [sample ERP tax workflow](../features/HYB-553/design.md), a private adapter records the accepted document and its reported gross before review. A timeout leaves the sale reserved. A corrected receipt needs a recorded investigation and new independent approval. The host must reopen its journal before use. Lost in-memory ownership blocks automatic resumption.
+
+For a partial invoice credit, follow the [tax correction rules](../features/HYB-554/design.md). The sample server checks the remaining net and tax for each original component and reserves one correction at a time. A replacement carries only eligible balances.
 
 ## When a menu behaves differently
 

@@ -205,7 +205,7 @@ func (r *Registry) creditRoom(s *space, k *kind, d Draft) error {
 	}
 	o := original.view.Snapshot
 	ok := s.kinds[o.Draft.Kind].view.Kind
-	if ok.Credit || ok.Class != k.view.Kind.Class || ok.Statutory != k.view.Kind.Statutory || o.Draft.Customer != d.Customer || o.Draft.Entity != d.Entity || o.Draft.Currency != d.Currency || o.Draft.Scale != d.Scale {
+	if o.Draft.Detail != nil && validDigest(o.Draft.Detail.Artifact) || ok.Credit || ok.Class != k.view.Kind.Class || ok.Statutory != k.view.Kind.Statutory || o.Draft.Customer != d.Customer || o.Draft.Entity != d.Entity || o.Draft.Currency != d.Currency || o.Draft.Scale != d.Scale {
 		return refuse(ReasonCreditMismatch)
 	}
 	limit, _ := amount(o.Draft.Total, o.Draft.Scale)

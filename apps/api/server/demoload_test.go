@@ -332,11 +332,7 @@ func TestReplayCustomerERP(t *testing.T) {
 	if path == "" {
 		t.Skip("pinned replay summary required")
 	}
-	f := setupDemo(t, SeedSample, true)
-	replay, err := demoload.ReadReplay(path)
-	f.must(err)
-	f.s.cfg.replay = replay
-	f = f.demoReady()
+	f := setupDemoWithReplay(t, SeedSample, true, path).demoReady()
 	defer f.s.Close()
 	ledger := f.s.documentERP.ledger
 	next := demoload.FirstMonthAfter(*f.now)

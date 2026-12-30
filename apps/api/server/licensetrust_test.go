@@ -114,12 +114,11 @@ func TestLicenseTrustGuardsAndCanonicalTargets(t *testing.T) {
 	if r := f.licenseTrustRead(root, "key-changes/1"); r.body["state"] != "not_found" {
 		t.Fatal(r.raw)
 	}
-	old := f.s.bootWorkspace
-	f.s.bootWorkspace = "other"
+	f.workspaceAfterAccess = "other"
 	if r := f.licenseTrustRead(root, "keys/test-key"); r.body["state"] != "not_configured" {
 		t.Fatal(r.raw)
 	}
-	f.s.bootWorkspace = old
+	f.workspaceAfterAccess = ""
 }
 func TestLicenseTrustRejectsAndDoesNotRetainSubmittedSecrets(t *testing.T) {
 	f := licenseWorld(t, nil)

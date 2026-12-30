@@ -177,6 +177,14 @@ func (a *financialERP) decideResultLocked(workspace, id, digest, actor, reason s
 		state = "revoked"
 		previous = r.review.Revocation
 	} else {
+		if b.Acceptance != "" {
+			if err := a.currentAcceptance(b, r); err != nil {
+				return fail(err)
+			}
+			if _, _, _, err := a.resultHistoricalPreparation(workspace, b.Packet); err != nil {
+				return fail(err)
+			}
+		}
 		if actor == r.review.Proposer {
 			return fail(commands.Fail(commands.SelfApprovalDenied))
 		}

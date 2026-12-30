@@ -229,7 +229,7 @@ func (s *Server) Start() error {
 		s.simulation = openSimulation(s.cfg.Data)
 		if s.cfg.Seed == SeedSample && s.cfg.SchedulePython != "" {
 			s.simulation.inputs = s.sampleInputs
-			s.simulation.pollInputs = func() ([]scheduledInput, error) { return s.readSampleInputs(time.Minute) }
+			s.simulation.pollInputs = func() ([]scheduledInput, error) { return s.readSampleInputs(schedulePoll) }
 			s.simulation.background = !s.manual && s.simulation.failure == nil
 			s.simulation.fixtures = &focusSimulation{file: s.simulation.file}
 		}

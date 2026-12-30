@@ -286,14 +286,9 @@ func TestTheProfileIsReadOnlyInTheInstallationWorkspace(t *testing.T) {
 	}
 	w.expect(t, "an unknown name", w.get(w.a, "/api/v1/reconciliation/profile?version=2"), http.StatusUnprocessableEntity, string(commands.InvalidRequest))
 	w.expect(t, "a member", w.get(w.m, "/api/v1/reconciliation/profile"), http.StatusForbidden, string(commands.PermissionDenied))
-	w.s.domain.Lock()
-	boot := w.s.bootWorkspace
-	w.s.bootWorkspace = "workspace-b"
-	w.s.domain.Unlock()
+	w.workspaceAfterAccess = "workspace-b"
 	outside := w.get(w.a, "/api/v1/reconciliation/profile")
-	w.s.domain.Lock()
-	w.s.bootWorkspace = boot
-	w.s.domain.Unlock()
+	w.workspaceAfterAccess = ""
 	if outside.status != http.StatusForbidden || outside.body["code"] != string(commands.PermissionDenied) || outside.body["active"] != nil {
 		t.Fatalf("a session outside the installation workspace: %s", outside.raw)
 	}

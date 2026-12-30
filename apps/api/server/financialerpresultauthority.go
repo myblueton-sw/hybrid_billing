@@ -50,7 +50,11 @@ func (a *financialERP) resultStanding(workspace, actor string, action gate.Actio
 	if !ok || user.Kind != identity.Human || user.State != identity.Active {
 		return commands.Fail(commands.PermissionDenied)
 	}
-	d := a.server.admin.Explain(actor, gate.Request{Action: action, Kind: resultauthority.ResourceKind, Resource: gate.Resource{WorkspaceID: workspace}})
+	req := gate.Request{Action: action, Kind: resultauthority.ResourceKind, Resource: gate.Resource{WorkspaceID: workspace}}
+	if action == gate.ViewCost {
+		req.Fields = []string{resultauthority.EvidenceField}
+	}
+	d := a.server.admin.Explain(actor, req)
 	if d.Code == gate.AuthorityUnavailable {
 		return commands.Fail(commands.AuthorityUnavailable)
 	}

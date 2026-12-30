@@ -159,7 +159,7 @@ func newFinancialIssuance(s *Server) (*financialIssuance, error) {
 	if err != nil {
 		return nil, err
 	}
-	documents, err := issuance.NewRegistry(issuance.Config{Fields: fields, Terms: terms, Details: unavailableIssuanceContent{}, Renderer: unavailableIssuanceContent{}, Zones: time.LoadLocation}, issuance.Limits{Workspaces: 1, Kinds: 100, Drafts: 100, Documents: 100, Numbers: 100, Attempts: 10, Downloads: 100, Lease: time.Minute}, s.clock)
+	documents, err := issuance.NewRegistry(issuance.Config{Fields: fields, Terms: terms, Details: taxDetails{s}, Renderer: unavailableIssuanceContent{}, Zones: time.LoadLocation}, issuance.Limits{Workspaces: 1, Kinds: 100, Drafts: 100, Documents: 100, Numbers: 100, Attempts: 10, Downloads: 100, Lease: time.Minute}, s.clock)
 	if err != nil {
 		return nil, err
 	}

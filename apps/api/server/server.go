@@ -108,6 +108,7 @@ type Config struct {
 }
 
 type Server struct {
+	taxBook                    *taxFreeze
 	scheduleSlots              chan struct{}
 	simulation                 *focusSimulation
 	checkpoint                 *demoCheckpoint

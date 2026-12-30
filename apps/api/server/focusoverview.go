@@ -110,7 +110,7 @@ func (s *Server) readFocusOverview(scope readerScope, target *url.URL) (map[stri
 	if target.RawQuery != "" {
 		return nil, focusRefusal{http.StatusBadRequest, focusRequestBad}
 	}
-	summary, e := focusread.ReadConsole(s.cfg.Data, scope.workspace, s.cfg.AWSCostAccount, time.Now())
+	summary, e := focusread.ReadConsole(s.cfg.Data, scope.workspace, s.cfg.AWSCostAccount, s.clock())
 	if e != nil {
 		return nil, focusRefusal{http.StatusServiceUnavailable, "aws_collection_pending"}
 	}

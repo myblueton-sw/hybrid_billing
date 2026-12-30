@@ -269,14 +269,14 @@ func TestRecoveryAccess(t *testing.T) {
 			t.Errorf("%s did not resolve %s", kind, target)
 		}
 	}
-	f.s.bootWorkspace = "elsewhere"
+	f.workspaceAfterAccess = "elsewhere"
 	if got := f.recoveryRead(root); got.status != 200 || got.body["state"] != "not_configured" || got.body["sets"] != nil {
 		t.Errorf("other workspace %s", got.raw)
 	}
 	for kind, target := range targets {
 		f.code(t, "other workspace "+kind, f.runWith(root, f.s.Revision(), recoveryCommand+kind, target, unlockFields(recoveryCommand+kind)), 403, "permission_denied")
 	}
-	f.s.bootWorkspace = SampleWorkspace
+	f.workspaceAfterAccess = ""
 	for _, c := range []struct{ command, target string }{
 		{"recovery.approve", "recovery-proposal-010"}, {"recovery.approve", "recovery-proposal-x"},
 		{"recovery.approve", "recovery-proposal-99"}, {"recovery.approve", "10"}, {"recovery.withdraw", "recovery-proposal-"},

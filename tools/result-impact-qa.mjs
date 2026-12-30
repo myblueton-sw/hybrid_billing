@@ -49,7 +49,8 @@ try {
  const grantLabels={propose:['Propose ERP result evidence','ERP 결과 근거 제안','اقتراح أدلة نتائج ERP'],confirm:['Confirm ERP result evidence','ERP 결과 근거 확인','تأكيد أدلة نتائج ERP'],revoke:['Revoke ERP result evidence','ERP 결과 근거 철회','إلغاء أدلة نتائج ERP'],apply:['Apply ERP result evidence internally','ERP 결과 근거 내부 반영','تطبيق أدلة نتائج ERP داخلياً'],inspect:['View cost','원가 조회','عرض التكلفة']};
  for(const lang of ['en','ko','ar'])for(const width of [1440,1024,390])for(const route of ['access','integrations']){
   await page.setViewportSize({width,height:1000});await page.goto('about:blank');
-  await page.goto(`${args.url}/?service=api&lang=${lang}#/${route}?lang=${lang}&view=${route==='access'?'grants':'clients'}`);
+  await page.goto(`${args.url}/?service=api&lang=${lang}#/${route}?lang=${lang}&view=${route==='access'?'grants&acc_limit=100':'clients'}`);
+  if(route==='integrations')await page.locator('.p02-grants').filter({has:page.locator('a[href*="client=console"]')}).locator('details.grant-list > summary').click();
   for(const grant of grants){
    const row=route==='access'?page.locator('tr').filter({has:page.locator(`[data-grant="${grant.human}"]`)}):page.locator('.p02-grants tr').filter({hasText:grant.console});
    await row.waitFor();await page.evaluate(()=>document.fonts.ready);await row.scrollIntoViewIfNeeded();

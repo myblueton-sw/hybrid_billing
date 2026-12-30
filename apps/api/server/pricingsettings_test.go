@@ -28,7 +28,7 @@ func TestPricingSettingsAreRegisteredWithTheDesignedRanges(t *testing.T) {
 	if err := defaults.validate(); err != nil {
 		t.Fatal(err)
 	}
-	if defaults.RatingTypes != "basis_fee,flat,formula,graduated,markup,pass_through,target_margin,unit_price,volume" || defaults.pricingRecordLimit() != 1000 {
+	if defaults.RatingTypes != "basis_fee,flat,monthly_fee,formula,graduated,markup,pass_through,target_margin,unit_price,volume" || defaults.pricingRecordLimit() != 1000 {
 		t.Fatal(defaults.RatingTypes, defaults.pricingRecordLimit())
 	}
 	zero := AccessSettings{}.withDefaults()
@@ -91,7 +91,7 @@ func TestPricingSettingsBoundsAndCapacity(t *testing.T) {
 		t.Fatal(types)
 	}
 	guards := setup(t, SeedSample).ready().s.pricingGuards()
-	if len(guards.Types) != 9 || guards.Discounts != 1 || guards.Quanta["USD"] != "0.01" || guards.Quanta["JPY"] != "1" || len(guards.Quanta) != 4 {
+	if len(guards.Types) != 10 || guards.Discounts != 1 || guards.Quanta["USD"] != "0.01" || guards.Quanta["JPY"] != "1" || len(guards.Quanta) != 4 {
 		t.Fatalf("%+v", guards)
 	}
 }

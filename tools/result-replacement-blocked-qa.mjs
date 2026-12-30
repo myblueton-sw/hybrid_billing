@@ -1,3 +1,4 @@
+import {optionalReadUnavailable} from './optional-read-qa.mjs';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -13,7 +14,7 @@ try{
   activePage=page;stage=`${lang}-${width}:open`;
   await context.addCookies([{name:cookie.slice(0,split),value:cookie.slice(split+1),url:args.url,httpOnly:true,sameSite:'Strict'}]);
   page.on('pageerror',()=>evidence.errors.push('runtime_error'));
-  await page.route('**/api/**',async route=>{const u=new URL(route.request().url());if(u.pathname.includes('/commands/'))evidence.commands.push(u.pathname.split('/').at(-1));const response=await route.fetch({url:args.api+u.pathname+u.search});if(response.status()>=400){const body=await response.json().catch(()=>({}));evidence.refusals.push({status:response.status(),code:typeof body.code==='string'&&/^[a-z_]{1,80}$/.test(body.code)?body.code:'unavailable'});}await route.fulfill({response});});
+  await page.route('**/api/**',async route=>{const u=new URL(route.request().url());if(u.pathname.includes('/commands/'))evidence.commands.push(u.pathname.split('/').at(-1));const response=await route.fetch({url:args.api+u.pathname+u.search});if(response.status()>=400){const body=await response.json().catch(()=>({}));if(!optionalReadUnavailable(route.request(),response,body.code))evidence.refusals.push({status:response.status(),code:typeof body.code==='string'&&/^[a-z_]{1,80}$/.test(body.code)?body.code:'unavailable'});}await route.fulfill({response});});
   await page.goto(`${args.url}/?service=api&lang=${lang}#/approvals?lang=${lang}&view=results`);
   stage=`${lang}-${width}:preparations`;await page.locator('.b09-results-list button').filter({hasText:'result-preparation'}).click();
   await page.locator('.b09-results-detail li button').filter({hasText:'blocked-successor'}).click();

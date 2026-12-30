@@ -92,6 +92,11 @@ func TestDemoFocusBoundary(t *testing.T) {
 			t.Fatal("invalid input")
 		}
 	}
+	f.s.hold = &trustHold{}
+	if call(direct, "POST", data) != 403 || call(paired, "POST", data) != 403 {
+		t.Fatal("collection accepted while trust is held")
+	}
+	f.s.hold = nil
 	if call(direct, "POST", data) != 200 || call(direct, "POST", data) != 409 {
 		t.Fatal("revision")
 	}

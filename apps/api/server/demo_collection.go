@@ -257,6 +257,9 @@ func (s *simulationState) advance(now time.Time) (bool, error) {
 }
 
 func (m *focusSimulation) tick(now time.Time) {
+	if now.IsZero() {
+		return
+	}
 	m.mu.Lock()
 	if !now.Before(m.nextPoll) {
 		m.nextPoll = now.Add(time.Minute)
@@ -266,9 +269,9 @@ func (m *focusSimulation) tick(now time.Time) {
 				m.refreshLedger(i, now)
 			}
 			m.mu.Lock()
-			m.nextPoll = time.Now().Add(time.Minute)
+			m.nextPoll = now.Add(time.Minute)
 			if m.ledgers[0].failure != nil {
-				m.nextPoll = time.Now().Add(5 * time.Second)
+				m.nextPoll = now.Add(5 * time.Second)
 			}
 		} else {
 			for i := range m.ledgers {

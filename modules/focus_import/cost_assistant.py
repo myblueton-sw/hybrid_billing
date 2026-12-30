@@ -140,21 +140,30 @@ def summarize(part, start, end):
         ), signals
 
 
-def private_intent(question):
+def question_topic(question):
     for pattern, intent in (
         (
             r"(?<![a-z0-9])(?:ri|sp)(?![a-z0-9])|savings? plans?|reserved instance|약정|예약|التزام|التوفير",
-            "RI and Savings Plans?",
+            "commitments",
         ),
-        (r"forecast|predict|next|예측|예상|다음|توقع|المقبل", "Forecast next week"),
+        (r"forecast|predict|next|예측|예상|다음|توقع|المقبل", "forecast"),
         (
             r"save|saving|waste|reduce|절감|줄이|최적화|توفير|خفض",
-            "How can I cut waste?",
+            "operations",
         ),
     ):
         if re.search(pattern, question, re.I):
             return intent
-    return "Which service costs most?"
+    return "cost"
+
+
+def private_intent(question):
+    return {
+        "cost": "Which service costs most?",
+        "forecast": "Forecast next week",
+        "operations": "How can I cut waste?",
+        "commitments": "RI and Savings Plans?",
+    }[question_topic(question)]
 
 
 def analyze(part, start, end, question, scenario, private=True):

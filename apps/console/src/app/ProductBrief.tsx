@@ -6,6 +6,7 @@ import {
   group,
   micros,
   peakIndex,
+  rankingFor,
   type Stream,
   type Report,
 } from "./product-analysis";
@@ -307,7 +308,7 @@ export function ProductBrief({
   report: Report;
   prompt: string;
 }) {
-  const focus = report.assistant.focus;
+  const focus = rankingFor(report, prompt);
   const score = (p: Part) =>
     focus === "forecast"
       ? p.forecast

@@ -1,3 +1,4 @@
+import { matchesInvoice } from "./invoice-search";
 import {CustomerAllocation, type CustomerAllocationData} from "./CustomerAllocation";
 import { FileIcon } from "../../../../shared/controls/FilePicker";
 import {CasePanel} from "./CasePanel";
@@ -42,6 +43,10 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
   const history = location.hash.split("?")[0] === "#/portal/documents";
   const currentInvoices = data?.invoices.filter(v=>!successors.has(v.Number)) ?? [];
   const shownInvoices = history ? data?.invoices ?? [] : currentInvoices;
+  const searchInput = useRef<HTMLInputElement>(null);
+  const [search, setSearch] = useState<{session: Session; text: string}>();
+  const query = search?.session === session && shownInvoices.length > 1 ? search.text : "";
+  const matches = shownInvoices.filter(v => matchesInvoice(v, query));
   const invoice = shownInvoices.find(v => v.Number === number)
     ?? shownInvoices.find(v => v.Number === successors.get(number))
     ?? currentInvoices[0];
@@ -205,7 +210,21 @@ export function CustomerInvoices({ locale, session, signOut }: { locale: Locale;
               </button>
               <div id="invoice-options" data-expanded={showList}>
               <h2>{history ? all : title} · {shownInvoices.length}</h2>
-              {shownInvoices.map(v => <button type="button" key={v.Number} aria-pressed={v === doc} onClick={() => goTo(v.Number)}>
+              <div className="recipient-search">
+                <label htmlFor="invoice-search">{t("청구서 번호 또는 청구 월","Invoice number or billing month","رقم الفاتورة أو شهر الفاتورة")}</label>
+                <input id="invoice-search" type="search" dir="ltr" ref={searchInput} autoComplete="off" maxLength={128}
+                  value={query} onChange={event => setSearch({session, text: event.currentTarget.value})} />
+                <div className="recipient-search-feedback">
+                  <span role="status" aria-live="polite" aria-atomic="true">
+                    {!query ? null : matches.length ? t(`전체 ${shownInvoices.length}건 중 ${matches.length}건`,`${matches.length} of ${shownInvoices.length}`,`${matches.length} من ${shownInvoices.length}`)
+                      : t("검색 결과가 없습니다. 청구서 번호나 청구 월을 확인하세요.","No matches. Check the invoice number or billing month.","لا توجد نتائج. تحقق من رقم الفاتورة أو شهر الفاتورة.")}
+                  </span>
+                  {query && <button type="button" onClick={() => { setSearch(undefined); searchInput.current?.focus(); }}>
+                    {t("검색 지우기","Clear search","مسح البحث")}
+                  </button>}
+                </div>
+              </div>
+              {matches.map(v => <button type="button" key={v.Number} aria-pressed={v === doc} onClick={() => goTo(v.Number)}>
                 <span><bdi dir="ltr">{v.Period}</bdi> {version(v)}</span><strong>{money(v.Total,v.Currency)}</strong>
                 <bdi>{v.Number}</bdi><bdi dir="ltr">{v.Issued}</bdi>
                 {(v.Lines.length===1 || data.allocations?.[v.Number]) && <bdi className="recipient-service">{v.Lines[0].Service}</bdi>}

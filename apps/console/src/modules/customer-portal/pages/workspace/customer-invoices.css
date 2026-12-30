@@ -443,3 +443,58 @@
   .recipient .hb-cases form > * { flex: 1 1 100%; min-inline-size: 0; }
   .recipient .hb-cases label select { inline-size: 100%; }
 }
+
+.recipient-search {
+  padding: var(--space-8) var(--space-12) 0;
+}
+.recipient-search label {
+  display: block;
+  margin-block-end: var(--space-4);
+  font-weight: var(--weight-strong);
+}
+.recipient-search input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 40px;
+  padding-inline: var(--space-8);
+  border: 1px solid var(--border-control);
+  border-radius: 0;
+  font: inherit;
+  font-size: var(--text-16);
+  color: var(--text-body);
+  background: var(--surface-base);
+}
+.recipient-search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+.recipient-search-feedback {
+  display: flex;
+  margin-block-start: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  color: var(--text-muted);
+}
+.recipient .recipient-search-feedback button {
+  display: inline;
+  inline-size: auto;
+  flex: none;
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  color: var(--text-link);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.recipient-list :is(input,button):focus-visible {
+  outline: 2px solid var(--int);
+  outline-offset: 2px;
+}
+.recipient[dir="rtl"] .recipient-list button > :nth-child(even),
+.recipient[dir="rtl"] .recipient-summary > :last-child,
+.recipient[dir="rtl"] tr > :last-child {
+  text-align: left;
+}
+@media (max-width: 899px) {
+  .recipient-search input { min-block-size: 44px; }
+}

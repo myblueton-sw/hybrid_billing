@@ -32,7 +32,11 @@ func (s *Server) billRunIssueDefinitions() []commands.Definition {
 	schedule.ID = scheduleIssueCommand
 	schedule.Handler = scheduleIssueHandler{s: s}
 	schedule.Fields = append(fields, commands.Field{Name: "issue_at", Type: commands.Timestamp})
-	return []commands.Definition{definition, schedule}
+	auto := definition
+	auto.ID = autoCommand
+	auto.Handler = automationHandler{s}
+	auto.Fields = []commands.Field{{Name: "contract", Type: commands.ID, Required: true}, {Name: "action", Type: commands.Enum, Required: true, Values: []string{"inspect", "accept", "confirm", "revoke"}}, {Name: "policy_digest", Type: commands.ID}}
+	return []commands.Definition{definition, schedule, auto}
 }
 
 func (h billRunIssueHandler) Resolve(workspace, target string) (commands.Target, commands.Resolution) {
@@ -110,6 +114,9 @@ func (s *Server) issuedDocument(workspace, actor, cycleID, period, contract, id,
 	if err != nil {
 		return err
 	}
+	return s.validateIssueObservation(workspace, cycleID, period, contract, digest, p)
+}
+func (s *Server) validateIssueObservation(workspace, cycleID, period, contract, digest string, p financialDraftObservation) error {
 	if p.Draft.Digest != digest {
 		return refuse(commands.EvidenceStale)
 	}

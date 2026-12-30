@@ -66,6 +66,10 @@ func (f *taxFreeze) current(op taxOperation) (taxSnapshot, error) {
 	if err != nil || subject.Stage != approvals.StageCharge {
 		return taxSnapshot{}, errTaxEvidence
 	}
+	return f.snapshotFacts(ws, op, subject, func(b taxBundle) (taxPreview, error) { return s.invoiceTaxLocked(s.answer, b) })
+}
+func (f *taxFreeze) snapshotFacts(ws string, op taxOperation, subject approvals.Subject, previewOf func(taxBundle) (taxPreview, error)) (taxSnapshot, error) {
+	s := f.server
 	v, b, err := s.financialChargeRecord(ws, op.Request)
 	if err != nil || len(v.Decisions) != 1 || v.Decisions[0].Decision.Verdict != approvals.VerdictApprove {
 		return taxSnapshot{}, errTaxEvidence
@@ -80,7 +84,7 @@ func (f *taxFreeze) current(op taxOperation) (taxSnapshot, error) {
 			return taxSnapshot{}, errTaxEvidence
 		}
 	}
-	preview, err := s.invoiceTaxLocked(s.answer, bundle)
+	preview, err := previewOf(bundle)
 	if err != nil || preview.Evidence.Profile.Scale == nil {
 		return taxSnapshot{}, errTaxEvidence
 	}

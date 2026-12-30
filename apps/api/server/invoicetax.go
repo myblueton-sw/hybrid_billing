@@ -69,6 +69,9 @@ func (s *Server) invoiceTaxLocked(answer gate.Answer, b taxBundle) (taxPreview, 
 		ws != b.Scope.Workspace {
 		return taxPreview{}, errTaxEvidence
 	}
+	return s.invoiceTaxFacts(ws, b)
+}
+func (s *Server) invoiceTaxFacts(ws string, b taxBundle) (taxPreview, error) {
 	e, err := s.financialEvidenceLocked(ws, "tax-preview", b.Scope.Candidate, b.Scope.Digest)
 	if err != nil {
 		return taxPreview{}, errTaxEvidence

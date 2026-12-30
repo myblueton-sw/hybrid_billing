@@ -33,6 +33,10 @@ func (s *Server) currentFinancialChargeLocked(workspace, request, digest, consum
 	default:
 		return fail(commands.Unauthenticated)
 	}
+	return s.currentChargeFacts(workspace, request, digest, approvals.Actor{ID: consumer, Kind: approvals.KindHuman})
+}
+func (s *Server) currentChargeFacts(workspace, request, digest string, actor approvals.Actor) (approvals.Subject, error) {
+	fail := func(code commands.Code) (approvals.Subject, error) { return approvals.Subject{}, commands.Fail(code) }
 	v, b, err := s.financialChargeRecord(workspace, request)
 	if err != nil || v.Digest != digest {
 		return fail(commands.EvidenceStale)
@@ -58,7 +62,7 @@ func (s *Server) currentFinancialChargeLocked(workspace, request, digest, consum
 		return approvals.Subject{}, err
 	}
 	e := approvals.Execution{ID: request, Request: request, Stage: b.Subject.Stage, Target: b.Subject.Target, Digests: b.Subject.Digests, Amount: b.Subject.Amount, Currency: b.Subject.Currency}
-	if err := s.approvals.CheckCurrent(workspace, e, approvals.Actor{ID: consumer, Kind: approvals.KindHuman}); err != nil {
+	if err := s.approvals.CheckCurrent(workspace, e, actor); err != nil {
 		return fail(commands.PrerequisiteFailed)
 	}
 	return b.Subject, nil

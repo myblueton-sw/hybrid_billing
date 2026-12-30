@@ -76,6 +76,7 @@ var (
 var DefaultOrigins = []string{"http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"}
 
 type Config struct {
+	UnattendedInvoices             bool
 	InvoicePlanDir                 string
 	InvoiceEvidenceDir             string
 	SampleInvoiceCurrency          string
@@ -112,6 +113,7 @@ type Config struct {
 }
 
 type Server struct {
+	automation                 *automationState
 	invoiceQueue               map[[2]string]scheduledInvoice
 	taxBook                    *taxFreeze
 	scheduleSlots              chan struct{}
@@ -358,6 +360,9 @@ func cutScheme(origin string) (string, bool) {
 }
 
 func New(cfg Config) (*Server, error) {
+	if cfg.UnattendedInvoices && !validAutomationHost(cfg) {
+		return nil, ErrConfig
+	}
 	if cfg.InvoicePlanDir != "" && (!cfg.InvoiceScheduler || !monthlyDir(cfg.InvoicePlanDir)) {
 		return nil, ErrConfig
 	}

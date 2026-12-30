@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,7 +16,8 @@ import (
 func policyHTTPWorldFor(t *testing.T, currency string, beforeFinance ...func(world)) (world, actor, actor, string, string) {
 	f := setupConfiguredWorld(t, SeedSample, map[string]gate.FieldClass{"state": gate.General}, func(cfg *Config) {
 		if currency != "" {
-			cfg.SampleInvoiceCurrency = currency
+			cfg.UnattendedInvoices = strings.HasPrefix(currency, "auto-")
+			cfg.SampleInvoiceCurrency = strings.TrimPrefix(currency, "auto-")
 			cfg.InvoiceEvidenceDir = filepath.Join(t.TempDir(), "private")
 			cfg.InvoiceScheduler = true
 			if currency != "USD" {

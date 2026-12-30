@@ -25,8 +25,7 @@ function Example({l,title,value}:{l:Locale;title:string;value:object}){
 export function ErpGuide({l}:{l:Locale}){
   const t=(ko:string,en:string,ar:string)=>({ko,en,ar})[l];
   const cmd=(name:string)=><code dir="ltr">{name}</code>;
-  return <details className="section-rule erp-guide" data-layout="containers">
-    <summary>{t("ERP 연결 가이드 · Odoo 19","ERP connection guide · Odoo 19","دليل ربط نظام تخطيط موارد المؤسسة · Odoo 19")}</summary>
+  return <div className="erp-guide">
     <div className="erp-guide-body">
       <section>
         <h3>{t("관리자 설정","Administrator setup","إعدادات المسؤول")}</h3>
@@ -40,10 +39,10 @@ export function ErpGuide({l}:{l:Locale}){
       </section>
       <section>
         <h3>{t("연결 확인부터 전기까지","From verification to posting","من التحقق إلى الترحيل")}</h3>
-        <p>{t("관리자 터미널에서 명령을 실행하고 해당 JSON을 표준 입력으로 전달하세요.","Run the commands in the administrator terminal and supply the matching JSON on standard input.","نفّذ الأوامر في طرفية المسؤول ومرّر بيانات JSON المناسبة عبر الإدخال القياسي.")}</p>
+        <p>{t("자동 전송을 켜면 발행 후 Odoo에 초안이 생성됩니다. 전기는 별도 재무 담당자가 승인합니다. 자동 전송 시 수동 제출은 건너뛰세요. 명령은 관리자 터미널에서 실행하고 JSON은 표준 입력으로 전달하세요.","Automatic delivery creates an Odoo draft after issue. A separate finance reviewer approves posting. Skip manual submission when automatic delivery is enabled. Run commands in the administrator terminal with JSON on standard input.","ينشئ الإرسال التلقائي مسودة في Odoo بعد الإصدار. يعتمد مراجع مالي مستقل الترحيل. تخطّ الإرسال اليدوي عند تفعيل الإرسال التلقائي. نفّذ الأوامر في طرفية المسؤول ومرّر بيانات JSON المناسبة عبر الإدخال القياسي.")}</p>
         <ol>
           <li>{cmd("hb-erp-connect check")}{t("매핑을 확인합니다. 성공해도 청구서가 생성되지는 않습니다.","Verify the mapping. This creates no invoice.","تحقق من الربط. لا يؤدي ذلك إلى إنشاء فاتورة.")}</li>
-          <li>{cmd("hb-erp-connect submit")}{t("청구 승인 후 최초 제출 키로 Odoo에 초안 한 건을 생성합니다.","After billing approval, use the original submission key to create one Odoo draft.","بعد اعتماد الفوترة، استخدم مفتاح الإرسال الأصلي لإنشاء مسودة واحدة في Odoo.")}</li>
+          <li>{cmd("hb-erp-connect submit")}{t("수동 전송 전용입니다. 청구서 발행 후 최초 제출 키로 Odoo에 초안 한 건을 생성합니다.","Manual delivery only. After issue, use the original submission key to create one Odoo draft.","للإرسال اليدوي فقط. بعد إصدار الفاتورة، استخدم مفتاح الإرسال الأصلي لإنشاء مسودة واحدة في Odoo.")}</li>
           <li><strong>{t("Odoo 버튼","Odoo button","زر Odoo")} · <bdi dir="ltr">Approve and post</bdi></strong><br/>{t("다른 재무 담당자가 Odoo 고객 청구서에서 고객·날짜·세액·합계를 검토하고 승인해 장부에 전기합니다. 일반 전기 기능은 차단됩니다.","A separate reviewer checks the customer, date, tax and total on the Odoo invoice, then approves and posts it. Standard posting is blocked.","يتحقق المراجع المستقل من العميل والتاريخ والضريبة والإجمالي في فاتورة Odoo ثم يعتمدها ويرحّلها. الترحيل العادي محظور.")}</li>
           <li>{cmd("hb-erp-connect status")}{t("같은 제출 JSON으로 초안 또는 전기 완료 상태와 전표 번호를 확인하세요. 종료 코드 2는 결과 미확정입니다. 제출을 멈추고 기존 키로 조회하세요. 새 키로 다시 보내지 마세요.","Reuse the submission JSON to check draft or posted status and the posted number. Exit 2 means the result is uncertain. Stop submissions and check the original key. Never replace it to retry.","استخدم بيانات الإرسال نفسها للتحقق من حالة المسودة أو الترحيل ورقم القيد. رمز الخروج 2 يعني أن النتيجة غير مؤكدة. أوقف الإرسال واستعلم بالمفتاح الأصلي ولا تستبدله لإعادة المحاولة.")}</li>
         </ol>
@@ -53,8 +52,8 @@ export function ErpGuide({l}:{l:Locale}){
         <p>{t("필드 순서를 유지하고 예시 값을 바꾸세요. 한 품목과 별도 부과되는 정률 매출세 한 건만 지원합니다.","Keep field order and replace sample values. Only one product and one tax-exclusive percentage sales tax are supported.","حافظ على ترتيب الحقول واستبدل القيم التجريبية. يُدعم منتج واحد وضريبة مبيعات نسبية واحدة تضاف إلى السعر.")}</p>
         <Example l={l} title={t("Odoo 시스템 매개변수","Odoo system parameter","معلمة نظام Odoo")} value={config}/>
         <Example l={l} title={t("연결 확인 · check","Mapping check · check","التحقق من الربط · check")} value={scope}/>
-        <Example l={l} title={t("초안 제출 및 조회 · submit / status","Draft and status · submit / status","الإرسال والاستعلام · submit / status")} value={submission}/>
+        <Example l={l} title={t("초안 제출 및 조회 · submit / status","Draft and status · submit / status","إرسال المسودة والاستعلام · submit / status")} value={submission}/>
       </section>
     </div>
-  </details>;
+  </div>;
 }

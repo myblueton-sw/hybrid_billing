@@ -77,8 +77,11 @@ func (s *Server) bindSelfTax(b *financialIssuanceSource, actor string) error {
 	if err != nil || r.Status != "approved" || r.Snapshot.Preview.Evidence.ERP || r.Snapshot.Preview.Evidence.Scope.Digest != b.CandidateDigest {
 		return errTaxEvidence
 	}
-	if !slices.Contains(b.Contributors, entry.Preparer) {
-		b.Contributors = append(b.Contributors, entry.Preparer)
+	return applyConfirmedTax(b, entry.Preparer, r)
+}
+func applyConfirmedTax(b *financialIssuanceSource, preparer string, r taxReceipt) error {
+	if !slices.Contains(b.Contributors, preparer) {
+		b.Contributors = append(b.Contributors, preparer)
 	}
 	p := r.Snapshot.Preview
 	region, ok := selfRegion(b.Subject.Currency)

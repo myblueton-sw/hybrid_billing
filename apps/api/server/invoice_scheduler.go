@@ -158,6 +158,9 @@ func invoiceTicks(stop <-chan struct{}, interval time.Duration, run func()) {
 }
 
 func (s *Server) startInvoiceScheduler() {
+	if s.cfg.UnattendedInvoices {
+		s.startAutomation()
+	}
 	s.invoiceQueue = make(map[[2]string]scheduledInvoice)
 	s.workers.Add(1)
 	go func() {

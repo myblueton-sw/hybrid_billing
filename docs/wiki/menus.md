@@ -151,6 +151,8 @@ Administrators can open **Automatic collection** at `#/onboarding?schedule=1`. C
 
 ## 관리 설정 / Administration
 
+On the enabled local demo, use **All operations tools → Connections → Invoice automation** to compare the issued invoice number and posted Odoo entry number. The finance reviewer posts the draft in Odoo.
+
 For service administrators, **Connections → Invoice automation → Manage settings** opens [monthly issuance and Odoo settings](install-and-build.md#manage-the-schedule-in-connections). Select the contract and dates, check the connection and request approval. Another authorized operator reviews the same settings. Use **Help → Administrator guide → Connections** for Odoo setup.
 
 

@@ -77,6 +77,7 @@ var DefaultOrigins = []string{"http://127.0.0.1:5173", "http://localhost:5173", 
 
 type Config struct {
 	UnattendedInvoices             bool
+	DemoOdooMonth                  string
 	InvoicePlanDir                 string
 	InvoiceEvidenceDir             string
 	SampleInvoiceCurrency          string
@@ -113,6 +114,7 @@ type Config struct {
 }
 
 type Server struct {
+	demoOdoo                   *demoOdooSchedule
 	automation                 *automationState
 	invoiceQueue               map[[2]string]scheduledInvoice
 	taxBook                    *taxFreeze
@@ -360,6 +362,9 @@ func cutScheme(origin string) (string, bool) {
 }
 
 func New(cfg Config) (*Server, error) {
+	if cfg.DemoOdooMonth != "" && (!cfg.DemoIssuance || !cfg.PersistDemo || cfg.InvoicePlanDir != "" || cfg.InvoiceScheduler || cfg.InvoiceEvidenceDir != "" || cfg.UnattendedInvoices) {
+		return nil, ErrConfig
+	}
 	if cfg.UnattendedInvoices && !validAutomationHost(cfg) {
 		return nil, ErrConfig
 	}

@@ -38,6 +38,9 @@ func issueCycle(result cycleSummary, n int64, now time.Time) (issuance.Snapshot,
 	return issueSample(cycleDraft(result), n, now)
 }
 func issueSample(d issuance.Draft, n int64, now time.Time) (issuance.Snapshot, error) {
+	return issueSampleAs(d, n, now, "", "")
+}
+func issueSampleAs(d issuance.Draft, n int64, now time.Time, job, reviewer string) (issuance.Snapshot, error) {
 	var empty issuance.Snapshot
 	r, err := issuance.NewRegistry(issuance.Config{Fields: cycleResolver{}, Terms: cycleResolver{agreement: d.Contract}, Details: unavailableIssuanceContent{}, Renderer: unavailableIssuanceContent{}, Zones: time.LoadLocation}, issuance.Limits{Workspaces: 1, Kinds: 2, Drafts: 4, Documents: 4, Numbers: 4, Attempts: 3, Downloads: 3, Lease: 10 * time.Minute}, func() time.Time { return now })
 	if err != nil {
@@ -46,13 +49,17 @@ func issueSample(d issuance.Draft, n int64, now time.Time) (issuance.Snapshot, e
 	actor := func(id string) issuance.Actor { return issuance.Actor{ID: "sample-" + id, Kind: issuance.KindHuman} }
 	ws := SampleWorkspace
 
-	if _, err = r.Define(ws, issuance.Kind{ID: d.Kind, Class: issuance.ClassSelf, Region: "KR", Tax: "none", Zone: "UTC", Languages: []string{"en"}}, actor("definer")); err != nil {
+	tax, zone, prefix := "none", "UTC", "DEMO-"
+	if job != "" {
+		tax, zone, prefix = "synthetic-tax", "Asia/Seoul", "ODOO-"
+	}
+	if _, err = r.Define(ws, issuance.Kind{ID: d.Kind, Class: issuance.ClassSelf, Region: "KR", Tax: tax, Zone: zone, Languages: []string{"en"}}, actor("definer")); err != nil {
 		return empty, err
 	}
 	if _, err = r.ApproveKind(ws, d.Kind, actor("reviewer")); err != nil {
 		return empty, err
 	}
-	if _, err = r.ProposeSeries(ws, issuance.Series{ID: "demo-series", Kind: d.Kind, Prefix: "DEMO-", Width: 6, First: n}, actor("definer")); err != nil {
+	if _, err = r.ProposeSeries(ws, issuance.Series{ID: "demo-series", Kind: d.Kind, Prefix: prefix, Width: 6, First: n}, actor("definer")); err != nil {
 		return empty, err
 	}
 	if _, err = r.ApproveSeries(ws, "demo-series", actor("reviewer")); err != nil {
@@ -61,6 +68,14 @@ func issueSample(d issuance.Draft, n int64, now time.Time) (issuance.Snapshot, e
 	v, err := r.Submit(ws, d, actor("clerk"))
 	if err != nil {
 		return empty, err
+	}
+	if job != "" {
+		approved, e := r.Approve(ws, d.ID, v.Digest, issuance.Actor{ID: reviewer, Kind: issuance.KindHuman})
+		if e != nil {
+			return empty, e
+		}
+		doc, e := r.IssueApprovedSystem(ws, d.ID, approved.Digest, issuance.Actor{ID: job, Kind: issuance.KindSystem})
+		return doc.Snapshot, e
 	}
 	if _, err = r.Approve(ws, d.ID, v.Digest, actor("lead")); err != nil {
 		return empty, err

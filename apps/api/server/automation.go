@@ -129,6 +129,12 @@ func (s *Server) mayIssue(p autoPolicy, period string) bool {
 type automationHandler struct{ s *Server }
 
 func (h automationHandler) Resolve(ws, target string) (commands.Target, commands.Resolution) {
+	if d := h.s.demoOdoo; d != nil {
+		if ws != SampleWorkspace || target != d.cycle {
+			return commands.Target{}, commands.NotFound
+		}
+		return commands.Target{Revision: h.s.Revision(), Key: target}, commands.Found
+	}
 	return (billRunIssueHandler{s: h.s}).Resolve(ws, target)
 }
 func (h automationHandler) Apply(ctx commands.Context) (commands.Outcome, error) {
@@ -136,6 +142,9 @@ func (h automationHandler) Apply(ctx commands.Context) (commands.Outcome, error)
 	fail := func() (commands.Outcome, error) { return commands.Outcome{}, refuse(commands.PrerequisiteFailed) }
 	if s.automation == nil || !s.closingUsable() || s.held() || ctx.Workspace != s.bootWorkspace || !s.autoStanding(ctx.User) {
 		return fail()
+	}
+	if s.demoOdoo != nil {
+		return s.applyDemoOdoo(ctx)
 	}
 	contract := ctx.Fields["contract"]
 	action := ctx.Fields["action"]
@@ -200,6 +209,9 @@ func (s *Server) checkStanding(m mandate) bool {
 func (s *Server) activeMandate(m mandate, period string) bool {
 	if s.automation == nil || s.automation.policies[m.Policy.Contract] != m || m.Reviewer == "" || !s.checkStanding(m) {
 		return false
+	}
+	if s.demoOdoo != nil {
+		return period == s.demoOdoo.period && s.demoOdooActive(m)
 	}
 	if s.held() || len(s.stranded) > 0 || !s.closingUsable() || s.taxBook == nil || s.taxBook.stopped || s.financialIssuance == nil || !validAutomationHost(s.cfg) {
 		return false

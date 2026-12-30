@@ -61,6 +61,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
     keep = false,
   ) => address(l, profile, params, id, changes, keep);
   const allowed = menus[profile].includes(screen);
+  const groupPolicies = profile === "group" && screen === "B03";
   const query = new URLSearchParams({ profile, month });
   for (const k of ["q", "manager", "sort", "state", "page", "area", "unit"]) {
     const v = params.get(k);
@@ -103,6 +104,9 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
     screen === "S03" ||
     (screen === "B03" && profile === "msp");
   if (sources) query.set("sources", "1");
+  if (groupPolicies) {
+    for (const key of ["id", "scope", "provider", "account", "service", "q", "manager", "sort", "state", "page"]) query.delete(key);
+  }
   const request = endpoint + "?" + query;
   useEffect(() => {
     if (!allowed) return;
@@ -149,7 +153,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
     };
   }, [request, csrf, refresh, month, profile, allowed]);
   const directoryPage = profile==="group" ? "O04" : "O01";
-  const manage = screen===directoryPage && internal && data?.Directory && !data.Detail ? params.get("manage") : "";
+  const manage = groupPolicies ? "policy" : screen===directoryPage && internal && data?.Directory && !data.Detail ? params.get("manage") : "";
   const pending = snapshot?.request !== request || snapshot.refresh !== refresh;
   const p: Panel | undefined = data
     ? { t, data, screen, params, names, href }
@@ -290,7 +294,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
                 {area} · {t("All customers", "전체 고객 보기", "كل العملاء")}
               </a>
             )}
-            {internal && data?.Units && data.Units.length > 1 &&
+            {!manage && internal && data?.Units && data.Units.length > 1 &&
               <PortfolioMulti field="area" t={t} label={e ? t("Organization", "조직", "المؤسسة") : t("Affiliate", "계열사", "الشركة التابعة")}
                 value={area} options={new Map<string,string>([
                   ...(e ? divisions.map(d => [d,names[d] ?? d] as const) : []),
@@ -409,6 +413,11 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
             </p>
           ) : data.Directory && (manage==="unit"||manage==="group"||manage==="policy") ? (
             <DirectoryManager key={data.Directory.Revision+manage} p={flow} book={data.Directory} kind={manage}/>
+          ) : groupPolicies ? (
+            <p>
+              {t("Policy management requires administrator access.", "비용 배분 정책 관리는 관리자 권한이 필요합니다.", "تتطلب إدارة السياسات صلاحيات المسؤول.")}{" "}
+              <a href={href("B08")}>{names.B08}</a>
+            </p>
           ) : internal && data.Detail && (screen==="B08"||screen==="I01") ? (
             <UnitDetail {...flow}/>
           ) : invoiceList && data.Split ? (
@@ -449,7 +458,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
                 <div className="pf-tools">
                   {screen===directoryPage && <a href={href(directoryPage,{manage:"unit",area:"",...clearScope})}>{e?t("Manage teams","조직 관리","إدارة الفرق"):t("Manage affiliates","계열사 관리","إدارة الشركات التابعة")}</a>}
                   {screen===directoryPage && <a href={href(directoryPage,{manage:"group",area:"",...clearScope})}>{t("Service groups","서비스 그룹","مجموعات الخدمات")}</a>}
-                  <a href={href(directoryPage,{manage:"policy",area:"",...clearScope})}>{t("Allocation policies","배분 정책","سياسات التوزيع")}</a>
+                  <a href={href(e ? directoryPage : "B03",{manage:"policy",area:"",...clearScope})}>{t("Manage cost allocation policies","비용 배분 정책 관리","إدارة سياسات توزيع التكاليف")}</a>
                 </div>
               )}
               {internal && screen !== "M01" && <ScopeViews {...flow} />}
@@ -517,9 +526,9 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
                             profile === "group"
                               ? [
                                   t(
-                                    "Internal allocation",
-                                    "내부 배분액",
-                                    "التوزيع الداخلي",
+                                    "Internal share",
+                                    "내부 부담액",
+                                    "الحصة الداخلية",
                                   ),
                                   data.Filtered.Transfer,
                                   "USD",

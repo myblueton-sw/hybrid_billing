@@ -141,7 +141,7 @@ test("the detail labels the rated total and the billed total separately, each wi
     assert.ok(!text.includes("1,215,945") && !text.includes("1215945"), l);
   }
   const ent = plain(renderToStaticMarkup(<Totals l="en" mode="single_enterprise" c={charge} />));
-  assert.ok(ent.includes("Chargeback total KRW") && ent.includes("The chargeback run shows this as the charge"));
+  assert.ok(ent.includes("Total internal share KRW") && ent.includes("The internal cost run shows this as the charge"));
 });
 
 test("a missing or malformed rated total reads as not recorded, never as a bare currency code", () => {
@@ -174,15 +174,15 @@ test("without a bill run the fee and rounding amounts say why they are missing, 
   assert.ok(failed.includes('role="alert"') && plain(failed).includes(cv.notConverted("en", "msp")));
 });
 
-test("detail sentences follow the workspace mode: chargeback run and department in enterprise, group company in group", () => {
+test("detail sentences follow the workspace mode: internal cost run and department in enterprise, group company in group", () => {
   const ent = plain(renderToStaticMarkup(<Components l="en" mode="single_enterprise" c={charge} d={recorded({ amounts: { state: "no_run" } })} />));
-  assert.ok(ent.includes("No chargeback run for this month") && !/\bbill run\b/.test(ent));
+  assert.ok(ent.includes("No internal cost run for this month") && !/\bbill run\b/.test(ent));
   const several = { state: "several" as const, count: 2 };
   assert.ok(plain(renderToStaticMarkup(<RateEntry l="en" mode="single_enterprise" c={charge} d={recorded({ applied: several })} />)).includes("this department and currency pair"));
   assert.ok(plain(renderToStaticMarkup(<RateEntry l="en" mode="group" c={charge} d={recorded({ applied: { state: "none" } })} />)).includes("this group company and currency pair"));
   for (const k of ["ratedNote", "amountsFrom", "noRun", "notListed", "notConverted", "amountsFailed"] as const) {
-    assert.ok(cv[k]("en", "single_enterprise").includes("chargeback run") && !cv[k]("en", "single_enterprise").includes("customer"), k);
-    assert.ok(cv[k]("ko", "single_enterprise").includes("내부 비용 청구 실행"), k);
+    assert.ok(cv[k]("en", "single_enterprise").includes("internal cost run") && !cv[k]("en", "single_enterprise").includes("customer"), k);
+    assert.ok(cv[k]("ko", "single_enterprise").includes("내부 비용 정산"), k);
     assert.notEqual(cv[k]("ar", "msp"), cv[k]("ar", "single_enterprise"), k);
   }
   assert.ok(cv.entrySeveral("ar", "group", 2).includes("لهذه الشركة في المجموعة"));
@@ -204,7 +204,7 @@ test("the guidance sits in two closed sections, explains mixed source currencies
   }
   const open = renderToStaticMarkup(<Guidance l="en" mode="single_enterprise" onView={() => undefined} stepsOpen />);
   assert.equal((open.match(/<details class="fx-guide" open="">/g) ?? []).length, 1);
-  assert.ok(plain(open).includes("Chargeback runs › Charges"));
+  assert.ok(plain(open).includes("Internal cost runs › Charges"));
 });
 
 test("converted charges list five columns, the candidate ID opens the detail, and the snapshot column is wide-only", () => {

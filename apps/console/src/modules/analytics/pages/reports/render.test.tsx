@@ -29,8 +29,8 @@ test("final and provisional stay apart, absent figures are words, and amounts go
   assert.match(html, /class="amount"/);
   assert.match(text, /Show exact value 12\.005/);
   assert.doesNotMatch(html, /planned/i);
-  assert.match(text, /Not applicable Internal chargeback is not a sale\./);
-  assert.match(text, /Charged back \(rated\)/);
+  assert.match(text, /Not applicable Internal cost allocation is not a sale\./);
+  assert.match(text, /Calculated internal share/);
   assert.match(text, /No percentage: the charge is zero or negative\./);
   assert.match(text, /The recorded conversion does not add up\. Check the bill run for this month\./);
   assert.match(text, /Month Currencies Converted at quoted rate Spread FX fee Billed before adjustments/);
@@ -101,7 +101,7 @@ test("the detail pane drills into the other dimensions, links the bill-run month
   assert.doesNotMatch(equation, /Sales, final|Sales, planned/);
   assert.match(visible(open), /Details for 2026-12 · Provisional · can still change/);
   const enterprise = visible(within("single_enterprise", <ReportView l="en" report={loaded()} by="month" params={new URLSearchParams()} selected="final:2026-10" onClose={noop} />));
-  assert.match(enterprise, /Open the 2026-10 chargeback run/);
+  assert.match(enterprise, /Open the 2026-10 internal cost run/);
   const ko = visible(within("msp", <ReportView l="ko" report={loaded()} by="month" params={new URLSearchParams()} selected="final:2026-10" onClose={noop} />));
   assert.match(ko, /요율 적용액/);
   assert.match(ko, /환율 스냅샷/);

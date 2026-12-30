@@ -2,7 +2,7 @@ import { AdministratorGuide, guideTitle } from "./AdministratorGuide";
 import { operationsSuffix } from "../shared/scope-query";
 import {Portfolio} from "./Portfolio";
 import {PortfolioNav} from "./PortfolioNav";
-import {inspectionParams,portfolioProfile,periods,menus,labels as portfolioLabels,tr as portfolioText} from "./portfolio-model";
+import {costSearchTerms,inspectionParams,portfolioProfile,periods,menus,labels as portfolioLabels,tr as portfolioText} from "./portfolio-model";
 import { CollectionSchedule } from "./CollectionSchedule";
 import {FocusCycle, cyclePaths} from "./FocusCycle";
 import {DemoFocus} from "./DemoFocus";
@@ -209,7 +209,7 @@ export default function App() {
   const focusDemo = demoFocusAccess && (live.cloudOnboarding && params.get("setup")!=="manual" || screen?.id==="S04" && params.get("demoFocus")==="1");
   const sbDemo=screen?.id==="B03"&&!privateAdmin&&audience==="admin"&&(!serviceSession&&mode==="synthetic"||demoServer);
   const sbOpen=sbDemo&&params.get("showback")==="1";
-  const pageTitle = directoryMode && screen ? portfolioLabels(profile,portfolioText(l))[screen.id] : (privateAdmin||sbOpen)&&navigationId==="B03"?local(l,["서비스별 비용","Showback","تكاليف الخدمات"]):privateAdmin && navigationId==="S02"?local(l,["계정 추가","Add account","إضافة حساب"]):privateAdmin && navigationId==="R01"?analysisTitle(l):privateAdmin && navigationId==="I01"?invoiceTitle(l,business):navigationId ? pageTitleOf(l, navigationId, operating.profile) : "";
+  const pageTitle = directoryMode && screen ? portfolioLabels(profile,portfolioText(l))[screen.id] : (privateAdmin||sbOpen)&&navigationId==="B03"?local(l,["서비스별 비용","Costs by service","التكاليف حسب الخدمة"]):privateAdmin && navigationId==="S02"?local(l,["계정 추가","Add account","إضافة حساب"]):privateAdmin && navigationId==="R01"?analysisTitle(l):privateAdmin && navigationId==="I01"?invoiceTitle(l,business):navigationId ? pageTitleOf(l, navigationId, operating.profile) : "";
   const portfolioKey = JSON.stringify([l,profile,screen?.id,...["cycle-month","area","unit","analysis","group"].map(k=>params.get(k))]);
   const screenKey = directoryMode ? portfolioKey : `${liveService}:${screen?.id ?? route.path}:${audience}:${scopeSignature(screen?.id ?? "", screen?.scopeKeys ?? [], params)}:${scope}:${route.objectId ?? ""}:${mode}:${scenario}:${persona}:${liveOverview || liveCollectedSource || liveReadWorkbench || liveSourceData || liveEvidence || liveOnboarding || connectionInspection ? params.toString() : ""}`;
   const tabs = directoryMode || cycle || screen?.id === "U02" || privateAdmin || sbOpen ? [] : (screen?.tabs ?? []);
@@ -335,7 +335,7 @@ export default function App() {
   }, [dirty, l, screenKey]);
   const allowed = planningScreens.filter((s) => visibleTo(s, context));
   const filtered = allowed.filter((s) =>
-    `${privateAdmin && s.id==="R01"?analysisTitle(l):privateAdmin && s.id==="I01"?invoiceTitle(l,business):privateAdmin && s.id==="S02"?local(l,["계정 추가 사용자 초대 AWS Azure GCP OCI FOCUS","Add account invite user AWS Azure GCP OCI FOCUS","إضافة حساب دعوة مستخدم AWS"]):""} ${local(l, screenLabel(s.id, operating.profile))} ${s.id}`
+    `${privateAdmin && s.id==="R01"?analysisTitle(l):privateAdmin && s.id==="I01"?invoiceTitle(l,business):privateAdmin && s.id==="S02"?local(l,["계정 추가 사용자 초대 AWS Azure GCP OCI FOCUS","Add account invite user AWS Azure GCP OCI FOCUS","إضافة حساب دعوة مستخدم AWS"]):""} ${local(l, screenLabel(s.id, operating.profile))} ${costSearchTerms(operating.profile,s.id,true)} ${privateAdmin && s.id==="B03"?local(l,["서비스별 비용","Costs by service","التكاليف حسب الخدمة"]):""} ${s.id}`
       .toLowerCase()
       .includes(search.toLowerCase()),
   );
@@ -1173,7 +1173,7 @@ export default function App() {
                 }
               >
                 {cycle&&<div className="fc-heading"><h1>{pageTitle}</h1>{backToOverview}</div>}
-                {!cycle&&sbDemo&&<a href={"#/allocations?lang="+l+toolsContext+(sbOpen?"":"&showback=1")}>{sbOpen?local(l,["배분 정책으로 돌아가기","Allocation policies","سياسات التوزيع"]):local(l,["서비스별 비용 · Showback","Service costs · Showback","تكاليف الخدمات · Showback"])}</a>}
+                {!cycle&&sbDemo&&<a href={"#/allocations?lang="+l+toolsContext+(sbOpen?"":"&showback=1")}>{sbOpen?local(l,["비용 배분으로 돌아가기","Back to cost allocation","العودة إلى توزيع التكاليف"]):local(l,["서비스별 비용","Costs by service","التكاليف حسب الخدمة"])}</a>}
                 <PageChrome.Provider value={holdChrome}>
                   {!cycle && !params.has("schedule") && demoFocusAccess && !focusDemo && ["S01","S02","S03","S04"].includes(screen.id) && !route.objectId && !route.cloud &&
                     <a className="df-shortcut" href={(screen.id==="S04"?"#/source-data?demoFocus=1&":"#/onboarding?exercise=1&")+"lang="+l+toolsContext}>

@@ -89,7 +89,7 @@ export const screenLabels: Record<string, Tr> = {
     "مكوّنات تكلفة البنية التحتية",
   ],
   B02: ["계측·자산 이력", "Metering and asset history", "سجل القياس والأصول"],
-  B03: ["배분", "Allocation", "التوزيع"],
+  B03: ["비용 배분", "Cost allocation", "توزيع التكاليف"],
   B06: ["약정", "Commitments", "الالتزامات"],
   B07: ["마켓플레이스", "Marketplace", "سوق Marketplace"],
   S01: ["연결", "Connections", "الاتصالات"],
@@ -113,8 +113,8 @@ export const screenLabels: Record<string, Tr> = {
 export const modeScreenLabels: Record<Exclude<OperatingProfile, "msp">, Record<string, Tr>> = {
   single_enterprise: {
     O04: ["부서", "Departments", "الأقسام"],
-    B08: ["내부 비용 청구 실행", "Chargeback runs", "تشغيلات التحميل الداخلي للتكاليف"],
-    I01: ["내부 비용 청구 명세서", "Chargeback statements", "كشوف التحميل الداخلي للتكاليف"],
+    B08: ["내부 비용 정산", "Internal cost runs", "عمليات احتساب التكاليف الداخلية"],
+    I01: ["내부 부담 명세서", "Internal cost statements", "كشوف التكاليف الداخلية"],
   },
   group: {
     O04: ["계열사", "Group companies", "شركات المجموعة"],

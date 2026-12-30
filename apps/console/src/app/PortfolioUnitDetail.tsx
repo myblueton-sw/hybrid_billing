@@ -33,7 +33,7 @@ export function UnitDetail(p: Panel) {
           )
         : t(
             "Preview · not approved",
-            "미승인 · 예상 금액",
+            "미승인",
             "معاينة غير معتمدة",
           );
   const headers = [
@@ -150,9 +150,9 @@ export function UnitDetail(p: Panel) {
           </div>
         ))}
         <div>
-          <dt>{status}</dt>
+          <dt>{t("Approval status", "승인 상태", "حالة الاعتماد")}</dt>
           <dd>
-            <bdi>{r.Document || d.Month}</bdi>
+            {status} · <bdi>{r.Document || d.Month}</bdi>
           </dd>
         </div>
       </dl>

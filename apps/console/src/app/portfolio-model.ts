@@ -198,6 +198,14 @@ export function portfolioProfile(
   if (user !== "sample-admin") return "single_enterprise";
   return modes.find((x) => x === params.get("portfolio")) ?? "msp";
 }
+export function costSearchTerms(profile: Profile, id: string, operator = false) {
+  const internal = profile === "single_enterprise" || profile === "group";
+  if (id === "B03" && (operator || !internal)) return "showback 쇼백";
+  if (internal && id === "B08" && !operator) return "showback 쇼백";
+  if (internal && id === "I01") return "chargeback 차지백";
+  return "";
+}
+
 export const menus: Record<Profile, string[]> = {
   msp: ["U01", "U04", "O04", "O03", "S03", "S04", "B03", "B08", "I01", "R01"],
   single_enterprise: ["U01", "O01", "B03", "S04", "B08", "I01", "R01", "M01"],
@@ -240,9 +248,9 @@ export function labels(p: Profile, t: Translator): Record<string, string> {
     O03: t("Contracts", "계약", "العقود"),
     O01: t("Organization & budgets", "조직 및 예산", "الهيكل والميزانيات"),
     B03: m
-      ? t("Allocation & Showback", "배분 · Showback", "التوزيع وعرض التكلفة")
+      ? t("Cost allocation", "비용 배분", "توزيع التكاليف")
       : g
-        ? t("Internal allocation", "내부 배분", "التوزيع الداخلي")
+        ? t("Cost allocation policies", "비용 배분 정책", "سياسات توزيع التكاليف")
         : t("Service mapping", "서비스 매핑", "ربط الخدمات"),
     S01: t("My accounts", "내 계정", "حساباتي"),
     S03: t("Automatic collection", "자동 수집", "الجمع التلقائي"),
@@ -253,12 +261,12 @@ export function labels(p: Profile, t: Translator): Record<string, string> {
     B08: m
       ? t("Monthly settlement", "월 정산", "التسوية الشهرية")
       : e
-        ? t("Team Showback", "팀별 Showback", "عرض تكاليف الفرق")
-        : t("Group Showback", "그룹 Showback", "عرض تكاليف المجموعة"),
+        ? t("Costs by team", "팀별 비용", "التكاليف حسب الفريق")
+        : t("Costs by affiliate", "계열사별 비용", "تكاليف الشركات التابعة"),
     I01: m
       ? t("Invoices", "청구서", "الفواتير")
       : e || g
-        ? t("Chargeback statements", "Chargeback 명세서", "كشوف التحميل الداخلي")
+        ? t("Internal cost statements", "내부 부담 명세서", "كشوف التكاليف الداخلية")
         : t("Statements", "비용 명세서", "كشوف التكلفة"),
     R01: t("Cost analysis", "비용 분석", "تحليل التكلفة"),
     M01: t("My permissions", "내 조회 권한", "صلاحياتي"),

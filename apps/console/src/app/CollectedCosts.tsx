@@ -1,3 +1,4 @@
+import { ProductIntelligence } from "./ProductIntelligence";
 import { CostAssistant } from "./CostAssistant";
 import type { Evidence } from "./cost-assistant";
 import { useEffect, useState } from "react";
@@ -227,6 +228,7 @@ export function CollectedCosts({
     ]);
   }, [id, record?.revision, index, error, billing, onState, total]);
   return (
+    <>
     <section className="fs-schedule">
       <div className="fs-controls fs-cost-head">
         <h2>
@@ -250,8 +252,11 @@ export function CollectedCosts({
           {t("Refresh", "새로 고침", "تحديث")}
         </Button>
       </div>
+    </section>
+    {!billing && <ProductIntelligence api={api} csrf={csrf} l={l} />}
+    <section className="fs-schedule">
       {!billing && <details className="fs-group-upload">
-        <summary>{t("Upload synthetic group CSV · Qwen and savings","가상 그룹 CSV 업로드 · Qwen 분석 및 절감액","تحميل بيانات المجموعة الاصطناعية · Qwen والتوفير")}</summary>
+        <summary>{t("AWS EC2 · RI and Savings Plans calculator","AWS EC2 · RI 및 Savings Plans 계산기","AWS EC2 · حاسبة RI وSavings Plans")}</summary>
         <CostAssistant api={api} csrf={csrf} demo={demo} l={l}/>
       </details>}
       {error ? (
@@ -499,5 +504,6 @@ export function CollectedCosts({
         </>
       )}
     </section>
+    </>
   );
 }

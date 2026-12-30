@@ -3,7 +3,7 @@ type: Reference
 title: Hybrid Billing source wiki
 description: Technical overview, document guide and source paths for console and API contributors.
 status: draft
-ticket: HYB-556
+ticket: HYB-565
 updated: 2026-12-30
 ---
 
@@ -86,11 +86,17 @@ For optional local analysis run Ollama with `qwen3:0.6b` on the API host at 127.
 
 For AWS EC2, enter one eligible SKU, region, term, quantity and no-upfront all-in hourly quotes. Verify scope, unused demand and fees before confirming. The comparison charges every hour of the receipt, applies each offer separately and excludes existing commitments. It requires a single identified subaccount, uniform on-demand prices and hour-aligned usage. Missing hours count as zero only under the completeness assumption. Estimates are conditional and do not authorize a purchase.
 
+## Product cost analysis
+
+Sign in as an authorized administrator with the scheduler enabled as described [below](#three-month-group-upload). Open `#/source-data?schedule=1` on localhost or HTTPS. Under **Product cost analysis**, select **Download sample CSV**, choose the saved file and select **Analyze**. Use synthetic data only. This version accepts the [sample layout](../../apps/console/src/app/product-sample.ts) for July through September 2026 UTC in USD. It sends a compressed file to the scheduled scenario endpoint, separately from supplier collection. No import or invoice is created.
+
+The sample covers ten affiliates and ten products each for AWS, Azure, GCP, OCI, Alibaba and VMware. Filter the dashboard and expand a product for details. The next seven days repeat the last seven daily costs. Three-month potential savings remove specified redundant usage at the billed price, then apply the assumed price difference only to remaining standard usage. Existing commitments contribute no savings. Missing evidence can make totals unavailable. Negative savings indicate a loss. These prices are assumptions. For a separate RI or Savings Plans comparison use the EC2 template below. Qwen receives categories and a fixed intent to select a diagnostic. Calculations stay deterministic.
+
 ## Three-month group upload
 
 1. Use the [local installation](install-and-build.md) with the scheduler enabled. Pass absolute paths for `-focus-python` and `-focus-schedule` (the latter points to [tools/focus_schedule.py](../../tools/focus_schedule.py)) to hb-api. Use a signed-in authorized administrator.
 2. Run `python3 tools/group_cost_csv.py hanul.csv` in the repository root with Python 3.13. The [generator](../../tools/group_cost_csv.py) creates a new CSV and refuses to overwrite. It uses fictional Hanul Group accounts and a FOCUS-style subset, not a provider export or conformance claim.
-3. Open `#/source-data?schedule=1` in Cost explorer. Expand **Upload synthetic group CSV**. Choose the file and review the question and assumed prices. Analyze sends the selected file compressed to POST on the schedule route ending in `/scenario`. Use a secure browser context such as localhost. This submission is separate from the tab-only private preview.
+3. Open `#/source-data?schedule=1` in Cost explorer. Expand **AWS EC2 · RI and Savings Plans calculator**. Choose the file and review the question and assumed prices. Analyze sends the selected file compressed to POST on the schedule route ending in `/scenario`. Use a secure browser context such as localhost. This submission is separate from the tab-only private preview.
 4. The template has 23,000 ordered records for five affiliates in July through September 2026 UTC. Keep the identifiers, timestamps and row order intact. Quantity times x_BilledUnitPrice must equal BilledCost. The server checks the template and returns aggregates without storing the CSV. Neither invoice nor ledger changes. Only categorical signals and fixed intent reach local Qwen.
 5. Compare the three-month alternatives. The example assumes a shared 2,900-instance pool, one-year hypothetical RI and SP rates of USD 0.62 and 0.71 per instance-hour respectively. SP commits to USD 2,059 per hour. Switching term requires a corresponding rate change. The model does not fetch prices. See the [contract and verification](../features/HYB-558/plan.md).
 

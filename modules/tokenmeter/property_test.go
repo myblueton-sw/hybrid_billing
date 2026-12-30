@@ -690,7 +690,7 @@ func TestConcurrentRepeatsExportsAndVoids(t *testing.T) {
 			t.Errorf("the void was raced %d times", voided)
 		}
 	}()
-	for round := 0; round < 40; round++ {
+	for round := 0; round < 50; round++ {
 		r, err := NewRegistry(testLimits(), testProfile(t), func() time.Time { return start })
 		if err != nil {
 			t.Fatal(err)
@@ -700,6 +700,7 @@ func TestConcurrentRepeatsExportsAndVoids(t *testing.T) {
 		}
 		batch := []Event{event("e1", 10), event("e2", 10), event("e3", 10)}
 		begin := make(chan struct{})
+		firstPostDone := make(chan struct{})
 		var group sync.WaitGroup
 		const racers = 8
 		added := make([]bool, racers)
@@ -709,6 +710,9 @@ func TestConcurrentRepeatsExportsAndVoids(t *testing.T) {
 			group.Add(2)
 			go func(racer int) {
 				defer group.Done()
+				if racer == 0 {
+					defer close(firstPostDone)
+				}
 				<-begin
 				switch _, err := r.Post("ws1", "r1", batch); err {
 				case nil:
@@ -736,6 +740,9 @@ func TestConcurrentRepeatsExportsAndVoids(t *testing.T) {
 		go func() {
 			defer group.Done()
 			<-begin
+			if round >= 40 {
+				<-firstPostDone
+			}
 			for spin := 0; spin < round*20; spin++ {
 				if _, err := r.Reception("ws1", "r1"); err != nil {
 					t.Errorf("reception: %v", err)

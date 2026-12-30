@@ -10,7 +10,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from modules.focus_local import database, storage
-from modules.focus_local.contract import REGISTRY, Rejected, digest
+from modules.focus_local.contract import REGISTRY, Rejected, digest, load_registry
 from modules.focus_local.pipeline import Coordinator, initialize
 from test_contract import fixture
 
@@ -113,14 +113,18 @@ def test_atomic_predecessor_race_and_new_revision(local_stack):
 
 
 def test_policy_change_and_registry_digest(local_stack,tmp_path):
-    for path in REGISTRY.glob('*.json'):(tmp_path/path.name).write_bytes(path.read_bytes())
+    for version in load_registry():
+        path = REGISTRY / f'{version}.json'
+        (tmp_path / path.name).write_bytes(path.read_bytes())
     loader=Coordinator('loader-a',registry_dir=tmp_path);approver=Coordinator('approver-a',registry_dir=tmp_path)
     try:
         item=loader.ingest(fixture(),'1.3',1)
-        entry=json.loads((tmp_path/'1.3.json').read_text());entry['revision']=2
+        original = (tmp_path / '1.3.json').read_bytes()
+        entry = json.loads(original)
+        entry['revision'] += 1
         (tmp_path/'1.3.json').write_text(json.dumps(entry))
         with pytest.raises(Rejected,match='registry_changed'):approver.confirm(item['release_id'],item['manifest_digest'])
-        entry['revision']=1;(tmp_path/'1.3.json').write_text(json.dumps(entry))
+        (tmp_path / '1.3.json').write_bytes(original)
         approver.confirm(item['release_id'],item['manifest_digest'])
         with database.connect(local_stack,admin=True) as conn:conn.execute('UPDATE hb_local.connection SET policy_revision=2 WHERE connection_id=%s',(loader.authority.scope[2],))
         with pytest.raises(Rejected):approver.publish(item['release_id'])

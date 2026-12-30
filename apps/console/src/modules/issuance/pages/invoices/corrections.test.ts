@@ -135,7 +135,7 @@ test("every refusal and blocker has words in three languages, and nouns follow t
       for (const b of ["loading", "unread", "not_issued", "run_open", "run_unknown", "not_recorded", "not_evidence", "replaced", "pending", "credit_used", "nothing_left", "month_unread", "replacement_unknown", "no_replacement"] as const) assert.ok(copy.blocker(l, b));
     }
   }
-  assert.match(correctionCopy("single_enterprise").blocker("en", "run_open"), /chargeback run/);
+  assert.match(correctionCopy("single_enterprise").blocker("en", "run_open"), /internal cost run/);
   assert.doesNotMatch(correctionCopy("single_enterprise").refusal("en", "replacement_mismatch"), /customer/);
   assert.match(correctionCopy("msp").refusal("en", "unknown_code"), /\(unknown_code\)\. Nothing was recorded\./);
 });

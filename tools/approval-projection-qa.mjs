@@ -14,7 +14,16 @@ await context.addCookies([{name:cookie.slice(0,split),value:cookie.slice(split+1
 const page=await context.newPage();
 const evidence={cases:[],errors:[]};
 page.on('pageerror',e=>evidence.errors.push(e.message));
-await page.route('**/api/**',async route=>{const u=new URL(route.request().url());const response=await route.fetch({url:args.api+u.pathname+u.search});await route.fulfill({response});});
+const reviews=new WeakMap();
+await page.route('**/api/**',async route=>{
+ const request=route.request();
+ const u=new URL(request.url());
+ const response=await route.fetch({url:args.api+u.pathname+u.search});
+ if(u.pathname==='/api/approval-review' && response.status()===200){
+  reviews.set(request,await response.body());
+ }
+ await route.fulfill({response});
+});
 const labels={en:{basis:'Rated candidate total',requester:'Requester in source record',policy:'Recorded policy revision'},ko:{basis:'과금 계산 후보 합계',requester:'요청자 (원천 기록)',policy:'기록된 정책 버전'},ar:{basis:'إجمالي نتيجة احتساب الرسوم المبدئية',requester:'مقدّم الطلب في سجل المصدر',policy:'نسخة السياسة المسجّلة'}};
 async function render(lang,width,id,state) {
  await page.setViewportSize({width,height:1000});
@@ -23,7 +32,7 @@ async function render(lang,width,id,state) {
  await page.goto(`${args.url}/?service=api&lang=${lang}#/approvals?lang=${lang}&view=history&approval-q=${id}`);
  const row=page.locator(`[data-b09-record="${id}"]:visible`);
  await row.waitFor();
- const payload=await (await read).json();assert.equal(payload.records.find(r=>r.id===id)?.status,state);
+ const payload=JSON.parse(reviews.get((await read).request()).toString());assert.equal(payload.records.find(r=>r.id===id)?.status,state);
  await row.focus();await page.keyboard.press('Enter');
  await page.locator('[data-b09-detail-heading]:visible').waitFor();
  assert.equal(await page.locator('[data-b09-detail-heading]:visible').evaluate(e=>e===document.activeElement),true);

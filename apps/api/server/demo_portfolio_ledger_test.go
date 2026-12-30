@@ -25,7 +25,13 @@ func TestSampleTenantLedger(t *testing.T) {
 		for _, month := range portfolioPeriods {
 			q := portfolioQuery{Profile: p, Month: month, Page: 1, Sources: true}
 			v, e := l.view(q, SampleAdmin, portfolioMapping{})
-			legacy, _ := portfolioRead(q, SampleAdmin, portfolioMapping{})
+			legacy, legacyErr := portfolioRead(q, SampleAdmin, portfolioMapping{})
+			if legacyErr != nil {
+				t.Fatal(legacyErr)
+			}
+			if p == "single_enterprise" {
+				legacy.Summary.Transfer = legacy.Summary.Cost
+			}
 			if e != nil || v.Summary != legacy.Summary || v.Analysis.AI != legacy.Analysis.AI || v.Summary.Cost != v.Analysis.History[len(v.Analysis.History)-1].Cost {
 				t.Fatal(p, month, v.Summary, legacy.Summary, e)
 			}

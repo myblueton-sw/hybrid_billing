@@ -581,6 +581,71 @@ func TestSourceIntakePublicationExceptionIsExact(t *testing.T) {
 	}
 }
 
+func internalPoolPublication(src sourceFile, fn *ast.FuncDecl, sel *ast.SelectorExpr) bool {
+	if src.name != "demo_portfolio_internal.go" || receiverName(fn) != "internalRecord" || fn.Name.Name != "publish" || sel.Sel.Name != "Publish" {
+		return false
+	}
+	id, ok := sel.X.(*ast.Ident)
+	if !ok || id.Obj == nil {
+		return false
+	}
+	def, ok := id.Obj.Decl.(*ast.AssignStmt)
+	if !ok || def.Tok != token.DEFINE || len(def.Rhs) != 1 || len(def.Lhs) != 2 {
+		return false
+	}
+	first, ok := def.Lhs[0].(*ast.Ident)
+	if !ok || first.Obj != id.Obj {
+		return false
+	}
+	call, ok := def.Rhs[0].(*ast.CallExpr)
+	if !ok {
+		return false
+	}
+	ctor, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || ctor.Sel.Name != "NewRegistry" {
+		return false
+	}
+	pkg, ok := ctor.X.(*ast.Ident)
+	if !ok || pkg.Name != "sharedpool" || pkg.Obj != nil {
+		return false
+	}
+	for _, spec := range src.file.Imports {
+		if spec.Name == nil && spec.Path.Value == `"github.com/myblueton-sw/hybrid_billing/modules/sharedpool"` {
+			return true
+		}
+	}
+	return false
+}
+
+func TestInternalPoolPublicationBoundary(t *testing.T) {
+	for _, tc := range []struct {
+		source string
+		want   bool
+	}{
+		{"r, err := sharedpool.NewRegistry(); r.Publish()", true},
+		{"r, err := events.NewRegistry(); r.Publish()", false},
+		{"r, err := sharedpool.NewRegistry(); other.Publish()", false},
+		{"r, err := sharedpool.NewRegistry(); err.Publish()", false},
+		{"r, err := sharedpool.NewRegistry(); r.Dispatch()", false},
+	} {
+		file, err := parser.ParseFile(token.NewFileSet(), "", `package server; import "github.com/myblueton-sw/hybrid_billing/modules/sharedpool"; func (rec internalRecord) publish() {`+tc.source+"}", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fn := file.Decls[1].(*ast.FuncDecl)
+		sel := fn.Body.List[1].(*ast.ExprStmt).X.(*ast.CallExpr).Fun.(*ast.SelectorExpr)
+		src := sourceFile{"demo_portfolio_internal.go", file}
+		if internalPoolPublication(src, fn, sel) != tc.want || internalPoolPublication(sourceFile{"other.go", file}, fn, sel) {
+			t.Fatal(tc.source)
+		}
+		file.Imports[0].Name = ast.NewIdent("sharedpool")
+		file.Imports[0].Path.Value = `"github.com/myblueton-sw/hybrid_billing/modules/events"`
+		if internalPoolPublication(src, fn, sel) {
+			t.Fatal(tc.source)
+		}
+	}
+}
+
 func TestIntegrationActorsAndEffectsAreConfined(t *testing.T) {
 	restricted := map[string]bool{"Dispatch": true, "Confirm": true, "Redirect": true, "IssueToken": true, "CheckToken": true, "CheckEndpoint": true, "CheckEgress": true,
 		"ProposeKey": true, "ApproveKey": true, "RetireKey": true, "Publish": true, "Report": true}
@@ -609,7 +674,7 @@ func TestIntegrationActorsAndEffectsAreConfined(t *testing.T) {
 				}
 				owner, _ := sel.X.(*ast.SelectorExpr)
 				approvalSeed := src.name == "approvalseed.go" && fn.Name.Name == "seedApprovals" && name == "Confirm" && owner != nil && owner.Sel.Name == "approvals"
-				if restricted[name] && !approvalSeed && !demoSealConfirmation(src.name, fn, sel) && !sourceProtectedRulesConfirmation(src.name, fn, sel) && !sourceFinancialConfirmation(src.name, fn, sel) && !sourceApprovalReport(src.name, fn, sel) && !sourceFinancialAuthorityConfirmation(src.name, fn, sel) && !sourceInputCapabilityConstant(src.name, fn, sel) && !sourceDocumentCapabilityConstant(src.name, fn, sel) && !sourceResultCapabilityConstant(src.name, fn, sel) && !sourceInputConfirmation(src.name, fn, sel) && !sourceExportConfirmation(src.name, fn, sel) && !sourceIntakePublication(src.name, fn, sel) && fn.Name.Name != "seedIntegrations" && !(name == "Publish" && fn.Name.Name == "publishTrust") && !(name == "Publish" && src.name == "outbox.go" && fn.Name.Name == "relayPublish") &&
+				if restricted[name] && !approvalSeed && !demoSealConfirmation(src.name, fn, sel) && !sourceProtectedRulesConfirmation(src.name, fn, sel) && !sourceFinancialConfirmation(src.name, fn, sel) && !sourceApprovalReport(src.name, fn, sel) && !sourceFinancialAuthorityConfirmation(src.name, fn, sel) && !sourceInputCapabilityConstant(src.name, fn, sel) && !sourceDocumentCapabilityConstant(src.name, fn, sel) && !sourceResultCapabilityConstant(src.name, fn, sel) && !sourceInputConfirmation(src.name, fn, sel) && !sourceExportConfirmation(src.name, fn, sel) && !sourceIntakePublication(src.name, fn, sel) && !internalPoolPublication(src, fn, sel) && fn.Name.Name != "seedIntegrations" && !(name == "Publish" && fn.Name.Name == "publishTrust") && !(name == "Publish" && src.name == "outbox.go" && fn.Name.Name == "relayPublish") &&
 					!(name == "Dispatch" && fn.Name.Name == "dispatchDeliveries") && !(src.name == "connectorcmds.go" && fn.Name.Name == "connectorTrust" && (name == "ApproveKey" || name == "RetireKey") && sourceTrustReceiver(sel)) && !(src.name == "webhooksender.go" && fn.Name.Name == "deliverWebhooks" && (name == "Confirm" || name == "Report")) {
 					owner, _ := sel.X.(*ast.SelectorExpr)
 					if name != "Report" || owner == nil || owner.Sel.Name != "installer" && !(owner.Sel.Name == "recovery" && fn.Name.Name == "seedRecovery") &&

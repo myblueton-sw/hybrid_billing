@@ -154,7 +154,7 @@ test("the page header, the document title and the menu search read the same labe
   const app = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
   assert.match(app, /const pageTitle = .*navigationId \? pageTitleOf\(l, navigationId, operating\.profile\) : "";/);
   assert.match(app, /document\.title = `\$\{pageTitle \|\| "Hybrid Billing"\} · Hybrid Billing`;/);
-  assert.match(app, /\$\{local\(l, screenLabel\(s\.id, operating\.profile\)\)\} \$\{s\.id\}`/);
+  assert.match(app, /\$\{local\(l, screenLabel\(s\.id, operating\.profile\)\)\} \$\{costSearchTerms\(operating\.profile,s\.id,true\)\} \$\{privateAdmin && s\.id==="B03"\?local\(l,\[.*?\]\):""\} \$\{s\.id\}`/);
   assert.match(app, /mode=\{operating\}/);
   assert.match(app, /title=\{pageTitle\}/);
   assert.equal(app.includes("navigationLabels"), false);

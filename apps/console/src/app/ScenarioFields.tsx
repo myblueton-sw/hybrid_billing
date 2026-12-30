@@ -101,48 +101,69 @@ export function displayAmount(x: string, min = 2) {
 }
 
 export function GroupSummary({ t, s }: { t: T; s: Summary }) {
+  const amounts = s.monthly.map(Number);
+  const peak = Math.max(...amounts);
+  const drawable =
+    peak > 0 && amounts.every((n) => Number.isFinite(n) && n >= 0);
   return (
-    <div
-      className="fs-matrix"
-      tabIndex={0}
-      role="region"
-      aria-label="Hanul Group"
-    >
-      <table>
-        <caption>
-          Hanul Group · USD · {displayAmount(String(s.rows), 0)}{" "}
-          {t("source rows", "원천 데이터 행", "صفوف المصدر")}
-        </caption>
-        <thead>
-          <tr>
-            <th>{t("Affiliate", "계열사", "الشركة")}</th>
-            {s.months.map((m) => (
-              <th key={m}>
-                <bdi>{m}</bdi>
-              </th>
+    <div className="fs-breakdown">
+      <div className="fs-total">
+        <strong>
+          {t("Three months", "3개월 합계", "ثلاثة أشهر")}
+          <bdi dir="ltr">{displayAmount(s.total)} USD</bdi>
+        </strong>
+        {drawable && (
+          <div className="fs-bars" aria-hidden="true">
+            {s.months.map((month, i) => (
+              <div key={month}>
+                <bdi dir="ltr">{month}</bdi>
+                <bdi dir="ltr">{displayAmount(s.monthly[i])}</bdi>
+                <span>
+                  <i style={{ width: 100 * (amounts[i] / peak) + "%" }} />
+                </span>
+              </div>
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {[
-            ...s.affiliates,
-            { name: t("Total", "합계", "الإجمالي"), amounts: s.monthly },
-          ].map((x) => (
-            <tr key={x.name}>
-              <th scope="row">{x.name}</th>
-              {x.amounts.map((v, i) => (
-                <td key={i} data-label={s.months[i]}>
-                  <bdi dir="ltr">{displayAmount(v)}</bdi>
-                </td>
+          </div>
+        )}
+      </div>
+      <div
+        className="fs-matrix"
+        tabIndex={0}
+        role="region"
+        aria-label="Hanul Group"
+      >
+        <table>
+          <caption>
+            Hanul Group · USD · {displayAmount(String(s.rows), 0)}{" "}
+            {t("source rows", "원천 데이터 행", "صفوف المصدر")}
+          </caption>
+          <thead>
+            <tr>
+              <th>{t("Affiliate", "계열사", "الشركة")}</th>
+              {s.months.map((m) => (
+                <th key={m}>
+                  <bdi>{m}</bdi>
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <strong>
-        {t("Three months", "3개월 합계", "ثلاثة أشهر")} ·{" "}
-        <bdi dir="ltr">{displayAmount(s.total)} USD</bdi>
-      </strong>
+          </thead>
+          <tbody>
+            {[
+              ...s.affiliates,
+              { name: t("Total", "합계", "الإجمالي"), amounts: s.monthly },
+            ].map((x) => (
+              <tr key={x.name}>
+                <th scope="row">{x.name}</th>
+                {x.amounts.map((v, i) => (
+                  <td key={i} data-label={s.months[i]}>
+                    <bdi dir="ltr">{displayAmount(v)}</bdi>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -196,7 +217,10 @@ export function ComparisonView({
         {(["ri", "sp"] as const).map((key) => {
           const item = x[key];
           return (
-            <section key={key}>
+            <section
+              key={key}
+              data-loss={item.savings.startsWith("-") || undefined}
+            >
               <h4>
                 {key === "ri" ? "RI" : "Savings Plans"} ·{" "}
                 {item.savings.startsWith("-")

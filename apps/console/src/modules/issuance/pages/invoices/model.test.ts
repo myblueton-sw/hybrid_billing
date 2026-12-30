@@ -92,11 +92,11 @@ test("every refusal the command declares and every gate reason has plain words i
 
 test("mode labels follow S5.3 and never change amounts", () => {
   assert.equal(invoiceCopy("msp").t("en", "pageLabel"), "Invoices");
-  assert.equal(invoiceCopy("single_enterprise").t("en", "pageLabel"), "Chargeback statements");
+  assert.equal(invoiceCopy("single_enterprise").t("en", "pageLabel"), "Internal cost statements");
   assert.equal(invoiceCopy("group").t("en", "pageLabel"), "Invoices and internal statements");
-  assert.equal(invoiceCopy("single_enterprise").t("ko", "pageLabel"), "내부 비용 청구 명세서");
+  assert.equal(invoiceCopy("single_enterprise").t("ko", "pageLabel"), "내부 부담 명세서");
   assert.equal(invoiceCopy("group").t("ar", "pageLabel"), "الفواتير والكشوف الداخلية");
-  assert.equal(invoiceCopy("single_enterprise").t("en", "record"), "Record as issued for the chargeback run");
+  assert.equal(invoiceCopy("single_enterprise").t("en", "record"), "Record as issued for the internal cost run");
   assert.equal(invoiceCopy("group").t("en", "record"), "Record as issued for the bill run");
 });
 

@@ -11,7 +11,7 @@ import {
   checkedUpload,
   verifyComparison,
 } from "./scenario";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { text } from "../shared/copy";
 import { Button } from "../shared/controls/Button";
 import type { Locale } from "../shared/types";
@@ -187,12 +187,14 @@ export function CostAssistant({
           {t("Next 7 days", "향후 7일 예상 비용", "توقع الأيام السبعة التالية")}
         </dt>
         <dd>
-          {answer?.nextSeven != null ? money(answer.nextSeven) : missing} ·{" "}
-          {t(
-            "Assumes the last 7 days repeat. Requires full UTC days without gaps or negative daily totals. Net costs may include credits.",
-            "직전 7일의 비용이 반복된다고 가정합니다. UTC 기준으로 누락되거나 순비용이 음수인 날이 없어야 합니다. 순비용에는 크레딧이 포함될 수 있습니다.",
-            "بافتراض تكرار آخر 7 أيام كاملة بالتوقيت العالمي دون فجوات أو مجاميع يومية سالبة. قد تشمل التكاليف الصافية أرصدة دائنة.",
-          )}
+          {answer?.nextSeven != null ? money(answer.nextSeven) : missing}
+          <p>
+            {t(
+              "Assumes the last 7 days repeat. Requires full UTC days without gaps or negative daily totals. Net costs may include credits.",
+              "직전 7일의 비용이 반복된다고 가정합니다. UTC 기준으로 누락되거나 순비용이 음수인 날이 없어야 합니다. 순비용에는 크레딧이 포함될 수 있습니다.",
+              "بافتراض تكرار آخر 7 أيام كاملة بالتوقيت العالمي دون فجوات أو مجاميع يومية سالبة. قد تشمل التكاليف الصافية أرصدة دائنة.",
+            )}
+          </p>
         </dd>
       </>
     ),
@@ -230,10 +232,10 @@ export function CostAssistant({
   };
   return (
     <section className="fs-assist" aria-label={title}>
-      <h3>
-        {title}
-        {upload ? " · Hanul Group · 2026 Q3" : ""}
-      </h3>
+      <header className="fs-heading">
+        <h3>{title}</h3>
+        {upload && <bdi dir="ltr">Hanul Group · 2026 Q3</bdi>}
+      </header>
       <p id={upload ? "csv-help" : "cost-help"}>
         {upload
           ? t(
@@ -280,36 +282,41 @@ export function CostAssistant({
             />
           </label>
         )}
-        <input
-          dir="auto"
-          required
-          pattern=".*\S.*"
-          aria-label={t("Question", "질문", "السؤال")}
-          aria-describedby={upload ? "csv-help" : "cost-help"}
-          placeholder={t(
-            "What could next week cost?",
-            "다음 주 예상 비용은?",
-            "ما التكلفة المتوقعة للأسبوع المقبل؟",
-          )}
-          maxLength={300}
-          value={question}
-          readOnly={busy}
-          onChange={(event) => {
-            ask(event.target.value);
-            show(undefined);
-            setState("idle");
-          }}
-        />
-        <Button type="submit" busy={busy} variant="primary">
-          {busy
-            ? t("Analyzing…", "분석 중…", "جارٍ التحليل…")
-            : state === "error"
-              ? t("Retry", "다시 시도", "إعادة المحاولة")
-              : t("Analyze", "분석", "تحليل")}
-        </Button>
-        <small>
-          <bdi dir="ltr">{question.length}/300</bdi>
-        </small>
+        <div className="fs-question">
+          <label>
+            <span>
+              {t("Question", "질문", "السؤال")}
+              <bdi dir="ltr">{question.length}/300</bdi>
+            </span>
+            <input
+              dir="auto"
+              required
+              pattern=".*\S.*"
+              aria-label={t("Question", "질문", "السؤال")}
+              aria-describedby={upload ? "csv-help" : "cost-help"}
+              placeholder={t(
+                "What could next week cost?",
+                "다음 주 예상 비용은?",
+                "ما التكلفة المتوقعة للأسبوع المقبل؟",
+              )}
+              maxLength={300}
+              value={question}
+              readOnly={busy}
+              onChange={(event) => {
+                ask(event.target.value);
+                show(undefined);
+                setState("idle");
+              }}
+            />
+          </label>
+          <Button type="submit" busy={busy} variant="primary">
+            {busy
+              ? t("Analyzing…", "분석 중…", "جارٍ التحليل…")
+              : state === "error"
+                ? t("Retry", "다시 시도", "إعادة المحاولة")
+                : t("Analyze", "분석", "تحليل")}
+          </Button>
+        </div>
         {!upload && evidence.query.connections[0].split("--")[0] === "aws" && (
           <label className="fs-compare">
             <input
@@ -354,31 +361,38 @@ export function CostAssistant({
       <div role="status" aria-live="polite">
         {answer && (
           <>
-            <p>
-              {answer.focus
-                ? t(
-                    "Topic order by Qwen and rules",
-                    "Qwen과 규칙에 따른 표시 순서",
-                    "ترتيب المواضيع حسب Qwen والقواعد",
-                  )
-                : t(
-                    "Qwen unavailable. Showing calculated results.",
-                    "Qwen을 사용할 수 없어 계산 결과만 표시합니다.",
-                    "Qwen غير متاح. تُعرض النتائج المحسوبة.",
-                  )}
-            </p>
-            {answer.check && (
+            <div className="fs-insight">
               <p>
-                <strong>
-                  {t("Qwen suggests", "Qwen 추천", "اقتراح Qwen")}
-                </strong>{" "}
-                · {checks[answer.check]}
+                {answer.focus
+                  ? t(
+                      "Topic order by Qwen and rules",
+                      "Qwen과 규칙에 따른 표시 순서",
+                      "ترتيب المواضيع حسب Qwen والقواعد",
+                    )
+                  : t(
+                      "Qwen unavailable. Showing calculated results.",
+                      "Qwen을 사용할 수 없어 계산 결과만 표시합니다.",
+                      "Qwen غير متاح. تُعرض النتائج المحسوبة.",
+                    )}
               </p>
-            )}
+              {answer.check && (
+                <p>
+                  <strong>
+                    {t("Qwen suggests", "Qwen 추천", "اقتراح Qwen")}
+                  </strong>{" "}
+                  · {checks[answer.check]}
+                </p>
+              )}
+            </div>
             {answer.summary && <GroupSummary s={answer.summary} t={t} />}
             <dl>
               {[...new Set([answer.focus, ...topics])].map(
-                (k) => k && <Fragment key={k}>{sections[k]}</Fragment>,
+                (k) =>
+                  k && (
+                    <div key={k} className={`fs-topic fs-${k}`}>
+                      {sections[k]}
+                    </div>
+                  ),
               )}
             </dl>
             {evidence && (

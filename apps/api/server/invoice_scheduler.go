@@ -144,19 +144,6 @@ func (s *Server) executeScheduledInvoice(v scheduledInvoice) (status string) {
 	return "issued"
 }
 
-func invoiceTicks(stop <-chan struct{}, interval time.Duration, run func()) {
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-stop:
-			return
-		case <-ticker.C:
-			run()
-		}
-	}
-}
-
 func (s *Server) startInvoiceScheduler() {
 	if s.cfg.UnattendedInvoices {
 		s.startAutomation()
@@ -165,7 +152,7 @@ func (s *Server) startInvoiceScheduler() {
 	s.workers.Add(1)
 	go func() {
 		defer s.workers.Done()
-		invoiceTicks(s.stop, time.Second, s.runScheduledInvoices)
+		every(time.Second, s.stop, nil, s.runScheduledInvoices)
 	}()
 }
 

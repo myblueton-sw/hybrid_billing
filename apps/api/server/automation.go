@@ -98,7 +98,7 @@ func (s *Server) autoStanding(person string) bool {
 	if e != nil || !ok || u.Kind != identity.Human || u.State != identity.Active {
 		return false
 	}
-	d := s.admin.ExplainInstallation(person, ConsoleClient, gate.Request{Action: gate.OperateClosing, Kind: gate.InstallationKind, Resource: gate.Resource{WorkspaceID: s.bootWorkspace}}, s.clock())
+	d := s.explainRight(person, gate.OperateClosing, s.clock())
 	return d.Allowed && len(d.Delegations) == 0
 }
 func (s *Server) mayIssue(p autoPolicy, period string) bool {

@@ -220,8 +220,8 @@ func (s *Server) runAutomatic() {
 func (s *Server) startAutomation() {
 	s.automation = &automationState{policies: make(map[string]mandate), last: make(map[string]string), pending: make(map[string]dispatch)}
 	s.workers.Add(2)
-	go func() { defer s.workers.Done(); invoiceTicks(s.stop, time.Second, s.runAutomatic) }()
-	go func() { defer s.workers.Done(); invoiceTicks(s.stop, time.Second, s.runDispatch) }()
+	go func() { defer s.workers.Done(); every(time.Second, s.stop, nil, s.runAutomatic) }()
+	go func() { defer s.workers.Done(); every(time.Second, s.stop, nil, s.runDispatch) }()
 }
 
 func automaticClaimState(dir, key string) string {

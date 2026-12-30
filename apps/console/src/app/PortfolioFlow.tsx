@@ -16,7 +16,7 @@ export function Command({
   action: string;
   label: string;
   children?: ReactNode;
-  fields?: Record<string, string | number>;
+  fields?: Record<string, string | number | import("./PortfolioInternal").SavedScope>;
   disabled?: boolean;
   onComplete?: () => void;
 }) {

@@ -612,6 +612,27 @@
 .pf-month-actions[open] > summary {
   margin-block-end: var(--space-8);
 }
+@media (max-width: 48rem) {
+  .pf .pf-month-actions > summary {
+    display: grid;
+    grid-template-columns: var(--space-16) auto minmax(0, 1fr);
+    inline-size: 100%;
+    gap: var(--space-8);
+  }
+  .pf .pf-month-actions > summary > span {
+    margin-inline-end: 0;
+  }
+  .pf-month-actions > summary > span:first-child {
+    grid-column: 2 / -1;
+    text-wrap: balance;
+  }
+  .pf-month-actions > summary > .pf-state {
+    grid-column: 2;
+  }
+  .pf-month-actions > summary bdi {
+    white-space: nowrap;
+  }
+}
 .pf-ai-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(20rem, 36%);

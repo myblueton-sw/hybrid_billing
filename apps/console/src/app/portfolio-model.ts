@@ -60,6 +60,8 @@ export const clearScope = {
   business: "",
 };
 export type View = {
+  Internal?: {Phase: "preview" | "pending" | "approved"; Digest?: string; Approved?: string};
+  Saved?: {Revision: number; Views: import("./PortfolioInternal").SavedScope[] | null};
   Policy?: string;
   Overrides?: Record<string, string>;
   ContractRates?: Record<string, number>;
@@ -206,11 +208,13 @@ export function labels(p: Profile, t: Translator): Record<string, string> {
     B08: m
       ? t("Monthly settlement", "월 정산", "التسوية الشهرية")
       : e
-        ? t("Team costs", "팀별 비용", "تكاليف الفرق")
-        : t("Consolidated costs", "그룹 통합 비용", "التكاليف المجمعة"),
+        ? t("Team Showback", "팀별 Showback", "عرض تكاليف الفرق")
+        : t("Group Showback", "그룹 Showback", "عرض تكاليف المجموعة"),
     I01: m
       ? t("Invoices", "청구서", "الفواتير")
-      : t("Statements", "비용 명세서", "كشوف التكلفة"),
+      : e || g
+        ? t("Chargeback statements", "Chargeback 명세서", "كشوف التحميل الداخلي")
+        : t("Statements", "비용 명세서", "كشوف التكلفة"),
     R01: t("Cost analysis", "비용 분석", "تحليل التكلفة"),
     M01: t("My permissions", "내 조회 권한", "صلاحياتي"),
     mapping: t("Check mapping", "매핑 확인", "مراجعة الربط"),

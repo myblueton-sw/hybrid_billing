@@ -28,6 +28,25 @@
 }
 .pf-multi button span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .pf-multi svg { flex-shrink:0 }
+#main #content .pf .pf-multi[data-field="customer"] > button {
+  block-size: auto;
+  max-block-size: none;
+  padding-block: var(--space-8);
+  text-align: start;
+}
+.pf-multi[data-field="customer"] > button > span {
+  min-inline-size: 0;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  line-height: var(--text-14-lh);
+}
+@media (min-width: 48.01rem) {
+  #main #content .pf :is(.pf-query, .pf-report-query) .pf-multi[data-field="customer"] {
+    flex: 1.5 1 12rem;
+  }
+}
 #main #content .pf .pf-options {
   position:absolute;
   inset-block-start:calc(100% + var(--space-4));
@@ -69,4 +88,55 @@
   #main #content .pf .pf-multi {inline-size:100%}
   #main #content .pf .pf-options {inline-size:100%}
   #main #content .pf .pf-multi .pf-options label {min-block-size:44px}
+}
+#main #content .pf .pf-tools .pf-multi[data-field="area"] {
+  inline-size: min(15rem, 100%);
+}
+#main #content .pf .pf-tools .pf-multi[data-field="area"] > button {
+  block-size: auto;
+  max-block-size: none;
+  padding-block: var(--space-8);
+  text-align: start;
+}
+.pf-multi[data-field="area"] > button span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#main #content .pf .pf-multi[data-field="area"] .pf-options {
+  inline-size: 100%;
+}
+@media (min-width: 48.01rem) {
+  #main #content.pf-wrap .pf-top .pf-tools:has(> [data-field="area"]) {
+    display: grid;
+    grid-template-columns: auto minmax(9rem, 13rem) auto auto;
+    align-items: end;
+    gap: var(--space-12);
+    max-inline-size: 100%;
+  }
+  #main #content.pf-wrap .pf-top .pf-tools:has(> [data-field="area"]) > label {
+    display: grid;
+    gap: var(--space-4);
+  }
+}
+@media (max-width: 48rem) {
+  #main #content .pf .pf-tools .pf-multi[data-field="area"] {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    inline-size: 100%;
+  }
+}
+.pf .pf-view-group, .pf .pf-internal {
+  overflow-wrap: anywhere;
+  padding-block: var(--space-12);
+  border-block-end: 1px solid var(--border-divider);
+}
+.pf .pf-internal .pf-tools, .pf .pf-internal p {
+  margin-block: var(--space-8);
+}
+.pf .pf-internal details > details {
+  padding-inline-start: var(--space-12);
+}
+.pf .pf-internal details > bdi {
+  display: block;
+  margin-block: var(--space-12);
 }

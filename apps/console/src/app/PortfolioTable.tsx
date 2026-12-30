@@ -181,6 +181,7 @@ export function PortfolioTable(p: Panel) {
   const cost = portfolioCost(t, d),
     status = t("Status", "상태", "الحالة"),
     diff = t("Cost change", "원가 증감", "تغيّر التكلفة");
+  const share = t("Internal share", "내부 부담액", "الحصة الداخلية");
   const closing = m && screen === "B08";
   const documents = closing && d.Phase === "issued";
   const customers = m && screen === "O04";
@@ -201,7 +202,7 @@ export function PortfolioTable(p: Panel) {
         ? [
             t("Document", "문서 번호", "المستند"),
             cost,
-            ...(m ? [shownCharge] : []),
+            ...(m ? [shownCharge] : g ? [share] : []),
           ]
         : contracts
           ? [
@@ -271,7 +272,7 @@ export function PortfolioTable(p: Panel) {
                       : t("Provisional", "잠정 명세", "كشف مؤقت")}
                   </bdi>,
                   num(r.Cost),
-                  ...(m ? [num(r.Charge)] : []),
+                  ...(m ? [num(r.Charge)] : g ? [num(r.Transfer)] : []),
                 ]
               : contracts
                 ? [r.Contracts, contractRates(d, r), num(r.Cost), num(r.Charge)]
@@ -425,7 +426,7 @@ export function PortfolioTable(p: Panel) {
           )}
         </div>
       )}
-      {scoped && (bills || documents) && (
+      {scoped && (m || d.Profile === "personal") && (bills || documents) && (
         <small>
           {t(
             "Filtered amounts only. Open a document for its full amount.",
@@ -526,6 +527,8 @@ export function PortfolioDetails(p: Panel) {
   );
   const provider = (v: Line) =>
     d.Providers?.find((x) => x.ID === v.Provider)?.Name ?? v.Provider;
+  const internalShare = d.Profile === "group" && bills;
+  const share = t("Internal share", "내부 부담액", "الحصة الداخلية");
   const settlement = m && screen === "B08";
   const [account, setAccount] = useState(() => {
     if (!settlement) return;
@@ -577,7 +580,7 @@ export function PortfolioDetails(p: Panel) {
       </DetailButton>,
       ...(m ? [v.Contract] : []),
       num(v.Cost),
-      ...(m ? [num(v.Charge)] : []),
+      ...(m ? [num(v.Charge)] : internalShare ? [num(v.Transfer)] : []),
       <Ratio value={m ? v.Charge : v.Cost} total={m ? r.Charge : r.Cost} />,
     ],
   }));
@@ -613,13 +616,13 @@ export function PortfolioDetails(p: Panel) {
           size="compact"
           onClick={() =>
             download(
-              [...head, t("Cost", "비용", "التكلفة"), ...(m ? [t("Charges", "청구액", "الرسوم")] : [])],
+              [...head, t("Cost", "비용", "التكلفة"), ...(m ? [t("Charges", "청구액", "الرسوم")] : internalShare ? [share] : [])],
               lines.map((v) => [
                 v.Name,
                 v.Account,
                 ...(m ? [v.Contract] : []),
                 format(v.Cost),
-                ...(m ? [format(v.Charge)] : []),
+                ...(m ? [format(v.Charge)] : internalShare ? [format(v.Transfer)] : []),
               ]),
               r.ID + "-" + d.Month + "-USD",
             )
@@ -684,7 +687,7 @@ export function PortfolioDetails(p: Panel) {
           head={[
             ...head,
             portfolioCost(t, d),
-            ...(m ? [chargeLabel(t, d.Phase)] : []),
+            ...(m ? [chargeLabel(t, d.Phase)] : internalShare ? [share] : []),
             m
               ? t("Charge share", "청구액 비중", "حصة الرسوم")
               : t("Cost share", "비용 비중", "حصة التكلفة"),

@@ -120,14 +120,16 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 	var cmd ledgerCommand
 	var payload struct {
 		ledgerCommand
-		Revision       int
-		Team, Workload string
+		Revision        int
+		Team, Workload  string
+		InternalProfile string
+		Saved           *portfolioScope
 	}
 	post := r.Method == http.MethodPost
 	if post {
-		data, err := io.ReadAll(io.LimitReader(r.Body, 1025))
+		data, err := io.ReadAll(io.LimitReader(r.Body, 8193))
 		dec := json.NewDecoder(bytes.NewReader(data))
-		if r.URL.RawQuery != "" || err != nil || len(data) > 1024 || !uniqueJSONKeys(dec, 0) || dec.Decode(new(any)) != io.EOF || strictDecode(data, &payload) != nil {
+		if r.URL.RawQuery != "" || err != nil || len(data) > 8192 || !uniqueJSONKeys(dec, 0) || dec.Decode(new(any)) != io.EOF || strictDecode(data, &payload) != nil {
 			fail(w, 400, "request_invalid", req)
 			return
 		}
@@ -141,7 +143,7 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 	}
 	for k, values := range args {
 		switch k {
-		case "profile", "month", "scope", "id", "q", "state", "manager", "sort", "page", "provider", "account", "service", "sources", "slice", "customer", "documents":
+		case "profile", "month", "scope", "id", "q", "state", "manager", "sort", "page", "provider", "account", "service", "sources", "slice", "customer", "documents", "internal":
 		default:
 			fail(w, 400, "request_invalid", req)
 			return
@@ -172,7 +174,7 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "request_invalid", req)
 		return
 	}
-	if args.Has("slice") && !q.Slice || args.Has("customer") && (!q.Slice || q.Profile != "msp") || q.Slice && q.ID != "" {
+	if args.Has("slice") && (!q.Slice || q.ID != "" && !internalProfile(q.Profile)) || args.Has("customer") && (!q.Slice || q.Profile != "msp") {
 		fail(w, 400, "request_invalid", req)
 		return
 	}
@@ -187,7 +189,73 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return
 		}
-		if s.portfolioMember(active, answer, replayReviewUser) {
+		internal := sim
+		if sim.fixtures != nil && !active.alternateSample {
+			internal = sim.fixtures
+		}
+		reviewer := s.portfolioMember(active, answer, replayReviewUser)
+		if post && (payload.InternalProfile != "" || payload.Saved != nil || cmd.Action == "approve-internal" || cmd.Action == "submit-internal") {
+			admin := active.directDemo && answer.Workspace() == SampleWorkspace && answer.Role() == identity.Administrator && answer.User() == SampleAdmin && !s.held() && s.sampleWriteAllowed(answer)
+			if !internalProfile(payload.InternalProfile) || (!admin && !reviewer) || payload.Team != "" || payload.Workload != "" {
+				err = errPortfolioDenied
+				return
+			}
+			l, e := internal.ledger(active, s.clock())
+			if e != nil {
+				err = e
+				return
+			}
+			if cmd.Version != l.version() {
+				err = errSimulationConflict
+				return
+			}
+			if payload.Saved != nil {
+				if !admin || cmd.Action != "save-view" && cmd.Action != "remove-view" {
+					err = errPortfolioDenied
+					return
+				}
+				err = l.changeScope(payload.InternalProfile, payload.Revision, *payload.Saved, cmd.Action == "remove-view")
+			} else {
+				if !s.trainingPortal() || active.alternateSample || payload.Revision != 0 {
+					err = errPortfolioDenied
+					return
+				}
+				mapping, e := portfolioLoad(l.orgFile)
+				if e != nil {
+					err = e
+					return
+				}
+				err = l.decideInternal(payload.InternalProfile, cmd, answer.User(), mapping, s.clock())
+			}
+			if err == nil {
+				out = map[string]bool{"ok": true}
+			}
+			return
+		}
+		if args.Has("internal") {
+			if !reviewer || len(args) != 1 || args.Get("internal") != "pending" {
+				err = errPortfolioDenied
+				return
+			}
+			l, e := internal.ledger(active, s.clock())
+			if e != nil {
+				err = e
+				return
+			}
+			m, e := portfolioLoad(l.orgFile)
+			if e != nil {
+				err = e
+				return
+			}
+			queue, e := l.pendingInternal(m)
+			if e != nil {
+				err = e
+				return
+			}
+			out = map[string]any{"Internal": queue, "InternalVersion": l.version()}
+			return
+		}
+		if reviewer {
 			if r.URL.RawQuery != "" || post && cmd.Action != "approve" {
 				err = errPortfolioDenied
 				return
@@ -260,6 +328,22 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		v, e := ledger.view(q, answer.User(), state)
+		if e == nil && internalProfile(q.Profile) {
+			canWrite := answer.User() == SampleAdmin && s.sampleWriteAllowed(answer)
+			if canWrite {
+				book, load := ledger.scopes(q.Profile)
+				if load != nil {
+					err = load
+					return
+				}
+				v.Saved = &book
+			}
+			if !active.alternateSample && s.trainingPortal() {
+				if err = ledger.internalView(&v, q, state, canWrite); err != nil {
+					return
+				}
+			}
+		}
 		v.Training = s.trainingPortal() && answer.User() == SampleAdmin && !active.alternateSample && s.sampleWriteAllowed(answer) && q.Profile == "msp"
 		v.CanInquire = s.closingReadAllowed(answer) == "" && s.cfg.PortalPublication == "" && answer.User() == SampleAdmin && s.sampleWriteAllowed(answer)
 		if !strings.HasSuffix(r.URL.Path, "/query") {

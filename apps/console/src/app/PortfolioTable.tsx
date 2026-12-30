@@ -214,7 +214,7 @@ export function PortfolioTable(p: Panel) {
           : m
             ? [
                 closing
-                  ? t("Accounts", "계정 수", "الحسابات")
+                  ? d.Basis ? t("Allocations", "배분 항목", "التوزيعات") : t("Accounts", "계정 수", "الحسابات")
                   : t("Owner", "담당", "المسؤول"),
                 ...(documents ? [t("Invoices", "청구서", "الفواتير")] : []),
                 cost,
@@ -313,7 +313,7 @@ export function PortfolioTable(p: Panel) {
     rows[0].cells.push(num(d.Rows[0].Margin));
   }
   if (work && !m && d.Matches === 1 && rows.length === 1) {
-    head.push(t("Billing accounts", "청구 계정", "حسابات الفوترة"));
+    head.push(d.Basis ? t("Allocations", "배분 항목", "التوزيعات") : t("Billing accounts", "청구 계정", "حسابات الفوترة"));
     rows[0].cells.push(d.Rows[0].Services);
     if (bills && !g && !e) {
       head.push(g ? t("Internal share", "내부 배분", "حصة داخلية") : t("Budget", "예산", "الميزانية"));

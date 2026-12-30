@@ -32,6 +32,7 @@ type supplementalReceipt struct {
 	Periods                                [4]cycleAmounts
 }
 type sampleExport struct {
+	scheduled    []scheduledInput
 	Rates        map[string]int `json:",omitempty"`
 	Origin       string         `json:",omitempty"`
 	Tenant       string
@@ -62,12 +63,15 @@ type ledgerState struct {
 	Cases          []portalCaseRow
 }
 type sampleLedger struct {
-	inputs        func() ([]scheduledInput, error)
-	export        sampleExport
-	state         ledgerState
-	file, orgFile string
-	checked       time.Time
-	failure       error
+	common, original *sampleLedger
+	legacy           string
+	sourceCosts      [4]int64
+	inputs           func() ([]scheduledInput, error)
+	export           sampleExport
+	state            ledgerState
+	file, orgFile    string
+	checked          time.Time
+	failure          error
 }
 type ledgerEnvelope struct {
 	Digest  string
@@ -345,8 +349,11 @@ func (m *focusSimulation) readLedger(i int, now time.Time, revision int) (l *sam
 	}
 	l.export = stored
 	l.state = state
-	l.failure = nil
 	l.checked = now.UTC()
+	if scheduled && l.prepareCommon(fresh.scheduled) != nil {
+		return
+	}
+	l.failure = nil
 	return
 }
 func (m *focusSimulation) ledger(active session, now time.Time) (*sampleLedger, error) {

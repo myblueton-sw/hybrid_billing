@@ -231,7 +231,7 @@ func (s *Server) Start() error {
 			s.simulation.inputs = s.sampleInputs
 			s.simulation.pollInputs = func() ([]scheduledInput, error) { return s.readSampleInputs(schedulePoll) }
 			s.simulation.background = !s.manual && s.simulation.failure == nil
-			s.simulation.fixtures = &focusSimulation{file: s.simulation.file}
+
 		}
 		if !s.manual && s.simulation.failure == nil {
 			s.workers.Add(1)

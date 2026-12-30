@@ -63,3 +63,9 @@ Inspect the generated report and representative desktop/mobile screenshots in al
 The [platform-independence rule](../.agents/rules/platform-independence.md) applies to installation and operation. Portable npm commands replace the required Python/OS-specific server path. The included server binds loopback and serves only manifest-owned files; a normal static host can serve the built artifact separately. Windows/Linux are design targets, not verified host executions. This frontend design does not certify production installers or backend runtime portability.
 
 Every route exposes screen-design review controls and a current-state item-ID list. Local confirmation is scoped to the source-derived revision, locale, layout, exact width, visible state and item IDs. Records remain in the browser and can be exported for ticket/Git reconciliation. No local mark is authenticated project acceptance. Changed revision fingerprints preserve old evidence and request impact assessment; no-impact dependency changes need recorded assessment rather than automatic owner reapproval. Keep review tests isolated from the owner's browser profile. Build-generated revision metadata is derived from normalized source and shared dependency hashes; it is not manually edited.
+
+## S04 cost assistant verification
+
+For [HYB-558](features/HYB-558/plan.md), use a synthetic scheduled delivery in the cost explorer. Test prompt submission, missing history, unavailable Qwen, and switching source while a response is pending. Check Arabic amounts, keyboard focus and wrapping at 390px and desktop width.
+
+For the three-month synthetic path, generate the file with `python3 tools/group_cost_csv.py hanul.csv` from the repository root. Exercise the upload in all three languages, verify alternate savings and loss cases, and replace the file with invalid input to verify that prior amounts clear. Use the [scheduled source instructions](wiki/README.md#three-month-group-upload).

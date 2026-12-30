@@ -192,7 +192,7 @@ def period(provider, row):
     )
 
 
-def execute(schedule, q):
+def execute(schedule, q, observe=None):
     try:
         start, end = validate(q)
     except (TypeError, KeyError, ValueError, OverflowError):
@@ -263,6 +263,8 @@ def execute(schedule, q):
                     for ns, k, v in charge.labels or []
                 ):
                     continue
+                if observe is not None:
+                    observe(charge, raw)
                 matched += 1
                 unit = fields.get(MEASURES[basis])
                 meter = None

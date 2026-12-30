@@ -88,7 +88,8 @@ test("the older-review section keeps its own open state and the picker waits for
   assert.match(src, /<details className="cc-older" open=\{older\} onToggle=\{\(e\) => setOlder\(e\.currentTarget\.open\)\}>/);
   assert.doesNotMatch(src, /open=\{[^}]*typed/);
   assert.match(src, /if \(busy\) return;\n    setReview\(id\);/);
-  assert.match(src, /value=\{picked\} aria-busy=\{busy\}/);
-  assert.doesNotMatch(src, /disabled=\{busy\}/);
+  const picker = src.slice(src.indexOf("function ReviewPicker("));
+  assert.match(picker, /value=\{picked\} aria-busy=\{busy\}/);
+  assert.doesNotMatch(picker, /disabled=\{busy\}/);
   assert.match(src, /onClick=\{onOlder\}>\{c\.reviewById\(l\)\}/);
 });

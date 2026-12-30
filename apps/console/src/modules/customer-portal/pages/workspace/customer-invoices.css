@@ -457,7 +457,7 @@
   inline-size: 100%;
   min-block-size: 40px;
   padding-inline: var(--space-8);
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-input);
   border-radius: 0;
   font: inherit;
   font-size: var(--text-16);
@@ -503,13 +503,13 @@
   padding: var(--space-16);
 }
 .recipient main .recipient-unavailable h2 {
-  font-size: 20px;
+  font-size: var(--text-20);
   line-height: 28px;
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .recipient-unavailable p {
   max-inline-size: 64ch;
-  font-size: 16px;
+  font-size: var(--text-16);
   line-height: 24px;
 }
 .recipient-unavailable a {

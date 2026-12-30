@@ -77,3 +77,23 @@ For a partial invoice credit, follow the [tax correction rules](../features/HYB-
 This reference describes source and documented intent. It does not certify deployment, browser acceptance, permissions in a particular workspace or live financial outcomes.
 
 Source snapshot [1be2e7a6](https://github.com/myblueton-sw/hybrid_billing/tree/1be2e7a6f51c8a25784eeb04063d5858545fd959) · [HYB-539](https://linear.app/myblueton/issue/HYB-539). Runtime behavior remains UNVERIFIED.
+
+## Ask about one collected source
+
+In the scheduled [cost explorer](menus.md), authorized administrators select a verified delivery, billing month and currency. The [cost assistant](../../apps/console/src/app/CostAssistant.tsx) submits a pinned daily BilledCost query through the existing schedule API. No new permission is granted. The [analysis module](../../modules/focus_import/cost_assistant.py) computes exact net amounts. Forecasts assume the last seven days repeat. Daily or sparse deliveries often lack sufficient history.
+
+For optional local analysis run Ollama with `qwen3:0.6b` on the API host at 127.0.0.1 port 11434. The model selects a topic and diagnostic. A non-demo request uses a fixed intent and categorical signals only. Demo receipt questions reach the local model as typed. Use no personal data. The server calculates money even if the model is unavailable.
+
+For AWS EC2, enter one eligible SKU, region, term, quantity and no-upfront all-in hourly quotes. Verify scope, unused demand and fees before confirming. The comparison charges every hour of the receipt, applies each offer separately and excludes existing commitments. It requires a single identified subaccount, uniform on-demand prices and hour-aligned usage. Missing hours count as zero only under the completeness assumption. Estimates are conditional and do not authorize a purchase.
+
+## Three-month group upload
+
+1. Use the [local installation](install-and-build.md) with the scheduler enabled. Pass absolute paths for `-focus-python` and `-focus-schedule` (the latter points to [tools/focus_schedule.py](../../tools/focus_schedule.py)) to hb-api. Use a signed-in authorized administrator.
+2. Run `python3 tools/group_cost_csv.py hanul.csv` in the repository root with Python 3.13. The [generator](../../tools/group_cost_csv.py) creates a new CSV and refuses to overwrite. It uses fictional Hanul Group accounts and a FOCUS-style subset, not a provider export or conformance claim.
+3. Open `#/source-data?schedule=1` in Cost explorer. Expand **Upload synthetic group CSV**. Choose the file and review the question and assumed prices. Analyze sends the selected file compressed to POST on the schedule route ending in `/scenario`. Use a secure browser context such as localhost. This submission is separate from the tab-only private preview.
+4. The template has 23,000 ordered records for five affiliates in July through September 2026 UTC. Keep the identifiers, timestamps and row order intact. Quantity times x_BilledUnitPrice must equal BilledCost. The server checks the template and returns aggregates without storing the CSV. Neither invoice nor ledger changes. Only categorical signals and fixed intent reach local Qwen.
+5. Compare the three-month alternatives. The example assumes a shared 2,900-instance pool, one-year hypothetical RI and SP rates of USD 0.62 and 0.71 per instance-hour respectively. SP commits to USD 2,059 per hour. Switching term requires a corresponding rate change. The model does not fetch prices. See the [contract and verification](../features/HYB-558/plan.md).
+
+## Customer invoice styles
+
+The [customer invoice stylesheet](../../apps/console/src/modules/customer-portal/pages/workspace/customer-invoices.css) uses the shared input border for invoice search and the 20px, 16px and strong type tokens for the unavailable notice. Run the [token guard](../../apps/console/src/shared/style-tokens.test.ts) when changing these styles.

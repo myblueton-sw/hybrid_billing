@@ -14,6 +14,7 @@ import { pageOf } from "../modules/history/pages/activity-history/api";
 import { detailOf, listOf } from "../modules/organizations/pages/customer-hub/hub-api";
 import { detailBody, listBody, stateDetailBody, stateListBody } from "../modules/organizations/pages/customer-hub/hub-fixtures";
 import { typeLabel } from "../modules/organizations/pages/customer-hub/hub-copy";
+import { homeCopy } from "../modules/operations/pages/overview/home-copy";
 import { pageDescriptionOf } from "./page-title";
 
 const assetStub = /\.(css|svg)(\?.*)?$/;
@@ -56,9 +57,9 @@ test("the section order and each section's membership are the same in every mode
   }
   assert.deepEqual(sectionOrder(nav("en", { profile: "msp", known: false })), fixed);
   const expected: Record<OperatingProfile, Record<string, string[]>> = {
-    msp: { customers: ["O04", "O03", "O01", "B04", "B05"], costs: ["S04", "B01", "B03", "B06", "B07", "S02", "S01", "S03", "S06"] },
-    single_enterprise: { customers: ["O04", "O01", "O03", "B04", "B05"], costs: ["B03", "S04", "B01", "B06", "B07", "S02", "S01", "S03", "S06"] },
-    group: { customers: ["O01", "O04", "O03", "B04", "B05"], costs: ["S04", "B01", "B03", "B06", "B07", "S02", "S01", "S03", "S06"] },
+    msp: { customers: ["O04", "O03", "O01", "B04", "B05"], costs: ["S04", "B03", "S02", "B01", "B06", "B07", "S01", "S03", "S06"] },
+    single_enterprise: { customers: ["O04", "O01", "O03", "B04", "B05"], costs: ["B03", "S04", "S02", "B01", "B06", "B07", "S01", "S03", "S06"] },
+    group: { customers: ["O01", "O04", "O03", "B04", "B05"], costs: ["S04", "B03", "S02", "B01", "B06", "B07", "S01", "S03", "S06"] },
   };
   for (const profile of operatingProfiles) {
     const html = nav("en", known(profile), "O04");
@@ -122,7 +123,7 @@ const actions = (html: string) => ({
   buttons: [...html.matchAll(/<(?:button|a)\b/g)].length,
 });
 
-test("U01 shows the same amounts and actions in every mode; only the customer noun changes", () => {
+test("U01 shows the same amounts and actions in every mode; the run link names the period outside MSP", () => {
   const query = new URLSearchParams("lang=en");
   const recent = { kind: "loaded" as const, entries: pageOf(historyBody).entries };
   for (const l of locales) {
@@ -132,10 +133,19 @@ test("U01 shows the same amounts and actions in every mode; only the customer no
         <HomeBody l={l} summary={summaryOf(summaryBody())} query={query} recent={recent} narrow={false} />
       </>);
     const base = render("msp");
-    for (const profile of ["single_enterprise", "group", null]) {
+    for (const profile of ["single_enterprise", "group", null] as const) {
       const other = render(profile);
+      let comparable = other;
+      if (profile) {
+        const label = homeCopy(profile).h.openRun(l, { period: summaryOf(summaryBody()).period });
+        const link = /<p><a href="[^"]+">([^<]+)<\/a><\/p>/.exec(other);
+        assert.ok(link);
+        assert.match(visible(link[1]), /2027-01/);
+        assert.equal(visible(link[1]), visible(label));
+        comparable = other.replace(link[0], "");
+      }
       assert.ok(money(base).length > 5 && actions(base).hrefs.length > 3);
-      assert.deepEqual(money(other), money(base), `${l} ${profile}`);
+      assert.deepEqual(money(comparable), money(base), `${l} ${profile}`);
       assert.deepEqual(actions(other), actions(base), `${l} ${profile}`);
     }
   }
@@ -245,6 +255,10 @@ test("enterprise and group U01 and O04 name no customer, and enterprise names no
     for (const profile of ["single_enterprise", "group"] as const) {
       const home = homeText(l, profile);
       const hub = hubText(l, profile);
+      const inquiry = profile === "group"
+        ? { en: /Select a group company to review inquiries/, ko: /계열사를 선택하면 월별 문의/, ar: /اختر شركة من المجموعة لمراجعة الاستفسارات/ }
+        : { en: /Select a department to review inquiries/, ko: /부서를 선택하면 월별 문의/, ar: /اختر قسمًا لمراجعة الاستفسارات/ };
+      assert.match(hub, inquiry[l]);
       assert.deepEqual(leftover(home, nouns[l].customer), [], `U01 ${profile} ${l}`);
       assert.deepEqual(leftover(hub, nouns[l].customer), [], `O04 ${profile} ${l}`);
       assert.equal(nouns[l].customer.test(pageDescriptionOf(l, "O04", profile) ?? ""), false, `O04 purpose ${profile} ${l}`);

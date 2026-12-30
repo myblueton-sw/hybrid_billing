@@ -157,10 +157,12 @@ test("codes read as words with the code beneath; an unknown code stays as the co
   assert.match(text(w(reasonWords, "counter_gap")), /Gap in readings/);
 });
 
-test("the usage period form says the format and refuses a period that is not UTC or runs backwards", () => {
+test("the usage period form shows UTC guidance and applies the period through live filtering", () => {
   const form = html(<UsageForm l="en" from="2026-12-03T00:00:00Z" to="2026-12-04T00:00:00Z" onShow={noop} />);
   assert.match(text(form), /Format: 2026-12-03T00:00:00Z \(UTC\)\./);
   assert.match(form, /aria-describedby="[^"]+"/);
-  assert.match(form, /type="submit" class="button vm-button" data-variant="secondary">Show usage/);
+  assert.match(form, /<form [^>]*data-live-filter=""/);
+  assert.equal((form.match(/<input /g) ?? []).length, 2);
+  assert.doesNotMatch(form, /type="submit"/);
   assert.doesNotMatch(form, /aria-invalid/);
 });

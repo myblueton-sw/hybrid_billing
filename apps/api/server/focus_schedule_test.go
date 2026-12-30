@@ -55,6 +55,25 @@ func TestScheduleOwnerBinding(t *testing.T) {
 	if !request("paired", "fixture") || request("other", "fixture") || request("paired", "stale") {
 		t.Fatal("session binding")
 	}
+	for _, tc := range []struct {
+		pair string
+		want int
+	}{{"unpaired", 403}, {"paired", 200}} {
+		r := httptest.NewRequest(http.MethodPost, "/api/owner/focus-schedule/scenario", strings.NewReader("{}"))
+		r.Host = "127.0.0.1:8820"
+		r.Header.Set("Origin", "http://127.0.0.1:5173")
+		r.Header.Set(clientHeader, ConsoleClient)
+		r.Header.Set("Sec-Fetch-Site", "same-origin")
+		r.Header.Set("X-HB-Local-Client", "1")
+		r.Header.Set(csrfHeader, "fixture")
+		r.AddCookie(owner)
+		r.AddCookie(&http.Cookie{Name: CookieName, Value: tc.pair})
+		w := httptest.NewRecorder()
+		f.s.ownerHandler().ServeHTTP(w, r)
+		if w.Code != tc.want {
+			t.Fatal("owner scenario", w.Code, tc.want)
+		}
+	}
 	f.s.dropSession(v, "")
 	if request("paired", "fixture") {
 		t.Fatal("revoked")

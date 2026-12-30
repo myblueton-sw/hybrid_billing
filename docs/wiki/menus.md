@@ -27,6 +27,8 @@ The [session profile](../../apps/console/src/service/api.ts) determines the labe
 | I01 | 청구서 / Invoices | 내부 비용 청구 명세서 / Chargeback statements | 청구서·내부 명세서 / Invoices and internal statements |
 | O04 | 고객 / Customers | 부서 / Departments | 계열사 / Group companies |
 
+On O04, select a customer in MSP mode, a department in enterprise mode or a group company in group mode to [review inquiries by month](../../apps/console/src/modules/organizations/pages/customer-hub/List.tsx).
+
 ## Compare costs in the demo portfolio
 
 On **Home**, select multiple providers, billing accounts or business services. MSP users can also select multiple customers. The [filters](../../apps/console/src/app/PortfolioFilters.tsx) update immediately. A row can match any selection in one field and must match every field in use. For example, selecting AWS and Google Cloud plus two customers limits the results to those providers for those customers.
@@ -92,7 +94,7 @@ Order for `single_enterprise` is B03 → S04 → B01 → B06 → B07.
 
 | Screen | Menu label | Route | Parent or audience | Task and availability |
 | --- | --- | --- | --- | --- |
-| [S04](../../apps/console/src/modules/sources/screens.json) | 비용 탐색기 / Cost explorer | `#/source-data` | Direct entry | Explore collected source costs by month, provider and account, and inspect the rows and runs behind them. |
+| [S04](../../apps/console/src/modules/sources/screens.json) | 비용 탐색기 / Cost explorer | `#/source-data` | Direct entry | Explore collected source costs by month, provider and account, and inspect the rows and runs behind them. In the scheduled view (`#/source-data?schedule=1`), administrators can choose Analyze below a verified supplier service table for cost changes, a seven-day scenario and savings checks. Qwen can suggest a next check supported by the cost data. Local Qwen can analyze categorical signals from verified costs. For AWS EC2, compare assumed quotes on one SKU. Use **Upload synthetic group CSV** for an isolated three-month simulation with a separate submission. Estimates and usage-only deliveries are excluded. |
 | [B01](../../apps/console/src/modules/pricing/screens.json) · [spec](../../docs/ui/screens/B01/spec.md) | 인프라 원가 구성 / Infrastructure cost composition | `#/cost-pools` | Direct entry | See how infrastructure costs are composed before they are allocated. |
 | [B02](../../apps/console/src/modules/sources/screens.json) | 계측·자산 이력 / Metering and asset history | `#/meters` | B01 | Review VM collection, assets, daily usage records, attribution and usage statements. |
 | [B03](../../apps/console/src/modules/pricing/screens.json) · [spec](../../docs/ui/screens/B03/spec.md) | 배분 / Allocation | `#/allocations` | Direct entry | Define how shared costs are split across organizations and contracts. |

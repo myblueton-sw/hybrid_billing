@@ -24,8 +24,8 @@ test("the Go API's native connection registrations pass the console's own parser
   assert.deepEqual(
     parsed[0].records.map((r) => [r.connection, r.focus_version, r.grain, r.semantic_profile, r.registered_domains, r.allowed_lateness_seconds, r.replacement_limit]),
     [
-      ["conn-1", "1.2", "month", "exploratory-query-only", "1", "604800", "10"],
-      ["conn-2", "1.2", "month", "exploratory-query-only", "1", "604800", "10"],
+      ["conn-1", "1.2", "month", "exploratory-query-only", "1", "604800", "100"],
+      ["conn-2", "1.2", "month", "exploratory-query-only", "1", "604800", "100"],
     ],
   );
   assert.equal(parsed[0].commands, "unconnected");

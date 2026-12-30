@@ -81,9 +81,9 @@ export const words = {
     "الإصدار وملف التفسير وبداية الفترة هي بيانات تسجيل؛ وفي التسجيل المفتوح تُظهر نهاية الفترة الأشهر القابلة للقراءة حتى الآن. لا تثبت دعم المورد أو المنتج أو شهادة المطابقة.",
   ],
   tableHint: [
-    "화면 폭에 따라 핵심 열을 표시합니다. 연결을 선택하면 모든 등록 근거를 확인할 수 있습니다.",
-    "The table prioritizes key columns for the available width. Select a connection to inspect all registration evidence.",
-    "يعرض الجدول الأعمدة الأساسية بحسب المساحة المتاحة. حدد اتصالًا لفحص جميع أدلة التسجيل.",
+    "종료일이 없는 연결은 현재 조회 가능한 기간까지 표시합니다. 연결 ID를 선택하면 등록 근거를 확인할 수 있습니다.",
+    "For open registrations, the end marks the limit of the months currently available. Select a connection ID to see all registration details.",
+    "إذا كان التسجيل مفتوحًا، تقتصر الفترة على الأشهر المتاحة حاليًا. اختر معرّف الاتصال لعرض تفاصيل التسجيل.",
   ],
   connection: ["연결 ID", "Connection ID", "معرّف الاتصال"],
   version: ["원천 FOCUS 버전", "Source FOCUS version", "إصدار FOCUS للمصدر"],
@@ -109,6 +109,7 @@ export const words = {
     "Registered domains are not source-discovered or collected account counts.",
     "النطاقات المسجلة ليست عدد الحسابات المكتشفة أو المجمعة من المصدر.",
   ],
+  endExclusive: ["종료 — 제외", "End — exclusive", "النهاية — غير مشمولة"],
   from: ["시작 — 포함", "Start — inclusive", "البداية — مشمولة"],
   to: [
     "종료 — 제외 (종료가 없는 등록은 지금까지 읽을 수 있는 달까지)",

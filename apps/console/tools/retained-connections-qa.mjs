@@ -122,6 +122,13 @@ async function layout(page, locale) {
         e.getClientRects().length &&
         getComputedStyle(e).visibility !== "hidden";
       return {
+        collapsedTimes: [...el.querySelectorAll(".retained-connection-interval time")]
+          .filter(visible)
+          .filter((time) => {
+            const line = parseFloat(getComputedStyle(time).lineHeight);
+            return time.clientWidth === 0 || time.scrollWidth > time.clientWidth + 1 ||
+              time.offsetHeight > line * 3 + 2;
+          }).length,
         overflow: document.documentElement.scrollWidth > innerWidth + 2,
         dir: document.documentElement.dir,
         fonts: [...document.fonts]
@@ -154,6 +161,7 @@ async function layout(page, locale) {
       };
     });
   assert.equal(m.overflow, false);
+  assert.equal(m.collapsedTimes, 0, "UTC interval must fit in at most three lines");
   assert.equal(m.dir, locale === "ar" ? "rtl" : "ltr");
   assert(
     m.fonts.some((x) =>
@@ -202,6 +210,8 @@ async function layout(page, locale) {
             await p.locator(".retained-connection-counter").count(),
             ["connections", "capabilities"].includes(view) ? 1 : 0,
           );
+          if (expectedTotal !== undefined && expectedTotal <= 25)
+            assert.equal(await p.locator(".retained-connection-pagination").count(), 0);
           await layout(p, locale);
           await snap(p, `actual-${view}-${locale}-${width}`);
           checks.push("actual-" + view + "-" + locale + "-" + width);

@@ -1,0 +1,63 @@
+#main #content .pf .pc-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-16);
+  align-items: start;
+  padding-block: var(--space-16);
+  margin: 0;
+  border-block: 1px solid var(--border-divider);
+  font-variant-numeric: tabular-nums;
+}
+.pc-summary dt,
+.pc-summary small,
+.pc-prior span {
+  color: var(--text-muted);
+  font-weight: var(--weight-regular);
+  font-size: var(--text-14);
+}
+#main #content .pf .pc-summary dd {
+  margin: var(--space-4) 0 0;
+}
+.pc-summary dt + dd {
+  font-size: var(--text-24);
+  font-weight: var(--weight-strong);
+  line-height: var(--text-32-lh);
+  overflow-wrap: anywhere;
+}
+.pc-prior,
+.pc-drivers {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-16);
+  font-size: var(--text-14);
+  font-variant-numeric: tabular-nums;
+}
+.pc-drivers details:not([open]) {
+  margin-inline-start: auto;
+}
+.pc-drivers details[open] {
+  flex-basis: 100%;
+}
+.pc-drivers summary {
+  cursor: pointer;
+  padding-block: var(--space-8);
+}
+@media (max-width: 48rem) {
+  .pc-drivers summary {
+    min-block-size: 2.75rem;
+  }
+  .pc-summary > div {
+    display: grid;
+    align-items: baseline;
+    grid-template-columns: 1fr auto;
+    gap: 0 var(--space-8);
+  }
+  .pc-summary .pc-prior {
+    grid-column: 1 / -1;
+    justify-content: end;
+  }
+  .pc-summary dt + dd {
+    font-size: var(--text-20);
+  }
+}

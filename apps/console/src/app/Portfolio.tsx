@@ -1,3 +1,4 @@
+import "./portfolio-cost-summary.css";
 import {DirectoryManager} from "./PortfolioDirectory";
 import {UnitDetail} from "./PortfolioUnitDetail";
 import { Fragment, useEffect, useState } from "react";
@@ -173,7 +174,21 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
   const update = (changes: Record<string, string>) => {
     location.hash = href(screen, changes);
   };
+  const basisAmounts = data?.Basis && <>
+    {data.Basis.Source != null && (
+      <span>{t("Monthly source cost", "월 전체 원가", "إجمالي تكلفة المصدر للشهر")}
+        {" "}<bdi dir="ltr">{format(data.Basis.Source)} USD</bdi>
+      </span>
+   )}
+    <span>{t("Billing accounts in scope", "선택 범위 청구 계정", "حسابات الفوترة في النطاق")}
+      {" "}<bdi dir="ltr">{data.Basis.Accounts}</bdi>
+    </span>
+    <span>{t("Assigned cost in scope", "선택 범위 귀속 원가", "التكلفة المخصصة للنطاق")}
+      {" "}<bdi dir="ltr">{format((data.Detail ?? data.Summary).Cost)} USD</bdi>
+    </span>
+  </>;
   const main = screen === "U01";
+  const summaryView = ["B03","B08","S04"].includes(screen) || (internal && screen==="I01");
   const e = profile === "single_enterprise",
     m = profile === "msp";
   return (
@@ -356,19 +371,10 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
         </div>
         {data?.Basis && !error && !pending && allowed && !manage && (
           <div className="pf-basis">
-            {data.Basis.Source != null && (
-              <span>{t("Monthly source cost", "월 전체 원가", "إجمالي تكلفة المصدر للشهر")}
-                <bdi dir="ltr">{format(data.Basis.Source)} USD</bdi>
-              </span>
-            )}
-            <span>{t("Billing accounts in scope", "선택 범위 청구 계정", "حسابات الفوترة في النطاق")}
-              <bdi dir="ltr">{data.Basis.Accounts}</bdi>
-            </span>
-            <span>{t("Assigned cost in scope", "선택 범위 귀속 원가", "التكلفة المخصصة للنطاق")}
-              <bdi dir="ltr">{format((data.Detail ?? data.Summary).Cost)} USD</bdi>
-            </span>
+            {!summaryView && basisAmounts}
             <details>
               <summary>{t("Cost basis", "집계 기준", "أساس التكلفة")}</summary>
+              {summaryView && <div className="pf-tools">{basisAmounts}</div>}
               <p>{t(
                 "Scheduled FOCUS billed costs. Usage-only records and estimates are excluded. Profiles simulate different assignments of the same costs and quantities. List searches narrow the rows only.",
                 "자동 수집한 FOCUS 청구 비용에서 사용량 전용 자료와 추정액을 제외했습니다. 각 이용 유형은 같은 원가와 수량을 다르게 배분한 데모입니다. 목록 검색은 표시할 행만 좁힙니다.",

@@ -1,3 +1,4 @@
+import { CostSummary } from "./PortfolioCostSummary";
 import { isValidElement, useState, type ReactNode } from "react";
 import { DetailAmounts, DetailButton, DetailDrawer } from "./PortfolioWorkspace";
 import { AllocationAmounts, CostEvidence } from "./PortfolioEvidence";
@@ -435,15 +436,6 @@ export function PortfolioTable(p: Panel) {
           )}
         </small>
       )}
-      {scoped && closing && !documents && (
-        <small>
-          {t(
-            "Open a customer for full details.",
-            "고객을 선택하면 전체 내역을 확인할 수 있습니다.",
-            "اختر عميلاً لعرض التفاصيل الكاملة.",
-          )}
-        </small>
-      )}
       <Grid title={title} t={t} rows={rows} total={d.Matches} head={head} />
       {!home && last > 1 && (
         <div className="pf-pages">
@@ -640,12 +632,16 @@ export function PortfolioDetails(p: Panel) {
           {state(r.Status, p)}
         </div>
       </div>
-      {(!lone || lone.Cost !== r.Cost || (m && lone.Charge !== r.Charge)) && <DetailAmounts items={amounts} />}
+      {settlement ? <CostSummary p={p} items={[
+        [portfolioCost(t,d),r.Cost,r.Prior],
+        [chargeLabel(t,d.Phase),r.Charge],
+        [t("Margin","마진","الهامش"),r.Charge-r.Cost],
+      ]}/> : (!lone || lone.Cost !== r.Cost || (m && lone.Charge !== r.Charge)) && <DetailAmounts items={amounts} />}
       {!settlement && <div className="pf-tools">
         <bdi>{m ? r.Manager : (names[r.Division] ?? r.Division)}</bdi>
         {m && <span>{t("Contract markup", "계약 가산율", "نسبة الزيادة التعاقدية")} {contractRates(d, r)}</span>}
       </div>}
-      {m && reasons[r.Status] && <p>{reasons[r.Status]}</p>}
+      {m && (!settlement || ["mapping","contract"].includes(r.Status)) && reasons[r.Status] && <p>{reasons[r.Status]}</p>}
       {bills && (
         <small>
           {t(
@@ -703,7 +699,10 @@ export function PortfolioDetails(p: Panel) {
             close={lone ? undefined : () => select(undefined)}
             t={t}
           >
-            <AllocationAmounts p={p} row={selected} base={invoice?.Base} />
+            {settlement && lone ? <details className="pf-evidence">
+              <summary>{t("Calculation","계산 내역","تفاصيل الحساب")}</summary>
+              <AllocationAmounts p={p} row={selected} base={invoice?.Base} />
+            </details> : <AllocationAmounts p={p} row={selected} base={invoice?.Base} />}
             <CostEvidence p={p} row={selected} />
             <div className="pf-tools">
               {invoice && <a href={href("I01", {

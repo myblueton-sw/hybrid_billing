@@ -1,3 +1,4 @@
+import { CostSummary } from "./PortfolioCostSummary";
 import { AllocationAmounts, CostEvidence } from "./PortfolioEvidence";
 import { AccountCost } from "./PortfolioAccountCost";
 import { Pricing } from "./PortfolioMeter";
@@ -121,9 +122,32 @@ function TraceLink({ p, r }: { p: FlowProps; r: Account }) {
 
 function RecordDetails({ p, r }: { p: FlowProps; r: Account }) {
   const { data: d, t, screen, href, names } = p;
+  const internal = d.Profile === "group" || d.Profile === "single_enterprise";
+  const items: [string, number, number?][] = [
+    [internal ? t("Assigned cost", "귀속 원가", "التكلفة المخصصة") : portfolioCost(t, d), r.Cost, r.Prior],
+  ];
+  if (internal) {
+    items.push(
+      [t("Internal share", "내부 부담액", "الحصة الداخلية"), r.Transfer],
+      [t("Remaining cost", "잔여 원가", "التكلفة المتبقية"), r.Cost - r.Transfer],
+    );
+  } else if (d.Profile === "msp") {
+    items.push(
+      [chargeLabel(t, d.Phase), r.Charge],
+      [t("Margin", "마진", "الهامش"), r.Charge - r.Cost],
+    );
+  }
   return (
     <>
-      <AllocationAmounts p={p} row={r} />
+      {screen === "S03" ? <AllocationAmounts p={p} row={r} /> : <>
+        <CostSummary p={p} items={items} />
+        {(d.Profile === "msp" || d.Evidence?.[r.Account]) && (
+          <details className="pf-evidence">
+            <summary>{t("Calculation", "계산 내역", "تفاصيل الحساب")}</summary>
+            <AllocationAmounts p={p} row={r} />
+          </details>
+        )}
+      </>}
       <CostEvidence p={p} row={r}>
         <dl className="pf-attributes">
           <div><dt>FOCUS</dt><dd><bdi>{r.Version}</bdi></dd></div>
@@ -237,7 +261,6 @@ export function Sources(p: FlowProps) {
   const filtered = rows
     .filter(
       (r) =>
-        (inScope(accountID,r.Account) || inScope(accountID,d.SourceAccounts?.[r.Account] ?? "")) &&
         (inScope(service,r.Service)) &&
         (!search ||
           [
@@ -376,6 +399,11 @@ export function Sources(p: FlowProps) {
   const customers = new Set(filtered.map((x) => x.Owner)).size;
   const providersInScope = new Set(filtered.map((x) => x.Provider)).size;
   const badge = d.SourceAccounts ? t("Allocations", "배분 항목", "التوزيعات") : t("Accounts", "계정 수", "الحسابات");
+  if (!source && !filtered.length && !supplemental.length && !overview)
+    return <div className="pf-result" role="status">
+      {t("No matching costs", "조회 조건에 맞는 원가가 없습니다.", "لا توجد تكاليف مطابقة")}
+      <a href={href(screen, {provider:"",account:"",business:"",customer:"",keyword:"",area:""})}>{t("Reset filters","필터 초기화","إعادة ضبط عوامل التصفية")}</a>
+    </div>;
   return (
     <>
       {!lone && !source && !onlyExtra && (
@@ -496,32 +524,8 @@ export function Sources(p: FlowProps) {
         {!source ? (
           <small>
             {map ? (
-              aggregate ? (
-                t(
-                  "Allocated costs exclude contract markup.",
-                  "배분 원가에는 계약 가산액이 포함되지 않습니다.",
-                  "لا تشمل التكاليف الموزعة هامش الزيادة التعاقدي.",
-                )
-              ) : d.Phase === "open" ? (
-                t(
-                  "Select an item to review its cost and edit the contract markup or allocation.",
-                  "항목을 선택하면 원가를 확인하고 계약 요율이나 배분을 변경할 수 있습니다.",
-                  "اختر بندًا لمراجعة تكلفته وتعديل الزيادة التعاقدية أو التوزيع.",
-                )
-              ) : (
-                t(
-                  "Settled month · Read only",
-                  "정산 확정 월 · 조회 전용",
-                  "تم تأكيد التسوية · للقراءة فقط",
-                )
-              )
-            ) : overview ? (
-              t(
-                "Select a provider to see accounts.",
-                "공급사를 선택하면 청구 계정별 비용을 볼 수 있습니다.",
-                "اختر المزوّد لعرض الحسابات.",
-              )
-            ) : (
+              d.Phase !== "open" && t("Settled · Read only", "정산 확정 · 조회 전용", "تمت التسوية · للقراءة فقط")
+            ) : !overview && (
               <a
                 href={href(screen, {
                   provider: "",
@@ -841,16 +845,22 @@ export function Sources(p: FlowProps) {
         <DetailDrawer
           key={JSON.stringify([d.Version, d.Month, selected.Account, selected.Owner, selected.Contract, selected.Service])}
           title={selected.Customer || selected.Account}
-          subtitle={<><bdi>{selected.Name}</bdi> · <bdi>{selected.Service}</bdi> · <bdi>{d.Month}</bdi>{!lone && m && selected.Contract && <> · <bdi>{selected.Contract}</bdi></>}</>}
+          subtitle={<>
+            {lone && !source && <><bdi>{selected.Owner}</bdi> · </>}
+            <bdi>{selected.Name}</bdi>
+            {selected.Service !== selected.Name && <> · <bdi>{selected.Service}</bdi></>}
+            {" · "}<bdi>{d.Month}</bdi>
+            {(!lone || !source) && m && selected.Contract && <> · <bdi>{selected.Contract}</bdi></>}
+          </>}
           close={lone ? undefined : () => pick(undefined)}
           t={t}
         >
-          {lone && (
+          {lone && source && (
             <dl className="pf-record">
               <div><dt>{account}</dt><dd><bdi>{lone.Account}</bdi></dd></div>
               <div><dt>{customer}</dt><dd><bdi>{lone.Owner}</bdi></dd></div>
               {lone.Contract && <div><dt>{t("Contract", "계약", "العقد")}</dt><dd><bdi>{lone.Contract}</bdi></dd></div>}
-              {map ? <div><dt>{t("Margin", "마진", "الهامش")} · USD</dt><dd>{num(lone.Charge - lone.Cost)}</dd></div> : !first && <>
+              {!first && <>
                 <div><dt>{prior} · USD</dt><dd>{num(lone.Prior)}</dd></div>
                 <div><dt>{t("Change", "증감", "الفرق")} · USD</dt><dd>{num(lone.Cost - lone.Prior, true)}</dd></div>
               </>}

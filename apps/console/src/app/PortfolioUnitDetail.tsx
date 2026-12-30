@@ -2,7 +2,8 @@ import { Fragment, useState } from "react";
 import { Button } from "../shared/controls/Button";
 import { type Panel, type TraceAccount, format } from "./portfolio-model";
 import { download } from "./PortfolioTable";
-import { CostChange, Evidence, allocationRatio } from "./PortfolioTrace";
+import { CostSummary, CostDrivers } from "./PortfolioCostSummary";
+import { Evidence, allocationRatio } from "./PortfolioTrace";
 
 export function UnitDetail(p: Panel) {
   const { data: d, t, href, names, screen } = p;
@@ -108,6 +109,8 @@ export function UnitDetail(p: Panel) {
           </span>
         </div>
         <div className="pf-tools">
+          <span className="pf-state">{status}</span>
+          {r.Document&&<bdi>{r.Document}</bdi>}
           <a href={href(next, { unit: r.ID }, true)}>{names[next]} ›</a>
           <a href={href("R01", { area: r.ID, analysis: "trend" })}>
             {names.R01} ›
@@ -136,27 +139,12 @@ export function UnitDetail(p: Panel) {
           )}
         </p>
       )}
-      <dl className="pt-summary">
-        {[
-          [cost, r.Cost],
-          [share, r.Transfer],
-          [rest, r.Cost - r.Transfer],
-        ].map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>
-              <bdi dir="ltr">{format(Number(value))} USD</bdi>
-            </dd>
-          </div>
-        ))}
-        <div>
-          <dt>{t("Approval status", "승인 상태", "حالة الاعتماد")}</dt>
-          <dd>
-            {status} · <bdi>{r.Document || d.Month}</bdi>
-          </dd>
-        </div>
-      </dl>
-      {entries.length > 0 && (
+      <CostSummary p={p} items={[
+        [cost, r.Cost, d.Trace?.Prior],
+        [share, r.Transfer, d.Trace?.PriorShare],
+        [rest, r.Cost - r.Transfer, d.Trace && d.Trace.Prior - d.Trace.PriorShare],
+      ]} />
+      {amounts.size > 0 && (
         <div className="pt-owners">
           <h3>
             {t(
@@ -171,16 +159,9 @@ export function UnitDetail(p: Panel) {
               <strong dir="ltr">{format(value)} USD</strong>
             </span>
           ))}
-          <small>
-            {t(
-              "The share is part of cost. Remaining cost stays with the source budget.",
-              "내부 부담액은 귀속 원가에 포함됩니다. 잔여 원가는 원천 예산에 남습니다.",
-              "الحصة جزء من التكلفة ويتحمل المصدر المبلغ المتبقي.",
-            )}
-          </small>
         </div>
       )}
-      <CostChange {...p} />
+      <CostDrivers {...p} />
       {gone.length > 0 && (
         <details className="pt-gone">
           <summary>
@@ -210,13 +191,6 @@ export function UnitDetail(p: Panel) {
               {d.Basis ? t("Allocation breakdown", "항목별 배분 근거", "تفاصيل التوزيع") : t("Account breakdown", "계정별 배분 근거", "تفاصيل الحسابات")} ·
               USD
             </h3>
-            <small>
-              {t(
-                "Open an account to inspect usage and formulas.",
-                "계정을 펼쳐 원천 사용량과 산식을 확인하세요.",
-                "افتح الحساب لعرض الاستهلاك والحسابات.",
-              )}
-            </small>
           </div>
           <table className="pt-accounts">
             <thead>
@@ -269,7 +243,7 @@ export function UnitDetail(p: Panel) {
                       </td>
                       <td data-title={headers[2]}>
                         <bdi>{a.label}</bdi>
-                        {a.group && (
+                        {a.group && !d.Applied?.[x.Account]?.Product && (
                           <small>
                             <bdi>{a.group}</bdi>
                           </small>

@@ -119,6 +119,7 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 	var change portfolioUpdate
 	var cmd ledgerCommand
 	var payload struct {
+		Schedule *monthlyRule
 		ledgerCommand
 		Revision        int
 		Team, Workload  string
@@ -144,7 +145,7 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 	}
 	for k, values := range args {
 		switch k {
-		case "profile", "month", "scope", "id", "q", "state", "manager", "sort", "page", "provider", "account", "service", "sources", "slice", "customer", "documents", "internal":
+		case "recurring", "profile", "month", "scope", "id", "q", "state", "manager", "sort", "page", "provider", "account", "service", "sources", "slice", "customer", "documents", "internal":
 		default:
 			fail(w, 400, "request_invalid", req)
 			return
@@ -188,6 +189,14 @@ func (s *Server) demoPortfolio(w http.ResponseWriter, r *http.Request) {
 		defer s.domain.RUnlock()
 		active, answer, ok := s.self(w, r)
 		if !ok {
+			return
+		}
+		if args.Has("recurring") || payload.Schedule != nil {
+			if !post && (len(args) != 1 || args.Get("recurring") != "1") || payload.Entry != nil || payload.Saved != nil || payload.InternalProfile != "" || payload.Team != "" || payload.Workload != "" || payload.Revision != 0 {
+				err = errSimulation
+				return
+			}
+			out, err = s.recurringView(active, answer, cmd, payload.Schedule, post)
 			return
 		}
 		reviewer := s.portfolioMember(active, answer, replayReviewUser)

@@ -1,0 +1,106 @@
+.recurring-body,
+.recurring-block,
+.recurring-fields,
+.recurring-result,
+.recurring-fields label,
+.recurring-result div {
+  display: grid;
+  gap: var(--space-12);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.recurring-body {
+  line-height: 1.5;
+  gap: var(--space-16);
+  font-size: var(--text-14);
+}
+.recurring-row {
+  display: flex;
+  gap: var(--space-12);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.recurring-block,
+.recurring-result {
+  border-block-start: 1px solid var(--border-divider);
+  padding-block-start: var(--space-16);
+}
+.recurring-body p,
+.recurring-body h3 {
+  margin: 0;
+}
+.recurring-fields {
+  grid-template-columns: 1fr 1.4fr 1fr;
+}
+.recurring-dates {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.recurring-fields label,
+.recurring-result div {
+  gap: var(--space-4);
+}
+.recurring-fields label {
+  font-weight: var(--weight-strong);
+  align-content: end;
+}
+.recurring-fields input,
+.recurring-fields select {
+  min-inline-size: 0;
+  inline-size: 100%;
+  box-sizing: border-box;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-md);
+  min-block-size: 40px;
+  padding: var(--space-8);
+}
+.recurring-result {
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  align-items: center;
+}
+.recurring-result > strong {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 767px) {
+  .recurring-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .recurring-dates,
+  .recurring-result {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .recurring-dialog .modal-dialog-header {
+    flex-wrap: wrap;
+  }
+}
+
+dialog.modal-dialog.recurring-dialog[data-size="large"] {
+  --modal-dialog-w: 960px;
+}
+.recurring-head > strong:not(:last-child) {
+  text-align: start;
+}
+.recurring-head {
+  font-size: var(--text-13);
+}
+@media (max-width: 767px) {
+  .recurring-head {
+    display: none;
+  }
+}
+.recurring-period {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+.recurring-period > * {
+  white-space: nowrap;
+}
+:root body dialog.modal-dialog.recurring-dialog[dir="rtl"] .recurring-fields.recurring-dates select[dir="ltr"] {
+  background-position: right var(--space-8) center;
+  padding-inline: var(--space-32);
+}

@@ -49,11 +49,19 @@ func issueSampleAs(d issuance.Draft, n int64, now time.Time, job, reviewer strin
 	actor := func(id string) issuance.Actor { return issuance.Actor{ID: "sample-" + id, Kind: issuance.KindHuman} }
 	ws := SampleWorkspace
 
+	region := "KR"
+	if job != "" && d.Currency == "USD" {
+		region = "US"
+	}
 	tax, zone, prefix := "none", "UTC", "DEMO-"
 	if job != "" {
-		tax, zone, prefix = "synthetic-tax", "Asia/Seoul", "ODOO-"
+		if d.Currency == "USD" {
+			prefix = "DEMO-"
+		} else {
+			tax, zone, prefix = "synthetic-tax", "Asia/Seoul", "ODOO-"
+		}
 	}
-	if _, err = r.Define(ws, issuance.Kind{ID: d.Kind, Class: issuance.ClassSelf, Region: "KR", Tax: tax, Zone: zone, Languages: []string{"en"}}, actor("definer")); err != nil {
+	if _, err = r.Define(ws, issuance.Kind{ID: d.Kind, Class: issuance.ClassSelf, Region: region, Tax: tax, Zone: zone, Languages: []string{"en"}}, actor("definer")); err != nil {
 		return empty, err
 	}
 	if _, err = r.ApproveKind(ws, d.Kind, actor("reviewer")); err != nil {

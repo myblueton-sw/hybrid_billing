@@ -114,6 +114,7 @@ type Config struct {
 }
 
 type Server struct {
+	recurring                  *recurringHost
 	demoOdoo                   *demoOdooSchedule
 	automation                 *automationState
 	invoiceQueue               map[[2]string]scheduledInvoice

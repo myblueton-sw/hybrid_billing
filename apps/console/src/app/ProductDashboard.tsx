@@ -1,3 +1,4 @@
+import { ProductBrief } from "./ProductBrief";
 import { displayAmount } from "./ScenarioFields";
 import { Choice, Alternatives, Validation, usd } from "./CommitmentView";
 import { Icon } from "../shared/controls/Icon";
@@ -325,139 +326,6 @@ function Products({ parts, t }: { parts: Summary[]; t: Translate }) {
     </section>
   );
 }
-function Insight({
-  parts,
-  report,
-  prompt,
-  t,
-}: {
-  parts: Summary[];
-  report: Report;
-  prompt: string;
-  t: Translate;
-}) {
-  const { focus, check } = report.assistant;
-  const metric =
-    focus === "forecast"
-      ? "forecast"
-      : focus === "cost"
-        ? "total"
-        : "commitment";
-  const leader = parts
-    .filter((x) => x[metric] !== null)
-    .sort((a, b) => Number(b[metric]! - a[metric]!))[0];
-  const daily = aggregate(parts.flatMap((x) => x.rows)).daily;
-  const peak = peakIndex(daily);
-  const peakDate = new Date(Date.UTC(2026, 6, peak + 1))
-    .toISOString()
-    .slice(5, 10);
-  const driver = [...parts].sort((a, b) =>
-    Number(b.daily[peak] * 92n - b.total - (a.daily[peak] * 92n - a.total)),
-  )[0];
-  const recommendations = {
-    coverage: t(
-      "Check existing coverage before changing rates.",
-      "기존 약정 적용분을 먼저 확인하세요.",
-      "راجع التغطية الحالية قبل تغيير الأسعار.",
-    ),
-    utilization: t(
-      "Verify usage before removing capacity.",
-      "사용량을 줄이기 전에 실제 가동률을 확인하세요.",
-      "تحقق من الاستخدام قبل خفض السعة.",
-    ),
-    change: t(
-      "Check the price and usage changes on peak days.",
-      "최고 비용일의 단가와 사용량을 비교하세요.",
-      "قارن الأسعار والاستخدام في أيام الذروة.",
-    ),
-    concentration: t(
-      "Check the largest product first.",
-      "비용이 가장 큰 제품부터 점검하세요.",
-      "راجع المنتج الأعلى تكلفة أولاً.",
-    ),
-    rates: t(
-      "Compare rates for the same unit.",
-      "같은 단위의 단가를 비교하세요.",
-      "قارن أسعار الوحدة نفسها.",
-    ),
-    baseline: t(
-      "Check weekday trends against the September backtest.",
-      "요일별 추세와 9월 예측 오차를 확인하세요.",
-      "راجع اتجاهات أيام الأسبوع ونتائج اختبار سبتمبر.",
-    ),
-    history: t(
-      "Check the daily history.",
-      "일별 이력을 확인하세요.",
-      "تحقق من السجل اليومي.",
-    ),
-  };
-  const title =
-    metric === "total"
-      ? t("Highest cost", "최대 비용", "أعلى تكلفة")
-      : metric === "forecast"
-        ? t("Highest forecast", "최대 예상 비용", "أعلى تكلفة متوقعة")
-        : t(
-            "Largest October savings",
-            "10월 최대 약정 절감액",
-            "أعلى توفير في أكتوبر",
-          );
-  return (
-    <section className="pc-insight">
-      <span aria-hidden="true">
-        <Icon name="status-info" />
-      </span>
-      <div>
-        <small>
-          {focus && check
-            ? t(
-                "Qwen · suggested check",
-                "Qwen · 추천 점검 항목",
-                "Qwen · فحص مقترح",
-              )
-            : t(
-                "Qwen unavailable · calculated results",
-                "Qwen 연결 불가 · 계산 결과",
-                "Qwen غير متاح · نتائج محسوبة",
-              )}{" "}
-          · <bdi>{prompt}</bdi>
-        </small>
-        <p>
-          {leader && (metric !== "commitment" || leader.commitment! > 0n) ? (
-            <>
-              <strong>
-                <bdi>
-                  {leader.rows[0].provider} · {leader.rows[0].service}
-                </bdi>
-              </strong>{" "}
-              · {title} <bdi dir="ltr">{money(leader[metric])} USD</bdi>.{" "}
-            </>
-          ) : (
-            t(
-              "No positive savings verified. ",
-              "확인된 양수 절감액이 없습니다. ",
-              "لا يوجد توفير إيجابي مؤكّد. ",
-            )
-          )}
-          {check && recommendations[check]}
-          {check === "change" && driver.daily[peak] * 92n > driver.total && (
-            <span>
-              {" "}
-              <bdi>{peakDate}</bdi> ·{" "}
-              {t(
-                "Largest excess over its daily average",
-                "일평균 대비 증가액 1위",
-                "أكبر زيادة عن المتوسط اليومي",
-              )}{" "}
-              <bdi>
-                {driver.rows[0].provider} · {driver.rows[0].service}
-              </bdi>
-            </span>
-          )}
-        </p>
-      </div>
-    </section>
-  );
-}
 export function ProductDashboard({
   report,
   t,
@@ -595,7 +463,13 @@ export function ProductDashboard({
             </div>
           </div>
           <Validation data={data} t={t} />
-          <Insight parts={parts} report={report} prompt={prompt} t={t} />
+          <ProductBrief
+            key={JSON.stringify([provider, affiliate, query, prompt])}
+            parts={parts}
+            report={report}
+            prompt={prompt}
+            t={t}
+          />
           <Products
             key={JSON.stringify([provider, affiliate, query])}
             parts={parts}

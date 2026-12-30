@@ -93,3 +93,7 @@ For AWS EC2, enter one eligible SKU, region, term, quantity and no-upfront all-i
 3. Open `#/source-data?schedule=1` in Cost explorer. Expand **Upload synthetic group CSV**. Choose the file and review the question and assumed prices. Analyze sends the selected file compressed to POST on the schedule route ending in `/scenario`. Use a secure browser context such as localhost. This submission is separate from the tab-only private preview.
 4. The template has 23,000 ordered records for five affiliates in July through September 2026 UTC. Keep the identifiers, timestamps and row order intact. Quantity times x_BilledUnitPrice must equal BilledCost. The server checks the template and returns aggregates without storing the CSV. Neither invoice nor ledger changes. Only categorical signals and fixed intent reach local Qwen.
 5. Compare the three-month alternatives. The example assumes a shared 2,900-instance pool, one-year hypothetical RI and SP rates of USD 0.62 and 0.71 per instance-hour respectively. SP commits to USD 2,059 per hour. Switching term requires a corresponding rate change. The model does not fetch prices. See the [contract and verification](../features/HYB-558/plan.md).
+
+## Customer invoice styles
+
+The [customer invoice stylesheet](../../apps/console/src/modules/customer-portal/pages/workspace/customer-invoices.css) uses the shared input border for invoice search and the 20px, 16px and strong type tokens for the unavailable notice. Run the [token guard](../../apps/console/src/shared/style-tokens.test.ts) when changing these styles.

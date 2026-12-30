@@ -153,7 +153,9 @@ def aggregate(raw, offer):
 
 
 def uploaded(data):
-    require(isinstance(data, dict) and set(data) == {"csv", "question", "scenario"})
+    require(isinstance(data, dict))
+    product = data.get("version") == "product-v1"
+    require(set(data) == {"csv", "question", "version" if product else "scenario"})
     question = data["question"]
     require(
         isinstance(question, str)
@@ -167,6 +169,10 @@ def uploaded(data):
         with gzip.GzipFile(fileobj=io.BytesIO(compressed)) as stream:
             raw = stream.read(LIMIT + 1)
         require(0 < len(raw) <= LIMIT)
+        if product:
+            from .product_cost import products
+
+            return products(raw, question)
         with localcontext() as ctx:
             ctx.prec = 100
             part, scenario, summary = aggregate(raw, data["scenario"])

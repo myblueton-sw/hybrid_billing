@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from psycopg.errors import InsufficientPrivilege
+
 from . import authority, archive, control, hierarchy_store, connections
 from .model import ADDITIVE, MAX_ROWS, Rejected, canonical, coefficient, controls, digest, serialized, tenant_id, versions
 from .service import Coordinator
@@ -26,7 +28,12 @@ def access(actor,right):
             coordinator=Coordinator(actor);env=coordinator.a.env;conn=coordinator.a.conn
         try:
             journal=control.Journal(env,conn)
-            state=journal.ready()
+            try:
+                state=journal.ready()
+            except InsufficientPrivilege:
+                if right != "query":
+                    raise
+                raise Rejected("permission") from None
             if state is None:raise Rejected('lifecycle_not_activated')
             if actor in state['revoked_actors']:raise Rejected('reader_revoked')
             if coordinator:

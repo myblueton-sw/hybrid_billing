@@ -8,11 +8,17 @@ await mkdir(output, {recursive: true});
 let body = "";
 for await (const chunk of process.stdin) body += chunk;
 const {url, login, password, cases} = JSON.parse(body);
-const browser = await chromium.launch({executablePath: process.env.HB_PROJECTION_QA_CHROMIUM});
+const headed = process.env.HB_COUNTRY_QA_HEADED === "1";
+const browser = await chromium.launch({
+  executablePath: process.env.HB_PROJECTION_QA_CHROMIUM,
+  headless: !headed,
+  slowMo: headed ? 15 : 0
+});
 
 async function journey(lang, width) {
   const page = await browser.newPage({viewport: {width, height: 900}});
-  page.setDefaultTimeout(6000);
+  if (headed) await page.bringToFront();
+  page.setDefaultTimeout(10000);
   const snap = name => page.screenshot({path: output + "/" + name + "-" + lang + "-" + width + ".png"});
   const root = url + "/?service=api&lang=" + lang + "#/portal/";
   const detail = page.locator("#customer-invoice");
@@ -48,6 +54,9 @@ async function journey(lang, width) {
     ]);
     const data = await response.json();
     const ids = cases.Issued.map(v => v.Number).sort();
+    for (const expected of cases.Issued) {
+      assert.deepEqual(data.invoices.find(v => v.Number === expected.Number), expected);
+    }
     assert.deepEqual(data.invoices.map(v => v.Number).sort(), ids);
     assert.deepEqual(Object.keys(data.csv_documents).sort(), ids);
     stage = "overview";
@@ -85,6 +94,17 @@ async function journey(lang, width) {
       stage = doc.Number;
       await choose(doc);
       await layout();
+      assert.deepEqual(await detail.locator("dl dd").allTextContents(), [doc.Issuer, doc.Number, doc.Issued]);
+      assert.deepEqual(await detail.locator("tbody th").allTextContents(), doc.Lines.map(line => line.Service));
+      if (doc.Number.endsWith("-000001")) {
+        const outline = () => detail.evaluate(el => getComputedStyle(el).outlineStyle);
+        assert.notEqual(await outline(), "none");
+        await page.keyboard.press("Tab");
+        await page.waitForFunction(() => document.activeElement.id !== "customer-invoice");
+        assert.equal(await outline(), "none");
+        await page.evaluate(() => window.scrollTo({top: 0, behavior: "instant"}));
+        await snap(doc.Currency);
+      }
       const amounts = [...doc.Lines.map(line => line.Amount), doc.Tax, doc.Total];
       const visible = await detail.locator("tbody td, tfoot td").allTextContents();
       assert.deepEqual(visible.map(s => s.replace(/[,\s]/g, "")), amounts.map(n => n + doc.Currency));
@@ -103,7 +123,10 @@ async function journey(lang, width) {
       const lines = csv.trim().split("\r\n").slice(1).map(row => row.split(","));
       assert.deepEqual(lines.map(row => row[10]), amounts);
       assert.deepEqual(lines.map(row => row[8]), [...doc.Lines.map(() => "Line"), "Tax", "Total"]);
-      assert.ok(lines.every(row => row[0] === doc.Number && row[5] === doc.Currency));
+      assert.deepEqual(lines.slice(0, -2).map(row => row[9]), doc.Lines.map(line => line.Service));
+      for (const row of lines) {
+        assert.deepEqual(row.slice(0, 6), [doc.Number, doc.Issuer, data.recipient, doc.Period, doc.Issued, doc.Currency]);
+      }
     }
     const missing = page.locator(".recipient-unavailable");
     for (const id of [...cases.Blocked, "", "bad&invoice=" + last.Number]) {

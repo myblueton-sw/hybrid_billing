@@ -1,3 +1,4 @@
+import { allocationRatio } from "./PortfolioTrace";
 import { useState } from "react";
 import { Button } from "../shared/controls/Button";
 import { type FlowProps, Command } from "./PortfolioFlow";
@@ -348,7 +349,8 @@ export function InternalReview({
                 {x.Rule?.Product && <div>
                   <p><bdi>{x.Rule.Product.Product} · {x.Rule.Product.Service}</bdi></p>
                   <p>{t("Service owner","서비스 담당 조직","مالك الخدمة")} · <bdi>{x.Rule.Product.Owner}</bdi></p>
-                  <p>{t("Consumer","비용 부담 조직","الوحدة المستفيدة")} · <bdi>{x.Rule.Product.Consumer}</bdi> · <bdi dir="ltr">{format(x.Rule.Product.SourceCost)} × {x.Rule.Product.Weight}% ≈ {format(x.Cost)} USD</bdi></p>
+                  <p>{t("Consumer","비용 부담 조직","الوحدة المستفيدة")} · <bdi>{x.Rule.Product.Consumer}</bdi> · <bdi dir="ltr">{format(x.Rule.Product.SourceCost)} × ({allocationRatio(x.Rule.Product)}) ≈ {format(x.Cost)} USD</bdi></p>
+                  {x.Rule.Product.Meter&&<p><bdi>{x.Rule.Product.Meter.ReadingID} · {allocationRatio(x.Rule.Product)} {x.Rule.Product.Meter.Metric}</bdi></p>}
                   <p>{t("Remaining cost","잔여 원가","التكلفة المتبقية")} · <bdi>{x.Rule.Product.Source}</bdi> · <bdi dir="ltr">{format(x.Cost-x.Share)} USD</bdi></p>
                 </div>}
                 {x.Rule && <bdi>{x.Rule.Name} · {x.Rule.Group} · {x.Rule.From} – {x.Rule.Through} · {x.Rule.Percent}%</bdi>}

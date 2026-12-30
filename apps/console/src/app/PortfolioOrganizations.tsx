@@ -13,6 +13,8 @@ import "./portfolio-organizations.css";
 
 type Consumer = { Unit: string; Product: string; Weight: number };
 export type ProductSplit = {
+  ServiceID?: string;
+  Metered?: boolean;
   Source: string;
   Owner: string;
   Consumers: Consumer[];
@@ -26,6 +28,14 @@ export type ProductInput = {
   Cost: number[];
 };
 export type ProductBasis = {
+  Meter?: {
+    ReadingID: string;
+    Metric: string;
+    Quantity: number;
+    Total: number;
+  };
+  ServiceID?: string;
+  ProductID?: string;
   Account: string;
   Source: string;
   Service: string;
@@ -73,6 +83,10 @@ export function Organizations({
   const { t, href, names, data: d } = p;
   const mapping = mode === "split";
   const entries = book.Entries ?? [];
+  const products = entries.filter((x) => x.Kind === "product");
+  const services = entries.filter((x) => x.Kind === "service");
+  const catalogName = (id: string) =>
+    entries.find((x) => x.ID === id)?.Name ?? id;
   const nodes = entries.filter((e) => e.Kind === "org");
   const rules = entries.filter((e) => e.Kind === "split");
   const roots = (d.Units ?? []).filter((u) => u.Division === "Mirae Group");
@@ -130,13 +144,29 @@ export function Organizations({
   }
   const source = sources.find((s) => s.Account === item?.Split?.Source);
   const newest = d.Month;
+  const serviceID = item?.Split?.ServiceID;
+  const metric = services.find((x) => x.ID === serviceID)?.Metric;
+  const metered = !!item?.Split?.Metered;
+  const legacy = !!item?.ID && !serviceID;
+  const fixed = t("Fixed percentages", "고정 비율", "نسب ثابتة");
+  const dynamic = t("Monthly usage", "월별 사용량", "الاستهلاك الشهري");
+  const reading = (service: string, r: Consumer, m: string) =>
+    entries.find(
+      (x) =>
+        x.Meter &&
+        x.Meter.ServiceID === service &&
+        x.Meter.ProductID === r.Product &&
+        x.Meter.Unit === r.Unit,
+    )?.Meter?.Values[m];
+  const [focusMonth, show] = useState(newest);
+
   const blank = (parent = root): Entry => ({
     ID: "",
     Kind: mode,
     Division: mapping ? "" : parent,
     From: mapping ? newest : periods[0],
     Through: mapping ? newest : periods[3],
-    Name: "",
+    Name: mapping ? (services[0]?.Name ?? "") : "",
     Percent: mapping ? 15 : 0,
     Accounts: [],
     Group: "",
@@ -144,8 +174,11 @@ export function Organizations({
     Split: mapping
       ? {
           Source: "",
+          ServiceID: services[0]?.ID,
           Owner: root,
-          Consumers: [{ Unit: "", Product: "", Weight: 100 }],
+          Consumers: [
+            { Unit: "", Product: products[0]?.ID ?? "", Weight: 100 },
+          ],
         }
       : undefined,
   });
@@ -187,11 +220,20 @@ export function Organizations({
       (!!item && node.From <= item.From && node.Through >= item.Through)
     );
   };
-  const validWeights =
-    total === 100 &&
-    rows.every(
-      (r) => Number.isInteger(r.Weight) && r.Weight > 0 && r.Weight <= 100,
-    );
+  const byMonth = months.map((month) => ({
+    month,
+    weights: rows.map((r) =>
+      metered ? reading(serviceID!, r, month) : r.Weight,
+    ),
+  }));
+  const missing = byMonth.find((a) => a.weights.some((v) => v == null));
+  const zero = byMonth.find((a) => a.weights.every((v) => v === 0));
+  const validWeights = metered
+    ? !missing && !zero
+    : total === 100 &&
+      rows.every(
+        (r) => Number.isInteger(r.Weight) && r.Weight > 0 && r.Weight <= 100,
+      );
   const validRate =
     !!item &&
     Number.isInteger(item.Percent) &&
@@ -199,12 +241,18 @@ export function Organizations({
     item.Percent <= 100;
   const amounts =
     source && validWeights && validRate
-      ? months.map((m) => ({
-          ...preview(source.Cost[periods.indexOf(m)], item!.Percent, rows),
-          month: m,
+      ? byMonth.map(({ month, weights }) => ({
+          ...preview(
+            source.Cost[periods.indexOf(month)],
+            item!.Percent,
+            rows.map((r, i) => ({ ...r, Weight: weights[i]! })),
+          ),
+          month,
+          weights,
+          total: weights.reduce<number>((a, v) => a + v!, 0),
         }))
       : [];
-  const selected = amounts.find((a) => a.month === newest) ?? amounts[0];
+  const selected = amounts.find((a) => a.month === focusMonth) ?? amounts[0];
   const error =
     !item || remove
       ? ""
@@ -230,42 +278,60 @@ export function Organizations({
                   "같은 원천과 기간에 적용되는 배분 정책이 있습니다.",
                   "تغطي سياسة أخرى هذا المصدر والفترة.",
                 )
-              : !validWeights
-                ? t(
-                    "Weights must total 100%.",
-                    "배분율 합계를 100%로 맞추세요.",
-                    "يجب أن يكون مجموع الأوزان 100٪.",
+              : metered && missing
+                ? missing.month +
+                  " · " +
+                  t(
+                    "Record usage for each consumer.",
+                    "부담 조직별 사용량을 등록하세요.",
+                    "سجّل استهلاك كل مستفيد.",
                   )
-                : !validRate
-                  ? t(
-                      "Use a rate from 1 to 100.",
-                      "내부 부담률은 1~100%입니다.",
-                      "أدخل نسبة بين 1 و100.",
+                : metered && zero
+                  ? zero.month +
+                    " · " +
+                    t(
+                      "Total usage must be positive.",
+                      "사용량 합계가 0이라 배분할 수 없습니다.",
+                      "يجب أن يكون إجمالي الاستهلاك موجبًا.",
                     )
-                  : rows.some(
-                        (r, i) =>
-                          r.Unit &&
-                          rows.findIndex((a) => a.Unit === r.Unit) !== i,
-                      )
+                  : !validWeights
                     ? t(
-                        "Select each organization once.",
-                        "같은 조직을 두 번 지정할 수 없습니다.",
-                        "اختر كل وحدة مرة واحدة.",
+                        "Weights must total 100%.",
+                        "배분율 합계를 100%로 맞추세요.",
+                        "يجب أن يكون مجموع الأوزان 100٪.",
                       )
-                    : !inRange(item.Split!.Owner) ||
-                        rows.some((r) => !inRange(r.Unit))
+                    : !validRate
                       ? t(
-                          "Check the organization dates.",
-                          "조직의 적용 기간을 확인하세요.",
-                          "تحقق من فترات الوحدات.",
+                          "Use a rate from 1 to 100.",
+                          "내부 부담률은 1~100%입니다.",
+                          "أدخل نسبة بين 1 و100.",
                         )
-                      : amounts.some((a) => a.costs.includes(0))
-                        ? t(
-                            "A share is below one cent.",
-                            "1센트 미만 배분 항목이 있습니다.",
-                            "توجد حصة أقل من سنت واحد.",
+                      : rows.some(
+                            (r, i) =>
+                              r.Unit &&
+                              rows.findIndex((a) => a.Unit === r.Unit) !== i,
                           )
-                        : "";
+                        ? t(
+                            "Select each organization once.",
+                            "같은 조직을 두 번 지정할 수 없습니다.",
+                            "اختر كل وحدة مرة واحدة.",
+                          )
+                        : !inRange(item.Split!.Owner) ||
+                            rows.some((r) => !inRange(r.Unit))
+                          ? t(
+                              "Check the organization dates.",
+                              "조직의 적용 기간을 확인하세요.",
+                              "تحقق من فترات الوحدات.",
+                            )
+                          : amounts.some((a) =>
+                                a.costs.some((n, i) => !n && a.weights[i]),
+                              )
+                            ? t(
+                                "A share is below one cent.",
+                                "1센트 미만 배분 항목이 있습니다.",
+                                "توجد حصة أقل من سنت واحد.",
+                              )
+                            : "";
   const invalid =
     !!error ||
     !item?.Name.trim() ||
@@ -373,10 +439,21 @@ export function Organizations({
             ))}
           </select>
         </label>
-        {!item && (
-          <Button variant="primary" onClick={() => open(blank())}>
-            {create}
-          </Button>
+        {!item && mapping && (!products.length || !services.length) ? (
+          <a href={href("B03", { manage: "catalog" })}>
+            {t(
+              "Add products and services first",
+              "제품과 서비스를 먼저 등록하세요",
+              "أضف المنتجات والخدمات أولًا",
+            )}{" "}
+            ›
+          </a>
+        ) : (
+          !item && (
+            <Button variant="primary" onClick={() => open(blank())}>
+              {create}
+            </Button>
+          )
         )}
       </div>
       {!item && (
@@ -442,8 +519,10 @@ export function Organizations({
               id: x.ID,
               cells: [
                 <>
-                  <bdi>{x.Name}</bdi>
-                  <small><bdi>{x.Split!.Source}</bdi> · <bdi>{x.ID}</bdi></small>
+                  <bdi>{x.Name}</bdi> · {x.Split!.Metered ? dynamic : fixed}
+                  <small>
+                    <bdi>{x.Split!.Source}</bdi> · <bdi>{x.ID}</bdi>
+                  </small>
                 </>,
                 <>
                   {x.Split!.Consumers.map((c) => (
@@ -458,7 +537,23 @@ export function Organizations({
                         )}
                       >
                         <bdi>
-                          {c.Product} · {label(c.Unit)} · {c.Weight}%
+                          {x.Split!.ServiceID
+                            ? catalogName(c.Product)
+                            : c.Product}{" "}
+                          · {label(c.Unit)} ·{" "}
+                          {x.Split!.Metered
+                            ? d.Month < x.From || d.Month > x.Through
+                              ? "—"
+                              : (reading(
+                                  x.Split!.ServiceID!,
+                                  c,
+                                  d.Month,
+                                )?.toLocaleString("en-US") ?? "—") +
+                                " " +
+                                services.find(
+                                  (a) => a.ID === x.Split!.ServiceID,
+                                )?.Metric
+                            : c.Weight + "%"}
                         </bdi>
                       </a>
                     </div>
@@ -512,11 +607,47 @@ export function Organizations({
                   {mapping
                     ? t("Business service", "업무 서비스", "خدمة الأعمال")
                     : t("Organization name", "조직명", "اسم الوحدة")}
-                  <input
-                    maxLength={mapping ? 22 : 64}
-                    value={item.Name}
-                    onChange={(ev) => patch({ Name: ev.target.value })}
-                  />
+                  {mapping ? (
+                    <select
+                      value={serviceID ?? ""}
+                      onChange={(ev) => {
+                        const id = ev.target.value;
+                        if (id)
+                          patch({
+                            Name: catalogName(id),
+                            Split: {
+                              ...item.Split!,
+                              ServiceID: id,
+                              Consumers: rows.map((r) => ({
+                                ...r,
+                                Product: legacy
+                                  ? (products.find((x) => x.Name === r.Product)
+                                      ?.ID ?? "")
+                                  : r.Product,
+                              })),
+                            },
+                          });
+                      }}
+                    >
+                      {legacy && (
+                        <option value="">
+                          {item.Name} ·{" "}
+                          {t("Legacy label", "기존 직접 입력", "تسمية سابقة")}
+                        </option>
+                      )}
+                      {services.map((x) => (
+                        <option key={x.ID} value={x.ID}>
+                          {x.Name} · {x.ID}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      maxLength={64}
+                      value={item.Name}
+                      onChange={(ev) => patch({ Name: ev.target.value })}
+                    />
+                  )}
                 </label>
                 {mapping ? (
                   <label>
@@ -551,7 +682,11 @@ export function Organizations({
                 )}
                 {mapping && (
                   <label>
-                    {t("Recovery rate (%)", "내부 부담률 (%)", "نسبة التحميل (%)")}
+                    {t(
+                      "Recovery rate (%)",
+                      "내부 부담률 (%)",
+                      "نسبة التحميل (%)",
+                    )}
                     <input
                       type="number"
                       min="1"
@@ -566,9 +701,76 @@ export function Organizations({
               </div>
               {mapping && (
                 <>
+                  <div className="org-fields">
+                    {!legacy && (
+                      <label>
+                        {t("Allocation method", "배분 방식", "طريقة التوزيع")}
+                        <select
+                          value={metered ? "meter" : "fixed"}
+                          onChange={(e) =>
+                            split({
+                              Metered: e.target.value === "meter",
+                              Consumers: rows.map((r, i) => ({
+                                ...r,
+                                Weight:
+                                  e.target.value === "meter"
+                                    ? 0
+                                    : Math.floor(100 / rows.length) +
+                                      (i < 100 % rows.length ? 1 : 0),
+                              })),
+                            })
+                          }
+                        >
+                          <option value="fixed">{fixed}</option>
+                          <option value="meter">
+                            {dynamic} · {metric}
+                          </option>
+                        </select>
+                      </label>
+                    )}
+                    {months.length > 1 && (
+                      <label>
+                        {t("Preview month", "미리보기 월", "شهر المعاينة")}
+                        <select
+                          value={selected?.month ?? months[0]}
+                          onChange={(ev) => show(ev.target.value)}
+                        >
+                          {months.map((m) => (
+                            <option key={m}>{m}</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                  </div>
+                  {metered && (
+                    <p>
+                      {t(
+                        "Estimated by each consumer’s share of recorded usage.",
+                        "등록한 사용량 중 각 조직이 차지하는 비율로 계산한 예상 금액입니다.",
+                        "تقدير حسب حصة كل وحدة من الاستهلاك المسجل.",
+                      )}{" "}
+                      <a
+                        href={href("B03", {
+                          manage: "meter",
+                          "service-id": serviceID!,
+                        })}
+                      >
+                        {dynamic} ›
+                      </a>
+                    </p>
+                  )}
                   <div className="pf-row">
                     <h3>
-                      {target} · <bdi>{total}%</bdi>
+                      {target} ·{" "}
+                      <bdi>
+                        {metered
+                          ? selected
+                            ? selected.total.toLocaleString("en-US") +
+                              " " +
+                              metric
+                            : "—"
+                          : total + "%"}
+                      </bdi>
                     </h3>
                     <Button
                       blocked={rows.length >= 16}
@@ -579,7 +781,7 @@ export function Organizations({
                             {
                               Product: rows[0].Product,
                               Unit: "",
-                              Weight: Math.max(0, 100 - total),
+                              Weight: metered ? 0 : Math.max(0, 100 - total),
                             },
                           ],
                         })
@@ -592,13 +794,31 @@ export function Organizations({
                     <div className="org-consumer" key={i}>
                       <label>
                         {product}
-                        <input
-                          maxLength={23}
-                          value={r.Product}
-                          onChange={(ev) =>
-                            update(i, { Product: ev.target.value })
-                          }
-                        />
+                        {!legacy ? (
+                          <select
+                            value={r.Product}
+                            onChange={(ev) =>
+                              update(i, { Product: ev.target.value })
+                            }
+                          >
+                            <option value="">
+                              {t("Choose", "선택", "اختر")}
+                            </option>
+                            {products.map((x) => (
+                              <option key={x.ID} value={x.ID}>
+                                {x.Name} · {x.ID}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            maxLength={23}
+                            value={r.Product}
+                            onChange={(ev) =>
+                              update(i, { Product: ev.target.value })
+                            }
+                          />
+                        )}
                       </label>
                       <label>
                         {target}
@@ -614,18 +834,31 @@ export function Organizations({
                           {selectUnits}
                         </select>
                       </label>
-                      <label>
-                        {weight}
-                        <input
-                          type="number"
-                          min="1"
-                          max="100"
-                          value={r.Weight || ""}
-                          onChange={(ev) =>
-                            update(i, { Weight: Number(ev.target.value) })
-                          }
-                        />
-                      </label>
+                      {metered ? (
+                        <div>
+                          {dynamic}
+                          <strong dir="ltr">
+                            {selected
+                              ? selected.weights[i]?.toLocaleString("en-US") +
+                                " / " +
+                                selected.total.toLocaleString("en-US")
+                              : "—"}
+                          </strong>
+                        </div>
+                      ) : (
+                        <label>
+                          {weight}
+                          <input
+                            type="number"
+                            min="1"
+                            max="100"
+                            value={r.Weight || ""}
+                            onChange={(ev) =>
+                              update(i, { Weight: Number(ev.target.value) })
+                            }
+                          />
+                        </label>
+                      )}
                       <div>
                         {share} · {selected?.month}
                         <strong dir="ltr">
@@ -657,14 +890,20 @@ export function Organizations({
                       t={t}
                       head={[
                         period,
+                        ...(metered ? [dynamic + " · " + metric] : []),
                         cost + " USD",
                         share + " USD",
-                        t("Remaining cost USD", "잔여 원가 USD", "التكلفة المتبقية USD"),
+                        t(
+                          "Remaining cost USD",
+                          "잔여 원가 USD",
+                          "التكلفة المتبقية USD",
+                        ),
                       ]}
                       rows={amounts.map((a) => ({
                         id: a.month,
                         cells: [
                           a.month,
+                          ...(metered ? [a.total.toLocaleString("en-US")] : []),
                           ...[a.cents, a.charge, a.cents - a.charge].map(
                             (n) => (
                               <bdi className="pf-num" dir="ltr">

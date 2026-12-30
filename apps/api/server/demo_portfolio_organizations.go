@@ -1,7 +1,6 @@
 package server
 
 import (
-	"cmp"
 	"slices"
 	"strings"
 	"unicode"
@@ -13,11 +12,16 @@ type orgShare struct {
 }
 
 type serviceSplit struct {
+	ServiceID     string `json:",omitempty"`
+	Metered       bool   `json:",omitempty"`
 	Source, Owner string
 	Consumers     []orgShare
 }
 
 type productBasis struct {
+	ServiceID                                                  string      `json:",omitempty"`
+	ProductID                                                  string      `json:",omitempty"`
+	Meter                                                      *usageRatio `json:",omitempty"`
 	Account, Parent, Source, Service, Owner, Product, Consumer string
 	Weight                                                     int
 	SourceCost, Amount                                         int64
@@ -106,16 +110,31 @@ func (d unitDirectory) validOrg(l *sampleLedger, x managedEntry, used map[string
 	if len(d.path(x.Target)) != 1 || !within(s.Owner, x.Target) {
 		return false
 	}
+	if s.ServiceID != "" {
+		service := d.get(s.ServiceID)
+		if service.Kind != "service" || x.Name != service.Name {
+			return false
+		}
+	} else if s.Metered {
+		return false
+	}
 	sum := 0
 	targets := map[string]bool{}
 	for _, item := range s.Consumers {
-		if !within(item.Unit, x.Target) || targets[item.Unit] || item.Weight < 1 || item.Weight > 100 || item.Product == "" || strings.TrimSpace(item.Product) != item.Product || len([]rune(item.Product))+len([]rune(x.Name)) > 45 || strings.ContainsAny(item.Product, "|·") || strings.IndexFunc(item.Product, func(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) }) >= 0 {
+		if !within(item.Unit, x.Target) || targets[item.Unit] || s.Metered && item.Weight != 0 || !s.Metered && (item.Weight < 1 || item.Weight > 100) {
+			return false
+		}
+		if s.ServiceID != "" {
+			if d.get(item.Product).Kind != "product" {
+				return false
+			}
+		} else if item.Product == "" || strings.TrimSpace(item.Product) != item.Product || len([]rune(item.Product))+len([]rune(x.Name)) > 45 || strings.ContainsAny(item.Product, "|·") || strings.IndexFunc(item.Product, func(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) }) >= 0 {
 			return false
 		}
 		sum += item.Weight
 		targets[item.Unit] = true
 	}
-	if sum != 100 || strings.ContainsAny(x.Name, "|·") {
+	if !s.Metered && sum != 100 || strings.ContainsAny(x.Name, "|·") {
 		return false
 	}
 	for j, m := range portfolioPeriods {
@@ -138,15 +157,22 @@ func (d unitDirectory) productLines(src *sampleReceipt, h int, x managedEntry) (
 	if len(src.Facts[h]) != 1 || src.Cost[h] <= 0 || src.Facts[h][0].BilledCost != src.Cost[h] || src.References[h] == "" {
 		return nil, errSimulation
 	}
-	items := slices.Clone(x.Split.Consumers)
-	slices.SortFunc(items, func(a, b orgShare) int { return cmp.Compare(a.Unit, b.Unit) })
-	weights := make([]int64, len(items))
-	for i, c := range items {
-		weights[i] = int64(c.Weight)
+	items, weights, ratios, err := d.monthShares(x.Split, portfolioPeriods[h])
+	if err != nil {
+		return nil, err
 	}
 	costs, err := meterParts(src.Cost[h], weights)
 	if err != nil {
 		return nil, err
+	}
+	if x.Split.Metered && h > 0 && portfolioPeriods[h-1] >= x.From {
+		prior, err := meterParts(src.Cost[h-1], weights)
+		if err != nil {
+			return nil, err
+		}
+		for i, n := range prior {
+			ratios[i].priorBasis = n
+		}
 	}
 	quantities, err := meterParts(src.Facts[h][0].ConsumedQuantity, weights)
 	if err != nil {
@@ -161,7 +187,11 @@ func (d unitDirectory) productLines(src *sampleReceipt, h int, x managedEntry) (
 	for i, c := range items {
 		r := *src
 		r.Account = src.Account + "." + x.ID + "." + c.Unit
-		r.Service = c.Product + " · " + x.Name
+		product, productID := c.Product, ""
+		if x.Split.ServiceID != "" {
+			product, productID = d.get(c.Product).Name, c.Product
+		}
+		r.Service = product + " · " + x.Name
 		r.Cost = [4]int64{}
 		r.Facts = [4][]portfolioFact{}
 		r.References = [4]string{}
@@ -172,7 +202,7 @@ func (d unitDirectory) productLines(src *sampleReceipt, h int, x managedEntry) (
 		r.Facts[h] = []portfolioFact{f}
 		r.References[h] = src.References[h]
 		rule := rate
-		rule.Product = &productBasis{Account: src.Account, Parent: src.Parent, Source: d.ownerPath(src.Owner), Service: x.Name, Owner: d.ownerPath(x.Split.Owner), Product: c.Product, Consumer: d.ownerPath(c.Unit), Weight: c.Weight, SourceCost: src.Cost[h], Amount: amounts[i]}
+		rule.Product = &productBasis{Account: src.Account, Parent: src.Parent, Source: d.ownerPath(src.Owner), Service: x.Name, Owner: d.ownerPath(x.Split.Owner), Product: product, ServiceID: x.Split.ServiceID, ProductID: productID, Meter: ratios[i], Consumer: d.ownerPath(c.Unit), Weight: c.Weight, SourceCost: src.Cost[h], Amount: amounts[i]}
 		r.recipient = c.Unit
 		r.sourceID = src.Account
 		r.rules[h] = &rule

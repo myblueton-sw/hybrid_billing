@@ -345,3 +345,30 @@ In an isolated copy of the primary training tenant, the administrator created a 
 Root checked the parent and child union in Chromium across home, affiliates, explorer, analysis, affiliate costs and statements for each month. February statements showed 4,487.04 and 2,991.36 USD. A product filter returned 5,608.80 USD assigned. The first recipient CSV included the product, 60% weight and 4,487.04 USD. The browser performed no approval, posting or close. February remained open. Korean, English and Arabic checks covered the organization and allocation screens at 390 px. Statement checks covered Korean desktop and English and Arabic mobile.
 
 The independent reviewer checked financial conservation, scope and approval integrity. After correction the review passed large recipient lists, history keys, frozen review details and bounded nested requests. Focused Go tests exercised those paths and existing directory and cost projections. The approval test used a temporary fixture. Type checking, portfolio result tests and shared style checks passed. Claude Fable 5.2 reviewed the design and seven renders, flagged inconsistent remaining cost terminology, then passed the four corrected renders including the rule ID and recovery rate. Owner acceptance and review of live data remain outside this demo verification.
+
+### Independent catalog and metered organizational allocation
+
+HYB-538 · mac_mini · b7fa8ec4. Root owns the demo portfolio directory, allocation, trace, console, tests and menu guide. Independent design and implementation review covers amounts, access, persistence and contract changes. Claude Fable leads UI review.
+
+Keep the primary Group training tenant administrator boundary and revision lock. Maintain independent named products and services with stable IDs. Services define a usage unit. Record nonnegative whole monthly readings independently for each service, product and organization, including explicit zero. A blank month is missing. The demo FOCUS account rows lack suborganization measurements, so these are separate operator-entered meter readings. Keep allocated FOCUS quantity distinct. Reject deletion of referenced entries, duplicate readings and unit reinterpretation.
+
+Link rules to catalog IDs while retaining legacy rules. Fixed rules use percentages. Metered rules use the month reading over selected recipient total. Reject missing data and zero totals, omit zero recipients, round cost and estimated usage by stable largest remainders, then prorate the rounded internal share. Reject positive shares below one cent. Bind all readings including zeros and labels to each monthly approval. Recalculate open periods on edits without changing closed periods. Check four months in a demo copy, the assigned and internal views, changes, CSV and invalid cases. Leave February open.
+
+#### Metered example
+
+The primary Group demo copy uses two product records and one service measured in requests. An administrator recorded monthly usage for Search and Checkout in Chromium and linked the existing Vercel source to the catalog. The recovery rate is 80%. The table shows directly assigned cost and internal share in USD, excluding the portion retained by the source from the internal share.
+
+| Month | Search / checkout requests | Source cost | Search cost | Checkout cost | Search share | Checkout share |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 2025-11 | 300 / 700 | 4,845.00 | 1,453.50 | 3,391.50 | 1,162.80 | 2,713.20 |
+| 2025-12 | 500 / 500 | 6,897.00 | 3,448.50 | 3,448.50 | 2,758.80 | 2,758.80 |
+| 2026-01 | 750 / 250 | 8,607.00 | 6,455.25 | 2,151.75 | 5,164.20 | 1,721.40 |
+| 2026-02 | 800 / 200 | 9,348.00 | 7,478.40 | 1,869.60 | 5,982.72 | 1,495.68 |
+
+Root compared the parent and child union, each recipient detail and linked internal statement in all four periods. The February CSV included 800 of 1,000 requests and the 5,982.72 USD internal share. Changing Search alone to 400 requests produced 4,985.60 USD for Search and 2,492.80 USD for Checkout. Restoring 800 restored the original share. The browser issued no approval or close. February remains open.
+
+Readings are operator-entered whole numbers up to one trillion per month. A service unit is immutable while referenced. The existing directory limit is 128 entries, including the master records and usage series. The existing 16-recipient limit applies to both allocation methods. A billable line must receive at least one cent. The estimated allocation of a provider quantity is distinct from the usage driving the calculation.
+
+Claude Fable 5.2 passed the design direction and separately reconciled six rendered Korean screenshots, including the estimated FOCUS quantity and the operator readings. The independent change reviewer flagged the first positive reading after a zero month. The correction attributes the prior source cost at the new weight to the allocation change and the residual to the source change. The reviewer passed the bounded correction. A temporary test fixture verified that submitted monthly readings, including zero-consumer identities, cannot be rewritten.
+
+The scoped Go tests passed. The trace correction used a reduced test build with only catalog, trace and schedule test files compiled after the larger compilation stalled under local memory pressure. The console passed 13 result and shared-style tests. TypeScript reported no diagnostics for the seven affected screen files. The full console type check was interrupted under memory pressure. The three management screens fit a 390 px browser viewport in Korean, English and Arabic. Native language and owner acceptance remain separate.

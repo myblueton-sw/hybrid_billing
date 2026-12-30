@@ -1201,6 +1201,10 @@ The portfolio uses [profile-specific names](../../../apps/console/src/app/portfo
 | Enterprise B03 | 서비스 매핑 | Service mapping | ربط الخدمات |
 | Group B03 | 비용 배분 정책 | Cost allocation policies | سياسات توزيع التكاليف |
 | Group organization management | 조직도 | Organization tree | الهيكل التنظيمي |
+| Group master records | 제품·서비스 관리 | Products and services | المنتجات والخدمات |
+| Organizational readings | 월별 사용량 | Monthly usage | الاستهلاك الشهري |
+| Measurement on a service | 사용량 단위 | Usage unit | وحدة الاستهلاك |
+| User-defined proportions | 고정 비율 | Fixed percentages | نسب ثابتة |
 | Group allocation rule | 제품·서비스 배분 | Product allocation | توزيع المنتجات والخدمات |
 | Recipient fraction of source cost | 배분율 | Weight | الوزن |
 | Internal share as a percentage of assigned cost | 내부 부담률 | Recovery rate | نسبة التحميل |

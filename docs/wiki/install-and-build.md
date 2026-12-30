@@ -162,6 +162,8 @@ For Odoo, install or upgrade the [companion](../../integrations/odoo/hb_connect/
 
 Submit the proposal. The other operator opens the same settings, checks the saved values and connection independently, enters a reason and approves. A finance reviewer separately approves posting inside Odoo. Revoke the policy before editing it. After a restart, submit and approve again for eligible periods. Preserve unresolved outbox records for reconciliation. Never replace an outstanding delivery with a new submission.
 
+For a disposable local Odoo test, set `HB_ODOO_DRAFT_ONLY=1` on the [regional verification runner](../../integrations/odoo/regional_check.py) and supply private screenshot directories in `HB_SETTINGS_BROWSER` and `HB_COUNTRY_QA_OUTPUT`. This mode checks the scheduled invoice, CSV and a single Odoo draft after recovery. The runner normally approves and posts the test invoice when the flag is absent. The flag applies only to this test, and the temporary schedule ends with the test process.
+
 The service owns the private `settings-<contract>.json` file. Keep each contract in one mode. The console treats existing host-managed files as read-only.
 
 ### Host-managed alternative

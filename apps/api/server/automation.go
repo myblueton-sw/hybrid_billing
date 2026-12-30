@@ -23,6 +23,7 @@ type autoRoute struct {
 	Scope            erpconnect.Scope
 	Origin, Database string
 	Aggregate        bool
+	PerLine          bool `json:",omitempty"`
 }
 type autoPolicy struct {
 	Workspace, Contract, Customer, Issuer, Currency, Configuration, Operator, First, Last string
@@ -85,7 +86,7 @@ func (s *Server) readMandate(contract string) (mandate, bool) {
 	}
 	if p.Route != nil {
 		r := p.Route
-		if !r.Aggregate || r.Scope.Workspace != p.Workspace || r.Scope.Currency != p.Currency || r.Scope.Entity != p.Issuer || !validRequestID(r.Scope.Connection) || r.Scope.Provider != "odoo19" || r.Scope.Company <= 0 || r.Scope.Customer <= 0 || r.Scope.Product <= 0 || r.Scope.Tax <= 0 || r.Origin == "" || r.Database == "" {
+		if r.Aggregate == r.PerLine || r.Scope.Workspace != p.Workspace || r.Scope.Currency != p.Currency || r.Scope.Entity != p.Issuer || !validRequestID(r.Scope.Connection) || r.Scope.Provider != "odoo19" || r.Scope.Company <= 0 || r.Scope.Customer <= 0 || r.Scope.Product <= 0 || r.Scope.Tax <= 0 || r.Origin == "" || r.Database == "" {
 			return m, false
 		}
 	}

@@ -36,7 +36,7 @@ func TestOdooConnect(t *testing.T) {
 	key := rand.Text()
 	var count atomic.Int32
 	s := Scope{"ws", "seller", "billing", "odoo19", "USD", 1, 2, 3, 4}
-	sub := Submission{s, Invoice{"ref", "2026-12-01", "10.00", "1.00", "11.00"}}
+	sub := Submission{s, Invoice{"ref", "2026-12-01", "10.00", "1.00", "11.00", nil}}
 	ts := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/json/2/hb.receipt/hb_exchange" || r.Method != "POST" || r.Header.Get("Authorization") != "Bearer "+key || r.Header.Get("X-Odoo-Database") != "sample" {
 			t.Error("invalid transport")
@@ -98,5 +98,18 @@ func TestOdooConnect(t *testing.T) {
 	}
 	if _, err := Installed("http://localhost", "sample", key).Connect(t.Context(), s); err == nil {
 		t.Fatal("unencrypted")
+	}
+}
+
+func TestRegionalLines(t *testing.T) {
+	v := Invoice{Net: "14.28", Tax: "0.72", Gross: "15.00", Lines: []InvoiceLine{{"7.14", "0.36", "7.50"}, {"7.14", "0.36", "7.50"}}}
+	if !validLines(v) {
+		t.Fatal("line rounding")
+	}
+	for _, lines := range [][]InvoiceLine{{}, {{"14.28", "0.71", "14.99"}}, {{"14.28", "0.72", "15.01"}}, {{"0", "0", "0"}}, make([]InvoiceLine, 101)} {
+		v.Lines = lines
+		if validLines(v) {
+			t.Fatal("invalid lines")
+		}
 	}
 }

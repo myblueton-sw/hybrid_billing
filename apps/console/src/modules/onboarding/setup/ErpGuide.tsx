@@ -3,9 +3,9 @@ import { Button } from "../../../shared/controls/Button";
 import type { Locale } from "../../../shared/types";
 import "./erp-guide.css";
 
-const scope = {Workspace:"sample",Entity:"seller",Connection:"books",Provider:"odoo19",Currency:"USD",Company:1,Customer:2,Product:3,Tax:4};
-const config = {Scope:scope,Journal:5,Rate:"10",TaxGroup:6};
-const submission = {Scope:scope,Invoice:{Key:"sample-2026-11",Date:"2026-12-01",Net:"10.00",Tax:"1.00",Gross:"11.00"}};
+const scope = {Workspace:"sample",Entity:"seller",Connection:"books",Provider:"odoo19",Currency:"KRW",Company:1,Customer:2,Product:3,Tax:4};
+const config = {Scope:scope,Journal:5,Rate:"10",TaxGroup:6,PriceIncluded:true,PerLine:true};
+const submission = {Scope:scope,Invoice:{Key:"sample-2026-11",Date:"2026-12-01",Net:"300",Tax:"30",Gross:"330",Lines:[{Net:"100",Tax:"10",Gross:"110"},{Net:"200",Tax:"20",Gross:"220"}]}};
 
 function Example({l,title,value}:{l:Locale;title:string;value:object}){
   const [result,setResult]=useState<"copied"|"manual">();
@@ -49,7 +49,7 @@ export function ErpGuide({l}:{l:Locale}){
       </section>
       <section className="erp-examples">
         <h3>{t("테스트용 JSON 예시","Example JSON for testing","أمثلة JSON للاختبار")}</h3>
-        <p>{t("필드 순서를 유지하고 예시 값을 바꾸세요. 한 품목과 별도 부과되는 정률 매출세 한 건만 지원합니다.","Keep field order and replace sample values. Only one product and one tax-exclusive percentage sales tax are supported.","حافظ على ترتيب الحقول واستبدل القيم التجريبية. يُدعم منتج واحد وضريبة مبيعات نسبية واحدة تضاف إلى السعر.")}</p>
+        <p>{t("필드 순서를 유지하고 예시 값을 바꾸세요. 상품 하나와 정률 매출세 하나를 지정하세요. 세금 포함 가격이면 PriceIncluded를 true로 설정하세요. 항목별 반올림이 필요하면 Odoo에서 항목별 반올림을 선택하고 양쪽에서 PerLine을 true로, 발행 정책에서 Aggregate를 false로 설정하세요.","Keep field order and replace sample values. Map one product and one percentage sales tax. Set PriceIncluded to true for tax-inclusive prices. For line rounding, select per-line rounding in Odoo, set PerLine to true on both sides and set Aggregate to false in the issuance policy.","حافظ على ترتيب الحقول واستبدل القيم التجريبية. حدّد منتجًا واحدًا وضريبة مبيعات نسبية واحدة. إذا كان السعر شاملًا للضريبة فاضبط PriceIncluded على true. للتقريب لكل بند اختر هذا الإعداد في Odoo واضبط PerLine على true في النظامين وAggregate على false في سياسة الإصدار.")}</p>
         <Example l={l} title={t("Odoo 시스템 매개변수","Odoo system parameter","معلمة نظام Odoo")} value={config}/>
         <Example l={l} title={t("연결 확인 · check","Mapping check · check","التحقق من الربط · check")} value={scope}/>
         <Example l={l} title={t("초안 제출 및 조회 · submit / status","Draft and status · submit / status","إرسال المسودة والاستعلام · submit / status")} value={submission}/>

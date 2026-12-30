@@ -46,7 +46,38 @@ func (r Registry) Connect(ctx context.Context, s Scope) (Report, error) {
 	return Report{s, "mapping_checked"}, nil
 }
 
-type Invoice struct{ Key, Date, Net, Tax, Gross string }
+type InvoiceLine struct{ Net, Tax, Gross string }
+type Invoice struct {
+	Key, Date, Net, Tax, Gross string
+	Lines                      []InvoiceLine `json:",omitempty"`
+}
+
+func validLines(v Invoice) bool {
+	if v.Lines == nil {
+		return true
+	}
+	if len(v.Lines) == 0 || len(v.Lines) > 100 {
+		return false
+	}
+	sumNet, sumTax := new(big.Rat), new(big.Rat)
+	for _, l := range v.Lines {
+		if !amount.MatchString(l.Net) || !amount.MatchString(l.Tax) || !amount.MatchString(l.Gross) {
+			return false
+		}
+		n, _ := new(big.Rat).SetString(l.Net)
+		t, _ := new(big.Rat).SetString(l.Tax)
+		g, _ := new(big.Rat).SetString(l.Gross)
+		if n.Sign() <= 0 || new(big.Rat).Add(n, t).Cmp(g) != 0 {
+			return false
+		}
+		sumNet.Add(sumNet, n)
+		sumTax.Add(sumTax, t)
+	}
+	n, _ := new(big.Rat).SetString(v.Net)
+	t, _ := new(big.Rat).SetString(v.Tax)
+	return sumNet.Cmp(n) == 0 && sumTax.Cmp(t) == 0
+}
+
 type Result struct {
 	Key           string
 	ID            int64
@@ -68,7 +99,7 @@ func (r Registry) Exchange(ctx context.Context, sub Submission, operation string
 	s, v := sub.Scope, sub.Invoice
 	a, ok := r[s.Provider].(InvoiceAdapter)
 	_, err := time.Parse("2006-01-02", v.Date)
-	if !ok || err != nil || operation != "submit" && operation != "status" || !identifier.MatchString(v.Key) || len(v.Key) > 96 || !amount.MatchString(v.Net) || !amount.MatchString(v.Tax) || !amount.MatchString(v.Gross) {
+	if !ok || err != nil || operation != "submit" && operation != "status" || !identifier.MatchString(v.Key) || len(v.Key) > 96 || !amount.MatchString(v.Net) || !amount.MatchString(v.Tax) || !amount.MatchString(v.Gross) || !validLines(v) {
 		return Result{}, ErrCheck
 	}
 	net, _ := new(big.Rat).SetString(v.Net)

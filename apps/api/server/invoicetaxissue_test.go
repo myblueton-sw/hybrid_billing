@@ -19,6 +19,14 @@ func prepareSelfTax(t *testing.T, f world, id, hash string, discount bool) *taxF
 	b := fixtureTaxBundle(c)
 	region, _ := selfRegion(f.s.sampleCurrency())
 	b.Profile.Currency, b.Profile.Scale = region.Currency, &region.Scale
+	if f.s.automation != nil {
+		switch region.Currency {
+		case "AED":
+			b.Profile.RatePPM = 50000
+		case "SAR":
+			b.Profile.RatePPM = 150000
+		}
+	}
 	b.Jurisdiction = region.Code
 	if region.Code == "US" {
 		b.Jurisdiction = "US-CA-SF"

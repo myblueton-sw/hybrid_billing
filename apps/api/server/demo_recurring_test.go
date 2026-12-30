@@ -111,3 +111,35 @@ func TestRecurringMissingAttempt(t *testing.T) {
 		}
 	}
 }
+
+func TestRecurringStatusFairness(t *testing.T) {
+	h := recurringHost{queue: map[string]int{}, next: map[string]time.Time{}, results: map[string]erpconnect.Result{}}
+	for i := 0; i < 300; i++ {
+		key := cycleDigest(i)
+		h.jobs = append(h.jobs, recurringJob{Customer: key, Key: key})
+		if i >= 200 {
+			h.queue[key] = awaitingReceipt
+		}
+	}
+	denied := h.jobs[250].Key
+	complete := h.jobs[210].Key
+	h.results[complete] = erpconnect.Result{State: "posted"}
+	allow := func(c, _, _ string) bool { return c != denied }
+	now := time.Date(2026, 1, 31, 0, 0, 0, 0, time.UTC)
+	seen := map[string]bool{}
+	for pass := 0; pass < 2; pass++ {
+		due := h.takeDue(now, allow)
+		if pass == 0 && len(due) != 80 {
+			t.Fatal(len(due))
+		}
+		for _, j := range due {
+			if seen[j.Key] || j.Key == denied || j.Key == complete {
+				t.Fatal("unsafe selection")
+			}
+			seen[j.Key] = true
+		}
+	}
+	if len(seen) != 98+32 {
+		t.Fatal(len(seen))
+	}
+}

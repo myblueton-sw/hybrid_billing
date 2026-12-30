@@ -31,7 +31,10 @@ func (s *Server) runRecurring() {
 		if !current() {
 			return
 		}
-		result := h.exchange(j, current)
+		result := h.transfer(j, current, h.queue[j.Key] != newInvoice)
+		if filePresent(h.dir, "attempt-"+j.Key+".json") {
+			h.queue[j.Key] = awaitingReceipt
+		}
 		s.simulation.mu.Lock()
 		h.results[j.Key] = result
 		s.simulation.mu.Unlock()
@@ -65,22 +68,48 @@ func (s *Server) recurringBatch() []recurringJob {
 			h.jobs = append(h.jobs, l.state.Months[m].recurringJobs(m)...)
 		}
 		h.revision = l.state.Revision
-		h.cursor = 0
-	}
-	var batch []recurringJob
-	for n := 0; n < len(h.jobs) && len(batch) < 16; n++ {
-		j := h.jobs[h.cursor]
-		h.cursor = (h.cursor + 1) % len(h.jobs)
-		if j.Binding != h.binding || h.results[j.Key].State == "posted" || h.next[j.Key].After(now) || !s.recurringAllowed(j.Customer, j.Contract, j.Month) {
-			continue
+		h.cursor = [3]int{}
+		h.queue = make(map[string]int, len(h.jobs))
+		for _, j := range h.jobs {
+			if filePresent(h.dir, "posted-"+j.Key+".json") {
+				h.queue[j.Key] = savedReceipt
+			} else if filePresent(h.dir, "attempt-"+j.Key+".json") || filePresent(h.dir, "draft-"+j.Key+".json") {
+				h.queue[j.Key] = awaitingReceipt
+			}
 		}
-		batch = append(batch, j)
-		h.next[j.Key] = now.Add(10 * time.Second)
+	}
+	return h.takeDue(now, s.recurringAllowed)
+}
+
+const (
+	newInvoice = iota
+	awaitingReceipt
+	savedReceipt
+)
+
+func (h *recurringHost) takeDue(now time.Time, allowed func(string, string, string) bool) []recurringJob {
+	var batch []recurringJob
+	for _, lane := range []int{savedReceipt, awaitingReceipt, newInvoice} {
+		quota := [3]int{16, 64, 512}[lane]
+		for n := 0; n < len(h.jobs) && quota > 0; n++ {
+			j := h.jobs[h.cursor[lane]]
+			h.cursor[lane] = (h.cursor[lane] + 1) % len(h.jobs)
+			if h.queue[j.Key] != lane || j.Binding != h.binding || h.results[j.Key].State == "posted" || h.next[j.Key].After(now) || !allowed(j.Customer, j.Contract, j.Month) {
+				continue
+			}
+			batch = append(batch, j)
+			h.next[j.Key] = now.Add(10 * time.Second)
+			quota--
+		}
 	}
 	return batch
 }
 
 func (h *recurringHost) exchange(j recurringJob, current func() bool) erpconnect.Result {
+	return h.transfer(j, current, false)
+}
+
+func (h *recurringHost) transfer(j recurringJob, current func() bool, statusOnly bool) erpconnect.Result {
 	fail := erpconnect.Result{State: "reconcile"}
 	scope, ok := h.customers[j.Customer]
 	if !ok || j.Key != recurringKey(j.Month, j.Account) || j.Binding != h.binding || j.Charge <= 0 {
@@ -98,7 +127,7 @@ func (h *recurringHost) exchange(j recurringJob, current func() bool) erpconnect
 			return fail
 		}
 	} else {
-		if filePresent(h.dir, "draft-"+j.Key+".json") || filePresent(h.dir, "posted-"+j.Key+".json") || h.registry.CheckMode(ctx, scope, false, 0) != nil || !current() {
+		if statusOnly || filePresent(h.dir, "draft-"+j.Key+".json") || filePresent(h.dir, "posted-"+j.Key+".json") || h.registry.CheckMode(ctx, scope, false, 0) != nil || !current() {
 			return fail
 		}
 		raw, _ := json.Marshal(sub)

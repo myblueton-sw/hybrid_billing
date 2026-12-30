@@ -27,6 +27,7 @@ export function entryUnavailable(id: string): boolean {
 }
 export default function ServiceNavigation({
   locale,
+  ledger=false,
   business=false,
   entries,
   active,
@@ -39,6 +40,7 @@ export default function ServiceNavigation({
   mode = { profile: "msp", known: true },
 }: {
   locale: Locale;
+  ledger?:boolean;
   business?:boolean;
   entries: PlanningScreen[];
   active?: string;
@@ -90,7 +92,7 @@ export default function ServiceNavigation({
         onNavigate(s.path, schedule(s.path));
       }}
     >
-      <span>{local(locale, screenLabel(s.id, profile))}</span>
+      <span>{ledger && s.id==="B08"?local(locale,["월 정산","Monthly settlement","التسوية الشهرية"]):ledger && s.id==="B01"?local(locale,["공통 비용","Shared costs","التكاليف المشتركة"]):ledger&&s.id==="I01"?local(locale,["청구서 목록","Invoice list","قائمة الفواتير"]):local(locale, screenLabel(s.id, profile))}</span>
       {!(caseQueue && s.id==="B11") && entryUnavailable(s.id) && " "}
       {!(caseQueue && s.id==="B11") && entryUnavailable(s.id) && <NotYetAvailable l={locale} />}
       {developer && <small>{s.id}</small>}

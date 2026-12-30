@@ -66,3 +66,14 @@
     overflow-wrap: anywhere;
   }
 }
+#main #content .pf-directory-admin nav a[aria-current] {
+  color:inherit;
+  font-weight:var(--weight-strong);
+  text-decoration:underline;
+  text-underline-offset:var(--space-8);
+}
+@media (min-width: 768px) {
+  #main #content .pf-invoice-list > .pf-list > .pf-grid tbody tr :is(td,th) {
+    padding-block:var(--space-4);
+  }
+}

@@ -4,7 +4,7 @@ title: Inspecting a portfolio billing record
 description: Keep the source list available while operators check an allocation or invoice.
 status: draft
 ticket: HYB-538
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Inspecting a portfolio billing record
@@ -160,3 +160,28 @@ An independent QA reviewer verified base menu coverage and flagged missing custo
 The [dispatcher](../../../apps/api/server/demo_recurring_dispatch.go) scans up to 16 jobs per batch. At an intermediate point the UI had no posted results while Odoo already had thousands. The backlog cleared about six minutes after the last finance approval, through polling. The [open dialog](../../../apps/console/src/app/RecurringInvoices.tsx) required a refresh to advance from 1,056 to 1,104 posted records without losing its status filter. Show the latest synchronization time and distinguish invoice issuance from ERP posting.
 
 Claude Fable 5.2 independently confirmed the sum of the twelve 500-document blocks, the supplied sample pairs and the misleading tax-group label. The reviewer did not independently observe the browser run or verify the per-document interaction method. Root matched the 13 form log entries by document and move ID against the result set, checked 6,000 successful approval action requests and recorded the method for each row in the local synthetic CSV. Evidence is under `output/validation/HYB-538-result55/cohort70` on mac_mini, including `invoice-odoo.csv`, `menus/index.html`, `final-all.png` and `original-february.png`. No live data or external sending was involved.
+
+### Unified operations design
+
+After [#998](https://github.com/myblueton-sw/hybrid_billing/pull/998), the sample workspace MSP operator should enter operations on the same ledger, selected month and filters as the portfolio. Reuse its existing authorized customer, contract, allocation, closing and document projections. Keep separate exercises explicit and reversible. Reconciliation must separate issued totals from latest Odoo results by period. Missing receipts cannot prove posting. Keep the approver's existing restricted projection and surface the two-person schedule decision in approvals.
+
+Keep the current dispatch identity, authorization checks and durable attempt guard. Give status reads a separate bounded share of each pass so draft creation cannot starve feedback. Recover locally confirmed results through the same validation. Refresh displayed results without changing filters or overwriting edits. Use only an isolated copy, no closing or issuing February. Check equal monthly totals, roles, pending states, policy applicability, menu routes and the original state hashes. Correct the isolated zero-tax display without changing posted amounts.
+
+### Unified operations verification
+
+On mac_mini, [#998](https://github.com/myblueton-sw/hybrid_billing/pull/998) merged at `a212b6e3` with the tree of `886f97aa`. [HYB-538](https://linear.app/myblueton/issue/HYB-538) used a fresh copy of the portfolio, its receipts and a separate local PostgreSQL instance for Odoo 19. The browser used synthetic accounts. No live delivery or new finance posting was requested.
+
+| Period | Assigned USD | Calculated USD | Documents | Confirmed in Odoo |
+| --- | ---: | ---: | ---: | ---: |
+| 2025-11 | 335,665.00 | 371,570.04 | 6,000 | No matching receipts |
+| 2025-12 | 477,829.00 | 528,960.03 | 6,000 | No matching receipts |
+| 2026-01 | 596,299.00 | 659,929.74 | 6,000 | 6,000 |
+| 2026-02 | 647,636.00 | 716,848.17 | 0 | 0 |
+
+Chromium compared rendered customer, contract, settlement and invoice content between the two entry points in each month and checked the corresponding ERP tab. January's 600 receipt pages matched 6,000 Odoo entries, 2,000 contracts and 1,000 customers by identifier and cents. Removing 250 posted receipts from the copy while preserving attempts and drafts recovered byte-identical confirmations by status. The first and last January moves showed a neutral tax label and zero tax after a display-only group rename in the copied database. No tax calculation changed.
+
+The browser opened 30 profile destinations and 26 operations destinations, visible tabs, allocation and directory subviews and separate exercises. The exercised routes had no HTTP errors, uncaught browser exceptions or page overflow. A currency exercise still reports unsupported choices for its review profile. A separate administrator approved the contract exception and its return to default. A later request was rejected. The demo's monthly data and rules matched the starting copy after these tests. All three original ledger hashes matched. February remained open in both environments.
+
+The independent financial reviewer blocked polling against an old document index. Re-review passed after adding the authorized ledger version and discarding stale joins. An open browser detected a changed version, reloaded the ledger and retained the correct total. Regular receipt polling preserved the search. A ledger replacement can reset local receipt search and pagination. Scoped Go checks and TypeScript checks passed. The initial token test failed on a numeric font weight and passed after applying the regular weight token. Navigation, shell and approval inbox tests passed.
+
+Claude Fable 5.2 reviewed the initial design and rendered screenshots. Bounded follow-up passed period visibility, the mobile month control, invoice versus posting status and schedule approval. Allocation rounds the total share first and distributes residual cents by largest remainder. The reviewer confirmed the USD 2,359.11 example. After the review, the general queue and pending schedule counts were distinguished and checked in Chromium. English and Arabic checks covered the mobile receipt dialog. Minor visual differences include currency order on Arabic mobile and controls visible behind the modal backdrop. This run covers navigation and the stated workflows, not every mutation or owner acceptance. Local evidence is under `output/validation/HYB-538-result55/unified72`.

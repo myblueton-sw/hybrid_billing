@@ -30,6 +30,8 @@ With the scheduler enabled, the [primary demo](menus.md#msp-billing-from-schedul
 | Where did a charge come from? | Open `#/billing-runs/<YYYY-MM>/<contract>`. | [Explanation client](../../apps/console/src/modules/calculation/pages/billing-runs/explain-api.ts) supplies the contract identifier to [GET /api/v1/bill-runs/{period}/customers/{id}](../../apps/api/server/billrunexplain.go). Compare amounts within each currency. |
 | Who can close the month? | Closing (U02) shows progress. Bill runs (B08) contains the close actions. | The [screen specification](../ui/screens/B08/spec.md) separates proposal and approval between two people. Trace [controls](../../apps/console/src/modules/calculation/pages/billing-runs/CloseActions.tsx) and [server checks](../../apps/api/server/billrunclose.go). |
 
+To follow a sample invoice into accounting, use the [local Korean Odoo demo](install-and-build.md#manage-the-schedule-in-connections). The two schedule operators and the finance reviewer can compare the invoice and posting references without changing portfolio settlement.
+
 ## FOCUS requests during a trust hold
 
 While the workspace is on hold, the [schedule handler](../../apps/api/server/focus_schedule.go) refuses POST requests for schedule actions and queries on both regular and demo routes. The [demo collection handler](../../apps/api/server/demo_collection_http.go) also refuses POST requests to change the collection or cycle. These checks return permission denied for an otherwise authorized request. They do not cancel work already admitted. Resolve the hold before retrying and check the current revision first.

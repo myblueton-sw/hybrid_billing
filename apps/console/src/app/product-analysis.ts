@@ -16,7 +16,19 @@ export type Outlook = {
   reason: "scope" | "covered" | "basis" | "inventory" | null;
   offers: Offer[];
 };
+export const diagnostics = [
+  "credits",
+  "inventory",
+  "usage",
+  "rate",
+  "coverage",
+  "idle",
+  "error",
+  "baseline",
+] as const;
 export type Stream = {
+  quantityEffects?: string[];
+  diagnostic?: (typeof diagnostics)[number];
   outlook: Outlook;
   provider: string;
   service: string;
@@ -138,6 +150,16 @@ export function checkedReport(r: Report, hash: string) {
       s.monthly.length !== 3
     )
       throw Error();
+    if (s.quantityEffects !== undefined) {
+      if (!Array.isArray(s.quantityEffects) || s.quantityEffects.length !== 2)
+        throw Error();
+      s.quantityEffects.forEach(micros);
+    }
+    if (
+      s.diagnostic !== undefined &&
+      (!diagnostics.includes(s.diagnostic) || !s.quantityEffects)
+    )
+      throw Error();
     ids.add(id);
     const o = s.outlook;
     if (
@@ -208,4 +230,11 @@ export function checkedReport(r: Report, hash: string) {
 
 export function peakIndex(daily: bigint[]) {
   return daily.indexOf(daily.reduce((a, b) => (a > b ? a : b)));
+}
+
+export function drivers(data: ReturnType<typeof aggregate>, index: 0 | 1) {
+  const delta = data.monthly[index + 1] - data.monthly[index];
+  if (data.rows.some((s) => !s.quantityEffects)) return null;
+  const usage = total(data.rows.map((s) => s.quantityEffects![index]));
+  return { usage, rate: delta - usage, delta };
 }

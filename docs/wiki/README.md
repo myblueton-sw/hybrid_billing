@@ -3,7 +3,7 @@ type: Reference
 title: Hybrid Billing source wiki
 description: Technical overview, document guide and source paths for console and API contributors.
 status: draft
-ticket: HYB-568
+ticket: HYB-572
 updated: 2026-12-31
 ---
 
@@ -97,6 +97,10 @@ For AWS EC2, enter one eligible SKU, region, term, quantity and no-upfront all-i
 Sign in as an authorized administrator with the scheduler enabled as described [below](#three-month-group-upload). Open `#/source-data?schedule=1` on localhost or HTTPS. Under **Product cost analysis**, select **Download sample CSV**, choose the saved file and select **Analyze**. Use synthetic data only. This version accepts the [sample layout](../../apps/console/src/app/product-sample.ts) for July through September 2026 UTC in USD. It sends a compressed file to the scheduled scenario endpoint, separately from supplier collection. No import or invoice is created.
 
 The sample covers ten affiliates and ten products each for AWS, Azure, GCP, OCI, Alibaba and VMware. Filter the dashboard and expand a product for details. The October forecast uses the median weekly trend for each weekday over all 92 days. Compare the September estimate from July and August with actual September costs. The signed error uses the actual amount as denominator.
+
+In **Compare providers**, select the leading product under a provider or choose any filtered product in **Product analysis**. Cost questions rank absolute September changes, forecasts rank October cost and savings questions rank positive modeled savings. The usage effect values each resource's quantity change at the preceding month's weighted average billed rate. The remainder is the effective rate effect, which may include discount changes. These figures do not establish operational causes. Check peak days against usage records.
+
+Review the September backtest before using the October projection. An absolute error of at least 10% of positive actual cost prompts a demand review. No percentage is shown for zero actual cost. Compare each resource's offers independently. Unused hours, prepaid balances, minimum licensed cores and overlapping coverage can reduce savings. Qwen prioritizes checks from anonymous categories. The application calculates amounts and displays localized guidance, including exclusions, even when the local model is offline.
 
 Sort by October savings and expand a product to see every modeled commitment, paid quantity or budget and net cost. The [policy table](../features/HYB-568/plan.md#policy-evidence) lists the ten matched products and synthetic one-year offers. Unsupported resources and mixed coverage stay at forecast cost. A dash means no eligible comparison. Zero means no positive alternative. Compare negative savings before committing. Monthly estimates assume uniform use within each day and separate resource scopes. The July–September repricing and usage reduction scenario is independent. Do not add those savings to October. Qwen selects a diagnostic from categories. All amounts are calculated separately.
 

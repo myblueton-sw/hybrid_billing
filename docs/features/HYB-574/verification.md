@@ -9,7 +9,7 @@ updated: 2026-12-31
 
 # Connection journey verification
 
-[HYB-574](https://linear.app/myblueton/issue/HYB-574/redesign-connections-and-service-setup-around-one-entry-and-actionable) · feat/HYB-574-connections from 0bebc9e7 · mac_mini · 2026-12-31. This record covers the [design](design.md) and accompanying console changes. Candidate for owner review. No FIX or deployment.
+[HYB-574](https://linear.app/myblueton/issue/HYB-574/redesign-connections-and-service-setup-around-one-entry-and-actionable) · feat/HYB-574-connections from 0bebc9e7 · mac_mini · 2026-12-31. This record covers the [design](design.md) and accompanying console changes. [Provider journey re-review](provider-review.md) found blocking gaps in real setup and monitoring. No FIX or deployment.
 
 ## Review
 

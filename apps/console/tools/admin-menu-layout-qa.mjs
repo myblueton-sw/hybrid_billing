@@ -60,7 +60,12 @@ try {
     if (options.output)
       await page.screenshot({ path: options.output + "/" + name + ".png" });
   };
-  const list = page.locator(".cloud-hub-head a");
+  const list = page.locator(".pj-overview .cloud-primary-link");
+  const more = async () => {
+    const menu = page.locator(".connection-nav details");
+    if (!(await menu.evaluate((el) => el.open)))
+      await menu.locator("summary").click();
+  };
   const settlement = page.locator(".cloud-area .im-panel select");
   const resume = page
     .locator(".cloud-row-action .connection-secondary")
@@ -89,7 +94,11 @@ try {
         ),
         "0px",
       );
-      if (width < 880) assert.ok((await page.locator(".cloud-row-action a").first().boundingBox()).height >= 44);
+      if (width < 880)
+        assert.ok(
+          (await page.locator(".cloud-row-action a").first().boundingBox())
+            .height >= 44,
+        );
       await resume.press("Shift+Tab");
       await page.keyboard.press("Tab");
       assert.equal(
@@ -104,12 +113,14 @@ try {
       await page.mouse.move(0, 0);
       await page.evaluate(() => window.scrollTo(0, 0));
       await capture(lang + width + "-list");
+      await more();
       await task("settlement").press("Enter");
       await settlement.waitFor();
       await settlement.selectOption("demo-gcp");
       await task("list").press("Enter");
       await list.waitFor();
       assert.equal(await settlement.isVisible(), false);
+      await more();
       await task("settlement").press("Enter");
       await settlement.waitFor();
       assert.equal(await settlement.inputValue(), "demo-gcp");
@@ -122,14 +133,21 @@ try {
       await task("list").click();
       await list.click();
       await page.locator(".connection-choice").waitFor();
-      assert.equal(await page.locator("#content").evaluate(el => getComputedStyle(el).borderTopWidth), "0px");
+      assert.equal(
+        await page
+          .locator("#content")
+          .evaluate((el) => getComputedStyle(el).borderTopWidth),
+        "0px",
+      );
       await capture(lang + width + "-choice");
       await page.locator(".connection-choice .connection-secondary").click();
       const row = page.locator(".df-table tr[data-provider]").first();
       await row.waitFor();
       assert.equal(await row.locator(":scope > *").count(), 3);
       await page.mouse.move(0, 0);
-      assert.ok((await page.locator("[data-demo-service]").boundingBox()).width <= 320);
+      assert.ok(
+        (await page.locator("[data-demo-service]").boundingBox()).width <= 320,
+      );
       await capture(lang + width + "-demo");
       if (width < 880) {
         const bounds = await row.locator(".df-action button").boundingBox();
@@ -139,10 +157,27 @@ try {
       await page.locator(".df-metadata").waitFor();
       await row.locator(".df-name").press("Space");
       await page.goBack();
+      const services = page.locator("[data-connector]");
+      assert.equal(await services.count(), 21);
+      const search = page.locator(".connection-choice input[type=search]");
+      await search.fill("Azure");
+      assert.equal(await services.count(), 1);
+      await page.locator('[data-connector="azure"]').click();
+      await page.locator(".pj-focus").waitFor();
+      assert.equal(
+        await page.locator(".pj-focus .cloud-primary-link").count(),
+        0,
+      );
+      await capture(lang + width + "-azure");
+      await page.goBack();
+      await search.fill("");
+      await page.locator('[data-connector="aws"]').click();
       await page.locator(".connection-choice .cloud-primary-link").click();
       await page.locator(".cloud-wizard").waitFor();
       await page.goBack();
       await page.locator(".connection-choice").waitFor();
+      await page.goBack();
+      await search.waitFor();
       await page.goBack();
       await resume.click();
       await page.locator(".cloud-wiz-grid").waitFor();
@@ -150,15 +185,17 @@ try {
       await list.waitFor();
     }
     for (const id of ["capabilities", "security", "diagnostics"]) {
+      await more();
       await task(id).click();
       await page.locator(".retained-connections-screen").waitFor();
-      assert.equal(await task(id).getAttribute("aria-current"),"page");
+      assert.equal(await task(id).getAttribute("aria-current"), "page");
       await task("list").click();
       await list.waitFor();
     }
     await task("schedule").click();
     await page.locator(".fs-schedule").waitFor();
     await page.goBack();
+    await more();
     await task("invoices").click();
     await page.locator(".connection-invoices button").first().waitFor();
     await task("list").click();
@@ -186,6 +223,66 @@ try {
     assert.equal(page.url(), route);
     console.log(lang, "passed");
   }
+  const scheduleApi = "**/api/v1/demo/focus-schedule";
+  const methods = [];
+  let failure = false;
+  const fixture = (id, account) => ({
+    id,
+    account,
+    pin: "a".repeat(64),
+    status: "ready",
+    revision: 1,
+    seconds: 3600,
+    attempts: 0,
+    next: 0,
+    enabled: false,
+    start: "2026-01-01",
+    end: "2026-02-01",
+  });
+  await page.route(scheduleApi, (route) => {
+    methods.push(route.request().method());
+    return failure
+      ? route.fulfill({ status: 403, json: {} })
+      : route.fulfill({
+          json: {
+            items: [
+              fixture("gcp--east", "1234"),
+              fixture("gcp--west", "5678"),
+              { id: "azure", status: "approval" },
+            ],
+          },
+        });
+  });
+  await visit("ko", "connections");
+  await page.locator(".pj-row").first().waitFor();
+  assert.equal(await page.locator(".pj-row").count(), 2);
+  await list.click();
+  await page.locator('[data-connector="gcp"]').click();
+  const accounts = page.locator(".pj-account");
+  await accounts.first().waitFor();
+  assert.equal(await accounts.count(), 2);
+  assert.equal(await page.locator("[data-action=start]").count(), 0);
+  await accounts.last().click();
+  const account = page.locator('[data-field="account"]');
+  await account.waitFor();
+  assert.equal(await account.inputValue(), "gcp--west");
+  await account.selectOption("gcp--east");
+  await page.waitForURL(/connection=gcp--east/);
+  assert.match(page.url(), /practice=1/);
+  assert.ok(!page.url().includes("a".repeat(64)));
+  await page.goto(page.url().replace("gcp--east", "gcp--missing"));
+  await page.locator(".fs-schedule [role=status] button").waitFor();
+  assert.equal(await page.locator("[data-action=start]").count(), 0);
+  await visit("ko", "onboarding");
+  await page.locator('[data-connector="azure"]').click();
+  await page.getByText(/승인된 계정이 없습니다/).waitFor();
+  assert.equal(await accounts.count(), 0);
+  failure = true;
+  await page.locator(".pj-focus .pj-line button").click();
+  await page.locator(".pj-focus [role=alert]").waitFor();
+  assert.equal(await accounts.count(), 0);
+  assert.deepEqual([...new Set(methods)], ["GET"]);
+  await page.unroute(scheduleApi);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

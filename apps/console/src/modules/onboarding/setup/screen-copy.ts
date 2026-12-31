@@ -43,6 +43,8 @@ const copy = {
   "register.review": ["Review connection", "등록 정보 확인", "مراجعة الاتصال"],
   "register.guide": ["AWS export instructions", "AWS 내보내기 설정 방법", "تعليمات التصدير في AWS"],
   "err.overlap": ["This account overlaps an existing connection. Check your connection list.", "이미 등록된 연결과 계정 범위가 겹칩니다. 연결 목록에서 기존 설정을 확인하세요.", "يتداخل هذا الحساب مع اتصال مسجّل. راجع قائمة الاتصالات."],
+  "hub.exports": ["AWS export setups", "AWS 내보내기 설정", "إعدادات تصدير AWS"],
+  "hub.noExports": ["No AWS exports configured.", "등록된 AWS 내보내기 설정이 없습니다.", "لم يتم إعداد تصدير AWS."],
   "hub.title": ["Cloud connections", "클라우드 연결", "اتصالات السحابة"],
   "hub.purpose": [
     "Save the billing account settings and check the steps for your provider.",

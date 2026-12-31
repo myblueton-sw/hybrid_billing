@@ -21,3 +21,14 @@ export const providerNames: Record<string, string> = {
   snowflake: "Snowflake",
   databricks: "Databricks",
 };
+
+const profileNames: Record<string, string> = {
+  azure: "Azure",
+  atlas: "MongoDB",
+  redis: "Redis",
+  ovh: "OVHCloud",
+};
+
+export function providerProfileName(id: string) {
+  return profileNames[id] ?? providerNames[id];
+}

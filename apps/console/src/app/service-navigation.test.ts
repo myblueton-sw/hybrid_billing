@@ -1,3 +1,5 @@
+import { scheduleProfiles } from "./schedule-profiles";
+import { providerNames } from "./provider-names";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -187,5 +189,21 @@ test("return from pricing only restores the same contract", () => {
     assert.deepEqual(billingContext(source,"B08",q),{suffix:"/2027-01",changes:{row:"media"}});
     q.set("contract","retail");
     assert.deepEqual(billingContext(source,"B08",q),{suffix:"",changes:{}});
+  }
+});
+
+test("scheduled profiles cover every provider with runtime requirements in all locales", () => {
+  for (const locale of ["ko", "en", "ar"] as const) {
+    const profiles = scheduleProfiles(locale);
+    assert.equal(Object.keys(profiles).length, 21);
+    assert.deepEqual(Object.keys(profiles).sort(), Object.keys(providerNames).sort());
+    assert.match(profiles.pinecone.access, /Enterprise API/);
+    assert.match(profiles.magalu.access, /tally-consumption-api/);
+    assert.match(profiles.gcp.access, /jobs.create.*tables.getData/);
+    assert.doesNotMatch(profiles.aws.access, /IAM/);
+    for (const profile of Object.values(profiles)) {
+      assert.ok(profile.scope && profile.method && profile.access);
+      assert.doesNotMatch(profile.access, /CSV/);
+    }
   }
 });

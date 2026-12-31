@@ -6,7 +6,7 @@ import type { Locale } from "../shared/types";
 import { text } from "../shared/copy";
 import { Button } from "../shared/controls/Button";
 import { useLocation } from "../shared/navigation";
-import { collectionScope } from "./service-navigation";
+import { collectionScope, serviceQuery } from "./service-navigation";
 import { providerNames } from "./provider-names";
 
 type Entry = {
@@ -45,6 +45,14 @@ export function collectorLink(path: string, l: Locale, id: string) {
     lang: l,
     connection: id,
   });
+  const context = serviceQuery(query, "S02");
+  for (const key of ["practice", "exercise", "portfolio", "returnMonth", "cycle-month"]) {
+    const value = context.get(key);
+    if (value) next.set(key, value);
+  }
+  if (query.get("connection") !== id) {
+    for (const key of ["window", "billingMonth", "currency"]) next.delete(key);
+  }
   return "#/" + path + "?" + next.toString();
 }
 export function connectionLabel(x: { id: string; account?: string }) {
@@ -110,8 +118,9 @@ export function CollectedCosts({
   const accounts = [...new Map(entries?.map((x) => [x.id, x])).values()].sort(
     (a, b) => a.id.localeCompare(b.id),
   );
-  const id = initial || accounts[0]?.id || "";
-  const provider = id.split("--")[0];
+  const id = initial || (accounts.length === 1 ? accounts[0].id : "");
+  const [pendingProvider, setPendingProvider] = useState("");
+  const provider = id.split("--")[0] || pendingProvider;
   const providers = [...new Set(accounts.map((x) => x.id.split("--")[0]))];
   const perProvider = accounts.filter((x) => x.id.split("--")[0] === provider);
   const windows = entries?.filter((x) => x.id === id) ?? [];
@@ -278,13 +287,12 @@ export function CollectedCosts({
                 <select
                   data-field="provider"
                   value={provider}
-                  onChange={(e) =>
-                    chooseAccount(
-                      accounts.find(
-                        (x) => x.id.split("--")[0] === e.target.value,
-                      )!.id,
-                    )
-                  }
+                  onChange={(e) => {
+                    const next = accounts.filter(x => x.id.split("--")[0] === e.target.value);
+                    setPendingProvider(e.target.value);
+                    if (next.length === 1) chooseAccount(next[0].id);
+                    else change("");
+                  }}
                 >
                   {!providers.includes(provider) && (
                     <option disabled value={provider}>
@@ -303,7 +311,7 @@ export function CollectedCosts({
                 <select
                   data-field="account"
                   disabled={
-                    perProvider.length === 1 && perProvider[0].id === id
+                    !perProvider.length || (perProvider.length === 1 && perProvider[0].id === id)
                   }
                   value={id}
                   onChange={(e) => chooseAccount(e.target.value)}
@@ -385,7 +393,9 @@ export function CollectedCosts({
               )}
             </div>
           )}
-          {(!!start && !record) || (choices.length > 0 && !total) ? (
+          {!id && accounts.length > 1 ? (
+            <p role="status">{t("Choose a service and billing account.","서비스와 청구 계정을 선택하세요.","اختر الخدمة وحساب الفوترة.")}</p>
+          ) : (!!start && !record) || (choices.length > 0 && !total) ? (
             <p role="status">
               {t(
                 "No costs from verified deliveries match these filters.",

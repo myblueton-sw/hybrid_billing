@@ -292,7 +292,7 @@ function StartRoute({ l, params, client, live }: { l: Locale; params: URLSearchP
   return <StartView l={l} params={params} saving={revisionProblem ? { busy: false, problem: revisionProblem } : saving} live={live} onStart={(label) => void start(label)} />;
 }
 
-export type Journey = { panel: import("../../../app/ConnectionJourney").ConnectionPanel; addHref?: string };
+export type Journey = { scheduledOverview?: boolean; panel: import("../../../app/ConnectionJourney").ConnectionPanel; addHref?: string };
 type CloudProps = { journey?: Journey; l: Locale; route: CloudRoute | undefined; params: URLSearchParams; onState: OnState; existing: (onState: OnState) => ReactNode };
 
 export default function CloudConnections(props: CloudProps) {
@@ -398,7 +398,7 @@ function DemoConnections({ l, route, params, onState, existing, journey }: Cloud
       {inspect && sources}
       {(!journey || journey.panel === "list") && <div className="cloud-split" data-panel={selected ? "open" : undefined}>
         <HubView
-          addHref={journey?.addHref}
+          scheduledOverview={journey?.scheduledOverview} addHref={journey?.addHref}
           l={l}
           data={hub.data}
           conns={conns}

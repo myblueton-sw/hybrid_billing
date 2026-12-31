@@ -119,6 +119,7 @@
     padding: var(--panel-pad);
     border: 1px solid var(--border-divider);
     border-radius: var(--radius-md);
+    &:has(> .pj-overview, > .fs-schedule) { border-radius: 0; }
     background: var(--surface-base);
     box-shadow: var(--elev-1);
   }

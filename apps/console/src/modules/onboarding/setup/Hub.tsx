@@ -25,10 +25,10 @@ export function scopeText(l: Locale, row: SetupRow): string {
   return optionLabel(l, row.cloud, `${row.cloud}.scope`, row.scope);
 }
 
-export function HubView({ addHref, l, data, conns = { status: "loading" }, params, selected, onMore, onRetry }: {
-  addHref?: string; l: Locale; data: HubData; conns?: ConnRead; params: URLSearchParams; selected: string | null; onMore: () => void; onRetry: () => void;
+export function HubView({ scheduledOverview, addHref, l, data, conns = { status: "loading" }, params, selected, onMore, onRetry }: {
+  scheduledOverview?: boolean; addHref?: string; l: Locale; data: HubData; conns?: ConnRead; params: URLSearchParams; selected: string | null; onMore: () => void; onRetry: () => void;
 }) {
-  const connect = (
+  const connect = !scheduledOverview && (
     <a className="cloud-primary-link" href={addHref ?? cloudHref(params, newRoute)}>
       {t(l, addHref ? "journey.add" : "hub.connect")}
     </a>
@@ -39,11 +39,11 @@ export function HubView({ addHref, l, data, conns = { status: "loading" }, param
   return (
     <section className="cloud-hub" aria-labelledby="cloud-hub-title" aria-busy={loading || undefined}>
       <header className="cloud-hub-head">
-        <h2 id="cloud-hub-title">{t(l, "hub.title")}</h2>
+        <h2 id="cloud-hub-title">{t(l, scheduledOverview ? "hub.exports" : "hub.title")}</h2>
         {data.status === "ready" && data.rows.length > 0 && connect}
       </header>
-      {!delivery && !(data.status === "ready" && data.rows.length === 0) && <p className="cloud-prose">{t(l, "hub.purpose")}</p>}
-      {notice && notice !== "hub.noticeReading" && <p className="cloud-notice">{t(l, notice)}</p>}
+      {!scheduledOverview && !delivery && !(data.status === "ready" && data.rows.length === 0) && <p className="cloud-prose">{t(l, "hub.purpose")}</p>}
+      {notice && (!scheduledOverview || notice === "hub.noticeNoReader") && notice !== "hub.noticeReading" && <p className="cloud-notice">{t(l, notice)}</p>}
       {conns.status === "error" && data.status === "ready" && data.rows.length > 0 && (
         <p role="status" className="cloud-note">
           {t(l, "conn.readError")}
@@ -51,14 +51,14 @@ export function HubView({ addHref, l, data, conns = { status: "loading" }, param
       )}
       {loading && <p role="status">{t(l, "hub.loading")}</p>}
       {data.status === "error" && data.problem === "signedOut" && <SignedOut l={l} headingLevel={3} />}
-      {data.status === "error" && data.problem === "denied" && <Denied l={l} headingLevel={3} id="cloud-denied" target={t(l, "hub.title")} onRecheck={onRetry} />}
+      {data.status === "error" && data.problem === "denied" && <Denied l={l} headingLevel={3} id="cloud-denied" target={t(l, scheduledOverview ? "hub.exports" : "hub.title")} onRecheck={onRetry} />}
       {data.status === "error" && data.problem !== "signedOut" && data.problem !== "denied" && <ProblemNote l={l} problem={data.problem} onRetry={onRetry} onReload={onRetry} />}
       {data.status === "ready" && data.rows.length === 0 && (
         <div className="cloud-empty">
           <p>
-            <strong>{t(l, "hub.empty")}</strong>
+            <strong>{t(l, scheduledOverview ? "hub.noExports" : "hub.empty")}</strong>
           </p>
-          <p className="cloud-prose">{t(l, "hub.emptyPurpose")}</p>
+          {!scheduledOverview && <p className="cloud-prose">{t(l, "hub.emptyPurpose")}</p>}
           {connect}
         </div>
       )}
@@ -114,7 +114,7 @@ export function HubView({ addHref, l, data, conns = { status: "loading" }, param
                               {conn.held.some((h) => h.outcome === "refused") && <span className="cell-secondary cloud-conn-why">{t(l, "conn.refusedShort")}</span>}
                             </>
                           ) : (
-                            t(l, conns.status === "ready" ? "conn.notConnected" : "conn.unknown")
+                            conns.status === "ready" ? scheduledOverview ? "—" : t(l, "conn.notConnected") : t(l, "conn.unknown")
                           )}
                         </td>
                       )}

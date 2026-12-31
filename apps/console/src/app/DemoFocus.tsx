@@ -661,7 +661,7 @@ export function DemoFocus({
   const change = (Action: string, Provider: string) =>
     void load({ Action, Provider, Revision: v.Revision });
   const names: Record<string, string> = {
-    ready: t("Ready", "연결 가능", "جاهز"),
+    ready: t("Demo ready", "연습 가능", "جاهز للتجربة"),
     identity: t("Sign-in needed", "인증 필요", "يلزم تسجيل الدخول"),
     permission: t("Permission needed", "권한 필요", "يلزم الإذن"),
     delivery: t("Awaiting data", "데이터 대기", "بانتظار البيانات"),

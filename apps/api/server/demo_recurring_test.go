@@ -91,6 +91,10 @@ func TestRecurringMSP(t *testing.T) {
 	if !f.Split || len(f.Documents) != 6000 {
 		t.Fatal("incomplete")
 	}
+	c := f.cohort(m, false)
+	if c.Count != len(f.Documents)-len(before) || c.Count == 0 {
+		t.Fatal("auto invoices counted in manual transfer")
+	}
 	for k, v := range before {
 		if f.Documents[k].Digest != v.Digest {
 			t.Fatal("changed prior")
@@ -141,5 +145,85 @@ func TestRecurringStatusFairness(t *testing.T) {
 	}
 	if len(seen) != 98+32 {
 		t.Fatal(len(seen))
+	}
+}
+
+func TestRecurringManualHandoff(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
+	rows := scheduledTestRows()
+	load := func() *sampleLedger {
+		sim := openSimulation(dir)
+		sim.inputs = func() ([]scheduledInput, error) { return rows, nil }
+		sim.pollLedger(0, now)
+		l := sim.ledgers[0]
+		if l.failure != nil {
+			t.Fatal(l.failure)
+		}
+		return l
+	}
+	l := load()
+	binding := cycleDigest("odoo-local")
+	m := portfolioPeriods[0]
+	r := monthlyRule{Mode: "manual", Contract: "*", First: m, Last: m}
+	change := func(user, action string) error {
+		return l.updateSchedules(user, action, l.scheduleVersion(binding), binding, r)
+	}
+	if change(SampleAdmin, "propose") == nil {
+		t.Fatal("open month accepted")
+	}
+	for _, action := range []string{"settle", "close", "split"} {
+		if err := l.change(ledgerCommand{Version: l.version(), Month: m, Action: action}, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f := l.state.Months[m]
+	original := cycleDigest(f.Documents)
+	if len(f.recurringJobs(m)) != 0 || change(SampleAdmin2, "propose") == nil {
+		t.Fatal("implicit dispatch")
+	}
+	if err := change(SampleAdmin, "propose"); err != nil {
+		t.Fatal(err)
+	}
+	l = load()
+	p := l.state.Schedules.Pending
+	if p.Cohort.Count != 6000 || p.Cohort.Cents <= 0 || change(SampleAdmin, "approve") == nil {
+		t.Fatal("incorrect cohort or self approval")
+	}
+	if l.updateSchedules(SampleAdmin2, "approve", l.scheduleVersion("other"), "other", r) == nil {
+		t.Fatal("binding changed")
+	}
+	p.Cohort.Cents++
+	if change(SampleAdmin2, "approve") == nil {
+		t.Fatal("approved changed total")
+	}
+	p.Cohort.Cents--
+	if err := change(SampleAdmin2, "approve"); err != nil {
+		t.Fatal(err)
+	}
+	l = load()
+	f = l.state.Months[m]
+	jobs := f.recurringJobs(m)
+	if len(jobs) != 6000 || cycleDigest(f.Documents) != original || len(l.state.Schedules.Rules) != 0 || change(SampleAdmin, "propose") == nil {
+		t.Fatal("manual batch was altered or replayed")
+	}
+	var total int64
+	for _, j := range jobs {
+		d := f.Documents[j.Account]
+		if !l.currentManual(j) || j.Key != recurringKey(m, j.Account) || j.ManualDigest != d.Digest || j.Number != d.Number || !j.Issued.Equal(d.IssuedAt) {
+			t.Fatal("wrong document")
+		}
+		total += j.Charge
+	}
+	if total != f.Handoff.Cohort.Cents {
+		t.Fatal("wrong amount")
+	}
+	j := jobs[0]
+	if err := l.correct(ledgerCommand{Month: m, Account: j.Account, Number: j.Number, Digest: j.ManualDigest, Version: l.version(), Customer: j.Customer, Action: "correct", Topic: "rate", Delta: 1}, SampleAdmin, now); err != nil {
+		t.Fatal(err)
+	}
+	l = load()
+	if l.currentManual(j) || len(l.state.Months[m].recurringJobs(m)) != 5999 {
+		t.Fatal("stale correction dispatched")
 	}
 }

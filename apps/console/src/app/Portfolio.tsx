@@ -1,5 +1,5 @@
 import {Reconcile,ReconcileTabs} from "./MSPOperations";
-import { RecurringInvoices } from "./RecurringInvoices";
+import { RecurringInvoices, useReceiptFilters } from "./RecurringInvoices";
 import "./portfolio-cost-summary.css";
 import {DirectoryManager} from "./PortfolioDirectory";
 import {UnitDetail} from "./PortfolioUnitDetail";
@@ -118,6 +118,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin,operation }:
     for (const key of ["id", "scope", "provider", "account", "service", "q", "manager", "sort", "state", "page"]) query.delete(key);
   }
   const request = endpoint + "?" + query;
+  const receiptFilters = useReceiptFilters(JSON.stringify([csrf, request, operation, params.get("view")]));
   useEffect(() => {
     if (!allowed) return;
     const ac = new AbortController();
@@ -432,7 +433,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin,operation }:
               {t("Loading…", "불러오는 중…", "جارٍ التحميل…")}
             </p>
           ) : reconcile ? (
-            <Reconcile p={flow} l={l} csrf={csrf}/>
+            <Reconcile filters={receiptFilters} p={flow} l={l} csrf={csrf}/>
           ) : data.Directory && (manage==="unit"||manage==="group"||manage==="policy") ? (
             <DirectoryManager key={data.Directory.Revision+manage+mode+month} mode={mode} p={flow} book={data.Directory} kind={manage}/>
           ) : groupPolicies ? (

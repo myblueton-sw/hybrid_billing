@@ -12,7 +12,9 @@ import {
 } from "./portfolio-model";
 import "./recurring-invoices.css";
 
+type Cohort = { Count: number; Cents: number };
 type Rule = {
+  Cohort?: Cohort;
   Operator?: string;
   Contract: string;
   Mode: string;
@@ -32,6 +34,7 @@ type Result = {
   Charge: number;
 };
 type Book = {
+  Manual?: Record<string, Cohort>;
   LedgerVersion?: string;
   Version: string;
   Periods: string[];
@@ -49,8 +52,8 @@ const time = (r: Rule) => pad(r.Hour) + ":" + pad(r.Minute);
 const clean = (r: Rule): Rule => ({
   Contract: r.Contract,
   Mode: r.Mode,
-  First: r.Mode === "monthly" ? r.First : "",
-  Last: r.Mode === "monthly" ? r.Last : "",
+  First: r.Mode === "monthly" || r.Mode === "manual" ? r.First : "",
+  Last: r.Mode === "monthly" || r.Mode === "manual" ? r.Last : "",
   Day: r.Mode === "monthly" ? r.Day : 0,
   Hour: r.Mode === "monthly" ? r.Hour : 0,
   Minute: r.Mode === "monthly" ? r.Minute : 0,
@@ -58,6 +61,18 @@ const clean = (r: Rule): Rule => ({
 const summary = (t: Translator, r?: Rule) =>
   !r ? (
     t("Off", "사용 안 함", "متوقف")
+  ) : r.Mode === "manual" && r.Cohort ? (
+    <span className="recurring-period">
+      <bdi>{r.First}</bdi>
+      {t(
+        "Manual invoices to Odoo",
+        "수동 발행분 Odoo 전송",
+        "إرسال الفواتير اليدوية إلى Odoo",
+      )}{" "}
+      <bdi dir="ltr">
+        {r.Cohort.Count.toLocaleString()} · {format(r.Cohort.Cents)} USD
+      </bdi>
+    </span>
   ) : r.Mode === "exclude" ? (
     t("Off", "발행 제외", "مستثنى")
   ) : r.Mode === "inherit" ? (
@@ -96,9 +111,9 @@ export function RecurringInvoices({ l, csrf, reload, month }: Props) {
   }, [csrf]);
   if (!available) return null;
   const title = t(
-    "Recurring invoices by contract",
-    "계약별 자동 발행",
-    "الفوترة الدورية حسب العقد",
+    "Invoice schedules and Odoo",
+    "자동 발행 및 Odoo 전송",
+    "جدولة الفواتير والإرسال إلى Odoo",
   );
   return (
     <>
@@ -138,23 +153,28 @@ function Schedule({
   const [book, set] = useState<Book>();
   const [busy, wait] = useState(false);
   const [failed, fail] = useState(false);
-  const [results, show] = useState(false);
+  const [tab, show] = useState("schedule");
+  const results = tab === "results";
   const [period, selectPeriod] = useState(month ?? "");
+  const filters = useReceiptFilters(csrf);
   const [asOf, setAsOf] = useState("");
+  const monthRows = (book?.Results ?? []).filter(
+    (r) => !period || r.Month === period,
+  );
   useEffect(() => {
     if (
       !results ||
       busy ||
       failed ||
       !book ||
-      !(book.Results ?? []).some((r) => r.Status !== "posted")
+      !monthRows.some((r) => r.Status !== "posted")
     )
       return;
     const timer = window.setInterval(() => {
       if (!document.hidden) void request();
     }, 5000);
     return () => window.clearInterval(timer);
-  }, [results, busy, book, failed]);
+  }, [results, busy, book, failed, period]);
   const [selected, choose] = useState("*");
   async function request(Action?: string, r?: Rule) {
     if (busy) return;
@@ -201,7 +221,11 @@ function Schedule({
     <Dialog
       title={title}
       titleId="recurring-title"
-      className="recurring-dialog"
+      className={
+        book?.Reviewer
+          ? "recurring-dialog recurring-review"
+          : "recurring-dialog"
+      }
       dir={l === "ar" ? "rtl" : "ltr"}
       size="large"
       l={l}
@@ -232,24 +256,98 @@ function Schedule({
             {!book.Reviewer && (
               <div className="recurring-row recurring-tabs">
                 <Button
-                  aria-pressed={!results}
-                  variant={!results ? "primary" : "secondary"}
-                  onClick={() => show(false)}
+                  aria-pressed={tab === "schedule"}
+                  variant={tab === "schedule" ? "primary" : "secondary"}
+                  onClick={() => show("schedule")}
                 >
                   {t("Schedules", "발행 일정", "الجداول")}
+                </Button>
+                <Button
+                  aria-pressed={tab === "manual"}
+                  data-recurring="manual"
+                  onClick={() => show("manual")}
+                >
+                  {t("Manual invoices", "수동 발행분", "الفواتير اليدوية")}
                 </Button>
                 <Button
                   aria-pressed={results}
                   data-recurring="results"
                   variant={results ? "primary" : "secondary"}
-                  onClick={() => show(true)}
+                  onClick={() => show("results")}
                 >
                   {t("Odoo results", "Odoo 처리 결과", "نتائج Odoo")} ·{" "}
-                  {(book.Results?.length ?? 0).toLocaleString()}
+                  {monthRows.length.toLocaleString()}
                 </Button>
               </div>
             )}
-            {results ? (
+            {tab === "manual" ? (
+              <section className="recurring-block">
+                <h3>
+                  {t(
+                    "Send issued invoices to Odoo",
+                    "발행된 청구서 Odoo 전송",
+                    "إرسال الفواتير الصادرة إلى Odoo",
+                  )}
+                </h3>
+                <p>
+                  {t(
+                    "All manual invoices for the selected month. A second administrator approves the transfer. No invoices are reissued.",
+                    "해당 월의 수동 발행분 전체를 다른 관리자 승인 후 전송합니다. 청구서는 다시 발행하지 않습니다.",
+                    "تشمل العملية جميع الفواتير اليدوية للشهر المحدد بعد موافقة مسؤول آخر، دون إعادة إصدارها.",
+                  )}
+                </p>
+                {p && (
+                  <p role="status">
+                    {t("Awaiting approval", "승인 대기", "بانتظار الاعتماد")} ·{" "}
+                    {summary(t, p)}
+                  </p>
+                )}
+                {Object.entries(book.Manual ?? {}).map(([m, c]) => (
+                  <div className="recurring-row" key={m}>
+                    <strong>
+                      <bdi>{m}</bdi>
+                    </strong>
+                    <span>
+                      {t("Invoices", "청구서", "الفواتير")}{" "}
+                      {c.Count.toLocaleString()}
+                    </span>
+                    <strong>
+                      <bdi dir="ltr">{format(c.Cents)} USD</bdi>
+                    </strong>
+                    {!p && (
+                      <Button
+                        data-handoff={m}
+                        variant="primary"
+                        blocked={busy || failed}
+                        onClick={() =>
+                          request("propose", {
+                            Contract: "*",
+                            Mode: "manual",
+                            First: m,
+                            Last: m,
+                            Day: 0,
+                            Hour: 0,
+                            Minute: 0,
+                          })
+                        }
+                      >
+                        {t("Request transfer", "전송 승인 요청", "طلب الإرسال")}{" "}
+                        · {m}
+                      </Button>
+                    )}
+                  </div>
+                ))}
+                {!book.Manual && (
+                  <p>
+                    {t(
+                      "No months awaiting transfer.",
+                      "전송 대기 중인 월이 없습니다.",
+                      "لا توجد أشهر بانتظار الإرسال.",
+                    )}
+                  </p>
+                )}
+              </section>
+            ) : results ? (
               <>
                 <div className="recurring-row">
                   <label>
@@ -257,7 +355,10 @@ function Schedule({
                     <select
                       dir="ltr"
                       value={period}
-                      onChange={(e) => selectPeriod(e.target.value)}
+                      onChange={(e) => {
+                        selectPeriod(e.target.value);
+                        filters.update({ page: 0 });
+                      }}
                     >
                       <option value="">
                         {t("All months", "전체 기간", "كل الأشهر")}
@@ -270,46 +371,52 @@ function Schedule({
                   <AsOf t={t} value={asOf} />
                 </div>
                 <Receipts
-                  key={period}
+                  filters={filters}
                   t={t}
                   book={{
                     ...book,
-                    Results: (book.Results ?? []).filter(
-                      (r) => !period || r.Month === period,
-                    ),
+                    Results: monthRows,
                   }}
                 />
               </>
             ) : (
               <>
-                <section className="recurring-block">
-                  <strong>
-                    {t(
-                      "Applied default",
-                      "적용 중인 기본 일정",
-                      "الجدول الافتراضي المعتمد",
-                    )}{" "}
-                    · <span>{summary(t, rules["*"])}</span>
-                  </strong>
-                  {!book.Reviewer && (
-                    <div>
-                      {t("Customers", "고객", "العملاء")}{" "}
-                      {count.toLocaleString()} ·{" "}
-                      {t("Contracts", "계약", "العقود")}{" "}
-                      {contracts.toLocaleString()} ·{" "}
-                      {t("Overrides", "예외 계약", "الاستثناءات")}{" "}
-                      {changes.length}
-                    </div>
-                  )}
-                </section>
+                {p?.Mode !== "manual" && (
+                  <section className="recurring-block">
+                    <strong>
+                      {t(
+                        "Applied default",
+                        "적용 중인 기본 일정",
+                        "الجدول الافتراضي المعتمد",
+                      )}{" "}
+                      · <span>{summary(t, rules["*"])}</span>
+                    </strong>
+                    {!book.Reviewer && (
+                      <div>
+                        {t("Customers", "고객", "العملاء")}{" "}
+                        {count.toLocaleString()} ·{" "}
+                        {t("Contracts", "계약", "العقود")}{" "}
+                        {contracts.toLocaleString()} ·{" "}
+                        {t("Overrides", "예외 계약", "الاستثناءات")}{" "}
+                        {changes.length}
+                      </div>
+                    )}
+                  </section>
+                )}
                 {p ? (
                   <section className="recurring-block" data-recurring="pending">
                     <h3>
-                      {t(
-                        "Proposed schedule · pending approval",
-                        "변경 요청 · 승인 대기",
-                        "الجدول المقترح بانتظار الاعتماد",
-                      )}
+                      {p.Mode === "manual"
+                        ? t(
+                            "Odoo transfer · pending approval",
+                            "Odoo 전송 · 승인 대기",
+                            "إرسال إلى Odoo بانتظار الاعتماد",
+                          )
+                        : t(
+                            "Proposed schedule · pending approval",
+                            "변경 요청 · 승인 대기",
+                            "الجدول المقترح بانتظار الاعتماد",
+                          )}
                     </h3>
                     <strong>
                       <bdi>{p.Contract === "*" ? all : p.Contract}</bdi> ·{" "}
@@ -329,7 +436,17 @@ function Schedule({
                           data-recurring="approve"
                           onClick={() => request("approve", p)}
                         >
-                          {t("Approve schedule", "일정 승인", "اعتماد الجدول")}
+                          {p.Mode === "manual"
+                            ? t(
+                                "Approve transfer",
+                                "전송 승인",
+                                "اعتماد الإرسال",
+                              )
+                            : t(
+                                "Approve schedule",
+                                "일정 승인",
+                                "اعتماد الجدول",
+                              )}
                         </Button>
                         <Button
                           blocked={busy || failed}
@@ -377,13 +494,15 @@ function Schedule({
                     submit={(r) => request("propose", r)}
                   />
                 )}
-                <p>
-                  {t(
-                    "Only unissued accounts in closed months are eligible. Overdue invoices run after approval. Finance posts each draft in Odoo.",
-                    "마감한 달의 미발행 계정만 대상입니다. 발행일이 지났으면 승인 후 발행합니다. 전표는 Odoo에서 재무 담당자가 확정합니다.",
-                    "للحسابات غير المفوترة في الأشهر المقفلة فقط. تصدر الفواتير المتأخرة بعد الاعتماد ويرحّل المسؤول المالي المسودات في Odoo.",
-                  )}
-                </p>
+                {p?.Mode !== "manual" && (
+                  <p>
+                    {t(
+                      "Only unissued accounts in closed months are eligible. Overdue invoices run after approval. Finance posts each draft in Odoo.",
+                      "마감한 달의 미발행 계정만 대상입니다. 발행일이 지났으면 승인 후 발행합니다. 전표는 Odoo에서 재무 담당자가 확정합니다.",
+                      "للحسابات غير المفوترة في الأشهر المقفلة فقط. تصدر الفواتير المتأخرة بعد الاعتماد ويرحّل المسؤول المالي المسودات في Odoo.",
+                    )}
+                  </p>
+                )}
                 {!book.Reviewer && !!changes.length && (
                   <details>
                     <summary>
@@ -651,10 +770,29 @@ function Editor({
   );
 }
 
-function Receipts({ book, t }: { book: Book; t: Translator }) {
-  const [q, find] = useState("");
-  const [status, pick] = useState("");
-  const [page, go] = useState(0);
+const emptyFilters = { q: "", status: "", page: 0 };
+export function useReceiptFilters(scope: string) {
+  const [state, set] = useState({ ...emptyFilters, scope });
+  const current = state.scope === scope ? state : { ...emptyFilters, scope };
+  return {
+    ...current,
+    update: (value: Partial<typeof emptyFilters>) =>
+      set({ ...current, ...value }),
+  };
+}
+export type ReceiptFilters = ReturnType<typeof useReceiptFilters>;
+
+function Receipts({
+  book,
+  t,
+  filters,
+}: {
+  book: Book;
+  t: Translator;
+  filters: ReceiptFilters;
+}) {
+  const { q, status, page, update } = filters;
+  const go = (page: number) => update({ page });
   const labels: Record<string, string> = {
     missing: t("No receipt", "회신 없음", "لا يوجد إيصال"),
     queued: t("Queued", "전송 대기", "قيد الانتظار"),
@@ -700,7 +838,7 @@ function Receipts({ book, t }: { book: Book; t: Translator }) {
     Math.min(page, Math.max(0, Math.ceil(rows.length / 10) - 1)) * 10;
   return (
     <>
-      <div className="recurring-fields">
+      <div className="recurring-fields receipt-filters">
         <label>
           {t(
             "Customer, contract or number",
@@ -711,8 +849,7 @@ function Receipts({ book, t }: { book: Book; t: Translator }) {
             type="search"
             value={q}
             onChange={(e) => {
-              find(e.target.value);
-              go(0);
+              update({ q: e.target.value, page: 0 });
             }}
           />
         </label>
@@ -722,8 +859,7 @@ function Receipts({ book, t }: { book: Book; t: Translator }) {
             name="status"
             value={status}
             onChange={(e) => {
-              pick(e.target.value);
-              go(0);
+              update({ status: e.target.value, page: 0 });
             }}
           >
             <option value="">{t("All", "전체", "الكل")}</option>
@@ -734,14 +870,18 @@ function Receipts({ book, t }: { book: Book; t: Translator }) {
             ))}
           </select>
         </label>
+        <Button data-recurring="reset" onClick={() => update(emptyFilters)}>
+          {t("Clear filters", "상세 필터 초기화", "مسح المرشحات")}
+        </Button>
       </div>
       <div className="receipt-metrics" role="status">
         {metrics.map(([label, items]) => (
           <div key={label}>
             <span>{label}</span>
             <strong>
-              <bdi>
-                {items.length.toLocaleString()} · {sum(items)} USD
+              <bdi dir="ltr">
+                {items.length.toLocaleString()} ·{" "}
+                <span className="receipt-amount">{sum(items)} USD</span>
               </bdi>
             </strong>
           </div>
@@ -772,26 +912,28 @@ function Receipts({ book, t }: { book: Book; t: Translator }) {
           className="recurring-result"
           data-state={r.Status}
         >
-          <div>
+          <div data-label={t("Customer", "고객", "العميل")}>
             <strong>{book.Customers[r.Contract.split("-")[0]]}</strong>
             <bdi>
-              {r.Contract} · {r.Account}
+              <span>{r.Contract}</span> · <span>{r.Account}</span>
             </bdi>
           </div>
-          <div>
+          <div data-label={t("Invoice", "청구서", "الفاتورة")}>
             <bdi>{r.Month}</bdi>
             <bdi dir="ltr">{r.Number}</bdi>
           </div>
-          <div>
+          <div data-label={t("Odoo entry", "Odoo 전표", "قيد Odoo")}>
             <strong className="pf-state">{labels[r.Status]}</strong>
             <bdi dir="ltr">
               {r.Entry ||
                 t("No number yet", "전표 번호 미부여", "لم يصدر رقم بعد")}
             </bdi>
           </div>
-          <strong>
-            <bdi>{format(r.Charge)}</bdi>
-            <span className="receipt-unit"> USD</span>
+          <strong data-label={t("Amount", "청구액", "المبلغ")}>
+            <bdi dir="ltr">
+              {format(r.Charge)}
+              <span className="receipt-unit"> USD</span>
+            </bdi>
           </strong>
         </article>
       ))}
@@ -880,17 +1022,28 @@ export function ScheduleInbox({ l, csrf }: Props) {
   const { book, reload } = useReceiptBook(csrf, true);
   const [open, toggle] = useState(false);
   if (!book) return null;
-  const title = t(
-    "Invoice schedule approvals",
-    "자동 발행 승인",
-    "اعتماد جدول الفوترة",
-  );
+  const title =
+    book.Pending?.Mode === "manual"
+      ? t("Odoo transfer approval", "Odoo 전송 승인", "اعتماد الإرسال إلى Odoo")
+      : t(
+          "Invoice schedule approvals",
+          "자동 발행 승인",
+          "اعتماد جدول الفوترة",
+        );
   const p = book.Pending;
   return (
     <section className="ops-context" data-inbox="recurring">
       <bdi>Mirae · MSP</bdi>
       <strong>{title}</strong>
-      {p && <strong>{t("1 pending schedule","승인 대기 1건","جدول واحد بانتظار الاعتماد")}</strong>}
+      {p && p.Mode !== "manual" && (
+        <strong>
+          {t(
+            "1 pending schedule",
+            "승인 대기 1건",
+            "جدول واحد بانتظار الاعتماد",
+          )}
+        </strong>
+      )}
       {p ? (
         <>
           <bdi>
@@ -937,7 +1090,9 @@ export function LedgerReceipts({
   csrf,
   data,
   refreshLedger,
+  filters,
 }: {
+  filters: ReceiptFilters;
   l: Locale;
   csrf: string;
   data: View;
@@ -957,6 +1112,7 @@ export function LedgerReceipts({
   return (
     <JoinedReceipts
       key={csrf + data.Month}
+      filters={filters}
       refreshLedger={refreshLedger}
       t={t}
       data={data}
@@ -970,7 +1126,9 @@ function JoinedReceipts({
   csrf,
   data,
   refreshLedger,
+  filters,
 }: {
+  filters: ReceiptFilters;
   t: Translator;
   csrf: string;
   data: View;
@@ -1034,7 +1192,7 @@ function JoinedReceipts({
         </strong>
         <AsOf t={t} value={asOf} />
       </div>
-      <Receipts t={t} book={{ ...book, Results: rows }} />
+      <Receipts filters={filters} t={t} book={{ ...book, Results: rows }} />
     </div>
   );
 }

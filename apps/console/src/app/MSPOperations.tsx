@@ -11,7 +11,7 @@ import {
 import { Grid } from "./PortfolioTable";
 import { format } from "./portfolio-model";
 import { Measures } from "./PortfolioWorkspace";
-import { LedgerReceipts } from "./RecurringInvoices";
+import { LedgerReceipts, type ReceiptFilters } from "./RecurringInvoices";
 
 const reconciliation = {
   source: "S04",
@@ -158,10 +158,12 @@ export function ReconcileTabs({ p }: { p: Panel }) {
   );
 }
 export function Reconcile({
+  filters,
   p,
   l,
   csrf,
 }: {
+  filters: ReceiptFilters;
   p: Panel & { reload: () => void };
   l: Locale;
   csrf: string;
@@ -195,7 +197,7 @@ export function Reconcile({
       );
     if (view === "erp")
       return (
-        <LedgerReceipts refreshLedger={p.reload} l={l} csrf={csrf} data={d} />
+        <LedgerReceipts filters={filters} refreshLedger={p.reload} l={l} csrf={csrf} data={d} />
       );
     return (
       <Measures

@@ -127,3 +127,14 @@ dialog.modal-dialog.invoice-settings .modal-dialog-footer [data-act="revoke"] {
     flex-basis: 100%;
   }
 }
+.invoice-grid [data-delivery] {
+  margin-block-start: var(--space-24);
+}
+.invoice-grid [data-delivery] dt {
+  font-weight: var(--weight-strong);
+  font-size: var(--text-13);
+}
+.invoice-grid [data-delivery] dd {
+  margin: 0 0 var(--space-12);
+  font-variant-numeric: tabular-nums;
+}

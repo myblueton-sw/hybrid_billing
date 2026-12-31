@@ -13,6 +13,7 @@ type invoiceOption struct {
 	Day, Hour, Minute                                                                                   int
 	Last, Delivery                                                                                      string
 	Paused                                                                                              bool
+	DemoResult                                                                                          *demoOdooResult `json:",omitempty"`
 	Scope                                                                                               *invoiceMapping
 }
 type invoiceMapping struct {
@@ -65,7 +66,7 @@ func (s *Server) invoiceSettings(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, req, page)
 		return
 	}
-	if !s.closingUsable() || s.financialIssuance == nil || !validAutomationHost(s.cfg) {
+	if !s.closingUsable() || s.financialIssuance == nil || s.demoOdoo == nil && !validAutomationHost(s.cfg) {
 		failCode(w, commands.DependencyUnavailable, req)
 		return
 	}
@@ -73,6 +74,17 @@ func (s *Server) invoiceSettings(w http.ResponseWriter, r *http.Request) {
 	page.Origin, page.Database, page.Connected = hostERP()
 	if c := s.automation.checks[a.User()]; c != nil && s.clock().Before(c.Until) {
 		page.Check, page.Result = c.ID, c.State
+	}
+	if s.demoOdoo != nil {
+		if !s.demoOdooAllowed(a.User()) {
+			failCode(w, commands.PermissionDenied, req)
+			return
+		}
+		o := s.demoOdooOption()
+		s.resumeDemoStatus(o)
+		page.Items = append(page.Items, o)
+		writeJSON(w, http.StatusOK, req, page)
+		return
 	}
 	after := r.URL.Query().Get("after")
 	type item struct{ contract, period string }

@@ -1,4 +1,4 @@
-import { checkedTopics, type Answer } from "./cost-assistant";
+import { checkedTopics, topics, type Answer } from "./cost-assistant";
 export type Offer = {
   name: string;
   discount: number;
@@ -16,7 +16,19 @@ export type Outlook = {
   reason: "scope" | "covered" | "basis" | "inventory" | null;
   offers: Offer[];
 };
+export const diagnostics = [
+  "credits",
+  "inventory",
+  "usage",
+  "rate",
+  "coverage",
+  "idle",
+  "error",
+  "baseline",
+] as const;
 export type Stream = {
+  quantityEffects?: string[];
+  diagnostic?: (typeof diagnostics)[number];
   outlook: Outlook;
   provider: string;
   service: string;
@@ -43,6 +55,7 @@ export type Report = {
   total: string;
   streams: Stream[];
   assistant: Answer;
+  ranking?: (typeof topics)[number];
 };
 export function micros(value: string) {
   if (typeof value !== "string" || !/^-?\d{1,26}(\.\d{1,6})?$/.test(value))
@@ -106,6 +119,7 @@ export function group(rows: Stream[], by: (s: Stream) => string) {
 }
 export function checkedReport(r: Report, hash: string) {
   if (
+    (r.ranking !== undefined && !topics.includes(r.ranking)) ||
     r.snapshot !== hash ||
     r.version !== "product-v1" ||
     r.currency !== "USD" ||
@@ -136,6 +150,16 @@ export function checkedReport(r: Report, hash: string) {
       s.daily.length !== 92 ||
       !Array.isArray(s.monthly) ||
       s.monthly.length !== 3
+    )
+      throw Error();
+    if (s.quantityEffects !== undefined) {
+      if (!Array.isArray(s.quantityEffects) || s.quantityEffects.length !== 2)
+        throw Error();
+      s.quantityEffects.forEach(micros);
+    }
+    if (
+      s.diagnostic !== undefined &&
+      (!diagnostics.includes(s.diagnostic) || !s.quantityEffects)
     )
       throw Error();
     ids.add(id);
@@ -208,4 +232,27 @@ export function checkedReport(r: Report, hash: string) {
 
 export function peakIndex(daily: bigint[]) {
   return daily.indexOf(daily.reduce((a, b) => (a > b ? a : b)));
+}
+
+export function drivers(data: ReturnType<typeof aggregate>, index: 0 | 1) {
+  const delta = data.monthly[index + 1] - data.monthly[index];
+  if (data.rows.some((s) => !s.quantityEffects)) return null;
+  const usage = total(data.rows.map((s) => s.quantityEffects![index]));
+  return { usage, rate: delta - usage, delta };
+}
+
+export function rankingFor(report: Report, prompt: string) {
+  if (report.assistant.focus) return report.assistant.focus;
+  if (report.ranking) return report.ranking;
+  if (
+    /(?:^|[^a-z0-9])(?:ri|sp)(?![a-z0-9])|savings? plans?|reserved instance|약정|예약|التزام|التوفير/i.test(
+      prompt,
+    )
+  )
+    return "commitments";
+  if (/forecast|predict|next|예측|예상|다음|توقع|المقبل/i.test(prompt))
+    return "forecast";
+  if (/save|saving|waste|reduce|절감|줄이|최적화|توفير|خفض/i.test(prompt))
+    return "operations";
+  return "cost";
 }

@@ -14,6 +14,12 @@ type Scope = {
   Tax: number;
 };
 type Row = {
+  DemoResult?: {
+    Amount: string;
+    Invoice: string;
+    Status: string;
+    Number: string;
+  };
   Contract: string;
   Customer: string;
   Issuer: string;
@@ -175,6 +181,7 @@ function Settings({
     if (error) alert.current?.focus();
   }, [error]);
   const row = page?.Items.find((r) => id(r) === choice);
+  const receipt = row?.DemoResult;
   const pending = row?.State === "pending";
   const active = row?.State === "active";
   const changed = row?.State === "changed";
@@ -183,6 +190,7 @@ function Settings({
   const locked = busy || !editable || page?.Held;
   const erp = values?.delivery !== "off";
   const status: Record<string, string> = {
+    completed: t("Schedule complete", "일정 종료", "انتهى الجدول"),
     new: t("Not configured", "미설정", "غير مضبوط"),
     pending: t(
       "Awaiting independent approval",
@@ -513,6 +521,7 @@ function Settings({
                 )}
                 <input
                   required
+                  disabled={!!receipt}
                   name="last"
                   dir="ltr"
                   type="text"
@@ -538,9 +547,9 @@ function Settings({
                 </label>
                 <label>
                   {t(
-                    "Local time (24h)",
-                    "현지 시각 (24시간)",
-                    "التوقيت المحلي (24 ساعة)",
+                    "Issue time (24h)",
+                    "발행 시각 (24시간)",
+                    "وقت الإصدار (24 ساعة)",
                   )}
                   <input
                     name="time"
@@ -564,113 +573,170 @@ function Settings({
                 )}
               </p>
             </fieldset>
-            <fieldset disabled={locked}>
-              <legend>ERP Connect · Odoo 19</legend>
-              <label>
-                {t(
-                  "Odoo connection and rounding",
-                  "Odoo 연결 및 반올림 방식",
-                  "اتصال Odoo وطريقة التقريب",
-                )}
-                <select
-                  name="delivery"
-                  value={values.delivery}
-                  onChange={(e) => update("delivery", e.target.value)}
-                >
-                  <option value="off">
+            {receipt ? (
+              <section aria-live="polite" data-delivery={receipt.Status}>
+                <h3>{t("Issue result", "발행 결과", "نتيجة الإصدار")}</h3>
+                <dl>
+                  <dt>{t("Demo amount", "데모 청구액", "مبلغ التجربة")}</dt>
+                  <dd>
+                    <bdi dir="ltr">
+                      {receipt.Amount} {row.Currency}
+                    </bdi>
+                  </dd>
+                  <dt>
                     {t(
-                      "Off · issue only",
-                      "사용 안 함 · 발행만",
-                      "متوقف · إصدار فقط",
+                      "Issued invoice number",
+                      "발행 청구서 번호",
+                      "رقم الفاتورة الصادرة",
                     )}
-                  </option>
-                  <option value="lines">
-                    {t("Per line", "항목별", "لكل بند")}
-                  </option>
-                  <option value="aggregate">
-                    {t("Aggregate", "합산", "إجمالي")}
-                  </option>
-                </select>
-              </label>
-              {erp && (
-                <>
-                  <label>
-                    {t("Automatic delivery", "자동 전송", "الإرسال التلقائي")}
-                    <select
-                      name="send"
-                      value={values.send}
-                      onChange={(e) => update("send", e.target.value)}
-                    >
-                      <option value="no">
-                        {t(
-                          "Off · save connection only",
-                          "꺼짐 · 연결만 저장",
-                          "متوقف · حفظ الاتصال فقط",
-                        )}
-                      </option>
-                      <option value="yes">
-                        {t(
-                          "Send draft after issue",
-                          "발행 후 초안 전송",
-                          "إرسال مسودة بعد الإصدار",
-                        )}
-                      </option>
-                    </select>
-                  </label>
-                  <p>
-                    {page.Connected ? (
-                      <bdi dir="ltr">
-                        {page.Origin} · {page.Database}
-                      </bdi>
-                    ) : (
-                      t(
-                        "Ask the host administrator to configure the Odoo endpoint and credential.",
-                        "서버 관리자에게 Odoo 주소와 인증 정보 설정을 요청하세요.",
-                        "اطلب من مسؤول الخادم إعداد عنوان Odoo وبيانات الاعتماد.",
-                      )
-                    )}
-                  </p>
-                  <label>
-                    {t("Connection ID", "연결 ID", "معرّف الاتصال")}
-                    <input
-                      name="connection"
-                      dir="ltr"
-                      required
-                      maxLength={128}
-                      pattern="[a-zA-Z0-9_.\-]+"
-                      value={values.connection}
-                      onChange={(e) => update("connection", e.target.value)}
-                    />
-                  </label>
-                  <div className="invoice-time">
-                    {(["company", "partner", "product", "tax"] as const).map(
-                      (k, i) => (
-                        <label key={k}>
-                          {
-                            [
-                              t("Company ID", "법인 ID", "معرّف الشركة"),
-                              t("Customer ID", "고객 ID", "معرّف العميل"),
-                              t("Product ID", "상품 ID", "معرّف المنتج"),
-                              t("Sales tax ID", "매출세 ID", "معرّف الضريبة"),
-                            ][i]
-                          }
-                          <input
-                            dir="ltr"
-                            required
-                            name={k}
-                            type="text"
-                            inputMode="numeric"
-                            pattern="[1-9][0-9]{0,14}"
-                            value={values[k]}
-                            onChange={(e) => update(k, e.target.value)}
-                          />
-                        </label>
-                      ),
-                    )}
-                  </div>
-                </>
-              )}
-            </fieldset>
+                  </dt>
+                  <dd>
+                    <bdi dir="ltr">{receipt.Invoice || "—"}</bdi>
+                  </dd>
+                  <dt>
+                    {t("Odoo entry number", "Odoo 전표 번호", "رقم قيد Odoo")}
+                  </dt>
+                  <dd>
+                    <bdi dir="ltr">{receipt.Number || "—"}</bdi>
+                    {" · "}
+                    {receipt.Status === "posted"
+                      ? t("Posted", "전기 완료", "مُرحّل")
+                      : receipt.Status === "draft"
+                        ? t("Draft", "초안", "مسودة")
+                        : receipt.Status === "reconcile"
+                          ? t(
+                              "Check records",
+                              "기록 대조 필요",
+                              "تحتاج إلى مطابقة",
+                            )
+                          : receipt.Status === "checking"
+                            ? t(
+                                "Awaiting confirmation",
+                                "회신 대기",
+                                "بانتظار التأكيد",
+                              )
+                            : t("Not sent", "전송 전", "لم تُرسل")}
+                  </dd>
+                </dl>
+                {(active || receipt.Status) && (
+                  <Button
+                    blocked={busy}
+                    data-act="refresh"
+                    onClick={() => reload()}
+                  >
+                    {t("Refresh status", "상태 새로고침", "تحديث الحالة")}
+                  </Button>
+                )}
+              </section>
+            ) : (
+              <fieldset disabled={locked}>
+                <legend>ERP Connect · Odoo 19</legend>
+                <label>
+                  {t(
+                    "Odoo connection and rounding",
+                    "Odoo 연결 및 반올림 방식",
+                    "اتصال Odoo وطريقة التقريب",
+                  )}
+                  <select
+                    name="delivery"
+                    value={values.delivery}
+                    onChange={(e) => update("delivery", e.target.value)}
+                  >
+                    <option value="off">
+                      {t(
+                        "Off · issue only",
+                        "사용 안 함 · 발행만",
+                        "متوقف · إصدار فقط",
+                      )}
+                    </option>
+                    <option value="lines">
+                      {t("Per line", "항목별", "لكل بند")}
+                    </option>
+                    <option value="aggregate">
+                      {t("Aggregate", "합산", "إجمالي")}
+                    </option>
+                  </select>
+                </label>
+                {erp && (
+                  <>
+                    <label>
+                      {t("Automatic delivery", "자동 전송", "الإرسال التلقائي")}
+                      <select
+                        name="send"
+                        value={values.send}
+                        onChange={(e) => update("send", e.target.value)}
+                      >
+                        <option value="no">
+                          {t(
+                            "Off · save connection only",
+                            "꺼짐 · 연결만 저장",
+                            "متوقف · حفظ الاتصال فقط",
+                          )}
+                        </option>
+                        <option value="yes">
+                          {t(
+                            "Send draft after issue",
+                            "발행 후 초안 전송",
+                            "إرسال مسودة بعد الإصدار",
+                          )}
+                        </option>
+                      </select>
+                    </label>
+                    <p>
+                      {page.Connected ? (
+                        <bdi dir="ltr">
+                          {page.Origin} · {page.Database}
+                        </bdi>
+                      ) : (
+                        t(
+                          "Ask the host administrator to configure the Odoo endpoint and credential.",
+                          "서버 관리자에게 Odoo 주소와 인증 정보 설정을 요청하세요.",
+                          "اطلب من مسؤول الخادم إعداد عنوان Odoo وبيانات الاعتماد.",
+                        )
+                      )}
+                    </p>
+                    <label>
+                      {t("Connection ID", "연결 ID", "معرّف الاتصال")}
+                      <input
+                        name="connection"
+                        dir="ltr"
+                        required
+                        maxLength={128}
+                        pattern="[a-zA-Z0-9_.\-]+"
+                        value={values.connection}
+                        onChange={(e) => update("connection", e.target.value)}
+                      />
+                    </label>
+                    <div className="invoice-time">
+                      {(["company", "partner", "product", "tax"] as const).map(
+                        (k, i) => (
+                          <label key={k}>
+                            {
+                              [
+                                t("Company ID", "법인 ID", "معرّف الشركة"),
+                                t("Customer ID", "고객 ID", "معرّف العميل"),
+                                t("Product ID", "상품 ID", "معرّف المنتج"),
+                                t("Sales tax ID", "매출세 ID", "معرّف الضريبة"),
+                              ][i]
+                            }
+                            <input
+                              dir="ltr"
+                              required
+                              name={k}
+                              type="text"
+                              inputMode="numeric"
+                              pattern="[1-9][0-9]{0,14}"
+                              value={values[k]}
+                              onChange={(e) => update(k, e.target.value)}
+                            />
+                          </label>
+                        ),
+                      )}
+                    </div>
+                  </>
+                )}
+              </fieldset>
+            )}
           </div>
           <aside>
             <h3 data-policy-state={row.State}>{status[row.State]}</h3>
@@ -691,14 +757,24 @@ function Settings({
                 <bdi>{row.Reviewer}</bdi>
               </p>
             )}
-            <p>
-              {t(
-                "Each invoice requires approval. Another operator must approve this policy. Reapprove after a server restart.",
-                "청구서마다 승인이 필요합니다. 정책은 다른 담당자가 승인해야 합니다. 서버 재시작 후 다시 승인하세요.",
-                "تحتاج كل فاتورة إلى اعتماد. يعتمد مشغّل آخر السياسة. أعد الاعتماد بعد إعادة تشغيل الخادم.",
-              )}
-            </p>
-            {erp && (
+            {receipt ? (
+              <p>
+                {t(
+                  "Local demo · Sends one draft to Odoo for independent posting. MSP settlement is unchanged.",
+                  "로컬 데모 · Odoo에 초안 한 건을 전송합니다. 재무 담당자가 전기하며 MSP 정산에는 반영되지 않습니다.",
+                  "تجربة محلية · تُرسل مسودة واحدة إلى Odoo لترحيلها من قِبل مسؤول مالي مستقل دون تغيير تسوية MSP.",
+                )}
+              </p>
+            ) : (
+              <p>
+                {t(
+                  "Each invoice requires approval. Another operator must approve this policy. Reapprove after a server restart.",
+                  "청구서마다 승인이 필요합니다. 정책은 다른 담당자가 승인해야 합니다. 서버 재시작 후 다시 승인하세요.",
+                  "تحتاج كل فاتورة إلى اعتماد. يعتمد مشغّل آخر السياسة. أعد الاعتماد بعد إعادة تشغيل الخادم.",
+                )}
+              </p>
+            )}
+            {erp && !receipt && (
               <p>
                 {t(
                   "Only a draft is sent. A separate finance reviewer approves posting in Odoo.",

@@ -18,7 +18,7 @@ export function usd(value: bigint) {
       : displayAmount(decimal(cents * 10000n)))
   );
 }
-function exclusion(s: Stream, t: Translate) {
+export function exclusion(s: Stream, t: Translate) {
   switch (s.outlook.reason) {
     case "covered":
       return t(

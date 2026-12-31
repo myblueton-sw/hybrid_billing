@@ -4,7 +4,7 @@ title: Console menu and action reference
 description: Screen names, routes, related work, profile differences and unavailable actions.
 status: draft
 ticket: HYB-571
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Console menu and action reference
@@ -154,6 +154,14 @@ Administrators can open **Automatic collection** at `#/onboarding?schedule=1`. C
 | [R02](../../apps/console/src/modules/history/screens.json) | 이력·감사 / History and audit | `#/history` | R01 | Find who changed which billing records, when, and with what result. |
 
 ## 관리 설정 / Administration
+
+The demo MSP operator can open **All operations tools** for the same customer, contract, allocation, shared cost, monthly settlement and invoice views. The operations shortcut retains the month, customer, provider, billing account and business service. **Open separate exercise** switches to the independent training records. **MSP ledger** returns to the portfolio data.
+
+In **Reconciliation** (`#/reconciliation?practice=1&portfolio=msp&view=erp`), choose the month. Check direct and shared costs against assigned cost, or margin plus cost against calculated charges. **Cross-check** compares charges with issued amounts. **Odoo entries** includes manual invoices in the issued total. An absent or unmatched receipt needs investigation. Posting requires a matching Odoo confirmation. Selecting a different month never issues a document.
+
+On a configured Mirae demo, **MSP invoices → Recurring invoices** and **Connections → Recurring invoices** share the same schedule. Search for an individual contract or choose all contracts. Review exceptions before requesting approval. The second administrator can review the pending rule in **Approval inbox → Invoice schedule approvals**. General approvals have a separate count. The first can filter Odoo results by customer, contract, invoice, entry or status.
+
+On the enabled local demo, use **All operations tools → Connections → Invoice automation** to compare the issued invoice number and posted Odoo entry number. The finance reviewer posts the draft in Odoo.
 
 For service administrators, **Connections → Invoice automation → Manage settings** opens [monthly issuance and Odoo settings](install-and-build.md#manage-the-schedule-in-connections). Select the contract and dates, check the connection and request approval. Another authorized operator reviews the same settings. Use **Help → Administrator guide → Connections** for Odoo setup.
 

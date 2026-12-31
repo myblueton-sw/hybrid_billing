@@ -51,15 +51,21 @@ def next_check(focus, signals):
     )
 
 
-def select(prompt, signals, choices):
+def select(prompt, signals, choices, *, cases=None):
+    schema = {"type": "string", "enum": choices}
+    if cases is not None:
+        if not 1 <= len(cases) <= 48:
+            return None
+        schema = {"type": "object", "additionalProperties": False, "required": list(cases),
+                  "properties": {k: {"type": "string", "enum": v} for k, v in cases.items()}}
     client = HTTPConnection("127.0.0.1", 11434, timeout=8)
     try:
         payload = dict(
             model="qwen3:0.6b",
             stream=False,
             think=False,
-            options=dict(temperature=0, num_predict=20),
-            format={"type": "string", "enum": choices},
+            options=dict(temperature=0, num_predict=20 if cases is None else 14 * len(cases) + 16),
+            format=schema,
             prompt=prompt,
             system="Cost evidence: " + json.dumps(signals),
         )
@@ -78,6 +84,12 @@ def select(prompt, signals, choices):
         body = json.loads(raw)
         if body["done"] is True and body["model"] == payload["model"]:
             focus = json.loads(body["response"])
+            if cases is not None:
+                if isinstance(focus, dict) and focus.keys() == cases.keys() and all(
+                    focus[k] in allowed for k, allowed in cases.items()
+                ):
+                    return focus
+                return None
             if focus in choices:
                 return focus
     except (HTTPException, OSError, ValueError, KeyError, TypeError, RecursionError):
@@ -128,21 +140,30 @@ def summarize(part, start, end):
         ), signals
 
 
-def private_intent(question):
+def question_topic(question):
     for pattern, intent in (
         (
             r"(?<![a-z0-9])(?:ri|sp)(?![a-z0-9])|savings? plans?|reserved instance|약정|예약|التزام|التوفير",
-            "RI and Savings Plans?",
+            "commitments",
         ),
-        (r"forecast|predict|next|예측|예상|다음|توقع|المقبل", "Forecast next week"),
+        (r"forecast|predict|next|예측|예상|다음|توقع|المقبل", "forecast"),
         (
             r"save|saving|waste|reduce|절감|줄이|최적화|توفير|خفض",
-            "How can I cut waste?",
+            "operations",
         ),
     ):
         if re.search(pattern, question, re.I):
             return intent
-    return "Which service costs most?"
+    return "cost"
+
+
+def private_intent(question):
+    return {
+        "cost": "Which service costs most?",
+        "forecast": "Forecast next week",
+        "operations": "How can I cut waste?",
+        "commitments": "RI and Savings Plans?",
+    }[question_topic(question)]
 
 
 def analyze(part, start, end, question, scenario, private=True):

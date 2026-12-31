@@ -1,3 +1,4 @@
+import { RecurringInvoices } from "../../../app/RecurringInvoices";
 import { InvoiceAutomation } from "./InvoiceAutomation";
 import { InternalMonths } from "./InternalMonths";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -298,6 +299,7 @@ export default function CloudConnections(props: CloudProps) {
   if (props.route || !service) return <DemoConnections {...props}/>;
   return <>
     {service.ownerCosts ? <AWSConnection csrf={service.session.csrf} l={props.l} onState={props.onState}/> : <DemoConnections {...props}/>}
+    {!service.ownerCosts && <RecurringInvoices key={service.session.workspace+":"+service.session.user+":msp"} csrf={service.session.csrf} l={props.l}/>}
     <InvoiceAutomation key={service.session.workspace+":"+service.session.user} l={props.l} user={service.session.user}/>
   </>;
 }

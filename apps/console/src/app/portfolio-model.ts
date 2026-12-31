@@ -339,6 +339,10 @@ export function address(
     q.set("customer", q.get("area")!);
     q.delete("area");
   }
+  if(p==="msp" && params.get("practice")==="1" && changes.practice!==""){
+    q.set("practice","1");
+    q.set("returnMonth",monthOf(q));
+  }
   return "#" + paths[screen] + "?" + q;
 }
 export type Panel = {
@@ -428,4 +432,10 @@ export function updateInspection(changes: Record<string, string | undefined>) {
   }
   url.hash = url.hash.split("?")[0] + "?" + scope;
   history.replaceState(history.state, "", url);
+}
+
+export function policyState(rule:{From:string;Through:string},month:string,t:Translator){
+  if(month<rule.From)return t("Not started","적용 예정","لم تبدأ");
+  if(month>rule.Through)return t("Ended","적용 종료","منتهية");
+  return t("Applies this month","기준 월 적용","سارية هذا الشهر");
 }

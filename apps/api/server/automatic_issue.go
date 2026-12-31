@@ -154,6 +154,9 @@ func (s *Server) attemptAutomatic(m mandate, now time.Time) string {
 	if state := automaticClaimState(s.cfg.InvoicePlanDir, claim); state != "" {
 		return state
 	}
+	if s.demoOdoo != nil {
+		return s.issueDemoOdoo(m, claim, now)
+	}
 	obs, cycle, ok := s.autoDraft(m, period)
 	if !ok {
 		return "awaiting_approval"
@@ -233,6 +236,9 @@ func (s *Server) runAutomatic() {
 func (s *Server) startAutomation() {
 	s.automation = &automationState{policies: make(map[string]mandate), last: make(map[string]string), pending: make(map[string]dispatch)}
 	s.automation.checks = make(map[string]*mappingCheck)
+	if s.demoOdoo != nil {
+		s.resumeDemoStatus(s.demoOdooOption())
+	}
 	s.workers.Add(3)
 	go func() { defer s.workers.Done(); every(time.Second, s.stop, nil, s.runMappingCheck) }()
 	go func() { defer s.workers.Done(); every(time.Second, s.stop, nil, s.runAutomatic) }()

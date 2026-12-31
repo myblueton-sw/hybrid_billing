@@ -199,3 +199,110 @@ dialog.modal-dialog.recurring-dialog[data-size="large"] {
     display: none;
   }
 }
+.recurring-tabs + .recurring-block {
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+.recurring-fields.receipt-filters {
+  align-items: end;
+  grid-template-columns: minmax(0, 20rem) minmax(0, 13rem) auto;
+  justify-content: start;
+  gap: var(--space-16);
+}
+#main #content .pf .receipt-filters label {
+  display: grid;
+  align-items: end;
+  gap: var(--space-4);
+}
+#main #content .pf .receipt-filters :is(input, select) {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.receipt-metrics .receipt-amount {
+  color: inherit;
+  font-size: inherit;
+  white-space: nowrap;
+}
+.recurring-result > div {
+  min-inline-size: 0;
+}
+@media (max-width: 767px) {
+  .recurring-fields.receipt-filters {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-8);
+  }
+  .receipt-filters > label:first-child {
+    grid-column: 1 / -1;
+  }
+  .recurring-body .receipt-filters :is(input, select, button) {
+    min-block-size: 44px;
+  }
+  .recurring-result:not(.recurring-head) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+    padding-block-start: var(--space-16);
+  }
+  .recurring-result > [data-label] {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: var(--space-4) var(--space-8);
+    text-align: start;
+  }
+  .recurring-result > [data-label]::before {
+    content: attr(data-label);
+    grid-row: 1 / span 2;
+    color: var(--text-muted);
+    font-weight: var(--weight-regular);
+  }
+  .recurring-result > [data-label] > * {
+    grid-column: 2;
+    justify-self: end;
+    text-align: end;
+  }
+  .recurring-tabs {
+    gap: var(--space-4) var(--space-12);
+  }
+  dialog.modal-dialog.recurring-dialog {
+    inline-size: 100%;
+    block-size: 100dvh;
+    max-block-size: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  dialog.modal-dialog.recurring-dialog::backdrop {
+    background: var(--surface-overlay);
+  }
+  dialog.modal-dialog.recurring-dialog .modal-dialog-header {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--space-8);
+  }
+  .recurring-dialog .modal-dialog-header button {
+    flex-shrink: 0;
+  }
+}
+dialog.modal-dialog.recurring-dialog.recurring-review[data-size="large"] {
+  --modal-dialog-w: 40rem;
+}
+.recurring-review .recurring-block:first-child {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+.recurring-result bdi > span:not(.receipt-unit) {
+  display: inline-block;
+  max-inline-size: 100%;
+}
+@media (max-width: 767px) {
+  #main #content .pf-workspace:has(.ops-tabs) .pf-heading h1 {
+    flex-basis: 100%;
+  }
+  #main #content .pf-workspace:has(.ops-tabs) .pf-heading {
+    row-gap: var(--space-4);
+  }
+  #main #content .pf-workspace:has(.ops-tabs) .pf-tenant {
+    gap: var(--space-12);
+  }
+  .recurring-body .receipt-filters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+  }
+}

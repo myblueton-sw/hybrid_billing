@@ -44,6 +44,7 @@ type sampleExport struct {
 }
 type customerAssignment struct{ Customer, Service, Contract string }
 type frozenMonth struct {
+	Handoff          *approvedSchedule           `json:",omitempty"`
 	Automatic        map[string]approvedSchedule `json:",omitempty"`
 	Locked           *time.Time                  `json:",omitempty"`
 	Digest           string
@@ -300,15 +301,18 @@ func (m *focusSimulation) readLedger(i int, now time.Time, revision int) (l *sam
 			return
 		}
 		for k, r := range b.Rules {
-			if k != r.Contract || !r.valid() || r.Mode == "inherit" {
+			if k != r.Contract || !r.valid() || r.manual() || r.Mode == "inherit" {
 				return
 			}
 		}
-		if p := b.Pending; p != nil && (!p.monthlyRule.valid() || p.Operator != SampleAdmin || p.Reviewer != "" || !validPlanHash(p.Binding)) {
+		if p := b.Pending; p != nil && (!p.validRequest() || p.Operator != SampleAdmin || p.Reviewer != "" || !validPlanHash(p.Binding)) {
 			return
 		}
 	}
 	for period, f := range state.Months {
+		if f.Handoff != nil && (!scheduled || state.Schedules == nil || !f.validHandoff(period)) {
+			return
+		}
 		partial := !f.Split && len(f.Automatic) > 0
 		if len(f.Automatic) > 0 && (!scheduled || f.Locked == nil || state.Schedules == nil || len(f.Documents) == 0) {
 			return

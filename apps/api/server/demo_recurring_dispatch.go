@@ -24,12 +24,19 @@ func (s *Server) runRecurring() {
 		default:
 		}
 		current := func() bool {
+			if j.ManualDigest != "" {
+				s.simulation.mu.Lock()
+				defer s.simulation.mu.Unlock()
+				if !s.simulation.ledgers[0].currentManual(j) {
+					return false
+				}
+			}
 			s.domain.RLock()
 			defer s.domain.RUnlock()
 			return s.scheduleAccess(SampleAdmin) && s.scheduleAccess(SampleAdmin2) && s.recurringAllowed(j.Customer, j.Contract, j.Month)
 		}
 		if !current() {
-			return
+			continue
 		}
 		result := h.transfer(j, current, h.queue[j.Key] != newInvoice)
 		if filePresent(h.dir, "attempt-"+j.Key+".json") {

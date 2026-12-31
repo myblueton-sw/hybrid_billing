@@ -24,6 +24,7 @@ type monthlyRule struct {
 type approvedSchedule struct {
 	monthlyRule
 	Operator, Reviewer, Binding string
+	Cohort                      *manualCohort `json:",omitempty"`
 }
 type scheduleBook struct {
 	Revision int
@@ -45,6 +46,7 @@ type recurringJob struct {
 	Month, Contract, Account, Customer, Number, Key, Binding string
 	Charge                                                   int64
 	Issued                                                   time.Time
+	ManualDigest                                             string
 }
 type scheduleResult struct {
 	Month, Contract, Account, Number, Status, Entry string
@@ -60,6 +62,7 @@ type recurringPage struct {
 	Customers     map[string]string
 	Results       []scheduleResult
 	Locked        []string
+	Manual        map[string]manualCohort `json:",omitempty"`
 }
 
 func (s *Server) startRecurring() error {
@@ -117,6 +120,9 @@ func (s *Server) startRecurring() error {
 }
 
 func (r monthlyRule) valid() bool {
+	if r.manual() {
+		return true
+	}
 	if r.Contract != "*" {
 		id, _, ok := strings.Cut(r.Contract, "-")
 		if !ok || !(customerAssignment{id, businessServices[0], r.Contract}).valid() {
@@ -135,8 +141,14 @@ func (r monthlyRule) valid() bool {
 func (r monthlyRule) plan() monthlyPlan {
 	return monthlyPlan{SampleWorkspace, r.Contract, "USD", "UTC", r.Day, r.Hour, r.Minute}
 }
+func (a approvedSchedule) validRequest() bool {
+	if a.manual() {
+		return a.Cohort != nil && a.Cohort.Count > 0 && a.Cohort.Cents > 0 && validPlanHash(a.Cohort.Proof)
+	}
+	return a.Cohort == nil && a.monthlyRule.valid()
+}
 func (a approvedSchedule) valid() bool {
-	return a.monthlyRule.valid() && a.Operator == SampleAdmin && a.Reviewer == SampleAdmin2 && validPlanHash(a.Binding)
+	return a.validRequest() && a.Operator == SampleAdmin && a.Reviewer == SampleAdmin2 && validPlanHash(a.Binding)
 }
 func (a approvedSchedule) eligible(contract, month string, now time.Time) bool {
 	if !a.valid() || a.Mode != "monthly" || a.Contract != "*" && a.Contract != contract || month < a.First || month > a.Last {
@@ -146,7 +158,13 @@ func (a approvedSchedule) eligible(contract, month string, now time.Time) bool {
 	return err == nil && !now.Before(at)
 }
 func (l *sampleLedger) scheduleVersion(binding string) string {
-	return cycleDigest([]any{l.state.Tenant, l.state.Source, binding, l.state.Schedules})
+	parts := []any{l.state.Tenant, l.state.Source, binding, l.state.Schedules}
+	for _, m := range portfolioPeriods {
+		if a := l.state.Months[m].Handoff; a != nil {
+			parts = append(parts, a)
+		}
+	}
+	return cycleDigest(parts)
 }
 func (l *sampleLedger) updateSchedules(user, action, version, binding string, r monthlyRule) error {
 	if version != l.scheduleVersion(binding) {
@@ -159,12 +177,23 @@ func (l *sampleLedger) updateSchedules(user, action, version, binding string, r 
 		book.Rules = maps.Clone(book.Rules)
 	}
 	p := book.Pending
+	f := next.Months[r.First]
+	var cohort manualCohort
+	if r.manual() && action != "reject" {
+		cohort = f.cohort(r.First, false)
+		if next.Tenant != SampleWorkspace+"/Mirae" || f.Handoff != nil || cohort.Count == 0 || !l.validInput() {
+			return errSimulationConflict
+		}
+	}
 	switch action {
 	case "propose":
 		if user != SampleAdmin || p != nil || !r.valid() {
 			return errSimulation
 		}
 		book.Pending = &approvedSchedule{monthlyRule: r, Operator: user, Binding: binding}
+		if r.manual() {
+			book.Pending.Cohort = &cohort
+		}
 	case "approve", "reject":
 		if p == nil || p.Operator != SampleAdmin || user != SampleAdmin2 || p.monthlyRule != r {
 			return errPortfolioDenied
@@ -175,7 +204,14 @@ func (l *sampleLedger) updateSchedules(user, action, version, binding string, r 
 			if !approved.valid() || approved.Binding != binding {
 				return errSimulationConflict
 			}
-			if r.Mode == "inherit" {
+			if r.manual() {
+				if cohort != *approved.Cohort {
+					return errSimulationConflict
+				}
+				next.Months = maps.Clone(next.Months)
+				f.Handoff = &approved
+				next.Months[r.First] = f
+			} else if r.Mode == "inherit" {
 				delete(book.Rules, r.Contract)
 			} else {
 				book.Rules[r.Contract] = approved
@@ -222,11 +258,17 @@ func (s *Server) recurringView(active session, a identity.Answer, cmd ledgerComm
 		return v, nil
 	}
 	v.LedgerVersion = l.version()
+	v.Manual = map[string]manualCohort{}
 	for n := 1; n <= 1000; n++ {
 		v.Customers[fmt.Sprintf("C%04d", n)] = portfolioCustomer(n)
 	}
 	for _, m := range portfolioPeriods {
 		f := l.state.Months[m]
+		if f.Handoff == nil {
+			if c := f.cohort(m, false); c.Count > 0 {
+				v.Manual[m] = c
+			}
+		}
 		if f.Locked != nil && !f.Split {
 			v.Locked = append(v.Locked, m)
 		}
@@ -251,17 +293,23 @@ func recurringKey(m, account string) string {
 }
 func (f frozenMonth) recurringJobs(m string) []recurringJob {
 	var jobs []recurringJob
-	if len(f.Automatic) == 0 {
+	if len(f.Automatic) == 0 && f.Handoff == nil {
 		return nil
 	}
 	for _, b := range f.Bills {
 		for _, line := range b.Lines {
-			rule, ok := f.Automatic[line.Contract]
-			if !ok {
-				continue
-			}
+			rule, auto := f.Automatic[line.Contract]
 			d := f.Documents[line.Account]
-			jobs = append(jobs, recurringJob{m, line.Contract, line.Account, b.Customer, d.Number, d.Issuer, rule.Binding, line.Charge, d.IssuedAt})
+			job := recurringJob{Month: m, Contract: line.Contract, Account: line.Account, Customer: b.Customer, Number: d.Number, Key: d.Issuer, Binding: rule.Binding, Charge: line.Charge, Issued: d.IssuedAt}
+			if !auto {
+				if _, changed := f.Changes[line.Account]; f.Handoff == nil || changed {
+					continue
+				}
+				job.Key = recurringKey(m, line.Account)
+				job.Binding = f.Handoff.Binding
+				job.ManualDigest = d.Digest
+			}
+			jobs = append(jobs, job)
 		}
 	}
 	return jobs

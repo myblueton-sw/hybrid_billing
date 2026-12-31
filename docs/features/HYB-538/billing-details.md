@@ -185,3 +185,30 @@ The browser opened 30 profile destinations and 26 operations destinations, visib
 The independent financial reviewer blocked polling against an old document index. Re-review passed after adding the authorized ledger version and discarding stale joins. An open browser detected a changed version, reloaded the ledger and retained the correct total. Regular receipt polling preserved the search. A ledger replacement can reset local receipt search and pagination. Scoped Go checks and TypeScript checks passed. The initial token test failed on a numeric font weight and passed after applying the regular weight token. Navigation, shell and approval inbox tests passed.
 
 Claude Fable 5.2 reviewed the initial design and rendered screenshots. Bounded follow-up passed period visibility, the mobile month control, invoice versus posting status and schedule approval. Allocation rounds the total share first and distributes residual cents by largest remainder. The reviewer confirmed the USD 2,359.11 example. After the review, the general queue and pending schedule counts were distinguished and checked in Chromium. English and Arabic checks covered the mobile receipt dialog. Minor visual differences include currency order on Arabic mobile and controls visible behind the modal backdrop. This run covers navigation and the stated workflows, not every mutation or owner acceptance. Local evidence is under `output/validation/HYB-538-result55/unified72`.
+
+## Manual invoice handoff
+
+Owner request, 2026-12-31 KST, base b40cf7f7. Merge #1000 only. Connect the November and December manual invoices to local Odoo through posting and feedback in a new copy. Keep February open. Root owns the server demo ledger, dispatch worker, receipt views, scoped tests and wiki.
+
+At demo_recurring.go:249–265 only scheduled contracts produce jobs. Keep the issuance records and automatic rules intact. Extend the existing schedule request with a separate manual mode for one whole finalized month. Bind a server-computed count, USD cents and original document proof to the requesting and reviewing administrators, month, tenant, source and partner configuration. No partial scope, corrected manual cohort or automatic rows. Revalidate on load and immediately before sending. Existing attempts use status only. Later corrections cannot retarget a receipt. The independent data and contract reviewer approved the design with the dispatch-time check required because the batch releases its lock at demo_recurring_dispatch.go:20–34.
+
+At RecurringInvoices.tsx:654 and 968 the result filters disappear on ledger replacement. Retain these in memory within the current scope and clamp pages. Fable 5.2 reviewed the prior three captures. Adopt its separate handoff control, explicit approval summary, stacked labels and full-height phone dialog. Use the [Carbon toolbar](https://carbondesignsystem.com/components/data-table/usage/) and [GOV.UK key and value rows](https://design-system.service.gov.uk/components/summary-list/) consulted 2026-12-31. Avoid row checkboxes because this handoff covers the stated month. Keep customer queries out of URLs. Verify the three locales, approval separation, unchanged documents, matched finance confirmations and February status in Chromium and scoped Go tests.
+
+### Manual transfer verification
+
+On 2026-12-31 KST, mac_mini, the tested implementation is fe8b07d2. The feature files were unchanged by synchronization with c2844c19. The independent financial, storage, permission and contract reviewer passed the change at the b40cf7f7 working revision. A correction after an external request starts still requires reconciliation of the original move.
+
+The cloned Mirae data and PostgreSQL database used a private loopback Odoo 19 connector. A Chromium session requested each month and a second administrator approved it. A separate finance browser opened the first and sampled Odoo forms and used the same authenticated web action for the rest. Of 12,000 approvals, 26 used the visible confirmation dialog. All posted. The harness printed FINISHED 12000 but its input process stayed open. Stopping it caused a nonzero teardown assertion. The independent database, receipt and browser checks below passed. No financial action was repeated.
+
+| Billing month | Issued | Posted and matched | USD |
+| --- | ---: | ---: | ---: |
+| 2025-11 | 6,000 | 6,000 | 371,570.04 |
+| 2025-12 | 6,000 | 6,000 | 528,960.03 |
+| 2026-01 existing | 6,000 | 6,000 | 659,929.74 |
+| 2026-02 open | 0 | 0 | 0.00 |
+
+The independent read checked unique move numbers, original dates, customers, amounts, separate finance approval and posted receipts for 18,000 invoices. Chromium traversed 600 ERP pages per manual month. Each had 1,000 customers and 2,000 contracts. All account, contract, invoice, entry and cent values matched. Frozen months and schedule rules matched the source copy, excluding the added approvals. The three original ledger hashes matched. Both February views stayed open.
+
+Chromium retained C00, posted status, page 3 and the first row across refresh and a real ledger version change. Explicit reset returned to page 1. Korean, English and Arabic at 320 and 390 CSS pixels passed the dialog checks. Claude Fable 5.2 examined ten screenshots, confirmed both totals and found no visual blockers. Pagination and the local invoice-to-move mapping required the separate browser checks. The mobile follow-up differentiated reset actions, kept account IDs together and checked the month count. Owner acceptance remains pending.
+
+Scoped checks passed with `go test ./apps/api/server -run 'TestRecurring|TestScheduledMSP|TestSourceRules|TestOneServerClock|TestPortfolioInvoiceIndex'` and console `tsc --noEmit`. The initial `tsx --test src/shared/style-tokens.test.ts` failed only in product-brief.css. After upstream #999 changed that file all nine checks passed. Local evidence is under `output/validation/HYB-538-result55/manual74`.

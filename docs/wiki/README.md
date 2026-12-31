@@ -32,7 +32,7 @@ With the scheduler enabled, the [primary demo](menus.md#msp-billing-from-schedul
 
 In the sample administrator’s MSP view, **All operations tools** keeps the portfolio month and common filters. Compare customer allocations, settlement and issued amounts with **Reconciliation → Odoo entries**. Separate exercises have their own records and an explicit return link.
 
-For multiple customers, use [recurring MSP issuance](install-and-build.md#manage-the-schedule-in-connections) to follow an approved contract schedule from a locked allocation through independent finance posting.
+For multiple customers, use [recurring MSP issuance](install-and-build.md#manage-the-schedule-in-connections) to follow an approved contract schedule from a locked allocation through independent finance posting. For invoices already issued manually, use **Invoice schedules and Odoo → Manual invoices** to request a separate transfer for a closed month.
 
 To follow a sample invoice into accounting, use the [local Korean Odoo demo](install-and-build.md#manage-the-schedule-in-connections). The two schedule operators and the finance reviewer can compare the invoice and posting references without changing portfolio settlement.
 

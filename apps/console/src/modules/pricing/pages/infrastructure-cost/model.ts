@@ -1,3 +1,4 @@
+import { operationsQuery } from "../../../../shared/scope-query";
 import { AdminError } from "../../../../service/admin";
 import { idForm, Malformed, type PoolDetail, type Registered, type Version } from "./api";
 
@@ -18,7 +19,7 @@ export function landingOf(params: URLSearchParams): Landing {
 }
 
 export function carriedQuery(params: URLSearchParams): URLSearchParams {
-  const next = new URLSearchParams();
+  const next = operationsQuery(params);
   for (const k of ["lang", "service", "review", "view"]) {
     const v = params.get(k);
     if (v !== null) next.set(k, v);

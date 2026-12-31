@@ -1,28 +1,28 @@
 @media screen {
   .service-shell #main[data-page] {
-    padding-block-start: 12px;
+    padding-block-start: var(--space-12);
     font-variant-numeric: tabular-nums;
   }
   .service-shell #main[data-page] > .page-header {
-    margin-block: 0 8px;
-    gap: 2px;
+    margin-block: 0 var(--space-8);
+    gap: var(--space-2);
   }
   .service-shell #main[data-page] .page-header-heading h1 {
-    font-size: 24px;
+    font-size: var(--text-24);
     line-height: 32px;
-    font-weight: 600;
+    font-weight: var(--weight-strong);
   }
-  #main[data-page] .page-header-actions .job-links {padding: 0; gap: 4px 20px}
-  #main[data-page] .page-header .job-links a {font-size: 14px; font-weight: 600; min-block-size: 40px}
+  #main[data-page] .page-header-actions .job-links {padding: 0; gap: var(--space-4) var(--space-20)}
+  #main[data-page] .page-header .job-links a {font-size: var(--text-14); font-weight: var(--weight-strong); min-block-size: 40px}
   #main[data-page] .page-header .page-header-actions:has(.job-links) {min-inline-size: 0; flex-wrap: wrap}
   #main[data-page] .planning-tabs, #main #content .mw-selected .mw-steps {
     display: flex;
     flex-flow: row nowrap;
-    gap: 20px;
+    gap: var(--space-20);
     overflow-x: auto;
     scrollbar-width: thin;
     scroll-padding-inline: 10px;
-    margin-block: 0 8px;
+    margin-block: 0 var(--space-8);
     padding: 0;
     max-inline-size: 100%;
     min-inline-size: 0;
@@ -32,68 +32,68 @@
     white-space: nowrap;
     min-inline-size: max-content;
     min-block-size: 44px;
-    padding: 8px 2px;
-    font-size: 14px;
+    padding: var(--space-8) var(--space-2);
+    font-size: var(--text-14);
     outline-offset: -3px;
   }
-  #main #content .mw-selected .mw-steps button[aria-pressed=true] {font-weight: 600}
+  #main #content .mw-selected .mw-steps button[aria-pressed=true] {font-weight: var(--weight-strong)}
   #main #content .b08r-month[data-detail=open] {gap: 0}
   #main #content .mw-bar.bill-switch {
     display: grid;
     grid-template-columns: auto minmax(0,26rem) minmax(max-content,1fr);
-    gap: 8px 20px;
+    gap: var(--space-8) var(--space-20);
     align-items: center;
-    padding-block: 4px 12px;
+    padding-block: var(--space-4) var(--space-12);
     margin: 0;
   }
-  #main #content .bill-switch > a {display: flex; gap: 6px; align-items: center; min-block-size: 40px; text-decoration: none}
+  #main #content .bill-switch > a {display: flex; gap: calc(var(--space-4) + var(--space-2)); align-items: center; min-block-size: 40px; text-decoration: none}
   #main #content .bill-switch > a:hover {text-decoration: underline}
   #main #content .bill-switch > select {inline-size: 100%; min-block-size: 40px}
   #main #content .bill-switch .month-controls {margin: 0; justify-self: end}
   #main #content .bill-switch .month-controls[open] {grid-column: 1 / -1; justify-self: stretch}
   #main #content .mw-selected {gap: 0}
   #main #content .mw-selected .bill-heading {
-    padding-block: 16px;
+    padding-block: var(--space-16);
     border-block: var(--task-rule);
     margin: 0;
   }
-  #main #content .mw-selected .bill-heading h3 {font-size: 18px; line-height: 26px; font-weight: 600}
+  #main #content .mw-selected .bill-heading h3 {font-size: var(--text-18); line-height: 26px; font-weight: var(--weight-strong)}
   #main #content .bill-heading .bill-amount {display: grid; gap: 0; min-inline-size: 0}
-  #main #content .bill-heading .bill-amount .b08r-lines {font-size: 28px; line-height: 36px}
-  #main #content .bill-heading .bill-action {border-radius: 0; background: var(--fill-primary)}
+  #main #content .bill-heading .bill-amount .b08r-lines {font-size: var(--text-28); line-height: 36px}
+  #main #content .bill-heading .bill-action {border-radius: var(--radius-sm); background: var(--text-link)}
   #main #content .bill-heading .bill-action:hover {background: var(--fill-primary-hover)}
-  #main #content .mw-selected .service-statement h2 {font-size: 16px; font-weight: 600; color: var(--text-body); margin: 8px 0}
+  #main #content .mw-selected .service-statement h2 {font-size: var(--text-16); font-weight: var(--weight-strong); color: var(--text-body); margin: var(--space-8) 0}
   #main #content .mw-selected .statement-provider > summary,
   #main #content .mw-selected .statement-fees {
-    padding: 8px 0;
+    padding: var(--space-8) 0;
     min-block-size: 44px;
     align-items: center;
     border-block-end: var(--task-rule);
     font-variant-numeric: tabular-nums;
   }
-  #main #content .mw-selected .statement-provider > summary {font-weight: 600}
-  #main #content .mw-selected .statement-provider details > summary {padding-block: 8px; min-block-size: 40px}
-  #main #content .mw-selected .statement-fees {padding-inline-start: 26px; background: transparent}
+  #main #content .mw-selected .statement-provider > summary {font-weight: var(--weight-strong)}
+  #main #content .mw-selected .statement-provider details > summary {padding-block: var(--space-8); min-block-size: 40px}
+  #main #content .mw-selected .statement-fees {padding-inline-start: calc(var(--space-24) + var(--space-2)); background: transparent}
   #main #content .mw-selected .mw-edit {min-block-size: 44px}
-  #main #content .mw-selected .charge-review {margin-block-start: 16px}
+  #main #content .mw-selected .charge-review {margin-block-start: var(--space-16)}
   #main #content .mw-selected .charge-review summary {color: var(--text-muted)}
   #main #content .entry-count, #main #content .entry-reuse > div {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px 16px;
+    gap: calc(var(--space-4) + var(--space-2)) var(--space-16);
     align-items: baseline;
-    padding-block: 8px;
+    padding-block: var(--space-8);
   }
-  #main #content .entry-count span {font-size: 13px; color: var(--text-muted)}
+  #main #content .entry-count span {font-size: var(--text-13); color: var(--text-muted)}
   #main #content .entry-reuse > div {align-items: end}
-  #main #content .entry-reuse label {display: grid; gap: 4px; min-inline-size: 0; max-inline-size: 100%}
+  #main #content .entry-reuse label {display: grid; gap: var(--space-4); min-inline-size: 0; max-inline-size: 100%}
   #main #content .entry-reuse select {min-inline-size: 0; max-inline-size: min(32rem,100%); min-block-size: 40px}
-  #main #content .entry-reuse summary {cursor: pointer; color: var(--text-link); padding-block: 10px; font-weight: 600}
+  #main #content .entry-reuse summary {cursor: pointer; color: var(--text-link); padding-block: calc(var(--space-8) + var(--space-2)); font-weight: var(--weight-strong)}
   #main #content .b11-adjust .adjustment-start,
   #main #content .b11-adjust .adj-inputs {
     display: grid;
     align-items: end;
-    gap: 12px 16px;
+    gap: var(--space-12) var(--space-16);
     grid-template-columns: repeat(4,minmax(0,1fr));
   }
   #main #content .b11-adjust .adj-inputs > label:first-child {grid-column: 1/-1; max-inline-size: 42rem}
@@ -107,9 +107,9 @@
 }
 @media screen {
   #main #content[data-workspace-page] :is(.live-toolbar,.filter-toolbar,.list-filters,.m01-filters,.r02-filters,.pricing-toolbar,.pv-tools,.i01-scope,.i03-scope,.o04-scope,.o03-scope,.o01-scope,.r01-scope,.cloud-hub-head) {
-    padding-block: 8px 12px;
-    gap: 12px 16px;
-    margin-block: 0 8px;
+    padding-block: var(--space-8) var(--space-12);
+    gap: var(--space-12) var(--space-16);
+    margin-block: 0 var(--space-8);
     border: 0;
     border-block-end: var(--task-rule);
     background: transparent;
@@ -122,15 +122,15 @@
     box-sizing: border-box;
   }
   #main #content[data-workspace-page] :is(.filter-toolbar,.list-filters,.i01-scope,.m01-filters,.r02-filters,.o04-scope,.live-toolbar) :is(label,.field-label,.service-field > span:first-child) {
-    font-size: 13px; line-height: 20px; font-weight: 600;
+    font-size: var(--text-13); line-height: 20px; font-weight: var(--weight-strong);
   }
   #main #content[data-workspace-page] :is(.live-note-rule,.pricing-source-note,.ik-source-note,.cloud-notice,.p04-statement,.p02-statement,.u01-scope-note,.b03-rights,.b01-rights):not([role=alert]) {
     background: transparent;
-    padding: 6px 0;
-    margin-block: 4px;
+    padding: calc(var(--space-4) + var(--space-2)) 0;
+    margin-block: var(--space-4);
     color: var(--text-muted);
     line-height: 1.5;
-    font-size: 13px;
+    font-size: var(--text-13);
     overflow-wrap: anywhere;
   }
   #main #content :is(.b01-empty,.b03-empty,.live-empty,.r02-blank,.b08r-empty,.i01-empty,.planning-unavailable,.cloud-prose) {
@@ -141,46 +141,46 @@
     flex-wrap: wrap;
     justify-content: end;
     align-items: center;
-    gap: 8px;
-    margin-block: 8px;
-    font-size: 13px;
+    gap: var(--space-8);
+    margin-block: var(--space-8);
+    font-size: var(--text-13);
   }
   #main #content :is(.pricing-pager,.b06-pager,.b07-pager,.cloud-paging,.live-pager,.b09-pager,.i01-pager,.o04-pager,.r02-pager) :is(button,a) {
-    min-block-size: 40px; padding-inline: 12px; display: inline-flex; align-items: center;
-    font-weight: 600; border: 0; border-radius: 0; background: var(--surface-muted);
+    min-block-size: 40px; padding-inline: var(--space-12); display: inline-flex; align-items: center;
+    font-weight: var(--weight-strong); border: 0; border-radius: var(--radius-sm); background: var(--surface-muted);
   }
   #main #content :is(.live-panel,.pv-section,.pricing-context,.cloud-hub,.r01-strip,.b01-panel,.b03-panel,.b07-summary,.b06-cost-summary,.b09-inbox,.o03-panel,.p02-clients,.access-list-body) {
     border-radius: 0; box-shadow: none; min-inline-size: 0;
   }
-  #main #content .u01-home .u01-headline {gap: 8px 20px; margin-block: 0 8px}
-  #main #content .u01-home .u01-tile {padding-block: 12px; background: transparent; box-shadow: none}
-  #main #content .u01-home :is(.u01-action-title,.u01-value) {font-weight: 600}
-  #main #content .u01-home .u01-work {border-block-start: var(--task-rule); padding-block-start: 12px}
-  #main #content .u01-home .u01-action {gap: 8px 16px; padding-block: 12px}
+  #main #content .u01-home .u01-headline {gap: var(--space-8) var(--space-20); margin-block: 0 var(--space-8)}
+  #main #content .u01-home .u01-tile {padding-block: var(--space-12); background: transparent; box-shadow: none}
+  #main #content .u01-home :is(.u01-action-title,.u01-value) {font-weight: var(--weight-strong)}
+  #main #content .u01-home .u01-work {border-block-start: var(--task-rule); padding-block-start: var(--space-12)}
+  #main #content .u01-home .u01-action {gap: var(--space-8) var(--space-16); padding-block: var(--space-12)}
   #main #content .compact-records {list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0,1fr)}
-  #main #content .compact-records > li {padding-block: 12px; border-block-end: var(--task-rule); overflow-wrap: anywhere}
-  #main #content .compact-records > li > div {display: flex; align-items: baseline; justify-content: space-between; gap: 12px}
-  #main #content .compact-records :is(summary,.live-open,.r02-open) {cursor: pointer; min-block-size: 40px; padding-block: 8px; text-align: start}
-  #main #content .compact-records :is(.live-open,.r02-open) {display: inline-block; font-weight: 600; font-size: 15px}
-  #main #content .compact-records :is(summary,li > span) {color: var(--text-muted); font-size: 13px}
-  #main #content .compact-records dl {display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin: 4px 0}
+  #main #content .compact-records > li {padding-block: var(--space-12); border-block-end: var(--task-rule); overflow-wrap: anywhere}
+  #main #content .compact-records > li > div {display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-12)}
+  #main #content .compact-records :is(summary,.live-open,.r02-open) {cursor: pointer; min-block-size: 40px; padding-block: var(--space-8); text-align: start}
+  #main #content .compact-records :is(.live-open,.r02-open) {display: inline-block; font-weight: var(--weight-strong); font-size: var(--text-15)}
+  #main #content .compact-records :is(summary,li > span) {color: var(--text-muted); font-size: var(--text-13)}
+  #main #content .compact-records dl {display: grid; grid-template-columns: 1fr 2fr; gap: var(--space-8); margin: var(--space-4) 0}
   #main #content .compact-records dd {margin: 0}
-  .recipient .recipient-body .recipient-summary {gap: 12px 24px; padding-block: 12px; align-items: baseline}
-  .recipient .recipient-body .recipient-summary strong {font-variant-numeric: tabular-nums; font-size: clamp(22px,2vw,30px); font-weight: 600}
-  .recipient .recipient-body .recipient-pending {margin: 0 0 12px; font-size: 14px; color: var(--text-muted)}
-  .recipient .recipient-body :is(th,td) {padding-block: 12px; font-variant-numeric: tabular-nums}
-  .recipient .recipient-body .recipient-group th {font-weight: 600; background: var(--surface-muted)}
+  .recipient .recipient-body .recipient-summary {gap: var(--space-12) var(--space-24); padding-block: var(--space-12); align-items: baseline}
+  .recipient .recipient-body .recipient-summary strong {font-variant-numeric: tabular-nums; font-size: var(--text-28); font-weight: var(--weight-strong)}
+  .recipient .recipient-body .recipient-pending {margin: 0 0 var(--space-12); font-size: var(--text-14); color: var(--text-muted)}
+  .recipient .recipient-body :is(th,td) {padding-block: var(--space-12); font-variant-numeric: tabular-nums}
+  .recipient .recipient-body .recipient-group th {font-weight: var(--weight-strong); background: var(--surface-muted)}
   .recipient .recipient-inquiries :is(textarea,select,input) {max-inline-size: 100%; border-radius: 0}
   .service-signin .service-demo-accounts button {min-block-size: 44px; text-align: start}
-  .service-signin .service-demo-accounts summary {cursor: pointer; padding-block: 10px}
+  .service-signin .service-demo-accounts summary {cursor: pointer; padding-block: calc(var(--space-8) + var(--space-2))}
 }
 @media screen and (min-width: 768px) {
   #main #content[data-workspace-page] :is(.data-table,.live-table table,.pv-table,.adj-rows) thead th {
-    background: var(--surface-muted); font-size: 13px; font-weight: 600; line-height: 18px;
-    padding-block: 10px; color: var(--text-muted); border-block-end: var(--task-rule);
+    background: var(--surface-muted); font-size: var(--text-13); font-weight: var(--weight-strong); line-height: 18px;
+    padding-block: calc(var(--space-8) + var(--space-2)); color: var(--text-muted); border-block-end: var(--task-rule);
   }
   #main #content[data-workspace-page] :is(.data-table,.live-table table,.pv-table,.adj-rows) tbody > tr > :is(td,th) {
-    padding-block: 11px; line-height: 20px; font-size: 14px; border-block-end: var(--task-rule);
+    padding-block: var(--space-12); line-height: 20px; font-size: var(--text-14); border-block-end: var(--task-rule);
   }
   #main #content[data-workspace-page] :is(.data-table,.live-table table,.pv-table,.adj-rows) tbody > tr:is(:hover,:focus-within):not(.dt-selected,.live-selected,[aria-selected=true]) > :is(td,th) {background-color: var(--surface-muted)}
   #main #content[data-workspace-page] :is(.data-table,.live-table) :is(.dt-ltr,.cell-num,.b08r-amount) {font-variant-numeric: tabular-nums; text-align: end}
@@ -192,15 +192,15 @@
   #main #content .b11-adjust .entry-next {grid-column: 2}
 }
 @media screen and (max-width: 767px) {
-  .service-shell #main[data-page] .page-header-heading h1 {font-size: 22px; line-height: 28px}
-  #main #content .mw-bar.bill-switch {grid-template-columns: auto 1fr; gap: 4px 12px}
+  .service-shell #main[data-page] .page-header-heading h1 {font-size: var(--text-24); line-height: 28px}
+  #main #content .mw-bar.bill-switch {grid-template-columns: auto 1fr; gap: var(--space-4) var(--space-12)}
   #main #content .bill-switch > select {grid-column: 1/-1; grid-row: 2; min-inline-size: 0}
-  #main #content .bill-switch .month-controls {grid-column: 2; grid-row: 1; font-size: 13px}
+  #main #content .bill-switch .month-controls {grid-column: 2; grid-row: 1; font-size: var(--text-13)}
   #main #content .bill-switch .month-controls[open] {grid-row: 3; grid-column: 1/-1}
-  #main #content .mw-selected .bill-heading {padding-block: 12px; grid-template-columns: minmax(0,1fr) auto}
-  #main #content .bill-heading .bill-amount .b08r-lines {font-size: 22px; line-height: 30px}
-  #main #content .mw-selected .mw-steps {gap: 16px; scrollbar-width: thin}
-  #main #content .mw-selected .mw-steps button {font-size: 14px}
+  #main #content .mw-selected .bill-heading {padding-block: var(--space-12); grid-template-columns: minmax(0,1fr) auto}
+  #main #content .bill-heading .bill-amount .b08r-lines {font-size: var(--text-24); line-height: 30px}
+  #main #content .mw-selected .mw-steps {gap: var(--space-16); scrollbar-width: thin}
+  #main #content .mw-selected .mw-steps button {font-size: var(--text-14)}
   #main #content .o04-scope form.o04-search {display: grid; grid-template-columns: minmax(0,1fr) auto; inline-size: 100%; max-inline-size: none; margin: 0; padding-inline: 0}
   #main #content .o04-scope .o04-search label.o04-field {grid-column: 1/-1; width: 100%; min-width: 0; max-width: none}
   #main #content .o04-scope .o04-search label.o04-field input[type=search] {box-sizing: border-box; width: 100%; max-width: none; inline-size: 100%; margin: 0}
@@ -213,7 +213,7 @@
   #main #content .b11-adjust .adj-inputs {grid-template-columns: minmax(0,1fr)}
   #main #content .b11-adjust .adjustment-start output,
   #main #content .b11-adjust .entry-next {grid-column: 1; justify-self: stretch}
-  #main #content .b11-adjust .entry-next {padding-inline: 16px; min-block-size: 44px}
+  #main #content .b11-adjust .entry-next {padding-inline: var(--space-16); min-block-size: 44px}
   #main #content .b11-adjust :is(.entry-reuse label, .entry-reuse select) {inline-size: 100%}
 }
 @media screen {
@@ -223,10 +223,10 @@
     align-items: baseline;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 8px 16px;
-    padding-block: 12px;
-    font-size: 15px;
-    font-weight: 600;
+    gap: var(--space-8) var(--space-16);
+    padding-block: var(--space-12);
+    font-size: var(--text-15);
+    font-weight: var(--weight-strong);
     border-block-end: var(--task-rule);
   }
   #main #content .statement-subtotal .b08r-lines {text-align: end; margin-inline-start: auto}
@@ -240,3 +240,114 @@
   #main #content .b08r-wide-table .dt-table .cell-amount {text-align: end; overflow-wrap: anywhere}
   #main #content .b08r-wide-table .dt-table .cell-amount :is(.dt-ltr,.b08r-cell-margin,.b08r-amount) {white-space: normal; max-inline-size: 100%}
 }
+@media screen {
+  #main #content .mw-selected .b11-adjust :is(.adjustment-start,.adj-inputs),
+  #main #content .mw-selected .ledger-actions {
+    display:flex; flex-wrap:wrap; align-items:end; gap:var(--space-12);
+    padding-block:var(--space-12); margin:0; max-inline-size:100%;
+  }
+  #main #content .mw-selected .b11-adjust .adjustment-start > label,
+  #main #content .mw-selected .b11-adjust .adj-inputs > label {
+    flex:1 1 10rem; min-inline-size:0; max-inline-size:100%;
+  }
+  #main #content .mw-selected .b11-adjust .adjustment-start > .adjustment-note,
+  #main #content .mw-selected .b11-adjust .adj-inputs > .adjustment-note {flex:2 1 15rem}
+  #main #content .mw-selected .b11-adjust .adjustment-start output {
+    flex:1 1 65%; display:flex; flex-wrap:wrap; align-items:baseline; justify-content:end;
+    gap:var(--space-12); margin:0; padding-block:var(--space-8); font-variant-numeric:tabular-nums
+  }
+  #main #content .mw-selected .b11-adjust .adjustment-hint {flex-basis:100%; font-size:var(--text-13); color:var(--text-muted)}
+  #main #content .mw-selected .mw-context {justify-content:start; padding:0; margin-block:var(--space-8)}
+  #main #content .mw-selected .mw-safety {margin:0; font-size:var(--text-13)}
+  #main #content .mw-selected .adjustment-ledger > div {
+    display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-12);
+    padding-block:var(--space-8); border-block-end:var(--task-rule); font-variant-numeric:tabular-nums
+  }
+  #main #content .mw-selected .adjustment-ledger strong {margin-inline-end:auto; overflow-wrap:anywhere}
+  #main #content .supplier-match, #main #content .bill-estimate {padding-block:var(--space-16); overflow-wrap:anywhere}
+  #main #content .supplier-match .ledger-actions label {display:grid;gap:var(--space-4); min-inline-size:0; max-inline-size:100%}
+  #main #content .supplier-match input {min-inline-size:0; max-inline-size:100%;box-sizing:border-box}
+  #main #content .ledger-scroll {overflow:auto;max-inline-size:100%}
+  #main #content .ledger-scroll table {width:100%; border-collapse:collapse}
+  #main #content .ledger-scroll :is(th,td) {padding:var(--space-12); text-align:end; border-block-end:var(--task-rule); font-variant-numeric:tabular-nums; white-space:nowrap}
+  #main #content .ledger-scroll th:first-child {text-align:start}
+  #main #content .bill-estimate .statement-fees {display:flex;justify-content:space-between;flex-wrap:wrap;gap:var(--space-8);padding-block:var(--space-8);border-block-end:var(--task-rule)}
+}
+@media screen and (max-width: 767px) {
+  #main #content .mw-selected .b11-adjust .adjustment-start > label,
+  #main #content .mw-selected .b11-adjust .adjustment-start > button {flex-basis:100%}
+  #main #content .mw-selected .b11-adjust .adjustment-start output {justify-content:space-between}
+}
+@media screen {
+  #main #content :is(.button,.entry-next,.entry-value,select,textarea,input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=hidden])) {border-radius:var(--radius-sm)}
+  #main #content .mw-selected :is(.entry-field input,.entry-field select,.entry-value) {border-color:var(--n-border-control)}
+  #main #content .mw-selected .adjustment-start .adjustment-hint:empty {display:none}
+  #main #content .mw-selected :is(.entry-next,.bill-action) {border-radius:var(--radius-sm); padding-inline:var(--space-16)}
+  #main #content .mw-selected .entry-next:enabled:hover {background:var(--int-hover)}
+  #main #content .mw-selected .ledger-actions input[type=file]::file-selector-button {
+    font:inherit; padding:var(--space-8) var(--space-12); margin-inline-end:var(--space-8);
+    background:var(--surface-muted); color:var(--text-body); border:1px solid var(--n-border-control); border-radius:var(--radius-sm); cursor:pointer
+  }
+}
+@media screen and (max-width:767px) {
+  #main #content .mw-selected .b11-adjust .adjustment-start output bdi:first-child {flex-basis:100%}
+  #main #content .mw-selected .b11-adjust .adjustment-start output {align-items:baseline;gap:var(--space-4)}
+}
+
+@media screen {
+  #main[data-page] .audit-fold {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    font-size: var(--text-14);
+    font-weight: var(--weight-regular);
+  }
+  #main[data-page] .audit-fold > summary {
+    cursor: pointer;
+    min-block-size: 36px;
+    padding-block: var(--space-8);
+    color: var(--int);
+    font-weight: var(--weight-regular);
+    line-height: 1.45;
+  }
+  #main[data-page] .audit-fold > summary:focus-visible {
+    outline: 2px solid var(--int);
+    outline-offset: 2px;
+  }
+  #main #content .b08x-evidence-item .b08x-facts {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,22rem),1fr));
+    gap: var(--space-12) var(--space-24);
+  }
+  #main #content .b08x-evidence-item :is(h4,p) {
+    margin-block: var(--space-4);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  #main #content .loss-note {
+    display: block;
+    font-size: var(--text-14);
+    font-weight: var(--weight-strong);
+  }
+  #main[data-page] .planning-tabs { flex-wrap: wrap; row-gap: var(--space-4) }
+  #main[data-page] .planning-tabs button { min-block-size: 40px; max-inline-size: 100%; white-space: normal; min-inline-size: 0 }
+  #main[data-page] :is(.list-summary,.list-pager,.list-pager-nav,.live-actions) {
+    gap: var(--space-8) var(--space-12);
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  #main[data-page] .list-pager {padding-block: var(--space-12)}
+  #main[data-page] .list-pager-nav button {min-block-size: 36px}
+  #main[data-page] :is(.live-facts,.live-facts-grid) :is(dt,dd) {line-height: 1.5; overflow-wrap: anywhere}
+  #main[data-page] :is(.live-facts,.live-facts-grid) dt {font-size: var(--text-14);font-weight: var(--weight-regular)}
+  #main[data-page] :is(.live-facts,.live-facts-grid) dd {font-size: var(--text-14)}
+  #main[data-page] :is(.live-table,.table-wrap) :is(td,th) {line-height: 1.45;font-variant-numeric: tabular-nums}
+  #main[data-page] .service-field :is(select,input,textarea) {max-inline-size: 100%;min-inline-size: 0}
+  #main[data-page] .service-field:focus-within {color: inherit}
+  @media (max-width: 640px) {
+    #main[data-page] .planning-tabs .view-picker {inline-size:100%;min-inline-size:0}
+    #main[data-page] .planning-tabs .view-picker select {max-inline-size:100%}
+    #main[data-page] .list-pager-nav {justify-content:space-between}
+    #main[data-page] .list-pager-nav button {min-block-size:44px}
+  }
+}
+#main .audit-reference > bdi {display:block;overflow-wrap:anywhere}
+#main .audit-reference button {min-block-size:32px; font:inherit; text-decoration:underline}

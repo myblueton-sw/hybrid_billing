@@ -454,7 +454,7 @@
 .i01-audit > summary {
   cursor: pointer;
   color: var(--text-link);
-  padding-block: 8px;
+  padding-block: var(--space-8);
 }
 
 .i01-lines-table th[scope="row"] small {
@@ -470,8 +470,11 @@
 }
 .i01-sums .i01-sum-list {
   grid-template-columns: minmax(0, 1fr) minmax(0, auto);
-  gap: var(--space-8) var(--space-16);
+  gap: var(--space-8) 0;
   font-variant-numeric: tabular-nums;
+}
+.i01-sum-list dt {
+  padding-inline-end: var(--space-16);
 }
 .i01-sum-list dd bdi {
   white-space: normal;
@@ -528,8 +531,8 @@
   font-variant-numeric: tabular-nums;
 }
 .i01-before li strong + bdi {
-  color: var(--text-secondary);
-  font-size: 0.875rem;
+  color: var(--text-muted);
+  font-size: var(--text-14);
 }
 @media (max-width: 900px) {
   .i01-before li {
@@ -548,13 +551,13 @@
   gap: var(--space-16);
 }
 .i01-scope label {
-  font-size: 13px;
+  font-size: var(--text-13);
 }
 .i01-scope .i01-field select {
   min-block-size: 40px;
   min-inline-size: 0;
   inline-size: 100%;
-  font-size: 14px;
+  font-size: var(--text-14);
 }
 .i01-scope .i01-field {
   inline-size: min(100%, 280px);
@@ -571,15 +574,15 @@
 }
 .i01-reference summary {
   cursor: pointer;
-  font-size: 13px;
-  color: var(--text-secondary);
+  font-size: var(--text-13);
+  color: var(--text-muted);
 }
 .i01-reference bdi {
   overflow-wrap: anywhere;
 }
 .i01-screen .i01-rights {
-  font-size: 13px;
-  color: var(--text-secondary);
+  font-size: var(--text-13);
+  color: var(--text-muted);
   line-height: 1.54;
 }
 .i01-before li {
@@ -589,4 +592,14 @@
   .i01-scope .i01-field, .i01-scope .i01-field:first-child {
     inline-size: 100%;
   }
+}
+
+.i01-screen .statement-subtotal {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  padding-block: var(--space-12);
+  border-block-start: 1px solid var(--border-divider);
 }

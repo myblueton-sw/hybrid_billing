@@ -94,7 +94,8 @@ test("interim screens drop the purpose subtitle and say in About this data that 
   assert.equal(dataSourceDetailOf("en", "B09", "Approval review"), "Approval review");
   const app = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
   assert.match(app, /description=\{pageDescriptionOf\(l, screen\.id, operating\.profile\)\}/);
-  assert.match(app, /detail=\{dataSourceDetailOf\(l, screen\?\.id, environment\)\}/);
+  assert.equal(dataSourceDetailOf("en", undefined, "Customer inquiries"), "Customer inquiries");
+  assert.match(app, /detail=\{dataSourceDetailOf\(l, caseAccess && screen\?\.id==="B11" \? undefined : screen\?\.id, environment\)\}/);
   assert.equal(app.includes("purposeOf("), false);
 });
 

@@ -1,0 +1,185 @@
+.fs-schedule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+  font-size: var(--text-14);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.fs-schedule h2 {
+  font-size: var(--text-16);
+  margin: 0;
+}
+.fs-schedule p {
+  color: var(--text-muted);
+  margin: 0;
+}
+.fs-schedule header p {
+  margin-block-start: var(--space-4);
+}
+.fs-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-16);
+  border-block: 1px solid var(--border-divider);
+  padding-block: var(--space-16);
+}
+.fs-bar > div,
+.fs-bar label {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  min-inline-size: 0;
+}
+.fs-bar span,
+.fs-bar label {
+  color: var(--text-muted);
+  font-size: var(--text-13);
+}
+.fs-bar select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  font-size: var(--text-14);
+  background: var(--surface-base);
+  color: var(--text-body);
+  padding-inline: var(--space-8);
+  border: 1px solid var(--border-input);
+  min-block-size: var(--control-h);
+}
+.fs-controls {
+  display: flex;
+  gap: var(--space-12);
+  flex-wrap: wrap;
+  align-items: center;
+}
+.fs-controls summary {
+  cursor: pointer;
+  color: var(--text-link);
+  font-weight: var(--weight-strong);
+}
+.fs-controls details[open] {
+  flex-basis: 100%;
+}
+.fs-controls details button {
+  margin-block-start: var(--space-8);
+  margin-inline-end: var(--space-8);
+}
+#main #content .fs-schedule table {
+  width: 100%;
+  border-collapse: collapse;
+}
+#main #content .fs-schedule caption {
+  white-space: normal;
+  text-align: start;
+  font-weight: var(--weight-strong);
+  padding-block: var(--space-12);
+}
+#main #content .fs-schedule :is(td, th) {
+  padding: var(--space-12);
+  border-block-end: 1px solid var(--border-divider);
+  height: auto;
+  white-space: normal;
+  font-size: var(--text-14);
+  text-align: start;
+}
+#main #content .fs-schedule :is(td, th):nth-child(n + 3):nth-child(-n + 5) {
+  text-align: end;
+}
+#main #content .fs-schedule tbody :is(td, th) {
+  background: transparent;
+}
+.fs-schedule tbody button {
+  font: inherit;
+  color: var(--text-link);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: start;
+  padding: 0;
+}
+.fs-schedule tbody button[aria-pressed="true"] {
+  font-weight: var(--weight-strong);
+  text-decoration: underline;
+}
+@media (max-width: 1000px) {
+  .fs-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 820px) {
+  .fs-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fs-controls {
+    row-gap: var(--space-8);
+  }
+  .fs-bar > div {
+    grid-template-columns: 1fr 2fr;
+    align-items: center;
+  }
+  .fs-schedule :is(select, button, summary) {
+    min-block-size: var(--space-40);
+  }
+  #main #content .fs-schedule :is(table, tbody, caption, tr, th) {
+    display: block;
+  }
+  .fs-schedule thead {
+    position: absolute;
+    clip-path: inset(50%);
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+  }
+  #main #content .fs-schedule tbody :is(th, td) {
+    border: 0;
+    padding: var(--space-4) 0;
+    position: static;
+  }
+  #main #content .fs-schedule tbody td {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-8);
+  }
+  .fs-schedule td:before {
+    content: attr(data-label);
+    color: var(--text-muted);
+  }
+  .fs-schedule tbody tr {
+    border-block-end: 1px solid var(--border-divider);
+    padding-block-end: var(--space-12);
+  }
+}
+.fs-schedule .fs-meta {
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+.fs-schedule .fs-amount {
+  font-size: var(--text-20);
+  font-weight: var(--weight-strong);
+  color: var(--text-body);
+}
+.fs-schedule .fs-controls a {
+  font-size: var(--text-14);
+  font-weight: var(--weight-strong);
+}
+#main #content .fs-schedule .fs-cost :is(td, th):last-child {
+  text-align: end;
+}
+.fs-cost-head > button {
+  margin-inline-start: auto;
+}
+.fs-cost-filters select:disabled {
+  color: var(--text-muted);
+  opacity: 1;
+}
+@media (min-width: 1100px) {
+  .fs-cost-filters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: end;
+  }
+}
+.fs-schedule .fs-cost-filters + p > bdi {
+  direction: ltr;
+  display: inline-block;
+  white-space: nowrap;
+}

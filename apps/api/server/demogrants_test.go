@@ -13,8 +13,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/myblueton-sw/hybrid_billing/apps/api/demoload"
 	"github.com/myblueton-sw/hybrid_billing/modules/approvals"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
+	"github.com/myblueton-sw/hybrid_billing/modules/draftauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/financialrequestauthority"
 	"github.com/myblueton-sw/hybrid_billing/modules/gate"
 	"github.com/myblueton-sw/hybrid_billing/modules/inputauthority"
@@ -31,9 +33,14 @@ func setupDemo(t *testing.T, seed string, demo bool) world {
 
 func setupDemoWithReplay(t *testing.T, seed string, demo bool, replay string) world {
 	t.Helper()
+	return setupDemoMode(t, seed, demo, replay, false)
+}
+
+func setupDemoMode(t *testing.T, seed string, demo bool, replay string, issuance bool) world {
+	t.Helper()
 	now := start
 	mu := &sync.Mutex{}
-	s, err := New(Config{ReplayPath: replay, ServiceCatalog: testServiceCatalog(), Data: t.TempDir() + "/data", Seed: seed, DemoGrants: demo, Fields: map[string]gate.FieldClass{"state": gate.General}, Passwords: fastPasswords(), Clock: func() time.Time {
+	s, err := New(Config{DemoIssuance: issuance, ReplayPath: replay, ServiceCatalog: testServiceCatalog(), Data: t.TempDir() + "/data", Seed: seed, DemoGrants: demo, Fields: map[string]gate.FieldClass{"state": gate.General}, Passwords: fastPasswords(), Clock: func() time.Time {
 		mu.Lock()
 		defer mu.Unlock()
 		return now
@@ -281,7 +288,7 @@ func TestReplaySetupInspection(t *testing.T) {
 	f := setupDemo(t, SeedSample, true).demoReady()
 	defer f.s.Close()
 	drafts := issuanceGrantCount(f, draftGrantAuthority)
-	if err := f.s.seedReplayERPGrants(*f.now); err != nil {
+	if err := f.s.seedReplayERPGrants(*f.now, map[string]string{}); err != nil {
 		t.Fatal(err)
 	}
 	f.must(f.s.currentOwnedFinancialAuthorityCoverage(SampleWorkspace, SampleAdmin, erpFinalPolicyStage, "USD", "1133.85"))
@@ -324,8 +331,27 @@ func TestPinnedIssuanceRoles(t *testing.T) {
 	}
 	f := setupDemoWithReplay(t, SeedSample, true, path).demoReady()
 	defer f.s.Close()
-	if len(f.s.demo) != 5 {
+	if len(f.s.demo) != 6 {
 		t.Fatal("missing separate replay actors")
+	}
+	period := demoload.FirstMonthAfter(*f.now)
+	month, err := gate.NewMonth(period.Year(), int(period.Month()))
+	f.must(err)
+	req := gate.Request{Action: gate.Issue, Kind: draftauthority.ResourceKind, Resource: gate.Resource{WorkspaceID: SampleWorkspace, CustomerID: "demo-retail", LegalEntityID: "sample-le-seller", ContractID: "demo-contract-retail", Month: month, HasMonth: true}}
+	for _, login := range []string{AdminLogin, Admin2Login, replayReviewLogin} {
+		f.must(inputAuthorityAs(f, f.as(login), func() error {
+			if f.s.gate.Decide(f.s.answer, ConsoleClient, req).Allowed != (login == AdminLogin) {
+				t.Fatal("issuer scope", login)
+			}
+			for _, edit := range []func(*gate.Resource){func(r *gate.Resource) { r.ContractID = "demo-contract-media" }, func(r *gate.Resource) { r.CustomerID = "other" }, func(r *gate.Resource) { r.LegalEntityID = "other" }, func(r *gate.Resource) { r.Month++ }} {
+				other := req
+				edit(&other.Resource)
+				if f.s.gate.Decide(f.s.answer, ConsoleClient, other).Allowed {
+					t.Fatal("issued outside Retail scope")
+				}
+			}
+			return nil
+		}))
 	}
 	f.advance(25 * time.Hour)
 	for _, stage := range []financialPolicyStage{chargePolicyStage, erpFinalPolicyStage} {
@@ -351,11 +377,65 @@ func TestPinnedIssuanceRoles(t *testing.T) {
 		req := gate.Request{Action: terms.Action, Kind: terms.Kind, Fields: terms.Fields, Resource: gate.Resource{WorkspaceID: SampleWorkspace}}
 		for _, a := range f.s.demo {
 			f.must(inputAuthorityAs(f, f.as(a.Login), func() error {
-				if f.s.gate.Decide(f.s.answer, ConsoleClient, req).Allowed != (a.Login == c.login) {
+				allowed := a.Login == c.login || c.domain == draftGrantAuthority && c.capability == "approve" && a.Login == replayReviewLogin
+				if f.s.gate.Decide(f.s.answer, ConsoleClient, req).Allowed != allowed {
 					t.Fatal(c.capability, a.Login)
 				}
 				return nil
 			}))
 		}
+	}
+}
+
+func TestDemoIssuanceIsolation(t *testing.T) {
+	for _, change := range []func(*Config){
+		func(c *Config) { c.Seed = SeedNone },
+		func(c *Config) { c.DemoGrants = false },
+		func(c *Config) { c.PortalPublication = "@sample" },
+		func(c *Config) { c.ReplayPath = "replay" },
+		func(c *Config) { c.AWSCostAccount = "123456789012" },
+		func(c *Config) { c.Readers = map[string]string{"external": "active"} },
+	} {
+		c := Config{Data: t.TempDir(), Seed: SeedSample, DemoGrants: true, DemoIssuance: true}
+		change(&c)
+		if _, err := New(c); !errors.Is(err, ErrConfig) {
+			t.Fatalf("incompatible sample configuration: %v", err)
+		}
+	}
+}
+
+func TestDemoIssuanceExactGrants(t *testing.T) {
+	f := setupDemoMode(t, SeedSample, true, "", true).demoReady()
+	f.must(f.s.demoLoad.setupERP(*f.now))
+	period := demoload.FirstMonthAfter(*f.now)
+	month, err := gate.NewMonth(period.Year(), int(period.Month()))
+	f.must(err)
+	for _, login := range []string{AdminLogin, Admin2Login, Admin3Login, replayReviewLogin} {
+		f.must(inputAuthorityAs(f, f.as(login), func() error {
+			for _, party := range replayRecipients {
+				req := gate.Request{Action: gate.Issue, Kind: draftauthority.ResourceKind, Resource: gate.Resource{WorkspaceID: SampleWorkspace, CustomerID: party.customer, LegalEntityID: "sample-le-seller", ContractID: party.contract, Month: month, HasMonth: true}}
+				check := func(r gate.Request, want bool) {
+					if f.s.gate.Decide(f.s.answer, ConsoleClient, r).Allowed != want {
+						t.Fatal("unexpected issue right", login, r.Resource)
+					}
+				}
+				check(req, login == AdminLogin)
+				wrong := req
+				wrong.Resource.Month++
+				check(wrong, login == AdminLogin && party.customer == "demo-fintech" && party.contract == "demo-contract-fintech")
+				wrong.Resource.Month++
+				check(wrong, false)
+				wrong = req
+				wrong.Resource.ContractID = "different-contract"
+				check(wrong, false)
+				wrong = req
+				wrong.Resource.CustomerID = "other-customer"
+				check(wrong, false)
+				wrong = req
+				wrong.Resource.LegalEntityID = "other-seller"
+				check(wrong, false)
+			}
+			return nil
+		}))
 	}
 }

@@ -10,7 +10,7 @@ import { Code, Reason } from "./parts";
 import { Button } from "../../../../shared/controls/Button";
 
 export type CommandContext = {
-  l: Locale; api: AdminClient; reads: ReconcileReads; onDone: (text: string, run: string, codes?: string[]) => void; onClosed: () => void; onSignOut?: () => void; me?: string;
+  l: Locale; api: AdminClient; reads: ReconcileReads; onDone: (text: string, run: string, codes?: string[], addedLine?: string) => void; onClosed: () => void; onSignOut?: () => void; me?: string;
   onChanged?: (text: string, focus: string, codes?: string[]) => void;
 };
 

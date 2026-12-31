@@ -1,7 +1,8 @@
+import { operationsSuffix } from "../../../../shared/scope-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAdminClient } from "../../../../service/context";
 import type { AdminClient } from "../../../../service/admin";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 import { Field } from "../../../../shared/controls/Field";
 import { Denied, SignedOut } from "../../../../shared/state-view/SignedOut";
 import { StateView } from "../../../../shared/state-view/StateView";
@@ -157,8 +158,8 @@ export function ActivityBody({ l, data, filters, utc, params, onChange, onOlder 
   );
 }
 
-export function DiffBody({ l, lang }: { l: Locale; lang: string }) {
-  const href = (path: string, view = "") => `#/${path}?${new URLSearchParams({ ...(view ? { view } : {}), ...(lang ? { lang } : {}) })}`;
+export function DiffBody({ l, lang, context = "" }: { l: Locale; lang: string; context?: string }) {
+  const href = (path: string, view = "") => `#/${path}?${new URLSearchParams({ ...(view ? { view } : {}), ...(lang ? { lang } : {}) })}${context}`;
   return (
     <section className="r02-section" aria-labelledby="r02-diff-title">
       <h2 id="r02-diff-title">{c.diffTitle(l)}</h2>
@@ -271,10 +272,10 @@ export default function Screen({ locale: l, params, view: rawView, onState, onDi
     <section className="r02-screen" data-layout="containers" data-r02-state={state} data-r02-view={view} aria-busy={state === "loading"} aria-label={tabLabel(l, view)} dir={l === "ar" ? "rtl" : "ltr"}>
       <div className="r02-head">
         <p className="r02-rights">{c.rights(l)}</p>
-        {phase.kind === "loaded" && view !== "diff" && <Button size="compact" onClick={() => setTurn((n) => n + 1)}>{c.refresh(l)}</Button>}
+        {phase.kind === "loaded" && view !== "diff" && <RefreshButton size="compact" onClick={() => setTurn((n) => n + 1)}>{c.refresh(l)}</RefreshButton>}
       </div>
       {view === "diff" ? (
-        <DiffBody l={l} lang={lang} />
+        <DiffBody l={l} lang={lang} context={operationsSuffix(params)} />
       ) : view === "detail" && !entryId ? (
         <Empty id="r02-pick" title={c.pickEntry(l)} text={c.pickEntryText(l)} action={<a href={activity}>{c.openActivity(l)}</a>} />
       ) : phase.kind === "loading" ? (

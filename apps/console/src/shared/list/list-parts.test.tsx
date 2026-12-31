@@ -90,7 +90,7 @@ test("list parts: the list settings name the three settings with their units and
 });
 
 test("permissions: the rows per page live in the address and the chips come from the applied filters", () => {
-  assert.equal(requestedSize(new URLSearchParams()), 50);
+  assert.equal(requestedSize(new URLSearchParams()), 10);
   assert.equal(requestedSize(new URLSearchParams("acc_limit=25")), 25);
   for (const bad of ["0", "101", "07", "2.5", "x"]) assert.equal(requestedSize(new URLSearchParams("acc_limit=" + bad)), null, bad);
   const sized = permissionFilters(new URLSearchParams("acc_limit=25&acc_state=active"), 25);

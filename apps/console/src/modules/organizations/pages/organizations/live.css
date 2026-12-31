@@ -814,7 +814,7 @@
 .o01-under > .o01-branch-note,
 .o01-under > .o01-more {
   margin-block: var(--space-4) var(--space-8);
-  padding-inline-start: calc(60px + var(--o01-indent));
+  padding-inline-start: calc(calc(var(--space-48) + var(--space-12)) + var(--o01-indent));
 }
 .o01-branch-note {
   margin-block: var(--space-4) var(--space-8);

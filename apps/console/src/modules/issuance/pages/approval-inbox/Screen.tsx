@@ -1,3 +1,7 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
+import { Icon } from "../../../../shared/controls/Icon";
+import { lc } from "../../../../shared/list/list-copy";
+import { operationsSuffix } from "../../../../shared/scope-query";
 import { CreateDraft } from "./drafts/Create";
 import { DataNote } from "../../../../shared/DataNote";
 import { Denied, SignedOut, signedOutTitleId } from "../../../../shared/state-view/SignedOut";
@@ -137,6 +141,8 @@ function ApprovalScreen({
           : current?.result?.kind === "unsupported"
             ? "unsupported"
             : "loading";
+  const activeKind = kinds.find((kind) => kind === q.get("kind"));
+  const filterCount = [liveOnly(params), activeKind, q.get("q")].filter(Boolean).length;
   const decision = useDecision(data, selected, JSON.stringify([key, data?.snapshot, data?.permission_revision]), phase === "loading" || phase === "error", () => reload(false));
   const documents = useDocuments(data, selected, JSON.stringify([key, data?.snapshot, data?.permission_revision]), phase === "loading" || phase === "error");
   const bulk = useBulk(() => reload(false));
@@ -207,6 +213,12 @@ function ApprovalScreen({
       "approval-permission_revision",
     ])
       next.delete(k);
+    go(next);
+  }
+  function clearFilters() {
+    setSearch("");
+    const next = new URLSearchParams(params);
+    for (const key of ["kind", "q", "cursor", "snapshot", "permission_revision"]) next.delete("approval-" + key);
     go(next);
   }
   function refresh() { reload(true); }
@@ -280,16 +292,17 @@ function ApprovalScreen({
           {dc(l,"help")}
       </DataNote>
       {phase !== "unconnected" && view !== "delegation" && !denied && (
-        <form
+        <LiveFilterForm textOnly
           className="b09-toolbar filter-toolbar"
-          data-expanded={filtersOpen || !!q.get("kind") || liveOnly(params) || view === "recognition"}
+          data-expanded={filtersOpen || view === "recognition"}
           onSubmit={(e) => {
             e.preventDefault();
             scope("q", search);
           }}
         >
-          <button className="b09-filter-toggle" type="button" hidden={!!q.get("kind") || liveOnly(params) || view === "recognition"} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
-            {t(l, "Filters", "필터", "عوامل التصفية")}
+          <button className="b09-filter-toggle" type="button" hidden={view === "recognition"} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
+            <Icon name="chevron-down" />
+            {filterCount ? lc.toggle(l, filterCount) : lc.filters(l)}
           </button>
           {view === "recognition" ? (
             <div className="b09-fixed-kind">
@@ -324,6 +337,7 @@ function ApprovalScreen({
             {t(l, "Request search", "요청 검색", "بحث الطلبات")}
             <input
               id="b09-search"
+              type="search"
               value={search}
               maxLength={128}
               onChange={(e) => setSearch(e.target.value)}
@@ -338,19 +352,21 @@ function ApprovalScreen({
               )}
             </small>
           </label>
+          <div className="filter-bar-actions">
+            {params.get("practice") === "1" && (search || q.get("kind") || q.get("q")) && current?.error !== "unauthenticated" && (
+              <Button onClick={clearFilters}>{lc.clear(l)}</Button>
+            )}
+            <Button variant="ghost" blocked={current?.error === "unauthenticated"} reasonId={signedOutTitleId} data-blocked={current?.error === "unauthenticated" ? "signed-out" : undefined} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
+              {t(l, "New query", "새 조회", "استعلام جديد")}
+            </Button>
+          </div>
           <label className="b09-live-only" htmlFor="b09-live-only">
             <input id="b09-live-only" type="checkbox" checked={liveOnly(params)} aria-describedby="b09-live-only-help"
               onChange={(e) => scope("origin", e.target.checked ? "live" : "all")} />
             {ix(l, "liveOnly")}
             <small id="b09-live-only-help">{ix(l, "liveOnlyHelp")}</small>
           </label>
-          <div className="filter-bar-actions">
-            <Button type="submit" variant="primary" icon="search">{t(l, "Search", "검색", "بحث")}</Button>
-            <Button variant="ghost" blocked={current?.error === "unauthenticated"} reasonId={signedOutTitleId} data-blocked={current?.error === "unauthenticated" ? "signed-out" : undefined} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
-              {t(l, "New query", "새 조회", "استعلام جديد")}
-            </Button>
-          </div>
-        </form>
+        </LiveFilterForm>
       )}
       {!denied && (
       <p ref={status} tabIndex={-1} role="status" className="b09-meta attach-row">
@@ -495,7 +511,7 @@ function ApprovalScreen({
                 {t(l, "Try again", "다시 조회", "المحاولة مجدداً")}
               </Button>
             )}
-            <a href={`#/billing-runs?lang=${l}`}>
+            <a href={`#/billing-runs?lang=${l}${operationsSuffix(params)}`}>
               {t(
                 l,
                 "Open billing input review",

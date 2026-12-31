@@ -3,8 +3,6 @@ package server
 import (
 	"context"
 	"errors"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -99,6 +97,13 @@ func (s *Server) checkFocusPeriod(ctx context.Context, d focusconn.Due, period s
 			s.log.Error("focus_connection_stopped", "kind", focusconn.KindCheck, "connection", c.ID)
 			return
 		}
+		if s.checkpoint != nil && planned.Outcome == focusconn.Registered && s.demoLoad.view().State != demoLoadRunning {
+			if err := s.captureDemoSources(); err != nil || !s.commitDemo() {
+				s.checkpoint.failed.Store(true)
+				s.log.Error("focus_demo_checkpoint_failed", "connection", c.ID)
+				return
+			}
+		}
 	}
 	s.log.Info("focus_connection_checked", "connection", c.ID, "period", period, "trigger", planned.Trigger, "state", planned.State, "outcome", planned.Outcome,
 		"reason", planned.Reason, "revision", planned.Revision, "rows", planned.Rows, "files", planned.FileCount, "recorded", write)
@@ -108,6 +113,17 @@ func (s *Server) readFocusDelivery(ctx context.Context, workspace string, c focu
 	f := s.cfg.Focus
 	failed := func(reason string) (focusconn.Check, string) {
 		return focusconn.Check{State: focusconn.Failed, Reason: reason}, ""
+	}
+	if c.Provider == focusread.ProviderAWS {
+		if s.cfg.Seed != SeedNone || workspace != s.bootWorkspace || c.Scope != focusconn.ScopeAccount || c.SourceVersion != focusExport || c.Target != focusTarget {
+			return failed(focusconn.ReasonNotConfigured)
+		}
+		b := focusread.Handoff{Workspace: workspace, Connection: c.ID, Account: c.Account, Period: period}
+		res, err := b.Verify(ctx, f.Secrets, f.Downloads, s.clock(), true)
+		if err != nil || len(res.Files) > focusconn.MaxFiles {
+			return failed(focusconn.ReasonReadFailed)
+		}
+		return focusResult(res)
 	}
 	conn, err := focusread.LoadConnection(f.Secrets, workspace, c.ID)
 	if err != nil {
@@ -125,6 +141,9 @@ func (s *Server) readFocusDelivery(ctx context.Context, workspace string, c focu
 	case err != nil:
 		return failed(focusconn.ReasonReadFailed)
 	}
+	return focusResult(res)
+}
+func focusResult(res focusread.Result) (focusconn.Check, string) {
 	check := focusconn.Check{State: string(res.State), Document: res.Document, Revision: res.Revision, ExecutionID: res.ExecutionID, Manifest: res.Manifest,
 		FileCount: len(res.Files) + len(res.Problems), Rows: res.Rows, ExpectedRows: res.ExpectedRows}
 	for _, file := range res.Files {
@@ -165,31 +184,36 @@ func (s *Server) registerFocusFile(workspace string, c focusconn.Connection, pla
 	if err != nil || adopted == nil {
 		return held(focusconn.Held, focusconn.ReasonMappingNotAdopted)
 	}
-	file := planned.Files[0]
+
 	fields := map[string]string{"provider": c.Provider, "scope": c.Account, "period": planned.Period, "document": planned.Document,
 		"revision": strconv.Itoa(planned.Revision), "sender": focusConnSender, "recipient": workspace, "original_number": planned.ExecutionID,
-		"stated_rows": strconv.FormatInt(file.Rows, 10), "source_version": c.SourceVersion, "mapping_target": c.Target,
+		"stated_rows": strconv.FormatInt(planned.Rows, 10), "source_version": c.SourceVersion, "mapping_target": c.Target,
 		"mapping_revision": strconv.FormatUint(adopted.Revision, 10), "cost_field": focusCostField, "currency_field": focusCurrency}
-	expect, ok := s.mappingExpect(func(name string) string { return fields[name] })
+	expect, ok := s.connectionExpect(func(name string) string { return fields[name] })
 	if !ok {
 		return held(focusconn.Held, focusconn.ReasonMappingNotAdopted)
 	}
-	body, err := os.Open(filepath.Join(s.cfg.Focus.Downloads, filepath.FromSlash(dir), file.Name))
-	if err != nil {
-		return held(focusconn.Refused, focusCheckFailed)
-	}
-	checked, err := s.chargeProducer.checkFile(workspace, "focus-"+c.ID, body, expect)
-	body.Close()
+	checked, err := s.checkFocusExport(workspace, "focus-"+c.ID, dir, &planned, expect)
 	var refusal sourceRefusal
 	switch {
 	case asRefusal(err, &refusal) && len(refusal.Reasons) > 0:
+		if refusal.Reasons[0] == focusconn.ReasonMultipleFiles {
+			return held(focusconn.Held, focusconn.ReasonMultipleFiles)
+		}
 		return held(focusconn.Refused, reasonCode(refusal.Reasons[0]))
 	case err != nil:
 		return held(focusconn.Refused, focusCheckFailed)
 	}
 	defer checked.Wipe()
-	if checked.Result().Digest != file.SHA256 {
-		return held(focusconn.Refused, focusDigestDiffer)
+	if planned.FileCount > 1 {
+		fields["sender"] = focusConnSender + " (assembled)"
+		s.domain.RLock()
+		next, register := s.focusConns.store.Plan(workspace, c.ID, planned)
+		s.domain.RUnlock()
+		if !register {
+			next.Late = false
+			return next
+		}
 	}
 	s.domain.Lock()
 	if s.hold != nil {
@@ -212,6 +236,33 @@ func (s *Server) registerFocusFile(workspace string, c focusconn.Connection, pla
 	case stored["state"] != string(intake.Sealed):
 		return held(focusconn.Refused, reasonCode("intake_"+stored["state"]))
 	}
-	planned.Outcome, planned.Files[0].Artifact = focusconn.Registered, stored["artifact"]
+	planned.Outcome = focusconn.Registered
+	for i := range planned.Files {
+		planned.Files[i].Artifact = stored["artifact"]
+	}
 	return planned
+}
+
+func (s *Server) currentAWSArtifact(at intake.Subject, spec intake.Spec) bool {
+	if s.cfg.Seed != SeedNone || s.focusConns == nil || s.focusConns.failed.Load() || at.WorkspaceID != s.bootWorkspace || spec.Subject != at || spec.Uploader.Kind != intake.Connection {
+		return false
+	}
+	now := s.clock()
+	v, ok := s.focusConns.store.Get(at.WorkspaceID, spec.Uploader.ID, now)
+	c := v.Connection
+	if !ok || v.Stopped || c.Account != at.Scope || c.Provider != focusread.ProviderAWS || c.Target != focusTarget || c.Scope != focusconn.ScopeAccount || c.SourceVersion != focusExport {
+		return false
+	}
+	b := focusread.Handoff{Workspace: at.WorkspaceID, Connection: c.ID, Account: c.Account, Period: at.Period}
+	f := s.cfg.Focus
+	r, err := b.Verify(context.Background(), f.Secrets, f.Downloads, now, false)
+	if err != nil || r.Document != spec.Document || uint64(r.Revision) != spec.Revision || r.ExecutionID != spec.OriginalNumber || r.Rows != int64(spec.Rows) {
+		return false
+	}
+	for _, rev := range v.Revisions {
+		if rev.Period == at.Period && rev.Document == spec.Document && rev.Artifact == spec.ID && rev.ExecutionID == r.ExecutionID && rev.Revision == r.Revision && rev.SHA256 == spec.Bytes && !rev.Late {
+			return true
+		}
+	}
+	return false
 }

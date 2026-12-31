@@ -19,6 +19,22 @@ func (a *financialIssuance) draftContextEvidence(workspace, actor, request, dige
 		return financialDraftContextEvidence{}, commands.Fail(commands.InvalidRequest)
 	}
 	s := a.server
+	if _, ok := s.financialCharges[request]; ok {
+		source, err := s.selfChargeSource(workspace, request, digest, actor)
+		if err != nil {
+			return financialDraftContextEvidence{}, err
+		}
+		b := source.Basis
+		existing, err := a.draftForEconomicTarget(workspace, b.Subject.Target)
+		if err != nil {
+			return financialDraftContextEvidence{}, err
+		}
+		fields := map[string]string{"mode": "synthetic", "final_request": request, "final_digest": digest, "final_state": "approved", "customer_id": b.Customer, "period": b.Period, "currency": b.Subject.Currency, "scale": strconv.Itoa(b.Scale), "total": b.Net, "current_eligibility": "unchecked"}
+		if existing != nil {
+			fields["existing_draft"], fields["existing_digest"] = existing.Draft.Spec.ID, existing.Draft.Digest
+		}
+		return financialDraftContextEvidence{Fields: fields, Existing: existing}, nil
+	}
 	if s.approvals == nil || s.documentERP == nil {
 		return financialDraftContextEvidence{}, commands.Fail(commands.UnsupportedCapability)
 	}

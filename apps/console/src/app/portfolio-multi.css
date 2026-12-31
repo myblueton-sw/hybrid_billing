@@ -1,0 +1,72 @@
+#main #content .pf .pf-multi {
+  position: relative;
+  display: grid;
+  gap: var(--space-4);
+  font-size: var(--text-13);
+  font-weight: var(--weight-strong);
+  min-inline-size: 0;
+  inline-size: min(12rem, 100%);
+}
+#main #content .pf :is(.pf-report-query,.pf-query[data-compact=true]) .pf-multi {
+  flex: 1 1 9rem;
+}
+#main #content .pf .pf-multi button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  background: var(--surface-base);
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-14);
+  font-weight: var(--weight-regular);
+  min-inline-size: 0;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-sm);
+  padding-inline: var(--space-12);
+  cursor: pointer;
+}
+.pf-multi button span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.pf-multi svg { flex-shrink:0 }
+#main #content .pf .pf-options {
+  position:absolute;
+  inset-block-start:calc(100% + var(--space-4));
+  z-index: var(--z-popover);
+  inline-size:max(100%,min(17rem,85vw));
+  box-sizing:border-box;
+  max-block-size:min(22rem,48vh);
+  overflow:auto;
+  overscroll-behavior:contain;
+  background:var(--surface-base);
+  border:1px solid var(--border-divider);
+  border-radius:var(--radius-sm);
+  padding:var(--space-8);
+  box-shadow:var(--elev-2);
+}
+#main #content .pf .pf-multi .pf-options label {
+  display:flex;
+  align-items:center;
+  gap:var(--space-8);
+  inline-size:100%;
+  box-sizing:border-box;
+  min-block-size:var(--space-40);
+  font-size:var(--text-14);
+  font-weight:var(--weight-regular);
+  cursor:pointer;
+  overflow-wrap:anywhere;
+}
+#main #content .pf .pf-multi .pf-options :is(input[type=checkbox],input[type=radio]) {
+  flex:0 0 1rem;
+  inline-size:1rem;
+  block-size:1rem;
+  min-block-size:1rem;
+  margin-inline:var(--space-4);
+}
+.pf .pf-options label:is(:hover,:focus-within) {background:var(--surface-muted)}
+.pf .pf-options small {color:var(--text-muted)}
+.pf .pf-match, .pf .pf-query-note {overflow-wrap:anywhere}
+@media (max-width:760px) {
+  #main #content .pf .pf-multi {inline-size:100%}
+  #main #content .pf .pf-options {inline-size:100%}
+  #main #content .pf .pf-multi .pf-options label {min-block-size:44px}
+}

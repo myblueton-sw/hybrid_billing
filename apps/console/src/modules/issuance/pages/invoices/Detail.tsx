@@ -1,3 +1,4 @@
+import { chargeDifference } from "../../../calculation/pages/billing-runs/explain-model";
 import { matchesInspection } from "../../../calculation/pages/billing-runs/workspace";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
@@ -36,6 +37,10 @@ function Facts({ l, row, inspection }: { l: Locale; row: Summary; inspection: In
   ];
   if (review) facts.push([t(l, "factReviewer"), <Ltr v={review.actor} />], [t(l, "factReviewed"), <Ltr v={stamp(review.reviewed_at)} />]);
   if (due) facts.push([t(l, "factIssue"), <Ltr v={due.issue_date} />], [t(l, "factDue"), <Ltr v={due.due_date} />], [t(l, "factTerm"), t(l, "netDays", { n: due.net_days })]);
+  if (inspection.self_number && inspection.self_issued) {
+    facts.push([l === "ko" ? "자체 발행 번호" : l === "ar" ? "رقم الإصدار الذاتي" : "Internal invoice number", <Ltr v={inspection.self_number} />],
+      [l === "ko" ? "발행 기록일 (UTC)" : l === "ar" ? "تاريخ تسجيل الإصدار (UTC)" : "Issue recorded (UTC)", <Ltr v={inspection.self_issued} />]);
+  }
   if (inspection.portal_number && inspection.portal_issued) {
     facts.push([l === "ko" ? "고객 포털 청구서 번호" : l === "ar" ? "رقم الفاتورة في بوابة العميل" : "Customer portal invoice number", <Ltr v={inspection.portal_number} />],
       [l === "ko" ? "발행 기록일 (UTC)" : l === "ar" ? "تاريخ تسجيل الإصدار (UTC)" : "Issue recorded (UTC)", <Ltr v={inspection.portal_issued} />]);
@@ -118,34 +123,51 @@ function Evidence({ l, row, inspection }: { l: Locale; row: Summary; inspection:
   );
 }
 
-export function DocumentBody({ l, row, inspection, link, query, more, onMore, action, corrections, explanation }: {
-  l: Locale; row: Summary; inspection: Inspection; link: RunLink; query: URLSearchParams; more: "idle" | "busy" | "failed"; onMore: () => void; action: ReactNode; corrections?: ReactNode; explanation?: Explanation;
+export function DocumentBody({ embedded, l, row, inspection, link, query, more, onMore, action, corrections, explanation }: {
+  l: Locale; row: Summary; inspection: Inspection; link: RunLink; query: URLSearchParams; more: "idle" | "busy" | "failed"; onMore: () => void; embedded?: boolean; action: ReactNode; corrections?: ReactNode; explanation?: Explanation;
 }) {
   const { t } = useInvoiceCopy();
   const totals = lineSums(inspection.lines, inspection.total);
   const top = explanation?.top;
-  const providers = explanation?.lines && top && row.candidate && row.digest === inspection.digest &&
+  const run = link.kind === "item" ? link.row : null;
+  const adjusted = run?.adjusted;
+  const base = top?.charge[0];
+  const net = adjusted?.[0];
+  const aligned = run && top && link.kind==="item" && link.cycle===explanation?.cycle &&
+    run.customer===row.customer_id && run.contract===row.contract && run.candidates.length===1 &&
+    run.candidates[0].id===row.candidate && run.candidates[0].digest===top.candidates[0]?.digest &&
+    run.charge.length===1 && run.charge[0].currency===inspection.currency && base &&
+    sumDecimals([run.charge[0].amount])===sumDecimals([base.amount]);
+  const delta = aligned && adjusted?.length===1 && net && net.currency===inspection.currency &&
+    sumDecimals([net.amount])===totals.net ? chargeDifference(net.amount,base.amount) : null;
+  const providers = explanation?.lines && top && !run?.adjustmentBlocked && !top.adjustmentBlocked && row.candidate && row.digest === inspection.digest &&
     !inspection.next && totals.matches && top.customer === row.customer_id && top.contract === row.contract &&
     explanation.period === row.period && top.candidates.length === 1 && top.candidates[0].id === row.candidate &&
-    top.charge.length === 1 && top.charge[0].currency === inspection.currency && sumDecimals([top.charge[0].amount]) === totals.net
+    top.charge.length === 1 && top.charge[0].currency === inspection.currency && (adjusted ? delta!==null : sumDecimals([top.charge[0].amount]) === totals.net)
     ? serviceCharges(explanation, explanation.lines.items, explanation.lines.next) : null;
   const lines = <Lines summarized={!!providers?.length} l={l} inspection={inspection} more={more} onMore={onMore} />;
   return (
     <>
       <section className="i01-block" aria-labelledby="i01-title">
-        <h2 id="i01-title" className="i01-title" tabIndex={-1} dir="auto">{t(l, "detailTitle", { id: row.draft, customer: customerName(row) })}</h2>
+        <h2 id="i01-title" className="i01-title" tabIndex={-1} dir="auto">{customerName(row)} · <bdi>{row.period}</bdi></h2>
         <Facts l={l} row={row} inspection={inspection} />
-        <p className="i01-muted i01-text">{t(l, "synthetic")}</p>
+        <p className="i01-muted i01-text">{inspection.self_number
+          ? l === "ko" ? "데모에서 자체 발행했습니다. 고객 포털 공개 여부는 별도로 확인하세요." : l === "ar" ? "أُصدرت الفاتورة في البيئة التجريبية. تحقق من النشر في بوابة العميل بشكل منفصل." : "Issued in the demo. Check customer portal publication separately."
+          : t(l, "synthetic")}</p>
       </section>
       {providers?.length && explanation ? <>
-        <ServiceCharges l={l} data={explanation} providers={providers} exact={false} />
+        <ServiceCharges l={l} data={explanation} providers={providers} exact={false} monthly />
+        {delta && sumDecimals([delta])!=="0" && <div className="statement-fees">
+          {l==="ko"?"승인된 조정":l==="ar"?"التسويات المعتمدة":"Approved adjustments"}
+          <Amount amount={delta} currency={inspection.currency}/>
+        </div>}
         <LineSums l={l} inspection={inspection} />
         <details className="i01-block">
-          <summary>{l === "ko" ? "ERP 문서 원본 항목" : l === "ar" ? "بنود مستند ERP الأصلية" : "Original ERP document lines"}</summary>
+          <summary>{l === "ko" ? "문서 원본 항목" : l === "ar" ? "بنود المستند الأصلية" : "Original document lines"}</summary>
           {lines}
         </details>
       </> : lines}
-      <div className="i01-two">
+      {embedded ? action : <div className="i01-two">
         <section className="i01-block" aria-labelledby="i01-charge-title">
           <h3 id="i01-charge-title">{t(l, "chargeHead")}</h3>
           {row.contract ? (
@@ -168,15 +190,15 @@ export function DocumentBody({ l, row, inspection, link, query, more, onMore, ac
           )}
           {action}
         </section>
-      </div>
+      </div>}
       {corrections}
       <Evidence l={l} row={row} inspection={inspection} />
     </>
   );
 }
 
-export function DetailPage({ l, client, reader, api, id, query, names, user, onPhase, expected }: {
-  expected?: Summary;
+export function DetailPage({ onRecording, review, l, client, reader, api, id, query, names, user, onPhase, expected }: {
+  onRecording?: (open:boolean)=>void; review?: (row:Summary, refresh:()=>void)=>ReactNode; expected?: Summary;
   l: Locale; client: DraftReader; reader: Reader; api: AdminClient; id: string; query: URLSearchParams; names: ReadonlyMap<string, string>; user: string; onPhase: (p: DetailPhase, run: RunRead | null) => void;
 }) {
   const { t } = useInvoiceCopy();
@@ -240,8 +262,8 @@ export function DetailPage({ l, client, reader, api, id, query, names, user, onP
           const link = runLinkOf(run, phase.row.contract);
           const row = withName(phase.row, names);
           return (
-            <DocumentBody l={l} explanation={explanation} row={row} inspection={phase.inspection} link={link} query={query} more={more} onMore={loadMore}
-              action={<RecordIssued key={phase.inspection.digest + (run?.kind ?? "")} l={l} api={api} row={row} inspection={phase.inspection} link={link} revision={phase.revision} query={query}
+            <DocumentBody embedded={!!review} l={l} explanation={explanation} row={row} inspection={phase.inspection} link={link} query={query} more={more} onMore={loadMore}
+              action={review && reviewOf(row)!=="issued" ? review(row,reload) : <RecordIssued onRecording={onRecording} key={phase.inspection.digest + (run?.kind ?? "")} l={l} api={api} row={row} inspection={phase.inspection} link={link} revision={phase.revision} query={query}
                 onDone={(message) => { setNotice(message); reload(); }} onReload={() => { setNotice(""); reload(); }} />}
               corrections={expected ? undefined : <CorrectionsSection key={phase.inspection.digest + (run?.kind ?? "")} l={l} api={api} reader={reader} row={row} inspection={phase.inspection} link={link} docs={phase.docs} user={user} query={query} lines={{ more, onMore: loadMore }}
                 onDone={(message) => { setNotice(message); reload(); }} onReload={() => { setNotice(""); reload(); }} />} />

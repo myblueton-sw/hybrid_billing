@@ -1,6 +1,9 @@
+import { PersonalStatement } from "./PersonalStatement";
+import { BillingHome } from "./BillingHome";
+import { MonthList } from "./MonthList";
 import { useEffect } from "react";
 import type { Locale } from "../../../../shared/types";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
 import SlowReadHint from "../../../../shared/SlowReadHint";
 import { DataNote } from "../../../../shared/DataNote";
@@ -9,6 +12,8 @@ import { Denied, SignedOut, isDenied, requeryBlock } from "../../../../shared/st
 import type { OverviewData, Basis } from "../../collected-focus/api";
 import { providerNames, providerOptionText, type ProviderNames } from "../../collected-focus/provider-label";
 import { collectedRowsHref } from "../../collected-focus/query";
+import AWSMonthView from "./AWSMonthView";
+import { text as t } from "../../../../shared/copy";
 import FocusChart from "./FocusChart";
 import Providers from "./Providers";
 import Accounts from "./Accounts";
@@ -19,7 +24,7 @@ import { useExplorerScope, type ExplorerScope } from "./scope";
 import "../../containers.css";
 import "./explorer.css";
 
-type Props = { locale: Locale; onState?: (state: string, items: string[]) => void };
+type Props = { mode?: "collection" | "report" | "home" | "statement"; locale: Locale; onState?: (state: string, items: string[]) => void };
 
 export const explorerItems = [
   "S04:overview:scope",
@@ -29,16 +34,37 @@ export const explorerItems = [
   "S04:overview:account-mapping",
 ];
 
-export default function CostExplorer({ locale: l, onState }: Props) {
+export default function CostExplorer({ locale: l, onState, mode }: Props) {
   const scope = useExplorerScope();
   const { data, error, refresh } = scope;
-  const names = providerNames(data);
   useEffect(() => {
     onState?.(
-      JSON.stringify({ source: "collected-focus", view: "overview", snapshot: data?.snapshot ?? null, chartCurrency: scope.currency, status: error ?? (data ? "loaded" : "loading") }),
+      JSON.stringify({ source: "collected-focus", view: "overview", snapshot: data?.snapshot ?? null, chartCurrency: scope.currency, status: error ?? (data || scope.aws ? "loaded" : "loading") }),
       explorerItems,
     );
-  }, [data, error, scope.currency, onState]);
+  }, [data, error, scope.currency, scope.aws, onState]);
+  if (!scope.live) return <DemoExplorer scope={scope} l={l}/>;
+  if (scope.aws?.[0]?.costs && mode==="statement") return <PersonalStatement l={l} months={scope.aws} params={scope.params} change={scope.change} refresh={refresh}/>;
+  if (scope.aws?.[0]?.costs && (mode==="collection" || mode==="report")) return <MonthList months={scope.aws} mode={mode} l={l} refresh={refresh}/>;
+  if (scope.aws?.[0]?.costs && mode==="home") return <BillingHome months={scope.aws} l={l} refresh={refresh}/>;
+  if (scope.aws?.[0]?.costs) return <AWSMonthView l={l} months={scope.aws} params={scope.params} change={scope.change} refresh={refresh}/>;
+  const denied = error==="permission_denied" || error==="unauthenticated";
+  return <section className="src-box" role="status">
+    {!error ? xc.reading(l) : denied ? <>
+      <p>{t(l,"Sign in again to view AWS costs.","AWS 비용을 보려면 다시 로그인하세요.","سجّل الدخول مجددًا لعرض تكاليف AWS.")}</p>
+      <Button onClick={scope.endSession}>{t(l,"Sign in again","다시 로그인","تسجيل الدخول مجددًا")}</Button>
+    </> : <div className="cx-head">
+      <div><h2>{t(l,"AWS costs unavailable","AWS 비용 조회 지연","تعذّر عرض تكاليف AWS")}</h2>
+        <p>{t(l,"Check the connection and try again.","연결 상태를 확인한 후 다시 시도하세요.","تحقق من الاتصال ثم أعد المحاولة.")} <a href={"#/connections?lang="+l}>{t(l,"Connection status","연결 상태 보기","حالة الاتصال")}</a></p>
+      </div>
+      <RefreshButton onClick={refresh}>{xc.refresh(l)}</RefreshButton>
+    </div>}
+  </section>;
+}
+
+function DemoExplorer({scope,l}:{scope:ExplorerScope;l:Locale}) {
+  const {data,error,refresh}=scope;
+  const names=providerNames(data);
   return (
     <div className="src-containers cx-explorer" data-layout="containers" data-focus-state={error ? "error" : data ? "loaded" : "loading"} dir={l === "ar" ? "rtl" : "ltr"} lang={l}>
       {!isDenied(error) && <Filters l={l} scope={scope} names={names} />}
@@ -55,7 +81,7 @@ export default function CostExplorer({ locale: l, onState }: Props) {
           <h2>{xc.unavailable(l)}</h2>
           <p>{xc.unavailableNote(l)}</p>
           <p><bdi dir="ltr">{error}</bdi></p>
-          <Button onClick={refresh}>{xc.refresh(l)}</Button>
+          <RefreshButton onClick={refresh}>{xc.refresh(l)}</RefreshButton>
         </section>
       )}
       {data && <Loaded l={l} scope={scope} data={data} names={names} />}
@@ -96,7 +122,7 @@ function Filters({ l, scope, names }: { l: Locale; scope: ExplorerScope; names: 
       </fieldset>
       <div className="cx-actions">
         <Button onClick={reset}>{xc.reset(l)}</Button>
-        <Button {...requeryBlock(error === "unauthenticated")} blocked={!data && !error} onClick={error === "unauthenticated" ? undefined : refresh}>{xc.refresh(l)}</Button>
+        <RefreshButton {...requeryBlock(error === "unauthenticated")} blocked={!data && !error} onClick={error === "unauthenticated" ? undefined : refresh}>{xc.refresh(l)}</RefreshButton>
       </div>
     </section>
   );

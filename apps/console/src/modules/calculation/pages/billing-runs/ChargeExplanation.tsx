@@ -18,7 +18,7 @@ import { ServiceCharges } from "./ServiceCharges";
 import { serviceCharges } from "./service-charges";
 import "./explain.css";
 
-type InlineAdjustment = {blocked?:boolean; expanded:boolean; toggle:()=>void; panel:React.ReactNode};
+type InlineAdjustment = {beforeRetry?:()=>boolean;rates?:React.ReactNode;action?:React.ReactNode;totals?:React.ReactNode;after?:React.ReactNode;blocked?:boolean; expanded:boolean; toggle:()=>void; panel:React.ReactNode};
 type Phase = { kind: "loading" } | { kind: "loaded"; data: Explanation; items: Line[]; next: string } | { kind: "problem"; problem: Problem };
 
 function jump(id: string) {
@@ -50,7 +50,10 @@ export function ExplanationBody({ l, data, items, shown = linesStep, next, exact
       <div className="b08x-body b08x-pane">
         <ExplainTop l={l} data={data} exact={exact} />
         <ExplainBounds l={l} data={data} />
-        <ExplainLayers l={l} data={data} />
+        <details className="audit-fold">
+          <summary>{l==="ko"?"요율과 반올림 계산 과정":l==="ar"?"خطوات التسعير والتقريب":"Rate and rounding steps"}</summary>
+          <ExplainLayers l={l} data={data} />
+        </details>
         {data.withheld || !data.lines ? <p className="b08x-withheld" role="note">{x(l, "withheld")}</p> : <ExplainTotals l={l} data={data} lines={data.lines} exact={exact} />}
       </div>
     );
@@ -64,7 +67,14 @@ export function ExplanationBody({ l, data, items, shown = linesStep, next, exact
           {providers && <ServiceCharges blocked={adjustment?.blocked} monthly={!!adjustment} l={l} data={data} providers={providers} exact={exact} />}
         </>}
       {!providers && !data.withheld && data.lines && <ProductCharges l={l} data={data} items={items.slice(0, shown)} exact={exact} hasMore={!!next || shown < items.length} more={more} moreFailed={moreFailed} onMore={onMore} />}
-      <ChargeReview adjustment={adjustment} exact={exact} key={JSON.stringify([data.period,data.top.contract,data.top.candidates.map(c => c.digest)])} l={l} data={data} />
+      {adjustment?.totals}
+      <div className={adjustment ? "ledger-controls" : undefined}>
+        {adjustment?.rates}
+        <ChargeReview adjustment={adjustment} exact={exact} key={JSON.stringify([data.period,data.top.contract,data.top.candidates.map(c => c.digest)])} l={l} data={data} />
+        {adjustment?.action}
+      </div>
+      {adjustment?.panel}
+      {adjustment?.after}
       {!data.withheld && data.lines ? (
           <details className="statement-accounts">
             <summary>{x(l, "accountAmounts")}</summary>
@@ -96,6 +106,9 @@ export function ChargeExplanation({ l, reader, period, contract, exact, lang, on
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [shown, setShown] = useState(linesStep);
   const [turn, setTurn] = useState(0);
+  const retry = () => {
+    if (!adjustment?.beforeRetry || adjustment.beforeRetry()) setTurn(n => n + 1);
+  };
   const [more, setMore] = useState<"idle" | "busy" | "failed">("idle");
   const seq = useRef(0);
   const loaded = useRef(onLoaded);
@@ -115,7 +128,7 @@ export function ChargeExplanation({ l, reader, period, contract, exact, lang, on
   if (phase.kind === "problem") {
     const p = phase.problem;
     if (p.kind === "signed-out") return <SignedOut l={l} />;
-    if (p.kind === "denied") return <Denied l={l} id="b08x-denied" target={x(l, "short")} error={p.error} onRecheck={() => setTurn((n) => n + 1)} />;
+    if (p.kind === "denied") return <Denied l={l} id="b08x-denied" target={x(l, "short")} error={p.error} onRecheck={retry} />;
     if (p.kind === "missing") return (
       <section className="b08r-empty" aria-labelledby="b08x-missing-title">
         <h3 id="b08x-missing-title">{x(l, "missingTitle", { period })}</h3>
@@ -126,7 +139,7 @@ export function ChargeExplanation({ l, reader, period, contract, exact, lang, on
       <section className="b08r-failed" role="alert" aria-labelledby="b08x-failed-title">
         <h3 id="b08x-failed-title">{x(l, "failedTitle")}</h3>
         <p>{x(l, "failedText")}</p>
-        <Button onClick={() => setTurn((n) => n + 1)}>{c.retry(l)}</Button>
+        <Button onClick={retry}>{c.retry(l)}</Button>
         <TechnicalRef l={l} code={p.code} />
       </section>
     );

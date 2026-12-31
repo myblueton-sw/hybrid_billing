@@ -55,3 +55,13 @@ func TestPortalCaseScope(t *testing.T) {
 		answer.Reply = "correction_review"
 	}
 }
+
+func TestPortalCaseCustomerScope(t *testing.T) {
+	a, b := replayRecipients[0], replayRecipients[1]
+	owners := map[string]replayRecipient{"first": a, "second": b}
+	book := portalCaseBook{rows: []portalCaseRow{{portalCaseTarget: portalCaseTarget{Document: "second"}}, {portalCaseTarget: portalCaseTarget{Document: "first"}}}}
+	rows := book.responseRows(true, owners)
+	if rows[0].Customer != b.customer || rows[1].Customer != a.customer || book.responseRows(false, owners)[0].Customer != "" {
+		t.Fatal("customer scope")
+	}
+}

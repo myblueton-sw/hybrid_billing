@@ -25,20 +25,20 @@ export function setupFields(raw: unknown): Readonly<Record<string, string>> {
 export type SetupOptions = Readonly<{
   revision: string; at: string; contract: string; on: string; scopeDigest: string;
   option: "synthetic_erp_sample_v1"; applicability: "synthetic_only";
-  mode: "erp_issuance"; profile: "synthetic_erp_document_v1";
+  selfProfile?: "synthetic_self_document_v1"; mode: "erp_issuance"; profile: "synthetic_erp_document_v1";
   region: "US"; tax: "synthetic-tax"; zone: "UTC";
   languages: readonly ["ar", "en", "ko"]; currentEligibility: "unchecked";
 }>;
 
 function optionsOf(e: ReadEnvelope, scope: SetupContext): SetupOptions {
   const f = e.fields;
-  if (Object.keys(f).length !== optionKeys.length || optionKeys.some(key => !Object.hasOwn(f, key))
+  if (Object.keys(f).length !== optionKeys.length + (f.self_profile === undefined ? 0 : 1) || (f.self_profile !== undefined && f.self_profile !== "synthetic_self_document_v1") || optionKeys.some(key => !Object.hasOwn(f, key))
     || f.schema !== "hb_issuance_setup_options_v1" || f.contract !== scope.contract || f.on !== scope.on || f.scope_digest !== scope.scopeDigest
     || f.current_eligibility !== "unchecked" || f.option !== "synthetic_erp_sample_v1" || f.applicability !== "synthetic_only"
     || f.mode !== "erp_issuance" || f.profile !== "synthetic_erp_document_v1" || f.region !== "US" || f.tax !== "synthetic-tax"
     || f.zone !== "UTC" || f.languages !== "ar,en,ko") return invalid();
   return freeze({ revision: e.revision, at: e.at, contract: f.contract, on: f.on, scopeDigest: f.scope_digest,
-    option: f.option, applicability: f.applicability, mode: f.mode, profile: f.profile, region: f.region,
+    ...(f.self_profile ? {selfProfile:"synthetic_self_document_v1" as const}:{}), option: f.option, applicability: f.applicability, mode: f.mode, profile: f.profile, region: f.region,
     tax: f.tax, zone: f.zone, languages: ["ar", "en", "ko"] as const, currentEligibility: f.current_eligibility });
 }
 

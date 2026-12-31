@@ -924,3 +924,12 @@ dialog.m01-confirm .m01-ink strong {
     background: transparent;
   }
 }
+
+#main #content .m01-search-row input[type="search"] {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+#main #content .m01-search-row button {
+  flex: none;
+  white-space: nowrap;
+}

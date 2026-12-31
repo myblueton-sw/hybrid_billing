@@ -234,3 +234,42 @@ func TestAdjustmentMetadata(t *testing.T) {
 		}
 	}
 }
+
+func TestAdjustmentBaseRate(t *testing.T) {
+	d := adjustments.Draft{Base: adjustments.Base{Scale: 2, Mode: "half_even"}, Lines: []adjustments.SourceLine{{ID: "l", Amount: "1.05"}, {ID: monthlyDocumentLine, Amount: "25"}}}
+	a := adjustments.Entry{Line: "l", ID: "discount-general-test", Kind: "fixed"}
+	check := func(amount, basis string, want bool) {
+		t.Helper()
+		a.Amount = amount
+		f := map[string]string{"entry": a.ID, "line": a.Line, "amount": a.Amount, "kind": a.Kind, "input_rate": "10", "input_basis": basis}
+		if matchesBaseRate(adjustments.View{Draft: d}, a, f) != want {
+			t.Fatal(amount, basis)
+		}
+	}
+	check("-0.1", "base_scope", true)
+	check("-0.11", "base_line", false)
+	d.Base.Mode = "half_up"
+	check("-0.11", "base_line", true)
+	a.Line = monthlyDocumentLine
+	check("-2.50", "base_line", false)
+	a.Line = "l"
+	d.Lines[0].Amount = "79338.86"
+	d.Lines[0].Charge = "monthly-bundle"
+	check("-7933.89", "base_scope", true)
+	a.ID = "discount-ri-test"
+	check("-7933.89", "base_line", false)
+	a.ID = "discount-general-test"
+	d.Lines = append(d.Lines, adjustments.SourceLine{ID: "l2", Amount: "100"})
+	check("-7933.89", "base_scope", false)
+}
+
+func TestAdjustmentBaseRateCurrent(t *testing.T) {
+	for _, id := range []string{"discount-ri-x", "discount-sp-x", "discount-general-x", "once-x"} {
+		for _, basis := range []string{"", "percent", "scope", "base_line", "base_scope"} {
+			want := basis == "base_line" || ((basis == "" || basis == "base_scope") && (id == "discount-general-x" || id == "once-x"))
+			if currentRateBasis(map[string]string{"entry": id, "input_basis": basis}) != want {
+				t.Fatal(id, basis)
+			}
+		}
+	}
+}

@@ -65,8 +65,8 @@ export function TermSteps({ l, session, store, scope, page, row, onRowDone, onSe
    <label htmlFor="o03-bind-from">{c(l, "fieldFrom")}</label><input id="o03-bind-from" className="o03-short" type="date" aria-invalid={error === "invalid_apply" || undefined} value={apply.from ?? ""} onChange={e => edit("apply", { from: e.target.value })} />
    <fieldset><legend>{c(l, "endLegend")}</legend>
     <label className="live-check"><input type="radio" name="o03-bind-end" checked={apply.end === "date"} onChange={() => edit("apply", { end: "date" })} />{c(l, "endDate")}</label>
-    {apply.end === "date" && <><label htmlFor="o03-bind-to">{c(l, "fieldTo")}</label><input id="o03-bind-to" className="o03-short" type="date" value={apply.to ?? ""} onChange={e => edit("apply", { to: e.target.value })} /></>}
     <label className="live-check"><input type="radio" name="o03-bind-end" checked={apply.end === "open"} onChange={() => edit("apply", { end: "open", to: "" })} />{c(l, "endOpen")}</label>
+    {apply.end === "date" && <><label htmlFor="o03-bind-to">{c(l, "fieldTo")}</label><input id="o03-bind-to" className="o03-short" type="date" min={apply.from || undefined} value={apply.to ?? ""} onChange={e => edit("apply", { to: e.target.value })} /></>}
     {apply.end === "open" && <p><strong>{c(l, "openNotice")}</strong></p>}
    </fieldset>
    <fieldset><legend>{c(l, "reasonLegend")}</legend>{(["initial", "renegotiation", "correction"] as const).map(key => <label className="live-check" key={key}><input type="radio" name="o03-bind-reason" checked={apply.reason === key} onChange={() => edit("apply", { reason: key })} />{c(l, key)}</label>)}</fieldset>

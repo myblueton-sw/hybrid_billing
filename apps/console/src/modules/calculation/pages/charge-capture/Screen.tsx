@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Locale } from "../../../../shared/types";
 import { useAdminClient } from "../../../../service/context";
+import { AdminError } from "../../../../service/admin";
 import "../../../identity/pages/users/live.css";
 import "../../../../shared/preservation/preservation.css";
 import "../../../sources/pages/reconciliation-service/reconcile.css";
@@ -30,7 +31,14 @@ export default function ChargeCapture({ locale: l, params, onState, onSignOut }:
     requestAnimationFrame(() => document.getElementById("cc-preview-title")?.focus());
   };
   useEffect(() => onState(JSON.stringify({ phase: "charges", preview: !!(linked || preview) }), items), [linked, preview, onState]);
-  const revision = async () => String((await api.read("/normalization/runs?limit=1")).revision ?? "");
+  const revision = async () => {
+    try {
+      return (await api.organizations({ kind: "hierarchy", limit: 1 })).revision;
+    } catch (error) {
+      if (!(error instanceof AdminError) || error.failure !== "denied") throw error;
+      return String((await api.read("/normalization/runs?limit=1")).revision ?? "");
+    }
+  };
   const ctx = { l, api, revision, onSignedOut: onSignOut };
   return (
     <div className="remaining-security fx-screen cc-screen" data-layout="containers" data-screen-id="B08" data-source-state="live" dir={l === "ar" ? "rtl" : "ltr"} lang={l}>

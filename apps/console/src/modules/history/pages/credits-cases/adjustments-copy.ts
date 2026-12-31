@@ -1,6 +1,17 @@
 import type { Locale } from "../../../../shared/types";
 import { t } from "./copy";
 const words: Record<string, [string, string, string]> = {
+  candidateMismatch: [
+    "The charge lines do not match the calculation. Check the source lines in Evidence before adjusting this charge.",
+    "청구 항목과 계산 결과가 일치하지 않아 조정을 저장할 수 없습니다. 처리 근거에서 원본 항목을 확인하세요.",
+    "لا تتطابق بنود الرسوم مع نتيجة الحساب. راجع البنود الأصلية في الأدلة قبل حفظ التسوية.",
+  ],
+  startDraft: ["Create draft", "초안 만들기", "إنشاء مسودة"],
+  draftStep: ["Create the draft first. Save the item with its supporting reference in the next step.", "먼저 초안을 만듭니다. 다음 단계에서 증빙 번호를 입력하고 항목을 저장하세요.", "أنشئ المسودة أولاً ثم أدخل مرجع الإثبات واحفظ البند في الخطوة التالية."],
+  pendingItem: ["Draft created. This item is not saved yet.", "초안을 만들었습니다. 입력한 항목은 아직 저장되지 않았습니다.", "أُنشئت المسودة. لم يُحفظ البند بعد."],
+  saveItem: ["Save item to draft", "초안에 항목 저장", "حفظ البند في المسودة"],
+  savedAmount: ["Saved adjustment", "저장된 조정액", "مبلغ التسوية المحفوظ"],
+  savedItems: ["Items saved in draft", "초안에 저장된 항목", "البنود المحفوظة في المسودة"],
   unsaved: ["Review the change or clear the amount first.", "입력한 변경을 검토하거나 금액을 지우세요.", "راجع التغيير أو امسح المبلغ أولاً."],
   bundle: ["Monthly services","월간 서비스 합계","مجموع خدمات الشهر"],
   fee: ["Fixed fee for this month (+)", "이번 달 고정 요금 (+)", "رسم ثابت لهذا الشهر (+)"],
@@ -120,6 +131,13 @@ const words: Record<string, [string, string, string]> = {
   edit: ["Add a change first.", "먼저 변경 항목을 추가하세요.", "أضف تغييراً أولاً."],
   choose: ["Select an eligible unissued charge.", "발행 전 청구 항목을 선택하세요.", "اختر رسماً لم تصدر فاتورته بعد."],
   saved: ["Action recorded.", "처리 결과를 저장했습니다.", "تم تسجيل الإجراء."],
+  lockedBase: [
+    "This charge is reserved for invoicing. Check the invoice status before requesting a correction. No change was saved.",
+    "발행 준비에 사용된 금액입니다. 청구서 상태를 확인한 뒤 정정을 요청하세요. 변경 사항은 저장되지 않았습니다.",
+    "حُجز هذا المبلغ للفوترة. تحقق من حالة الفاتورة قبل طلب التصحيح. لم يُحفظ التغيير.",
+  ],
+  refused: ["Change not saved", "조정을 저장하지 못했습니다", "لم يُحفظ التعديل"],
+  diagnostics: ["Technical details", "기술 정보", "تفاصيل تقنية"],
   failed: [
     "Action refused. Check the evidence and refresh.",
     "처리하지 못했습니다. 증빙을 확인하고 새로고침하세요.",

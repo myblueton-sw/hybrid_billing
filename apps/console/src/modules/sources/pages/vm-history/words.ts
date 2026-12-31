@@ -38,6 +38,7 @@ export const kindWords: Words = {
 };
 
 export const reasonWords: Words = {
+  dependency_unavailable: ["Required source evidence unavailable", "필요한 원천 증빙을 확인할 수 없음", "أدلة المصدر المطلوبة غير متاحة"],
   collection_running: ["Collection still running for this day", "이 날짜의 수집이 아직 진행 중", "الجمع ما زال جارياً لهذا اليوم"],
   collection_not_countable: ["Synthetic source — never countable", "합성 원천 — 집계 불가", "مصدر اصطناعي — لا يُحتسب أبداً"],
   collection_superseded: ["No longer reported by the source", "원천이 더 이상 보고하지 않음", "لم يعد المصدر يبلغ عنه"],

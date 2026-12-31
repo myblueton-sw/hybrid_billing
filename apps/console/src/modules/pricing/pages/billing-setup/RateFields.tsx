@@ -9,7 +9,10 @@ export function RateFields({ l, scope, rate, change, locked }: {
   const c = scope.c;
   return <>
     <h3><bdi>{c.name || c.id}</bdi> · <bdi>{c.currency}</bdi></h3>
-    <p className="bs-rate-context"><bdi>{scope.customer}</bdi><bdi>{c.id}</bdi><bdi>{c.profile_name || c.profile}</bdi><bdi>{c.issuer}</bdi></p>
+    <p className="bs-rate-context"><bdi>{scope.customer}</bdi><bdi>{c.profile_name || c.profile}</bdi></p>
+    <details className="audit-fold"><summary>{t("Contract and issuer IDs","계약·발행 주체 ID","معرّفات العقد وجهة الإصدار")}</summary>
+      <bdi>{c.id}</bdi> · <bdi>{c.issuer}</bdi>
+    </details>
     <p className="service-hint">{t("Synthetic FOCUS calculation · Billed cost of cloud usage · Half-even rounding", "FOCUS 모의 계산 · 클라우드 사용량 청구 원가 기준 · 짝수 반올림", "حساب تجريبي وفق FOCUS · التكلفة المفوترة لاستخدام السحابة · التقريب لأقرب عدد زوجي عند التعادل")}</p>
     <p className="service-hint">{t("Set recurring rates here. For a one-off discount or credit, use Monthly billing.", "반복 적용할 요율을 설정합니다. 이번 달 할인과 크레딧은 월별 청구에서 입력하세요.", "اضبط الأسعار المتكررة هنا. أدخل الخصومات والأرصدة لمرة واحدة في الفوترة الشهرية.")}</p>
     <fieldset className="bs-rate" disabled={locked}>

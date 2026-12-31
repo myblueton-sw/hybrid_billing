@@ -7,6 +7,7 @@ export type Posting = {
   id: string;
   name: string;
   sku: string;
+  source: string;
   current: string;
   bundle: boolean;
 };
@@ -72,7 +73,7 @@ export function postingScope(d: Detail, data?: Explanation | null) {
       id: x.id,
       name: src?.service || src?.productName || src?.sku || x.id,
       sku: src?.sku || "",
-      current: x.adjusted,
+      source:x.amount, current: x.adjusted,
       bundle,
     });
   }
@@ -93,6 +94,7 @@ export function quoteEdit(
   total: string,
   basis: string,
   scale: number,
+  mode = "exact",
 ) {
   if (
     !/^(0|[1-9]\d{0,29})(\.\d{1,4})?$/.test(input) ||
@@ -109,8 +111,16 @@ export function quoteEdit(
     if (kind === "target_total" || kind === "fee") return null;
     const denominator = 10n ** BigInt(places(input) + places(basis) + 2);
     const numerator = units(input) * units(basis) * 10n ** BigInt(scale);
-    if (numerator <= 0n || numerator % denominator !== 0n) return null;
-    const digits = (numerator / denominator)
+    if (numerator <= 0n || units(input)>100n*10n**BigInt(places(input))) return null;
+    const rem=numerator%denominator;
+    let quotient=numerator/denominator;
+    if(rem){
+      if(!["half_even","half_up","away_from_zero","toward_zero","floor","ceiling"].includes(mode))return null;
+      if(mode==="away_from_zero" || mode==="floor"&&kind==="discount" || mode==="ceiling"&&kind!=="discount" ||
+        (mode==="half_up" || mode==="half_even") && (2n*rem>denominator || 2n*rem===denominator && (mode==="half_up"||quotient%2n===1n)))quotient++;
+    }
+    if(!quotient)return null;
+    const digits = quotient
       .toString()
       .padStart(scale + 1, "0");
     magnitude = sumDecimals([

@@ -1,3 +1,4 @@
+import { operationsSuffix } from "../../../../shared/scope-query";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import type { AdminClient } from "../../../../service/admin";
@@ -7,6 +8,7 @@ import { StateView } from "../../../../shared/state-view/StateView";
 import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import { DataTable, type Column } from "../../../../shared/table/DataTable";
 import { loadRun, type Reader, type Row, type RunDetail } from "./runs-api";
+import { lc } from "../../../../shared/list/list-copy";
 import { detailSections, dueOf, mergeRows, monthHref, rowReady, standingOf, statusCounts, type DetailSection } from "./runs-model";
 import { problemOf, type Problem } from "./runs-read";
 import { blockerText, c, rowStatusLabel, sectionLabel, stageLabel } from "./runs-copy";
@@ -26,12 +28,12 @@ export type MonthProps = {
 
 export const rowTitle = (row: Row, names: ReadonlyMap<string, string>) => (row.customer && names.get(row.customer)) || row.name || row.contract;
 
-export function Summary({ l, detail, exact, lang }: { l: Locale; detail: RunDetail; exact: boolean; lang: string }) {
+export function Summary({ l, detail, exact, lang, context = "" }: { l: Locale; detail: RunDetail; exact: boolean; lang: string; context?: string }) {
   const run = detail.run;
   const approvalDue = run.approvalsPending > 0 ? dueOf(run, "approve") : "";
   return (
     <section className="b08r-summary" aria-labelledby="b08r-summary-title">
-      <h2 className="sr-only" id="b08r-summary-title">{c.summary(l)}</h2>
+      <h2 id="b08r-summary-title">{l === "ko" ? "전체 고객 합계" : l === "ar" ? "إجماليات جميع العملاء" : "Totals for all customers"}</h2>
       <div className="b08r-summary-grid">
         <div className="b08r-tile">
           <h3>{c.chargeHead(l)}</h3>
@@ -49,7 +51,7 @@ export function Summary({ l, detail, exact, lang }: { l: Locale; detail: RunDeta
           <h3>{c.pendingHead(l)}</h3>
           <p>{run.approvalsPending ? c.pendingSome(l, run.approvalsPending) : c.pendingNone(l)}</p>
           {approvalDue && <p className="b08r-due">{c.colDue(l)} <bdi dir="ltr">{when(approvalDue)}</bdi></p>}
-          {run.approvalsPending > 0 && <p><a href={`#/approvals?view=pending${lang ? "&lang=" + lang : ""}`}>{c.decideLink(l)}</a></p>}
+          {run.approvalsPending > 0 && <p><a href={`#/approvals?view=pending${lang ? "&lang=" + lang : ""}${context}`}>{c.decideLink(l)}</a></p>}
         </div>
       </div>
       <div className="b08r-readiness">
@@ -105,6 +107,7 @@ export function MonthPage({ onDirty, tools, l, api, reader, period, params, quer
   const [status,setStatus] = useState("");
   const t = (ko:string,en:string,ar:string) => l==="ko" ? ko : l==="ar" ? ar : en;
   const selected = params.get("row") ?? "";
+  const customer = params.get("customer") ?? "";
   useEffect(() => {
     const mine = ++seq.current;
     setPhase({ kind: "loading" });
@@ -125,7 +128,7 @@ export function MonthPage({ onDirty, tools, l, api, reader, period, params, quer
   }, [selected]);
   const report = useCallback((r: string) => setEvidence(r), []);
   const loaded = phase.kind === "loaded" ? phase.detail : null;
-  const row = loaded?.rows.find((r) => r.contract === selected);
+  const row = loaded?.rows.find((r) => r.contract === selected && (!customer || customer === r.customer));
   useEffect(() => {
     onReview(JSON.stringify({ phase: "bill-run-month", period, status: phase.kind === "problem" ? phase.problem.kind : phase.kind, run: loaded?.run.status ?? null,
       rows: loaded?.rows.map((r) => [r.contract, r.status, r.blockers]) ?? [], selected: row?.contract ?? null, section: detailsOpen ? (section ?? "inputs") : null, evidence: detailsOpen ? evidence : null }));
@@ -141,7 +144,7 @@ export function MonthPage({ onDirty, tools, l, api, reader, period, params, quer
     );
   };
   const back = monthHref("", query, {months:"all"});
-  const closingHref = `#/closing${lang ? "?lang=" + lang : ""}`;
+  const closingHref = `#/closing?${query}`;
   const notes = (
     <div className="b08r-notes">
       <p id="b08r-exact-note">{c.exactNote(l)}</p>
@@ -203,12 +206,16 @@ export function MonthPage({ onDirty, tools, l, api, reader, period, params, quer
   }
   const detail = phase.detail;
   const run = detail.run;
-  const visible = detail.rows.filter(r => (!status || status === r.status) &&
+  const filtered = !!(customer || status || search.trim());
+  const visible = detail.rows.filter(r => (!customer || customer === r.customer) && (!status || status === r.status) &&
     [rowTitle(r,names),r.name,r.contract,r.customer].some(v => v?.toLowerCase().includes(search.trim().toLowerCase())));
-  const select = (contract: string) => monthHref(period, params, { row: contract });
+  const select = (target: Row) => monthHref(period, params, {
+    row: target.contract,
+    customer: customer && target.customer ? target.customer : null,
+  });
   const columns: Column<Row>[] = [
     { key: "customer", header: c.colCustomer(l), label: c.colCustomer(l), rowHeader: true, col: "b08r-c-customer", cell: (r) => (
-      <a id={`b08r-row-${r.contract}`} className="b08r-row-link" href={select(r.contract)} aria-current={r.contract === selected ? "true" : undefined} title={rowTitle(r, names)}>
+      <a id={`b08r-row-${r.contract}`} className="b08r-row-link" href={select(r)} aria-current={r.contract === selected ? "true" : undefined} title={rowTitle(r, names)}>
         <span className="b08r-name" dir="auto">{rowTitle(r, names)}</span>
         {r.name && rowTitle(r, names) !== r.name && <span className="b08r-sub" dir="auto">{r.name}</span>}
       </a>
@@ -225,15 +232,24 @@ export function MonthPage({ onDirty, tools, l, api, reader, period, params, quer
     { key: "blockers", header: c.colBlockers(l), label: c.colBlockers(l), col: "b08r-c-blockers", cellClass: () => "b08r-col-blockers", cell: (r) => firstBlocker(l, r) },
   ];
   const monthOnly = monthHref(period, params, { row: null });
-  const blocking = detail.rows.filter((r) => !rowReady(r)).map((r) => ({ contract: r.contract, title: rowTitle(r, names), href: select(r.contract), held: standingOf(r).kind === "held" }));
+  const blocking = detail.rows.filter((r) => !rowReady(r)).map((r) => ({ contract: r.contract, title: rowTitle(r, names), href: select(r), held: standingOf(r).kind === "held" }));
   return (
     <div className="b08r-month" data-detail={row ? "open" : "closed"}>
       {!row && head}
       {message && <p className="b08r-notice" role="status">{message}</p>}
       {row ? <>
         <div className="mw-bar bill-switch">
-          <a href={monthOnly} onClick={()=>{ focusRow.current=selected; }}><span aria-hidden="true">{l==="ar"?"→":"←"}</span> {t("고객 목록","Customer list","قائمة العملاء")}</a>
-          <select aria-label={c.colCustomer(l)} value={selected} onChange={e=>{ location.hash=select(e.target.value); }}>
+          <a href={monthOnly} onClick={() => {
+            if (!visible.includes(row)) {
+              setSearch("");
+              setStatus("");
+            }
+            focusRow.current = selected;
+          }}><span aria-hidden="true">{l==="ar"?"→":"←"}</span> {t("고객 목록","Customer list","قائمة العملاء")}</a>
+          <select aria-label={c.colCustomer(l)} value={selected} onChange={e => {
+            const target = detail.rows.find(r => r.contract === e.target.value);
+            if (target) location.hash = select(target);
+          }}>
             {detail.rows.map(r=><option key={r.contract} value={r.contract}>{rowTitle(r,names)} · {r.contract}</option>)}
           </select>
           <details className="month-controls">
@@ -244,22 +260,33 @@ export function MonthPage({ onDirty, tools, l, api, reader, period, params, quer
         </div>
         <BillingWorkspace key={row.contract} {...{l,api,reader,names,viewer,query,exact,onDirty,row,run}} title={rowTitle(row,names)} onChanged={changed}/>
       </> : <>
-        <Summary l={l} detail={detail} exact={exact} lang={lang} />
+        <Summary context={operationsSuffix(query)} l={l} detail={detail} exact={exact} lang={lang} />
         <section className="b08r-table-area" aria-labelledby="b08r-table-title">
           <div className="mw-bar">
-            <h2 id="b08r-table-title">{c.tableLabel(l)} <bdi dir="ltr">{visible.length} / {detail.rows.length}</bdi></h2>
-            <input type="search" aria-label={c.colCustomer(l)} placeholder={t("조회된 고객·계약 검색","Search loaded customers or contracts","بحث في العملاء والعقود المحمّلة")} value={search} onChange={e=>setSearch(e.target.value)}/>
+            <h2 id="b08r-table-title">{c.tableLabel(l)}</h2>
+            {customer && <bdi>{names.get(customer) || customer}</bdi>}
+            <input id="run-customer-search" type="search" aria-label={c.colCustomer(l)} placeholder={t("조회된 고객·계약 검색","Search loaded customers or contracts","بحث في العملاء والعقود المحمّلة")} value={search} onChange={e=>setSearch(e.target.value)}/>
             <select value={status} aria-label={c.colStatus(l)} onChange={e=>setStatus(e.target.value)}>
               <option value="">{t("모든 상태","All statuses","كل الحالات")}</option>
               {statusCounts(run).map(g=><option key={g.status} value={g.status}>{rowStatusLabel(l,g.status)}</option>)}
             </select>
+            {filtered && <Button variant="ghost" onClick={() => {
+              setSearch("");
+              setStatus("");
+              if (customer) location.hash = monthHref(period, params, { customer: null });
+              document.getElementById("run-customer-search")?.focus();
+            }}>{lc.clear(l)}</Button>}
           </div>
           {detail.rows.length === 0 ? (
             <p><Sentence text={c.noRows(l)} link={<a href={closingHref}>{c.closingLink(l)}</a>} /></p>
           ) : (
             <>
-              <DataTable id="b08r-customers" l={l} label={c.tableLabel(l)} columns={columns} rows={visible} rowKey={(r) => r.contract} isSelected={(r) => r.contract === selected} className="b08r-wide-table" />
-              <p className="b08r-count" role="status">{detail.next ? c.shownMore(l, detail.rows.length) : c.shownEnd(l, detail.rows.length)}</p>
+              <p className="b08r-count" role="status">
+                {visible.length ? lc.shown(l, visible.length, !!detail.next) : detail.next
+                  ? t("불러온 목록에 일치하는 항목이 없습니다. 더 불러올 수 있습니다.", "No matches in the loaded rows. More rows are available.", "لا توجد نتائج مطابقة في الصفوف المحمّلة. تتوفر صفوف إضافية.")
+                  : lc.noMatch(l)}
+              </p>
+              {visible.length > 0 && <DataTable id="b08r-customers" l={l} label={c.tableLabel(l)} columns={columns} rows={visible} rowKey={(r) => r.contract} isSelected={(r) => r.contract === selected} className="b08r-wide-table" />}
               {more === "failed" && <p className="b08r-error-line" role="alert">{c.moreFailed(l)}</p>}
               {detail.next && <Button busy={more === "busy"} onClick={loadMore}>{c.moreRows(l)}</Button>}
             </>

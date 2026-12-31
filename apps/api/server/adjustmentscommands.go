@@ -27,7 +27,7 @@ var adjustmentFields = map[string][]commands.Field{
 	"retire_approve": {{Name: "subject", Type: commands.ID, Required: true}, {Name: "request", Type: commands.ID, Required: true}, {Name: "request_digest", Type: commands.ID, Required: true}},
 	"retire_cancel":  {{Name: "subject", Type: commands.ID, Required: true}, {Name: "request", Type: commands.ID, Required: true}, {Name: "request_digest", Type: commands.ID, Required: true}},
 	"open":           {{Name: "candidate", Type: commands.ID, Required: true}, {Name: "candidate_digest", Type: commands.ID, Required: true}, {Name: "replaces", Type: commands.ID}, {Name: "replaces_subject", Type: commands.ID}},
-	"add":            {{Name: "revision", Type: commands.ID, Required: true}, {Name: "alias", Type: commands.Text}, {Name: "input_rate", Type: commands.Text}, {Name: "input_basis", Type: commands.Enum, Values: []string{"percent", "scope"}}, {Name: "entry", Type: commands.ID, Required: true}, {Name: "kind", Type: commands.Enum, Values: []string{"fixed", "target_total", "quantity"}, Required: true}, {Name: "line", Type: commands.ID}, {Name: "amount", Type: commands.Text}, {Name: "target", Type: commands.Text}, {Name: "reason", Type: commands.Enum, Values: []string{"source_error", "contract_term", "goodwill", "rounding", "measurement", "other"}, Required: true}, {Name: "evidence", Type: commands.Text, Required: true}, {Name: "finding", Type: commands.ID}, {Name: "from", Type: commands.ID}, {Name: "to", Type: commands.ID}},
+	"add":            {{Name: "revision", Type: commands.ID, Required: true}, {Name: "alias", Type: commands.Text}, {Name: "input_rate", Type: commands.Text}, {Name: "input_basis", Type: commands.Enum, Values: []string{"percent", "scope", "base_line", "base_scope"}}, {Name: "entry", Type: commands.ID, Required: true}, {Name: "kind", Type: commands.Enum, Values: []string{"fixed", "target_total", "quantity"}, Required: true}, {Name: "line", Type: commands.ID}, {Name: "amount", Type: commands.Text}, {Name: "target", Type: commands.Text}, {Name: "reason", Type: commands.Enum, Values: []string{"source_error", "contract_term", "goodwill", "rounding", "measurement", "other"}, Required: true}, {Name: "evidence", Type: commands.Text, Required: true}, {Name: "finding", Type: commands.ID}, {Name: "from", Type: commands.ID}, {Name: "to", Type: commands.ID}},
 	"remove":         {{Name: "revision", Type: commands.ID, Required: true}, {Name: "entry", Type: commands.ID, Required: true}},
 	"submit":         {{Name: "revision", Type: commands.ID, Required: true}, {Name: "digest", Type: commands.ID, Required: true}},
 	"release":        {{Name: "revision", Type: commands.ID, Required: true}, {Name: "subject", Type: commands.ID, Required: true}},
@@ -48,12 +48,12 @@ func validEntryMetadata(f map[string]string) bool {
 	if !hasRate && !hasBasis {
 		return true
 	}
-	if f["kind"] != "fixed" || !adjustmentRate.MatchString(rate) || strings.Trim(rate, "0.") == "" || (basis != "percent" && basis != "scope") {
+	if f["kind"] != "fixed" || !adjustmentRate.MatchString(rate) || strings.Trim(rate, "0.") == "" || (basis != "percent" && basis != "scope" && basis != "base_line" && basis != "base_scope") {
 		return false
 	}
 	id := f["entry"]
 	if strings.HasPrefix(id, "discount-ri-") || strings.HasPrefix(id, "discount-sp-") {
-		return basis == "percent" && strings.HasPrefix(f["amount"], "-")
+		return (basis == "percent" || basis == "base_line") && strings.HasPrefix(f["amount"], "-")
 	}
 	return strings.HasPrefix(id, "discount-general-") && strings.HasPrefix(f["amount"], "-") || strings.HasPrefix(id, "once-") && !strings.HasPrefix(f["amount"], "-")
 }
@@ -153,6 +153,9 @@ func (s *Server) runAdjustment(r adjustmentRecord) (map[string]string, error) {
 	} else if op != "open" {
 		return nil, refuse(commands.PermissionDenied)
 	}
+	if op == "add" && !currentRateBasis(f) {
+		return nil, refuse(commands.InvalidRequest)
+	}
 	if op == "add" && f["line"] == monthlyDocumentLine {
 		return nil, correctionRefuse("line_unknown")
 	}
@@ -196,7 +199,7 @@ func (s *Server) runAdjustment(r adjustmentRecord) (map[string]string, error) {
 			}
 		}
 		if op == "open" || op == "release" {
-			if s.adjustmentPrepared(ws, c) {
+			if s.adjustmentPrepared(ws, c) || s.selfReserved(ws, c) {
 				return nil, correctionRefuse("base_consumed")
 			}
 			c = s.replayERP(c)

@@ -68,10 +68,16 @@ export function ActionList({ l, actions, period, query, seeAll }: { l: Locale; a
   const {profile}=useOperatingMode();
   const { h } = useHomeCopy();
   const { counted, uncounted } = rankActions(actions);
+  const clear = counted.filter(a => lineOf(a).kind==="none");
+  const pending = counted.filter(a => lineOf(a).kind!=="none");
   const item = (a: Action) => <ActionItem key={a.kind} l={l} action={a} period={period} query={query} />;
   return (
     <>
-      {actions.length === 0 ? <p>{h.noActions(l)}</p> : counted.length > 0 && <ol className="u01-actions">{counted.map(item)}</ol>}
+      {actions.length === 0 ? <p>{h.noActions(l)}</p> : pending.length > 0 && <ol className="u01-actions">{pending.map(item)}</ol>}
+      {clear.length>0 && <details className="u01-uncounted" open={!pending.length}>
+        <summary>{l==="ko"?"대기 건이 없는 업무":l==="ar"?"مهام بلا طلبات معلقة":"Tasks with no pending items"} ({clear.length})</summary>
+        <ul className="u01-actions">{clear.map(item)}</ul>
+      </details>}
       {uncounted.length > 0 && (
         <details className="u01-uncounted">
           <summary>{h.notCounted(l)}</summary>

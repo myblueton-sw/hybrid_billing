@@ -26,17 +26,20 @@ const (
 )
 
 type session struct {
-	verifier      identity.Verifier
-	workspace     string
-	csrf          string
-	created       time.Time
-	authenticated time.Time
-	login         string
-	trustEpoch    uint64
-	owner         sessionOwner
-	handle        string
-	idleUntil     time.Time
-	opened        uint64
+	directDemo      bool
+	alternateSample bool
+	sampleBinding   identity.Verifier
+	verifier        identity.Verifier
+	workspace       string
+	csrf            string
+	created         time.Time
+	authenticated   time.Time
+	login           string
+	trustEpoch      uint64
+	owner           sessionOwner
+	handle          string
+	idleUntil       time.Time
+	opened          uint64
 }
 
 type sessions struct {

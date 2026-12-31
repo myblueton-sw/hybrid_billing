@@ -1,3 +1,4 @@
+import { operationsQuery } from "../../../../shared/scope-query";
 import { useCallback, useMemo } from "react";
 import type { ScreenProps } from "../../../../shared/types";
 import { useLocation } from "../../../../shared/navigation";
@@ -26,7 +27,9 @@ export default function Screen({ locale: l, onState }: ScreenProps) {
   );
   const selection = selectionOf(query);
   const review = useCallback((state: string) => onState(JSON.stringify({ screen: "U02", review: JSON.parse(state) }), items), [onState]);
-  const billRuns = <a href={"#/billing-runs" + (query.get("lang") ? "?lang=" + encodeURIComponent(query.get("lang")!) : "")}>{c.billRuns(l)}</a>;
+  const context = operationsQuery(query);
+  if (query.get("lang")) context.set("lang", query.get("lang")!);
+  const billRuns = <a href={"#/billing-runs" + (context.size ? "?" + context : "")}>{c.billRuns(l)}</a>;
   return (
     <section className="u02-screen" data-layout="containers" data-u02-route={selection.kind} aria-label={c.pageLabel(l)}>
       <p className="u02-rights"><Fill text={c.unavailable(l)} values={{ link: billRuns }} /></p>

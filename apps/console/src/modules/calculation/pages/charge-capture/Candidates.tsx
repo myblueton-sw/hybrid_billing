@@ -66,10 +66,13 @@ function Request({ ctx, d, onPreview }: { ctx: Ctx; d: CandidateDetail; onPrevie
   const [target, setTarget] = useState(() => newId("charge", new Date()));
   const [done, setDone] = useState("");
   if (done) return <Requested l={l} id={done} onPreview={onPreview} />;
-  if (!open) return <div className="live-buttons"><Button type="button" onClick={() => setOpen(true)}>{c.request(l)}</Button></div>;
+  if (d.renewal === "blocked") return <p className="live-note-rule">{c.renewalBlocked(l)}</p>;
+  const renew = d.renewal === "recalculated";
+  const action = renew ? c.renew(l) : c.request(l);
+  if (!open) return <div className="live-buttons"><Button type="button" onClick={() => setOpen(true)}>{action}</Button></div>;
   return (
-    <CommandPanel l={l} api={api} command="financial_charge.request" target={target} expected={revision} proposal={false} action={c.request(l)} refusalTitle={c.refused(l)}
-      fixed={{ candidate: d.id, digest: d.digest }} note={<p>{c.requestNote(l)}</p>}
+    <CommandPanel l={l} api={api} command="financial_charge.request" target={target} expected={revision} proposal={false} action={action} refusalTitle={c.refused(l)}
+      fixed={{ candidate: d.id, digest: d.digest, ...(renew ? { correction: "demo_reapproval" } : {}) }} note={<p>{renew ? c.renewalNote(l) : c.requestNote(l)}</p>}
       facts={[[c.requestId(l), <Mono v={target} />], [c.candidate(l), <Mono v={d.id} />], [c.digest(l), <Mono v={d.digest} />], [c.totals(l), <bdi dir="ltr">{`${d.total} ${d.currency}`}</bdi>]]}
       describe={(err) => (err instanceof AdminError ? c.requestCode(l, err.code) : "")} final={(err) => err instanceof AdminError && err.code === "evidence_stale"} onSignedOut={onSignedOut}
       onClose={() => { setOpen(false); setTarget(newId("charge", new Date())); }} onDone={() => { setOpen(false); setDone(target); }} />

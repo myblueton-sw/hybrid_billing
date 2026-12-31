@@ -1,3 +1,4 @@
+import { coefficient, queryParts, type FocusQuery } from "../../../shared/focus-query";
 import { request, ServiceError } from "../pages/live-imports/api";
 export { ServiceError };
 export type Basis = "billed_cost" | "effective_cost";
@@ -50,6 +51,7 @@ export type FocusRow = {
   ordinal: string;
 };
 export type OverviewData = {
+  focusQuery?: FocusQuery;
   schema: 1;
   scale: 18;
   snapshot: string;
@@ -298,6 +300,34 @@ export function validOverview(
     return false;
   }
 }
+export function nativeQuery(data: OverviewData): FocusQuery {
+  const { basis, period } = data.selection;
+  function total(a: Amount) {
+    const m = a[basis];
+    const digits = m.coefficient?.replace(/^-/, "").padStart(19, "0");
+    const sum = digits ? (m.coefficient!.startsWith("-") ? "-" : "") +
+      digits.slice(0,-18) + "." + digits.slice(-18) : null;
+    const coverage = !m.present ? "unavailable" as const :
+      m.missing ? "partial" as const : "complete" as const;
+    return { sum, coverage, matched: a.rows, known: m.present };
+  }
+  return {
+    measure: basis === "billed_cost" ? "BilledCost" : "EffectiveCost",
+    matched: data.row_count,
+    partitions: data.amounts.map(amount => {
+      const unit = amount.currency;
+      return {
+        ...total(amount), unit, kind: "supplier", additive: true,
+        groups: data.providers.flatMap(p => p.amounts.filter(a => a.currency === unit)
+          .map(a => ({...total(a), key: [p.provider] as [string]}))),
+        buckets: data.months.filter(m => period === "all" || period === m.period)
+          .flatMap(m => m.amounts.filter(a => a.currency === unit)
+            .map(a => ({...total(a), start: m.period}))),
+      };
+    }),
+  };
+}
+
 export async function loadOverview(
   query: URLSearchParams,
   signal: AbortSignal,
@@ -310,5 +340,24 @@ export async function loadOverview(
   );
   if (!validOverview(data, query))
     throw new ServiceError("response_invalid", "");
+  try {
+    const basis = data.selection.basis;
+    if (data.focusQuery === undefined) data.focusQuery = nativeQuery(data);
+    const parts = queryParts(data.focusQuery, basis === "billed_cost" ? "BilledCost" : "EffectiveCost", "supplier", data.row_count);
+    if (data.amounts.length !== parts.length) throw Error();
+    for (const p of parts) {
+      const a = data.amounts.find(x => x.currency === p.unit);
+      const sum = p.sum === null ? null : String(coefficient(p.sum));
+      if (!a || a.rows !== p.matched || a[basis].present !== p.known || a[basis].coefficient !== sum) throw Error();
+      for (const g of p.groups) {
+        const row = data.providers.find(x => x.provider === g.key[0])?.amounts.find(x => x.currency === p.unit);
+        if (!row || row.rows !== g.matched || row[basis].present !== g.known ||
+            row[basis].coefficient !== (g.sum === null ? null : String(coefficient(g.sum)))) throw Error();
+      }
+      a[basis] = { coefficient: sum, present: p.known, missing: p.matched - p.known };
+    }
+  } catch {
+    throw new ServiceError("response_invalid", "");
+  }
   return data;
 }

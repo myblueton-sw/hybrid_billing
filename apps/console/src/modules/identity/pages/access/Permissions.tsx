@@ -1,3 +1,4 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
 import { AppliedFilters, ListPager, ListSummary, type Chip } from "../../../../shared/list/ListParts";
 import { lc } from "../../../../shared/list/list-copy";
 import { sizeFor, sizeRefused } from "../../../../service/query-settings";
@@ -14,7 +15,7 @@ import { accessText, revocable, stateLine } from "./live-model";
 import { p } from "./permission-copy";
 import { q, v } from "./request-copy";
 import { breakable } from "./who";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 
 type Change = (extra: Record<string, string | null>, push?: boolean) => void;
 const prefix = "acc_";
@@ -173,7 +174,7 @@ function Filters({ l, filters, actions, onParams, onSent }: { l: Locale; filters
     <section className="access-filters list-filters" data-open={open ? "true" : "false"} aria-labelledby="acc-filters-title">
       <h3 id="acc-filters-title" className="list-filters-title">{lc.filters(l)}</h3>
       <Button type="button" className="access-filters-toggle" aria-expanded={open} aria-controls="access-filter-form" onClick={() => setOpen(!open)}>{lc.toggle(l, filters.applied)}</Button>
-      <form id="access-filter-form" className="access-filter-form" onSubmit={submit} noValidate>
+      <LiveFilterForm id="access-filter-form" className="access-filter-form" onSubmit={submit} noValidate>
       <div className="list-filter-grid">
         {text("q", qcopy(l, "search"), p.searchHint(l), false)}
         {text("subject", p.holderId(l), p.holderHint(l))}
@@ -189,10 +190,9 @@ function Filters({ l, filters, actions, onParams, onSent }: { l: Locale; filters
         </div>
       </div>
       <div className="live-buttons">
-        <Button type="submit" className="access-apply">{qcopy(l, "apply")}</Button>
         <Button type="button" className="access-reset" onClick={reset}>{qcopy(l, "reset")}</Button>
       </div>
-      </form>
+      </LiveFilterForm>
     </section>
   );
 }
@@ -310,7 +310,7 @@ export function PermissionList({ l, api, self, params, onParams, generation, pag
           <div className="live-buttons">
             {read.error instanceof AdminError && read.error.failure === "unauthenticated"
               ? <Button type="button" onClick={onSignOut}>{w.signInAgain(l)}</Button>
-              : <Button type="button" onClick={sizeRefused(read.error) ? onRefresh : reload}>{w.reload(l)}</Button>}
+              : <RefreshButton type="button" onClick={sizeRefused(read.error) ? onRefresh : reload}>{w.reload(l)}</RefreshButton>}
             {!sizeRefused(read.error) && <Button type="button" onClick={() => { trail.clear(); go(null); }}>{qcopy(l, "first")}</Button>}
           </div>
         </section>

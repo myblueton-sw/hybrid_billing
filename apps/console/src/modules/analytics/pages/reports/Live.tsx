@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "../../../../shared/types";
 import { useAdminClient } from "../../../../service/context";
+import { lc } from "../../../../shared/list/list-copy";
 import { Button } from "../../../../shared/controls/Button";
 import { Denied, SignedOut } from "../../../../shared/state-view/SignedOut";
 import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
@@ -11,6 +12,7 @@ import { loadReport, providerNone, reportOf, reportPath, type Dimension, type Re
 import { billRunHref, billRunsHref, homeHref, currentMonth, drillHref, drillTabs, fxRecordsHref, legacyOf, marginShown, reportHref, scopeOf, tabKeys, tabs } from "./model";
 import { useReportCopy } from "./copy";
 import { FxEquation, FxTable, Ltr, MarginTable, MonthList, RowLink, TotalsBlock, Fill, type Named } from "./Parts";
+import { AdjustmentSummary } from "./AdjustmentSummary";
 import "./reports.css";
 
 export const items = [
@@ -18,7 +20,7 @@ export const items = [
   "R01:table:margin", "R01:table:fx", "R01:months", "R01:detail:drill", "R01:detail:fx", "R01:detail:run", "R01:state:loading", "R01:state:empty", "R01:state:failed", "R01:state:denied",
 ];
 
-type Phase = { kind: "loading" } | { kind: "loaded"; report: Report & { partial: boolean } } | { kind: "problem"; problem: Problem };
+type Phase = { kind: "loading" } | { kind: "loaded"; scopeKey: string; source: Reader; report: Report & { partial: boolean } } | { kind: "problem"; problem: Problem };
 type Options = { customers: { id: string; name: string }[]; more: boolean; providers: { id: string; recorded: boolean }[] };
 
 const go = (href: string) => { location.hash = href; };
@@ -55,7 +57,7 @@ export default function ReportsLive({ locale: l, params, onState, onDirty }: { l
     const mine = ++seq.current;
     setPhase({ kind: "loading" });
     loadReport(reader, scope.query).then(
-      (report) => { if (mine === seq.current) setPhase({ kind: "loaded", report }); },
+      (report) => { if (mine === seq.current) setPhase({ kind: "loaded", scopeKey:key, source:reader, report }); },
       (error) => { if (mine === seq.current) setPhase({ kind: "problem", problem: problemOf(error) }); },
     );
     const providerQuery = { ...scope.query, by: "provider" as Dimension, provider: "", after: "" };
@@ -65,7 +67,7 @@ export default function ReportsLive({ locale: l, params, onState, onDirty }: { l
     );
   }, [key, reader, turn]);
   const selected = params.get("row") ?? "";
-  const report = phase.kind === "loaded" ? phase.report : null;
+  const report = phase.kind === "loaded" && phase.scopeKey===key && phase.source===reader ? phase.report : null;
   const by = scope?.query.by ?? "month";
   const selectedRow = report?.rows.find((r) => `${r.basis}:${r.key}` === selected) ?? null;
   useEffect(() => {
@@ -85,10 +87,6 @@ export default function ReportsLive({ locale: l, params, onState, onDirty }: { l
   return (
     <section className="r01-screen" data-layout="containers" data-detail={selectedRow ? "open" : undefined} aria-label={c.t(l, "pageLabel")}>
       <h2 className="visually-hidden">{c.t(l, "heading")}</h2>
-      {scope && <p className="r01-basis">
-        {l==="ko"?"요율 계산 기준입니다. 승인된 조정은 월별 청구에서 확인하세요.":l==="ar"?"تستند الأرقام إلى التسعير. راجع التسويات المعتمدة في الفوترة الشهرية.":"Based on rated charges. Review approved adjustments in monthly billing."}{" "}
-        <a href={`#/billing-runs/${encodeURIComponent(scope.query.to)}?lang=${l}`}>{l==="ko"?"전체 고객":l==="ar"?"كل العملاء":"All customers"} · <bdi>{scope.query.to}</bdi></a>
-      </p>}
       <form className="r01-scope" aria-label={c.t(l, "scopeLabel")} onSubmit={(e) => e.preventDefault()}>
         <label>{c.t(l, "from")}
           <input type="month" value={scope?.query.from ?? ""} max={scope?.query.to} onChange={(e) => e.target.value && go(reportHref(params, { from: e.target.value }))} />
@@ -116,6 +114,11 @@ export default function ReportsLive({ locale: l, params, onState, onDirty }: { l
             {options.providers.some((p) => !p.recorded) && <option value={providerNone}>{c.t(l, "providerNone")}</option>}
           </select>
         </label>
+        {(scope?.query.customer || scope?.query.provider || params.has("from") || params.has("to") || typed) &&
+          <Button variant="ghost" onClick={() => {
+            setTyped("");
+            go(reportHref(params, { from: null, to: null, provider: null, customer: null }));
+          }}>{lc.clear(l)}</Button>}
       </form>
       {scope?.shortened && <p className="r01-meta" role="status">{c.t(l, "rangeTooLong", { to: scope.query.to })}</p>}
       <details className="r01-about">
@@ -125,6 +128,14 @@ export default function ReportsLive({ locale: l, params, onState, onDirty }: { l
         <p>{c.t(l, "aboutCharge")}</p>
         {report && <p className="r01-meta"><Ltr v={report.amountBasis} /> · <Ltr v={report.costRule} /> · {c.t(l, "asOf", { time: report.asOf })}</p>}
       </details>
+      {scope && report && !report.partial && by==="month" && report.by==="month" && !scope.query.provider &&
+        <AdjustmentSummary key={key+":"+turn} reader={reader} report={report} customer={scope.query.customer} l={l}/>}
+      {scope && <p className="r01-basis">
+        {l==="ko"?"아래 마진 분석은 조정 전 기준입니다.":l==="ar"?"تحليل الهامش أدناه قبل التسويات.":"The margin analysis below excludes adjustments."}{" "}
+        <a href={billRunHref(scope.query.to, params)}>
+          {l==="ko"?"조정 후 월별 청구 보기":l==="ar"?"الفوترة بعد التسويات":"Monthly billing after adjustments"} · <bdi>{scope.query.to}</bdi> · <bdi>{scope.query.customer ? options.customers.find(o => o.id === scope.query.customer)?.name || scope.query.customer : c.t(l, "allCustomers")}</bdi>
+        </a>
+      </p>}
       <nav className="tab-list r01-tabs" aria-label={c.t(l, "tabsLabel")}>
         {tabs.map((t) => <a key={t} href={reportHref(params, { view: t })} aria-current={t === by ? "page" : undefined}>{c.t(l, tabKeys[t])}</a>)}
       </nav>

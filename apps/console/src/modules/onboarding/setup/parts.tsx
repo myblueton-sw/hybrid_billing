@@ -87,6 +87,7 @@ export function External({ l, href, children }: { l: Locale; href: string; child
 }
 
 const problemKey: Record<Problem, CopyKey> = {
+  overlap: "err.overlap",
   signedOut: "err.other",
   denied: "err.denied",
   busy: "err.busy",

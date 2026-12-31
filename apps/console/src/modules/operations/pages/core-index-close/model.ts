@@ -1,3 +1,4 @@
+import { operationsQuery } from "../../../../shared/scope-query";
 import type { ContractParty, Cycle, Item, Progress, Stage } from "./api";
 import { closingStages, validCycleID } from "./api";
 
@@ -10,7 +11,9 @@ export function closeStanding(cycle: Cycle): CloseStanding {
 
 function carried(query: URLSearchParams): string {
   const lang = query.get("lang");
-  return lang ? "lang=" + encodeURIComponent(lang) : "";
+  const next = operationsQuery(query);
+  if (lang) next.set("lang", lang);
+  return next.toString();
 }
 
 function withQuery(path: string, parts: string[]): string {

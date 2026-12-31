@@ -508,6 +508,7 @@ var fxStageReads = map[string]bool{"fx_policy_approval_policy.inspect": true, "f
 var holdRoutes = map[string]holdRule{
 	"/api/v1/me/sessions/selections":         {holdAllow, "prepares a read-only own-session snapshot without changing authority"},
 	"/api/v1/commands/{command}":             {holdPerCommand, "each command follows the command table"},
+	"/api/v1/internal-months":                {holdRefuse, "internal monthly cost snapshots require a trusted workspace"},
 	"/api/v1/intake/uploads":                 {holdPerCommand, "runs intake.source_upload through the command table"},
 	"/api/v1/intake/artifacts/{id}/reattach": {holdPerCommand, "runs intake.source_reattach through the command table"},
 	"/api/v1/me/sessions/end":                {holdAllow, "ends sessions"},

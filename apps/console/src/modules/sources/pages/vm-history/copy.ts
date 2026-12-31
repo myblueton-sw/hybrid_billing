@@ -6,6 +6,8 @@ export const copyStatus: Record<Locale, "plan" | "draft"> = { en: "plan", ko: "d
 
 const words = {
   title: ["Metering and asset history", "계측·자산 이력", "سجل القياس والأصول"],
+  sampleHistory: ["Demo inventory only. Collection checkpoints and billing approvals are separate.", "데모 자산 이력입니다. 실제 수집 기록과 청구 승인 내역은 포함하지 않습니다.", "سجل أصول تجريبي لا يشمل عمليات الجمع الفعلية أو موافقات الفوترة."],
+  sampleAssets: ["View assets", "자산 이력 보기", "عرض سجل الأصول"],
   syntheticTag: ["Synthetic data — not countable", "합성 데이터 — 집계 불가", "بيانات اصطناعية — غير قابلة للاحتساب"],
   syntheticResult: ["Synthetic source — never countable for billing.", "합성 원천 — 청구에 절대 집계되지 않습니다.", "مصدر اصطناعي — لا يُحتسب للفوترة أبداً."],
   rightsView: ["You can view VM history.", "VM 이력을 볼 수 있습니다.", "يمكنك عرض سجل الأجهزة الافتراضية."],

@@ -1,3 +1,4 @@
+import { operationsQuery } from "../../../../shared/scope-query";
 import type { AccountCounts, ListPage, NextAction } from "./hub-api";
 import { validId, validPeriod } from "./hub-api";
 
@@ -17,7 +18,7 @@ export function landingOf(view: string | null): Landing {
 }
 
 export function carried(query: URLSearchParams): URLSearchParams {
-  const next = new URLSearchParams();
+  const next = operationsQuery(query);
   for (const k of ["lang", "service", "review"]) {
     const v = query.get(k);
     if (v !== null) next.set(k, v);

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 const args=Object.fromEntries(process.argv.slice(2).flatMap((v,i,a)=>v.startsWith('--')?[[v.slice(2),a[i+1]]]:[]));
 const lang=args.lang??'en';assert.ok(['en','ko','ar'].includes(lang));
 const words={
+ 'Next page':['다음 페이지','الصفحة التالية'],
  'Propose protected settings rules':['보호된 설정 규칙 제안','اقتراح قواعد الإعدادات المحمية'],
  'Confirm protected settings rules':['보호된 설정 규칙 확인','تأكيد قواعد الإعدادات المحمية'],
  'Review before sending':['전송 전 검토','المراجعة قبل الإرسال'],
@@ -32,7 +33,7 @@ for(const name of people){cookies[name]=process.env['HB_ISSUANCE_SETUP_BROWSER_'
 const {chromium}=createRequire(import.meta.url)(args['playwright-module']);const browser=await chromium.launch({headless:true,executablePath:args.chromium});
 await mkdir(args.output,{recursive:true});
 const evidence={mode:'actual isolated server and separate synthetic human sessions',lang,errors:[],commands:[],refusals:[],cases:[]};let stage='setup';
-async function client(who){const cookie=cookies[who],context=await browser.newContext({viewport:{width:1440,height:1000}}),page=await context.newPage(),split=cookie.indexOf('=');await context.addCookies([{name:cookie.slice(0,split),value:cookie.slice(split+1),url:args.url,httpOnly:true,sameSite:'Strict'}]);page.on('pageerror',()=>evidence.errors.push('page_runtime_error'));await page.route('**/api/**',async route=>{const u=new URL(route.request().url());if(u.pathname.includes('/commands/'))evidence.commands.push(who.toLowerCase()+' '+u.pathname.split('/').at(-1));if(drop&&route.request().method()==='POST'&&u.pathname.endsWith(drop)){evidence.dropped=(evidence.dropped??0)+1;drop='';await route.abort('failed');return;}const response=await route.fetch({url:args.api+u.pathname+u.search});if(response.status()>=400){const body=await response.json().catch(()=>({}));if(!(u.pathname==='/api/v1/auth/demo'&&response.status()===404&&body.code==='unsupported_command'))evidence.refusals.push({who:who.toLowerCase(),path:u.pathname,status:response.status(),code:typeof body.code==='string'&&/^[a-z_]{1,80}$/.test(body.code)?body.code:'unavailable'});}await route.fulfill({response});});return page;}
+async function client(who){const cookie=cookies[who],context=await browser.newContext({viewport:{width:1440,height:1000}}),page=await context.newPage(),split=cookie.indexOf('=');await context.addCookies([{name:cookie.slice(0,split),value:cookie.slice(split+1),url:args.url,httpOnly:true,sameSite:'Strict'}]);page.on('pageerror',()=>evidence.errors.push('page_runtime_error'));await page.route('**/api/**',async route=>{const u=new URL(route.request().url());if(u.pathname.includes('/commands/'))evidence.commands.push(who.toLowerCase()+' '+u.pathname.split('/').at(-1));if(drop&&route.request().method()==='POST'&&u.pathname.endsWith(drop)){evidence.dropped=(evidence.dropped??0)+1;drop='';await route.abort('failed');return;}const response=await route.fetch({url:args.api+u.pathname+u.search});if(response.status()>=400){const body=await response.json().catch(()=>({}));if(!(response.status()===404&&((u.pathname==='/api/v1/auth/demo'&&body.code==='unsupported_command')||(route.request().method()==='GET'&&u.pathname==='/api/v1/portal/cases/access'&&body.code==='not_found'))))evidence.refusals.push({who:who.toLowerCase(),path:u.pathname,status:response.status(),code:typeof body.code==='string'&&/^[a-z_]{1,80}$/.test(body.code)?body.code:'unavailable'});}await route.fulfill({response});});return page;}
 const pages={};for(const name of people)pages[name]=await client(name);
 const {FIRST:first,SECOND:second,THIRD:third,MEMBER:member,REQUESTER:requester,VERIFIER:verifier}=pages;
 const all=Object.values(pages);
@@ -97,8 +98,23 @@ try{
  }
 
  stage='statement-withdraw';await documents(third,'statements','#o03-statement-steps');await third.locator('.o03-statements-table tbody tr').first().waitFor();await idle(third);
- assert.equal(await third.locator('.o03-statements-table tbody button').count(),1,'withdrawal is offered on other than the one unused statement of this person');
- await third.locator('.o03-statements-table tbody button').click();await steps(third).locator('.o03-setup-review').waitFor();await steps(third).getByRole('button',{name:w('Withdraw statement'),exact:true}).click();
+ const statements=third.locator('.o03-statements-table tbody');
+ const next=third.locator('.o03-part').getByRole('button',{name:w('Next page'),exact:true});
+ const unused=statements.locator('tr').filter({hasText:'screen-unused-statement'});
+ const seen=new Set();
+ while(!await unused.count()){
+  assert.equal(await statements.locator('button').count(),0,'only the unused statement may be withdrawn');
+  const firstId=await statements.locator('tr').first().locator('details p.live-mono').textContent();
+  assert.ok(!seen.has(firstId),'statement page was repeated');
+  seen.add(firstId);
+  assert.ok(await next.isVisible(),'unused statement missing from all pages');
+  await next.click();
+  await statements.getByText(firstId,{exact:true}).waitFor({state:'detached'});
+  await idle(third);
+  await statements.locator('tr').first().waitFor();
+ }
+ assert.equal(await statements.locator('button').count(),1,'withdrawal is offered on other than the one unused statement of this person');
+ await unused.getByRole('button',{name:w('Withdraw statement')+': screen-unused-statement',exact:true}).click();await steps(third).locator('.o03-setup-review').waitFor();await steps(third).getByRole('button',{name:w('Withdraw statement'),exact:true}).click();
  await third.locator('.o03-statements-table tbody button').waitFor({state:'detached'});await idle(third);await shot(third,'statement-withdrawn');done('an unused statement withdrawn by its author');
 
  stage='term-apply';await terms(third);
@@ -125,7 +141,7 @@ try{
  await outcome(second,1);await shot(second,'rules-confirmed');assert.equal(await steps(second).getByRole('button').count(),0);done('rules confirmed by the second governor');
 
  stage='channel-register';await documents(third,'channels','#o03-channel-steps');
- await button(third,w('Register verification channel')).click();await third.locator('#o03-register-reason').waitFor();
+ await button(third,w('Register verification channel')).click();await third.locator('input[name=o03-channel-subject]').first().waitFor();
  await steps(third).locator('input[name=o03-channel-subject]').nth(1).check();await steps(third).locator('input[name=o03-channel-kind]').nth(2).check();await steps(third).locator('input[name=o03-channel-reference]').nth(0).check();
  await third.locator('#o03-register-statement').fill('Synthetic statement: I registered the portal channel from the signed form.');await third.locator('#o03-register-locator').fill('Synthetic folder 12');await third.locator('#o03-register-reason').fill('Synthetic reason for the portal channel');
  await send(third,w('Register verification channel'));await third.locator('.o03-part-table tbody tr').waitFor();await idle(third);await shot(third,'channel-registered');

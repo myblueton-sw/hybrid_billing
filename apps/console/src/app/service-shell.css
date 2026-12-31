@@ -457,7 +457,7 @@
 .service-navigation details > a {
   min-block-size: var(--nav-child-h);
   margin-block-start: var(--space-2);
-  padding-inline-start: 50px;
+  padding-inline-start: calc(var(--space-48) + var(--space-2));
   font-weight: var(--weight-regular);
 }
 .service-navigation summary::-webkit-details-marker {
@@ -801,4 +801,17 @@
     font-size: var(--font-size-badge);
     white-space: normal;
   }
+}
+
+.service-shell .service-navigation .service-business .service-more > summary::before {
+  content: none;
+}
+.service-shell .service-navigation .service-business .service-more > summary {
+  min-block-size: var(--nav-child-h);
+  padding-inline-start: calc(var(--space-40) + var(--space-2));
+  font-weight: var(--weight-regular);
+  color: var(--text-muted);
+}
+.service-shell .service-navigation .service-business .service-more > a {
+  padding-inline-start: var(--space-64);
 }

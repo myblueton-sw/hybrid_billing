@@ -1,7 +1,7 @@
 import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import type { Locale } from "../../../../shared/types";
 import type { AdminClient, CommandId } from "../../../../service/admin";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 import { CommandPanel, type FieldSpec } from "../../../../shared/preservation/CommandPanel";
 import "../../../identity/pages/users/live.css";
 import "../../../../shared/preservation/preservation.css";
@@ -25,7 +25,7 @@ const describe = (l: Locale, onReload: () => void) => (err: unknown): ReactNode 
     return (
       <>
         <p>{refusalText(l, code)}</p>
-        <Button id="b01-reload" variant="secondary" onClick={onReload}>{c.reload(l)}</Button>
+        <RefreshButton id="b01-reload" variant="secondary" onClick={onReload}>{c.reload(l)}</RefreshButton>
       </>
     );
   }

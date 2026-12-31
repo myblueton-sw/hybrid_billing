@@ -1,3 +1,4 @@
+import { InternalMonths } from "../../../onboarding/setup/InternalMonths";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "../../../../shared/types";
 import { useAdminClient, useService } from "../../../../service/context";
@@ -137,6 +138,7 @@ export default function Screen({ locale: l, params, view, objectId, onState, onD
   const review = useCallback((r: string) => onState(JSON.stringify({ screen: "B08", exact, review: JSON.parse(r) }), items), [onState, exact]);
   return (
     <section className="b08r-screen" data-layout="containers" data-b08-route={landing.kind} aria-label={c.listLabel(l)}>
+      {!charge && service && <InternalMonths l={l} history />}
       {landing.kind !== "month" && <div className="b08r-head"><p className="b08r-rights">{c.rights(l)}</p>{exactToggle}</div>}
       {landing.kind === "month" && charge ? (
         <ChargeDetail key={`${landing.period}|${charge}`} l={l} reader={reader} period={landing.period} contract={charge} query={query} exact={exact} names={names} onReview={review} tools={exactToggle} />

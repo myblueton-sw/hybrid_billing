@@ -8,7 +8,7 @@ import { c } from "../../../../service/copy";
 import { a } from "./live-copy";
 import { pc } from "./person-copy";
 import { w } from "../users/live-copy";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 
 const pageSize = 25;
 type Read = { state: "searching" } | { state: "failed"; term: string; error: unknown } | { state: "ready"; term: string; page: SubjectPage };
@@ -83,7 +83,7 @@ export function PersonPicker({ l, api, id, self, pageLimit, onRefresh, chosen, e
         <div className="live-error person-failed" role="alert">
           <p>{sizeRefused(read.error) ? qcopy(l, "readSizeRefused") : pc.failed(l)}{chosen ? " " + pc.kept(l) : ""}</p>
           {sizeRefused(read.error)
-            ? <Button type="button" onClick={() => { focus.current = "input"; onRefresh(); }}>{w.reload(l)}</Button>
+            ? <RefreshButton type="button" onClick={() => { focus.current = "input"; onRefresh(); }}>{w.reload(l)}</RefreshButton>
             : <Button type="button" onClick={() => { focus.current = "input"; setTries((n) => n + 1); }}>{c.tryAgain(l)}</Button>}
         </div>
       )}

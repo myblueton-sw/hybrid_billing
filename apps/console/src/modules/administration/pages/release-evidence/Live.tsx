@@ -29,7 +29,7 @@ import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
 import "../../console-stack.css";
 import "./live.css";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 
 type Props = {
   locale: Locale;
@@ -373,7 +373,7 @@ export default function LiveReleaseEvidence({ locale: l, view: rawView, params, 
         {page && (
           <>
             <div><dt>{k.workspace(l)}</dt><dd><Known l={l} value={session.workspace} /></dd></div>
-            <div><dt>{k.revision(l)}</dt><dd><Known l={l} value={page.revision} /></dd></div>
+            <div><dt className="visually-hidden">{k.revision(l)}</dt><dd><details className="audit-fold"><summary>{k.revision(l)}</summary><Known l={l} value={page.revision} /></details></dd></div>
             <div><dt>{k.now(l)}</dt><dd><Stamp l={l} at={page.now} /></dd></div>
             {page.state === "configured" && (
               <div>
@@ -384,7 +384,7 @@ export default function LiveReleaseEvidence({ locale: l, view: rawView, params, 
           </>
         )}
       </dl>
-      <Button type="button" className="p05-reload" onClick={() => refresh()}>{k.reload(l)}</Button>
+      <RefreshButton type="button" className="p05-reload" onClick={() => refresh()}>{k.reload(l)}</RefreshButton>
     </div>
   );
 
@@ -439,15 +439,17 @@ export default function LiveReleaseEvidence({ locale: l, view: rawView, params, 
       {scopeBar}
       {page && configured && (
         <div className="p05-frame">
-          <div className="p05-frame-main">
-            <p className="p05-statement"><strong>{k.statementLead(l)}</strong> {k.statement(l)}</p>
+          <details className="task-guide">
+            <summary>{l==="ko"?"작업하려면 설치 관리 권한이 필요합니다":l==="ar"?"تتطلب الإجراءات صلاحية إدارة التثبيت":"Actions require installation administration"}</summary>
+            <p className="p05-note">{k.permission(l)}</p>
+          </details>
+          <details className="task-guide">
+            <summary>{k.statementLead(l)}</summary>
+            <p className="p05-statement">{k.statement(l)}</p>
             <CandidateLine l={l} page={page} />
-          </div>
-          <div className="p05-frame-notes">
             <OriginNote l={l} origin={originOf(page, view)} />
             <p className="p05-note">{k.openDecisions(l)}</p>
-            <p className="p05-note">{k.permission(l)}</p>
-          </div>
+          </details>
         </div>
       )}
       <p className="visually-hidden" role="status">{announce}</p>

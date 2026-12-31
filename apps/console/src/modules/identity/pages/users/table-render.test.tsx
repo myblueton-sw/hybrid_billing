@@ -6,6 +6,7 @@ import React from "react";
 import type { Locale } from "../../../../shared/types";
 import type { UserRow } from "../../../../service/admin";
 import { w } from "./live-copy";
+import { Stamp } from "./Stamp";
 
 const assetStub = /\.(css|svg)(\?.*)?$/;
 if (typeof nodeModule.registerHooks === "function") nodeModule.registerHooks({ load: (url, context, next) => (assetStub.test(url) ? { format: "module", source: "export default ''", shortCircuit: true } : next(url, context)) });
@@ -61,5 +62,15 @@ test("an unrecognised account state, membership state or role is shown as unknow
         assert.notEqual(c.body, w.active(l), l + view + c.label);
       }
     }
+  }
+});
+
+test("pending invitations remain visible alongside both password link types", () => {
+  for (const l of langs) for (const link_purpose of ["set", "reset"] as const) {
+    const user = { ...none, password_set: link_purpose === "reset", link_purpose, link_expires: "2026-11-19T11:00:00Z", invitation_expires: "2026-11-20T10:00:00Z" };
+    const html = renderToStaticMarkup(<Table l={l} view="users" users={[user]} selected="" onOpen={() => {}} sel={sel} serverTime="2026-11-19T10:00:00Z" />);
+    assert.ok(html.includes(w.invitationPending(l, "{at}").split("{at}")[0]));
+    assert.ok(html.includes(renderToStaticMarkup(<Stamp l={l} iso={user.link_expires} zone={false} />)));
+    assert.ok(html.includes(renderToStaticMarkup(<Stamp l={l} iso={user.invitation_expires} zone={false} />)));
   }
 });

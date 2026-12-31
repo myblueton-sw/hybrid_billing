@@ -52,7 +52,7 @@ func applicationApplicability(p financialIssuanceApplication) error {
 		return bad()
 	}
 	digest, err = financialEvidenceDigest("issuance_source", s)
-	if err != nil || digest != p.Source.Digest || s.Schema != "hb_issuance_source_v1" || s.Profile != financialFinalAmountProfile {
+	if err != nil || digest != p.Source.Digest || !((selfSetup(c.Spec) && s.Schema == selfSchema && s.Profile == selfProfile && s.Result == "" && s.ApplicationReceipt == "") || (!selfSetup(c.Spec) && s.Schema == "hb_issuance_source_v1" && s.Profile == financialFinalAmountProfile)) {
 		return bad()
 	}
 	scope := c.Scope
@@ -93,7 +93,7 @@ func (a *financialIssuance) draftApplication(workspace, actor, capability, confi
 	if err != nil {
 		return financialIssuanceApplication{}, err
 	}
-	source, err := a.server.financialIssuanceSourceLocked(workspace, finalRequest, finalDigest, actor)
+	source, err := a.server.draftSource(workspace, finalRequest, finalDigest, actor)
 	if err != nil {
 		return financialIssuanceApplication{}, err
 	}

@@ -1,6 +1,6 @@
 @media screen {
   .service-shell .planning-main:has([data-workspace-page]) {
-    padding-inline: clamp(16px, 1.8vw, 28px);
+    padding-inline: clamp(var(--space-16), 1.8vw, calc(var(--space-24) + var(--space-4)));
   }
   .service-shell #main .page-header {
     display: grid;
@@ -18,7 +18,7 @@
   .service-shell #main .page-header h1 {
     font-size: var(--text-28);
     line-height: 36px;
-    font-weight: 600;
+    font-weight: var(--weight-strong);
     letter-spacing: -.02em;
     margin: 0;
   }
@@ -32,31 +32,33 @@
     min-inline-size: 0;
     --work-gap: clamp(12px, 1.4vw, 24px);
   }
-  .service-shell #content[data-workspace-page] :is(.filter-toolbar, .o04-scope, .o03-scope, .o01-scope, .m01-filters, .cx-filters, .replay-filters, .r01-scope, .i01-scope, .i03-scope) {
+  .service-shell #content[data-workspace-page] :is(.filter-toolbar, .filter-bar, .list-filter-form, .r02-filters, .o04-scope, .o03-scope, .o01-scope, .m01-filters, .cx-filters, .replay-filters, .r01-scope, .i01-scope, .i03-scope) {
     border: 0;
     background: var(--surface-base);
-    padding: var(--space-12) 0;
+    padding: var(--space-8) 0;
+    border-radius: 0;
+    box-shadow: none;
     gap: var(--space-12);
     margin: 0;
   }
-  .service-shell #content[data-workspace-page] :is(.filter-toolbar, .o04-scope, .o03-scope, .o01-scope, .m01-filters, .cx-filters, .r01-scope, .i01-scope) :is(label, dt, small, .o04-field > span) {
+  .service-shell #content[data-workspace-page] :is(.filter-toolbar, .filter-bar, .list-filter-form, .r02-filters, .o04-scope, .o03-scope, .o01-scope, .m01-filters, .cx-filters, .r01-scope, .i01-scope, .i03-scope) :is(label, dt, small, .o04-field > span) {
     font-size: var(--text-12);
     line-height: var(--text-12-lh);
   }
-  .service-shell #content[data-workspace-page] :is(.data-table, .o03-table, .p02-table, .r01-table, .cx-table) {
+  .service-shell #content[data-workspace-page] :is(.data-table, .live-table > table, .table-wrap > table, .o03-table, .p02-table, .r01-table, .cx-table) {
     font-variant-numeric: tabular-nums;
     border-inline: 0;
   }
-  .service-shell #content[data-workspace-page] :is(.data-table, .o03-table, .p02-table, .r01-table, .cx-table) thead th {
+  .service-shell #content[data-workspace-page] :is(.data-table, .live-table > table, .table-wrap > table, .o03-table, .p02-table, .r01-table, .cx-table) thead th {
     color: var(--text-muted);
     background: var(--surface-muted);
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--text-13);
+    font-weight: var(--weight-strong);
     padding-block: var(--space-8);
     border-block: 1px solid var(--border-divider);
   }
-  .service-shell #content[data-workspace-page] :is(.data-table, .o03-table, .p02-table, .r01-table, .cx-table) tbody > tr > :is(td, th) {
-    padding-block: 10px;
+  .service-shell #content[data-workspace-page] :is(.data-table, .live-table > table, .table-wrap > table, .o03-table, .p02-table, .r01-table, .cx-table) tbody > tr > :is(td, th) {
+    padding-block: var(--space-8);
     line-height: 20px;
     border-block-end: 1px solid var(--border-divider);
     vertical-align: middle;
@@ -73,23 +75,16 @@
   .service-shell #content .o01-filters-note,
   .service-shell #content .b09-screen .b09-meta.attach-row {
     color: var(--text-muted);
-    font-size: 13px;
+    font-size: var(--text-13);
     line-height: 20px;
     margin: 0;
     padding: var(--space-4) 0;
     background: var(--surface-base);
     border: 0;
   }
-  .service-shell #content .o03-list .o03-filter-fold {
-    margin-block: 0 var(--space-4);
-  }
-  .service-shell #content .o03-list .o03-filter-fold:not([open]) {
-    display: inline-block;
-    margin-inline-end: var(--space-16);
-  }
   .service-shell #content .o03-list .live-counter {
     display: inline-block;
-    font-size: 13px;
+    font-size: var(--text-13);
     margin: 0;
   }
   .service-shell #content .o03-scope-facts {
@@ -148,7 +143,7 @@
   .service-shell #content .r01-figure :is(dd, .amount-value) {
     font-size: var(--text-24);
     line-height: 32px;
-    font-weight: 600;
+    font-weight: var(--weight-strong);
     overflow-wrap: anywhere;
   }
   .service-shell #content .r01-months li {
@@ -208,7 +203,8 @@
 }
 @media screen {
   .service-shell #content .o04-scope .o04-search {
-    max-inline-size: 24rem;
+    margin: 0;
+    max-inline-size: 100%;
   }
   .service-shell #content :is(.o04-screen, .o03-live, .r01-screen) {
     gap: var(--space-8);
@@ -250,7 +246,7 @@
   }
   .service-shell #content[data-workspace-page] .o03-table tbody tr td {
     padding-block: var(--space-8);
-    font-size: 13px;
+    font-size: var(--text-13);
     line-height: 18px;
   }
   .service-shell #content .r01-figure .amount {
@@ -267,7 +263,7 @@
   }
   .service-shell #content .r01-figure .amount-currency {
     font-size: var(--text-12);
-    font-weight: 400;
+    font-weight: var(--weight-regular);
   }
   .service-shell #content .r01-months ol {
     display: block;
@@ -286,16 +282,7 @@
       gap: var(--space-12);
     }
     .service-shell #content .r01-figure :is(dd, .amount-value) {
-      font-size: clamp(18px, 1.5vw, 24px);
-    }
-    .service-shell #main:has([data-workspace-page]:is([data-workspace-page="O03"],[data-workspace-page="O04"])) .page-header {
-      margin-block: var(--space-8);
-      grid-template-columns: auto 1fr;
-      align-items: baseline;
-      column-gap: var(--space-16);
-    }
-    .service-shell #main:has(#content:is([data-workspace-page="O03"],[data-workspace-page="O04"])) .page-header-crumbs {
-      grid-column: 1 / -1;
+      font-size: var(--text-24);
     }
   }
   @media (max-width: 767px) {
@@ -331,7 +318,7 @@
       grid-template-columns: auto minmax(0, 1fr);
       align-items: center;
     }
-    .service-shell #content .b09-toolbar[data-expanded="false"] :is([for="b09-kind"], .b09-live-only) {
+    .service-shell #content .b09-toolbar[data-expanded="false"] > :not(.b09-filter-toggle) {
       display: none;
     }
     .service-shell #content .b09-toolbar .filter-bar-actions {
@@ -384,7 +371,7 @@
     align-items: center;
     min-block-size: 36px;
     color: var(--int);
-    font-weight: 600;
+    font-weight: var(--weight-strong);
     text-decoration: none;
     text-underline-offset: 4px;
   }
@@ -398,17 +385,17 @@
   #content .b09-people bdi { white-space: nowrap; max-inline-size: 100%; overflow: auto; }
   .service-shell #content .retained-connections-screen { border: 0; padding: 0; }
   .service-shell #content .retained-connection-context { border: 0; padding-inline: 0; }
-  .service-shell #content .retained-connection-scope > div { display: flex; flex-wrap: wrap; gap: 8px; }
+  .service-shell #content .retained-connection-scope > div { display: flex; flex-wrap: wrap; gap: var(--space-8); }
   .service-shell #content .retained-connection-list-area { border: 0; padding: 0; }
   .service-shell #content .mw-next span { flex-basis: 100%; order: -1; }
   .service-shell #content .mw-next button { margin-inline-start: 0; }
-  .service-shell #content .m01-list .live-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
-  .service-shell #content .m01-list .live-tools { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-inline-start:auto; }
-  .service-shell #content .m01-list .m01-selbar { border:0; padding:0; gap:8px; background:transparent; }
+  .service-shell #content .m01-list .live-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-8) var(--space-16); }
+  .service-shell #content .m01-list .live-tools { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-8); margin-inline-start:auto; }
+  .service-shell #content .m01-list .m01-selbar { border:0; padding:0; gap:var(--space-8); background:transparent; }
   .service-shell #content .m01-list .m01-listmeta { flex-basis:auto; }
   .service-shell #content .m01-list .m01-selbar .m01-muted { margin:0; }
   @media(min-width: 1100px) {
-    .service-shell #content .m01-live[data-open=false] .m01-filter-fields {grid-template-columns: minmax(220px,2fr) repeat(5,minmax(0,1fr)) auto; gap:10px}
+    .service-shell #content .m01-live[data-open=false] .m01-filter-fields {grid-template-columns: minmax(220px,2fr) repeat(5,minmax(0,1fr)) auto; gap:calc(var(--space-8) + var(--space-2))}
     .service-shell #content .m01-filter-fields > .m01-search {grid-column: auto}
     .service-shell #content .m01-filter-fields > * {min-inline-size:0}
   }
@@ -422,12 +409,12 @@
   .service-shell #content .m01-list .m01-selbar .m01-select-loaded {display:none}
 }
 @media screen and (max-width: 760px) {
-  .service-shell #content .m01-list .live-toolbar {display:flex;flex-wrap:wrap;gap:8px;padding:0;margin-block-end:12px}
-  .service-shell #content .m01-list .live-heading {display:grid;grid-template-columns:minmax(0,1fr) auto;flex:1 0 100%;align-items:center;gap:4px 8px}
+  .service-shell #content .m01-list .live-toolbar {display:flex;flex-wrap:wrap;gap:var(--space-8);padding:0;margin-block-end:var(--space-12)}
+  .service-shell #content .m01-list .live-heading {display:grid;grid-template-columns:minmax(0,1fr) auto;flex:1 0 100%;align-items:center;gap:var(--space-4) var(--space-8)}
   .service-shell #content .m01-list .live-heading .m01-count {grid-row:2;grid-column:1/-1}
   .service-shell #content .m01-list .live-heading .m01-listmeta {grid-row:3;grid-column:1/-1}
   .service-shell #content .m01-list .live-heading .live-create {grid-row:1;grid-column:2;margin-inline-start:auto;inline-size:auto}
-  .service-shell #content .m01-list .live-heading .m01-listmeta {flex-basis:100%;font-size:13px}
+  .service-shell #content .m01-list .live-heading .m01-listmeta {flex-basis:100%;font-size:var(--text-13)}
   .service-shell #content .m01-list .live-toolbar .m01-selbar {flex:1 0 100%;order:2;inline-size:auto;margin:0}
   .service-shell #content .m01-list .m01-selbar .m01-muted:not(:focus),
   .service-shell #content .m01-list .m01-selbar:has(.m01-muted) .m01-match-open[aria-expanded=false],
@@ -435,7 +422,7 @@
   .service-shell #content[data-workspace-page] .i01-scope:has(.i01-scope-text) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px;
+    gap: var(--space-8);
     align-items: end;
   }
   .service-shell #content .i01-scope .i01-scope-text {
@@ -449,8 +436,132 @@
   }
   .service-shell #content[data-workspace-page] .i01-scope:has(.i01-scope-text) .i01-scope-end button {
     min-block-size: 40px;
-    padding-inline: 16px;
+    padding-inline: var(--space-16);
   }
-  .service-shell #content .m01-list .live-toolbar .live-tools {display:flex;flex-direction:row;inline-size:100%;flex:1 0 100%;align-items:center;justify-content:space-between;gap:8px;margin:0}
+  .service-shell #content .m01-list .live-toolbar .live-tools {display:flex;flex-direction:row;inline-size:100%;flex:1 0 100%;align-items:center;justify-content:space-between;gap:var(--space-8);margin:0}
   .service-shell #content .m01-list .live-tools :is(.dt-density,button) {inline-size:auto;flex:0 0 auto}
+}
+@media screen {
+  .service-shell #main .page-header-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-8);
+  }
+  .service-shell #main .page-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-8);
+    margin-inline-start: auto;
+  }
+  .service-shell #content :is(.button, .filter-bar-actions > button) {
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+  .service-shell #content :is(.button, .live-open, summary, input, select, a):focus-visible {
+    outline: 2px solid var(--text-link);
+    outline-offset: 2px;
+  }
+  .service-shell #content :is(.filter-toolbar, .filter-bar, .list-filters, .o04-scope, .o03-scope, .mw-bar, .r01-scope, .r02-filters, .i01-scope, .i03-scope, .cx-filters, .replay-filters, .live-toolbar) :is(select, input:not([type=checkbox],[type=radio],[type=hidden],[type=file]), .button) {
+    min-block-size: max(40px, var(--control-h));
+    max-inline-size: 100%;
+    margin-block: 0;
+    font-size: var(--text-14);
+  }
+  .service-shell #content :is(.filter-bar-actions, .live-buttons, .i01-scope-end, .i03-scope-end, .o04-scope-end) {
+    align-items: center;
+    gap: var(--space-8);
+  }
+  .service-shell #content :is(.dt-table, .live-table table, .table-wrap table) :is(.cell-num, .cell-amount) {
+    font-variant-numeric: tabular-nums;
+  }
+  .service-shell #content :is(.dt-table, .live-table table, .compact-records) :is(.live-open, .b09-name, a:not(.button)) {
+    color: var(--text-link);
+    text-decoration: underline;
+    text-underline-offset: .18em;
+    text-align: start;
+  }
+  .service-shell #content .o03-live .o03-scope {
+    align-items: end;
+    gap: var(--space-8) var(--space-12);
+  }
+  .service-shell #content .o03-live .o03-on {
+    flex-direction: column;
+    align-items: start;
+    gap: var(--space-4);
+    max-inline-size: 100%;
+  }
+  .service-shell #content .o03-scope :is(.o03-filter-tools, .audit-fold) {
+    margin: 0;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .service-shell #content .o03-scope .o03-filter-tools:has([open]) {
+    order: 1;
+  }
+  .service-shell #content .o03-scope :is(.o03-filter-tools:has([open]), .audit-fold[open]) {
+    flex-basis: 100%;
+  }
+  .service-shell #content .o03-scope summary {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: max(40px, var(--control-h));
+  }
+  .service-shell #content .o03-scope .audit-fold {
+    margin-inline-start: auto;
+  }
+  .service-shell #content .o03-list .live-counter {
+    display: block;
+    margin-block-end: var(--space-8);
+  }
+  .service-shell #content .b08r-table-area .mw-bar {
+    gap: var(--space-8);
+  }
+  @media (min-width: 768px) and (pointer: fine) {
+    .service-shell #content .o04-scope form.o04-search {
+      flex: 1 1 20rem;
+      max-inline-size: 32rem;
+    }
+    .service-shell #content .o04-scope .o04-source {
+      flex-basis: 100%;
+      padding: 0;
+    }
+    .service-shell #content .o04-scope .o04-scope-end {
+      margin-inline-start: auto;
+    }
+  }
+  @media (max-width: 767px) {
+    .service-shell #content .b09-toolbar .b09-filter-toggle {
+      grid-column: 1 / -1;
+      justify-self: start;
+      gap: var(--space-8);
+      text-align: start;
+      white-space: normal;
+    }
+    .service-shell #content .b09-toolbar .b09-filter-toggle[aria-expanded="false"] .icon-mask {
+      transform: rotate(-90deg);
+    }
+    .service-shell #content .b09-toolbar .b09-filter-toggle:dir(rtl)[aria-expanded="false"] .icon-mask {
+      transform: rotate(90deg);
+    }
+    .service-shell #content .o03-scope .audit-fold {
+      margin-inline-start: 0;
+    }
+    .service-shell #content .o03-scope .o03-on {
+      flex: 1 1 10rem;
+    }
+    .service-shell #content .o03-scope .o03-date {
+      inline-size: 100%;
+    }
+    .service-shell #content .r01-scope > label:has(select) {
+      inline-size: 100%;
+    }
+    .service-shell #content .r01-scope select {
+      inline-size: 100%;
+    }
+  }
 }

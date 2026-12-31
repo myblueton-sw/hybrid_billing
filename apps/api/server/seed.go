@@ -110,7 +110,7 @@ func (s *Server) Start() error {
 		}}, step{"second-admin", func() (bool, error) { return true, s.seedAdmin(SampleAdmin2, Admin2Login, "sample-invite", now) }},
 			step{"third-admin", func() (bool, error) { return true, s.seedAdmin(SampleAdmin3, Admin3Login, "sample-invite-3", now) }},
 			step{"sample-member", func() (bool, error) { return true, s.seedMember(now) }},
-			step{"reader-grants", func() (bool, error) { return true, s.seedReaderGrants(now) }},
+			step{"reader-grants", func() (bool, error) { return true, s.seedReaderGrants(now, SampleAdmin, SampleAdmin2) }},
 			step{"organizations", func() (bool, error) { return true, s.seedOrganizations() }},
 			step{"organizations-journal", s.openOrgJournal},
 			step{"contracts", func() (bool, error) { return true, s.openContractJournal(true) }},
@@ -134,15 +134,19 @@ func (s *Server) Start() error {
 			step{"approval-requests", func() (bool, error) { return true, s.seedApprovals(now) }},
 			step{"release-evidence", func() (bool, error) { return true, s.seedEvidence(now) }},
 			step{"replay-reviewers", func() (bool, error) {
-				if !s.replayAccess() {
+				if !s.issuanceRoles() {
 					return false, nil
 				}
 				if err := s.seedAdmin(replayRequestUser, replayRequestLogin, "sample-invite-request", now); err != nil {
 					return false, err
 				}
-				return true, s.seedAdmin(replayVerifyUser, replayVerifyLogin, "sample-invite-verify", now)
+				if err := s.seedAdmin(replayVerifyUser, replayVerifyLogin, "sample-invite-verify", now); err != nil {
+					return false, err
+				}
+				return true, s.seedActiveUser(replayReviewUser, replayReviewLogin, "sample-invite-reviewer", identity.Member, now)
 			}},
 			step{"demo-grants", func() (bool, error) { return false, s.seedDemoGrants(now) }},
+			step{"demo-vm-history", func() (bool, error) { return false, s.seedVMHistory(now) }},
 			step{"demo-passwords", func() (bool, error) { return false, s.seedDemoPasswords() }},
 			step{"password-links", func() (bool, error) {
 				var err error
@@ -188,7 +192,11 @@ func (s *Server) Start() error {
 	}
 	if s.cfg.Seed == SeedNone {
 		s.boot = activation{verifier: verifier, expires: now.Add(time.Hour), live: true, file: link}
-		lines = []string{s.cfg.Origins[0] + "/activate#" + encode(secret)}
+		activationPath := "/activate"
+		if s.cfg.AWSCostAccount != "" {
+			activationPath += "?owner=1&lang=ko"
+		}
+		lines = []string{s.cfg.Origins[0] + activationPath + "#" + encode(secret)}
 	}
 	if err := writeExclusive(link, []byte(strings.Join(lines, "\n")+"\n")); err != nil {
 		return err
@@ -207,6 +215,37 @@ func (s *Server) Start() error {
 	if err := s.finishDemoStart(); err != nil {
 		return err
 	}
+	if s.issuanceDemo() && s.demoLoad.view().State == demoLoadDone {
+		if err := s.demoLoad.setupERP(s.demoLoad.started); err != nil {
+			return err
+		}
+	}
+	if s.replayAccess() {
+		if err := s.seedRetailIssue(now); err != nil {
+			return err
+		}
+	}
+	if s.demoSignIn() && s.cfg.AWSCostAccount == "" {
+		s.simulation = openSimulation(s.cfg.Data)
+		if s.cfg.Seed == SeedSample && s.cfg.SchedulePython != "" {
+			s.simulation.inputs = s.sampleInputs
+			s.simulation.pollInputs = func() ([]scheduledInput, error) { return s.readSampleInputs(time.Minute) }
+			s.simulation.background = !s.manual && s.simulation.failure == nil
+			s.simulation.fixtures = &focusSimulation{file: s.simulation.file}
+		}
+		if !s.manual && s.simulation.failure == nil {
+			s.workers.Add(1)
+			go func() {
+				defer s.workers.Done()
+				every(time.Second, s.stop, nil, func() {
+					if s.checkpoint == nil || !s.checkpoint.failed.Load() {
+						s.simulation.tick(s.clock())
+					}
+				})
+			}()
+		}
+	}
+	s.startSchedule()
 	s.runWorker()
 	return nil
 }
@@ -221,6 +260,10 @@ func run(steps ...func() error) error {
 }
 
 func (s *Server) seedAdmin(user, login, invitation string, now time.Time) error {
+	return s.seedActiveUser(user, login, invitation, identity.Administrator, now)
+}
+
+func (s *Server) seedActiveUser(user, login, invitation string, role identity.Role, now time.Time) error {
 	ws, b := s.Workspace(), s.identity.Boundary()
 	first, second, invite := verifierOf(random(tokenBytes)), verifierOf(random(tokenBytes)), verifierOf(random(tokenBytes))
 	defer s.endProbe(first)
@@ -231,7 +274,7 @@ func (s *Server) seedAdmin(user, login, invitation string, now time.Time) error 
 		},
 		func() error { return b.OpenSession(AdminTriple(), first, time.Minute, time.Minute) },
 		func() error {
-			return s.identity.Workspace().Invite(first, ws, invitation, identity.Administrator, invite, identity.Validity{NotBefore: now, NotAfter: now.Add(time.Hour)}, user)
+			return s.identity.Workspace().Invite(first, ws, invitation, role, invite, identity.Validity{NotBefore: now, NotAfter: now.Add(time.Hour)}, user)
 		},
 		func() error { return b.OpenSession(LoginTriple(login), second, time.Minute, time.Minute) },
 		func() error { return s.identity.Workspace().Accept(ws, invitation, invite, second) },
@@ -275,7 +318,7 @@ func (s *Server) seedLinks(now time.Time) ([]string, error) {
 			return err
 		}
 	}
-	if s.demoSignIn() && s.cfg.PortalPublication == "@sample" {
+	if s.demoSignIn() && (s.issuanceDemo() || s.cfg.PortalPublication == "@sample" || s.cfg.PortalPublication == sampleReissues) {
 		return lines, nil
 	}
 	logins := []string{MemberLogin}
@@ -289,14 +332,14 @@ func (s *Server) seedLinks(now time.Time) ([]string, error) {
 	return lines, run(steps...)
 }
 
-func (s *Server) seedReaderGrants(now time.Time) error {
+func (s *Server) seedReaderGrants(now time.Time, users ...string) error {
 	terms := gate.Terms{Action: gate.View, Kind: ReaderKind, Fields: []string{ReaderField}, Period: gate.AnyPeriod(),
 		Scope: gate.Scope{WorkspaceID: s.Workspace(), Customer: gate.All(), LegalEntity: gate.All(), Contract: gate.All()}}
 	validity := gate.Validity{NotBefore: now, NotAfter: now.Add(readerValidity)}
 	steps := []func() error{func() error {
 		return s.admin.AddGrant(gate.Grant{ID: "reader-console", ClientID: ConsoleClient, Terms: terms, Validity: validity})
 	}}
-	for _, user := range []string{SampleAdmin, SampleAdmin2} {
+	for _, user := range users {
 		steps = append(steps, func() error {
 			return s.admin.AddGrant(gate.Grant{ID: "reader-" + user, SubjectID: user, Terms: terms, Validity: validity})
 		})

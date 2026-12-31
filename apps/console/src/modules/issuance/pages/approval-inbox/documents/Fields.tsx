@@ -5,7 +5,10 @@ import { copy, type CopyKey } from "./copy";
 import FXFacts, { ConvertedLine } from "./FXFacts";
 import { Button } from "../../../../../shared/controls/Button";
 export function Identifier({ children }: { children: string }) { return <bdi dir="ltr" className="b09-doc-id">{children}</bdi>; }
-export function Failure({ locale, code }: { locale: Locale; code?: string }) { return code ? <div role="alert" className="b09-doc-feedback"><strong>{copy(locale,"failed")}</strong><p>{copy(locale,"errorHelp")}</p><Identifier>{code}</Identifier></div> : null; }
+export function Failure({ locale, code }: { locale: Locale; code?: string }) { if(code==="permission_denied")return <p role="alert" className="b09-doc-feedback">
+  {locale==="ko"?"이 문서 작업에 필요한 권한이 없습니다. ERP 담당자에게 확인을 요청하세요.":locale==="ar"?"لا تملك صلاحية هذه العملية. راجع مسؤول نظام تخطيط الموارد.":"You don’t have access to this document action. Check with your ERP administrator."}
+</p>;
+return code ? <div role="alert" className="b09-doc-feedback"><strong>{copy(locale,"failed")}</strong><p>{copy(locale,"errorHelp")}</p><Identifier>{code}</Identifier></div> : null; }
 export function PacketFields({ locale: l, binding: b, prefix }: { locale: Locale; binding: DocumentBinding; prefix: string }) {
  const root = useRef<HTMLFormElement>(null), summary = useRef<HTMLDivElement>(null), heading = useRef<HTMLHeadingElement>(null), c = b.state.context.value, d = b.state.draft;
  useEffect(() => { if (b.state.invalidFields.length && root.current?.getClientRects().length) summary.current?.focus(); }, [b.state.invalidFields]);

@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/myblueton-sw/hybrid_billing/modules/focusread"
 	"log/slog"
 	"sync"
 	"time"
@@ -297,6 +298,9 @@ func (p *normalizedCharges) captureEvidenceLocked(workspace, runID, candidateID 
 }
 
 func (p *normalizedCharges) prepareEvidenceInputLocked(workspace, runID, candidateID string, b normalizedBinding, pricing *pricingpolicy.Record, eligibility *candidateInputProvenance, author string) (chargeInput, error) {
+	if b.Provider == focusread.ProviderAWS {
+		return chargeInput{}, errCandidateInvalid
+	}
 	cost, classes, err := p.fields(b)
 	if err != nil {
 		return chargeInput{}, err

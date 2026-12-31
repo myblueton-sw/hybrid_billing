@@ -86,7 +86,7 @@ function Items({ ctx, a }: { ctx: IntakeContext; a: ArtifactDetail }) {
         <h4 id="so-original">{a.role === "derived" ? ic.extraction(l) : ic.original(l)}</h4>
         <dl className="pv-facts ik-facts">
           <div className="pv-span"><dt>{ic.colSubject(l)}</dt><dd><SubjectCell a={a} /></dd></div>
-          <div className="pv-span"><dt>{ic.colDigest(l)}</dt><dd><span className="ik-digest"><Mono v={a.bytes} /></span></dd></div>
+          <div className="pv-span"><dt>{ic.colDigest(l)}</dt><dd><details className="audit-fold"><summary>{l==="ko"?"감사 상세":l==="ar"?"تفاصيل التدقيق":"Audit details"}</summary><span className="ik-digest"><Mono v={a.bytes} /></span></details></dd></div>
           <div><dt>{ic.colSize(l)}</dt><dd><bdi dir="ltr">{a.size}</bdi></dd></div>
           <div><dt>{ic.colState(l)}</dt><dd className="live-strong">{ic.state(l, a.state)}</dd></div>
           <div className="pv-span"><dt>{ic.colChecks(l)}</dt><dd><Checks l={l} a={a} /></dd></div>

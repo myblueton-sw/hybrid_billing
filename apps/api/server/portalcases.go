@@ -45,8 +45,11 @@ type portalCaseEvent struct {
 	At          time.Time
 }
 type portalCaseRow struct {
+	Reference string `json:",omitempty"`
+	Reissued  string `json:",omitempty"`
 	portalCaseTarget
 	ID, Topic, Kind, Reply, Received string
+	Customer                         string `json:",omitempty"`
 }
 type portalCaseBook struct {
 	workspace string
@@ -88,7 +91,7 @@ func (b *portalCaseBook) apply(e portalCaseEvent, t portalCaseTarget, r replayRe
 		if !e.At.IsZero() {
 			received = e.At.UTC().Format("2006-01-02 15:04")
 		}
-		b.rows = append(b.rows, portalCaseRow{t, c.ID, c.Topic, c.Kind, "", received})
+		b.rows = append(b.rows, portalCaseRow{portalCaseTarget: t, ID: c.ID, Topic: c.Topic, Kind: c.Kind, Received: received})
 	} else {
 		opened, ok := b.events[id]
 		if !ok || opened.Command.Document != c.Document || c.Topic != "" || c.Kind != "" || e.Actor == r.user || c.Reply != "reviewed" && (c.Reply != "correction_review" || t.Number == "") {
@@ -109,6 +112,10 @@ func (b *portalCaseBook) apply(e portalCaseEvent, t portalCaseTarget, r replayRe
 }
 
 func (s *Server) portalCases(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.PortalPublication == "" && s.demoSignIn() && s.simulation != nil && s.cfg.AWSCostAccount == "" {
+		s.samplePortfolioCases(w, r)
+		return
+	}
 	request := r.Header.Get("X-Request-Id")
 	deny := func() { fail(w, http.StatusNotFound, "not_found", request) }
 	sample := s.cfg.PortalPublication == "@sample"
@@ -152,6 +159,7 @@ func (s *Server) portalCases(w http.ResponseWriter, r *http.Request) {
 		deny()
 		return
 	}
+	resolutions := map[string]portalResolution{}
 	targets := map[string]portalCaseTarget{}
 	owners := map[string]replayRecipient{}
 	dir := filepath.Join(s.cfg.Data, "portal-cases")
@@ -159,7 +167,7 @@ func (s *Server) portalCases(w http.ResponseWriter, r *http.Request) {
 	if !sample {
 		workspace, _ := normalizedDigest(a.Workspace())
 		dir = filepath.Join(s.cfg.Data, "published-cases", workspace)
-		until = s.publishedCaseTargets(a, operator, targets, owners)
+		until = s.publishedCaseTargets(a, operator, targets, owners, resolutions)
 		if len(targets) == 0 {
 			deny()
 			return
@@ -258,6 +266,10 @@ func (s *Server) portalCases(w http.ResponseWriter, r *http.Request) {
 		deny()
 		return
 	}
+	if !sample && !book.resolveReissues(resolutions, operator, c) {
+		deny()
+		return
+	}
 	if post {
 		customer, _ := normalizedDigest(owners[c.Document].customer)
 		e := portalCaseEvent{Command: c, Actor: a.User(), At: s.clock().UTC(), CustomerKey: customer}
@@ -280,5 +292,17 @@ func (s *Server) portalCases(w http.ResponseWriter, r *http.Request) {
 		deny()
 		return
 	}
-	writeJSON(w, http.StatusOK, request, map[string]any{"expires_ms": ttl, "rows": book.rows, "canAnswer": canAnswer, "operator": operator})
+	writeJSON(w, http.StatusOK, request, map[string]any{"expires_ms": ttl, "rows": book.responseRows(operator, owners), "canAnswer": canAnswer, "operator": operator})
+}
+
+func (b *portalCaseBook) responseRows(operator bool, owners map[string]replayRecipient) []portalCaseRow {
+	if !operator {
+		return b.rows
+	}
+	rows := make([]portalCaseRow, len(b.rows))
+	for i, row := range b.rows {
+		row.Customer = owners[row.Document].customer
+		rows[i] = row
+	}
+	return rows
 }

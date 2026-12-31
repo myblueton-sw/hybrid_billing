@@ -1,3 +1,4 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
 import { useEffect, useRef, useState } from "react";
 import { DataNote } from "../../../../shared/DataNote";
 import { SignedOut, signedOutTitleId } from "../../../../shared/state-view/SignedOut";
@@ -121,7 +122,7 @@ export default function Screen({
   useEffect(() => {
     if (focusStatus.current && phase !== "loading") {
       focusStatus.current = false;
-      status.current?.focus();
+      if(!document.activeElement?.closest("form[data-live-filter]")) status.current?.focus();
     }
   }, [phase, data]);
   function go(next: URLSearchParams) {
@@ -224,7 +225,7 @@ export default function Screen({
           )}
       </DataNote>
       {phase !== "unconnected" && (
-        <form
+        <LiveFilterForm textOnly
           className="b11-toolbar"
           onSubmit={(e) => {
             e.preventDefault();
@@ -254,11 +255,10 @@ export default function Screen({
               )}
             </small>
           </label>
-          <Button type="submit">{t(l, "Search", "검색", "بحث")}</Button>
           <Button blocked={current?.error === "unauthenticated"} reasonId={signedOutTitleId} data-blocked={current?.error === "unauthenticated" ? "signed-out" : undefined} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
             {t(l, "New query", "새 조회", "استعلام جديد")}
           </Button>
-        </form>
+        </LiveFilterForm>
       )}
       <p ref={status} tabIndex={-1} role="status" className="b11-meta">
         {phase === "loading"

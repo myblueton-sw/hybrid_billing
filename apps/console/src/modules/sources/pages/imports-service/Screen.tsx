@@ -1,15 +1,14 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState } from "react";
 import type { Locale } from "../../../../shared/types";
 import type { Session } from "../../../../service/api";
 import type { AdminClient } from "../../../../service/admin";
 import { useAdminClient } from "../../../../service/context";
 import { NoticeReset, useNotice } from "../../../../shared/preservation/CommandPanel";
-import { pc } from "../../../../shared/preservation/copy";
 import { intakeReads, type IntakeReads, type Subject } from "./api";
 import { ic } from "./copy";
 import { PageDenialFrame } from "../../../../shared/preservation/page-denial";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
-import { intakeSectionOf, subjectOf, validSubject } from "./model";
+import { intakeSectionOf, subjectOf } from "./model";
 import { Files } from "./Files";
 import { Quarantine } from "./Quarantine";
 import { Completeness } from "./Completeness";
@@ -21,7 +20,7 @@ import "../../../../shared/list/list-pattern.css";
 import "../../../../shared/preservation/preservation.css";
 import "./intake.css";
 import "../../containers.css";
-import { Button } from "../../../../shared/controls/Button";
+import { SubjectForm } from "./SubjectForm";
 
 type Props = { locale: Locale; view: string; params: URLSearchParams; session: Session; onSignOut: () => void; onReceipts: () => void };
 
@@ -34,6 +33,10 @@ export default function IntakeService({ locale: l, view, params, session, onSign
   const api = useAdminClient();
   const reads = useMemo(() => intakeReads(api), [api]);
   const [subject, setSubject] = useState<Subject | null>(() => subjectOf(params));
+  return <IntakeView key={view} {...{l, view, session, api, reads, subject, setSubject, onSignOut, onReceipts}} />;
+}
+
+function IntakeView({l, view, session, api, reads, subject, setSubject, onSignOut, onReceipts}: Pick<IntakeContext, "l" | "session" | "api" | "reads" | "subject" | "setSubject" | "onSignOut"> & Pick<Props, "view" | "onReceipts">) {
   const [notice, setNotice, clearNotice] = useNotice();
   const [generation, setGeneration] = useState(0);
   const onDone = (text: string) => {
@@ -74,44 +77,4 @@ function receiptsHref(): string {
   const q = new URLSearchParams(query);
   q.set("source", "receipts");
   return "#" + path + "?" + q.toString();
-}
-
-function SubjectForm({ l, subject, onChange }: { l: Locale; subject: Subject | null; onChange: (s: Subject | null) => void }) {
-  const [draft, setDraft] = useState<Subject>(subject ?? { provider: "", scope: "", period: "" });
-  const [shown, setShown] = useState<Subject | null>(subject);
-  const [error, setError] = useState(false);
-  if (shown !== subject) {
-    setShown(subject);
-    if (subject) setDraft(subject);
-  }
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const s = { provider: draft.provider.trim(), scope: draft.scope.trim(), period: draft.period.trim() };
-    if (!validSubject(s)) { setError(true); return; }
-    setError(false);
-    onChange(s);
-  };
-  const field = (name: keyof Subject, label: string, hint?: string) => (
-    <div className="service-field">
-      <label htmlFor={"ik-subject-" + name}>{label}</label>
-      <input id={"ik-subject-" + name} placeholder={hint} dir="ltr" autoComplete="off" spellCheck={false} value={draft[name]} aria-invalid={error || undefined}
-        aria-describedby={hint ? "ik-subject-" + name + "-hint" : undefined} onChange={(e) => setDraft({ ...draft, [name]: e.target.value })} />
-      {hint && <p className="visually-hidden" id={"ik-subject-" + name + "-hint"}>{hint}</p>}
-    </div>
-  );
-  return (
-    <form className="list-filters ik-subject" noValidate onSubmit={submit} aria-labelledby="ik-subject-title">
-      <h3 className="visually-hidden" id="ik-subject-title">{ic.subject(l)}</h3>
-      {error && <p className="service-field-error" role="alert">{pc.field.invalid(l)} {ic.periodHint(l)}</p>}
-      <div className="list-filter-grid">
-        {field("provider", ic.provider(l))}
-        {field("scope", ic.scope(l))}
-        {field("period", ic.period(l), ic.periodHint(l))}
-      </div>
-      <div className="live-buttons">
-        <Button type="submit" variant="primary">{ic.show(l)}</Button>
-        {subject && <Button onClick={() => { setError(false); setDraft({ provider: "", scope: "", period: "" }); onChange(null); }}>{ic.allSubjects(l)}</Button>}
-      </div>
-    </form>
-  );
 }

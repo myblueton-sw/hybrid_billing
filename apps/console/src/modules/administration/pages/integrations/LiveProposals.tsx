@@ -1,3 +1,4 @@
+import { AuditReference } from "../../../../shared/controls/AuditReference";
 import { AdminError } from "../../../../service/admin";
 import { useOlder } from "../../../../shared/KeptHistory";
 import type { Locale } from "../../../../shared/types";
@@ -25,7 +26,7 @@ export function SummaryText({ l, p }: { l: Locale; p: PluginProposal }) {
         if (!m) return <span key={n}>{piece}</span>;
         const part = s.parts[m[1]];
         if (!part) return <span key={n}>{k.unknown(l)}</span>;
-        if ("id" in part) return <span key={n}>{part.id ? ltr(part.id) : k.unknown(l)}</span>;
+        if ("id" in part) return <span key={n}>{part.id ? (/^[0-9a-f]{64}$/i.test(part.id) ? <AuditReference key={part.id} l={l} value={part.id}/> : ltr(part.id)) : k.unknown(l)}</span>;
         if ("name" in part) return <span key={n}>{part.name ? <bdi>{part.name}</bdi> : k.unknown(l)}</span>;
         if ("date" in part) return <span key={n}>{fsi(stamp(l, part.date))}</span>;
         return <span key={n}>{part.text}</span>;

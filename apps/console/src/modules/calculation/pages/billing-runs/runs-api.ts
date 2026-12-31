@@ -6,7 +6,11 @@ export type ApprovalState = "approved" | "pending" | "none";
 
 export type Money = { currency: string; amount: string };
 export type Margin = { currency: string; basis: string; charge: string; cost: string; margin: string; percent: string; absent: string };
+export type RateBase = {amount:string; scale:number; mode:string; bundle:boolean};
 export type Candidate = {
+  selfIssue?: boolean;
+  adjustmentLocked?: boolean;
+  rateBase?: RateBase;
   id: string; digest: string; total: string; currency: string; basis: string; cost: string; approvalState: ApprovalState; approval: string; rejected: boolean;
   converted: string; convertedCurrency: string; snapshot: string;
 };
@@ -98,7 +102,11 @@ function marginOf(v: unknown, where: string): Margin {
 
 function candidateOf(v: unknown, where: string): Candidate {
   const o = obj(v, where);
+  const base=o.rate_base===undefined?null:obj(o.rate_base,where);
   return {
+    ...(o.self_issue === undefined ? {} : {selfIssue: flag(o,"self_issue",where)}),
+    ...(o.adjustment_locked === undefined ? {} : {adjustmentLocked: flag(o, "adjustment_locked", where)}),
+    ...(base?{rateBase:{amount:shaped(base,"amount",decimalForm,where),scale:count(base,"scale",where),mode:shaped(base,"mode",idForm,where),bundle:flag(base,"bundle",where)}}:{}),
     id: shaped(o, "id", idForm, where), digest: shaped(o, "digest", digestForm, where), total: shaped(o, "rating_total", decimalForm, where),
     currency: shaped(o, "currency", currencyForm, where), basis: shaped(o, "cost_basis", idForm, where), cost: shaped(o, "cost", decimalForm, where, true),
     approvalState: oneOf(o, "approval_state", ["approved", "pending", "none"] as const, where), approval: shaped(o, "approval", idForm, where, true),

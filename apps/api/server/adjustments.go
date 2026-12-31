@@ -166,6 +166,9 @@ func (h *adjustmentHost) apply(r adjustmentRecord) (adjustments.View, error) {
 		if a.Kind == adjustments.EntryQuantity {
 			return adjustments.View{}, correctionRefuse("no_unit_price")
 		}
+		if !matchesBaseRate(v, a, f) {
+			return adjustments.View{}, refuse(commands.InvalidRequest)
+		}
 		if err := adjustmentAmounts(v, a, ""); err != nil {
 			return adjustments.View{}, err
 		}

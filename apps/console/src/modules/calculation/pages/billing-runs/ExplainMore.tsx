@@ -75,9 +75,17 @@ function RecordedList({ items }: { items: Recorded }) {
 }
 
 function EvidenceItem({ l, ev }: { l: Locale; ev: Evidence }) {
+  const input = new Map(ev.input);
+  const reviewer = input.get("confirmed_by");
+  const time = input.get("confirmed_at");
   return (
     <div className="b08x-evidence-item">
-      <h4><Id v={ev.account} /> · <Id v={ev.provider} /></h4>
+      <h4><bdi>{ev.account}</bdi> · <bdi>{ev.sourceVersion}</bdi></h4>
+      <p>{l==="ko"?"원천 자료 확인 기록":l==="ar"?"سجل مراجعة المصدر":"Source review record"} · {reviewer ? <bdi>{reviewer}</bdi> : x(l,"notGiven")} {time && <time dir="ltr">{time.replace("T"," ").replace(/Z$/, " UTC")}</time>}</p>
+      <details className="audit-fold">
+      <summary>{l==="ko"?"감사 상세":l==="ar"?"تفاصيل التدقيق":"Audit details"}</summary>
+      <p className="b08r-muted">{x(l, "evidenceNote")}</p>
+      <Id v={ev.provider} />
       <dl className="b08x-facts">
         <div><dt>{x(l, "evCandidate")}</dt><dd><Id v={ev.candidate} /></dd></div>
         <div><dt>{x(l, "evDigest")}</dt><dd><Id v={ev.digest} /></dd></div>
@@ -89,7 +97,7 @@ function EvidenceItem({ l, ev }: { l: Locale; ev: Evidence }) {
       </dl>
       {ev.input.length > 0 && <><h5>{x(l, "evInput")}</h5><RecordedList items={ev.input} /></>}
       {ev.binding.length > 0 && <><h5>{x(l, "evBinding")}</h5><RecordedList items={ev.binding} /></>}
-    </div>
+    </details></div>
   );
 }
 
@@ -97,7 +105,6 @@ export function ExplainEvidence({ l, data }: { l: Locale; data: Explanation }) {
   return (
     <details className="b08x-section b08x-evidence" id="b08x-evidence">
       <summary><span className="b08r-summary-title">{x(l, "evidenceHead")}</span></summary>
-      <p className="b08r-muted">{x(l, "evidenceNote")}</p>
       {data.evidence.map((ev) => <EvidenceItem key={ev.candidate} l={l} ev={ev} />)}
     </details>
   );

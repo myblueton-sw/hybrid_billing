@@ -17,6 +17,9 @@ func (s *Server) requestID() string {
 }
 
 func (s *Server) Handler() http.Handler {
+	if s.cfg.AWSCostAccount != "" {
+		return s.ownerHandler()
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/approval-review", s.readApprovals)
 	mux.HandleFunc("GET /api/v1/health", s.health)
@@ -49,6 +52,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/intake/artifacts/{id}/verification-sheet", s.readVerificationSheet)
 	mux.HandleFunc("GET /api/v1/intake/artifacts/{id}/original", s.downloadIntakeOriginal)
 	mux.HandleFunc("GET /api/v1/intake/manifests/{number}", s.readIntakeManifest)
+	mux.HandleFunc("GET /api/v1/internal-months", s.internalMonths)
+	mux.HandleFunc("POST /api/v1/internal-months", s.internalMonths)
 	mux.HandleFunc("POST /api/v1/intake/uploads", s.uploadSource)
 	mux.HandleFunc("POST /api/v1/intake/artifacts/{id}/reattach", s.reattachOriginal)
 	mux.HandleFunc("GET /api/v1/openapi.json", s.openapi)
@@ -110,6 +115,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/portal/cases", s.portalCases)
 	mux.HandleFunc("POST /api/v1/portal/cases", s.portalCases)
 	mux.HandleFunc("GET /api/v1/portal/invoices", s.portalInvoices)
+	mux.HandleFunc("POST /api/v1/portal/invoice-csv", s.portalCSV)
 	s.fxRoutes(mux)
 	s.formulaRoutes(mux)
 	mux.HandleFunc("GET /api/v1/input-reviews", s.readInputReviews)
@@ -209,6 +215,28 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/auth/demo", s.readDemoSignIn)
 	mux.HandleFunc("GET /api/v1/demo/load", s.readDemoLoad)
 	mux.HandleFunc("POST /api/v1/demo/load", s.startDemoLoad)
+	if s.demoSignIn() {
+		mux.HandleFunc("GET /api/v1/demo/focus-schedule", s.focusSchedule)
+		mux.HandleFunc("GET /api/v1/demo/focus-schedule/costs", s.focusSchedule)
+		mux.HandleFunc("POST /api/v1/demo/focus-schedule/query", s.focusSchedule)
+		mux.HandleFunc("POST /api/v1/demo/focus-schedule", s.focusSchedule)
+		mux.HandleFunc("GET /api/v1/demo/focus-schedule/query", s.demoPortfolio)
+		mux.HandleFunc("GET /api/v1/demo/portfolio", s.demoPortfolio)
+		mux.HandleFunc("POST /api/v1/demo/portfolio", s.demoPortfolio)
+		mux.HandleFunc("GET /api/v1/demo/focus-cycle", s.demoCollection)
+		mux.HandleFunc("POST /api/v1/demo/focus-cycle", s.demoCollection)
+		mux.HandleFunc("GET /api/v1/demo/focus-month/{period}", s.demoCollection)
+		mux.HandleFunc("GET /api/v1/demo/focus-month/{period}/{provider}", s.demoCollection)
+		mux.HandleFunc("GET /api/v1/demo/focus", s.demoCollection)
+		mux.HandleFunc("GET /api/v1/demo/focus/{provider}", s.demoCollection)
+		mux.HandleFunc("POST /api/v1/demo/focus", s.demoCollection)
+	}
+	if s.cfg.Seed == SeedNone {
+		mux.HandleFunc("GET /api/v1/focus-schedule", s.focusSchedule)
+		mux.HandleFunc("GET /api/v1/focus-schedule/costs", s.focusSchedule)
+		mux.HandleFunc("POST /api/v1/focus-schedule/query", s.focusSchedule)
+		mux.HandleFunc("POST /api/v1/focus-schedule", s.focusSchedule)
+	}
 	mux.HandleFunc("POST /api/v1/auth/login", s.login)
 	mux.HandleFunc("POST /api/v1/auth/logout", s.logout)
 	mux.HandleFunc("POST /api/v1/auth/link", s.peek)

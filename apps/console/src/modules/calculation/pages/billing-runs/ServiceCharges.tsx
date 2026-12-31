@@ -1,7 +1,8 @@
+import { useId } from "react";
 import type { Locale } from "../../../../shared/types";
 import type { Explanation } from "./explain-api";
 import { x } from "./explain-copy";
-import { groupDigits } from "./explain-model";
+import { groupDigits, percentOf, rateOf } from "./explain-model";
 import { Amount, MoneyLines } from "./RunParts";
 import { feeBreakdown, type Provider } from "./service-charges";
 
@@ -15,6 +16,20 @@ const oracleLabels = new Map([
 
 function serviceLabel(provider: string, name: string) {
   return provider === "Oracle" ? oracleLabels.get(name) ?? name : name;
+}
+
+function ContractRate({data, services, l}: {data:Explanation; services:Provider["services"]; l:Locale}) {
+  const values = new Set<string>();
+  for (const service of services) {
+    for (const {line} of service.entries) {
+      for (const charge of line.charges) {
+        const rate = rateOf(data.layers,line.candidate,charge.rule);
+        values.add(rate ? percentOf(rate) : "");
+      }
+    }
+  }
+  const mixed = l==="ko" ? "항목별 상이" : l==="ar" ? "تختلف حسب البند" : "Varies by item";
+  return <bdi className="ledger-rate"><span className="rate-key">{l==="ko"?"계약 기준율":l==="ar"?"نسبة العقد":"Rate"} </span>{!values.size || values.has("") ? "—" : values.size===1 ? [...values][0] : mixed}</bdi>;
 }
 
 export function StatementFees({ l, data, providers = [], exact }: {
@@ -43,12 +58,21 @@ export function StatementFees({ l, data, providers = [], exact }: {
 export function ServiceCharges({ l, data, providers, exact, monthly, blocked }: {
   l: Locale; data: Explanation; providers: Provider[]; exact: boolean; monthly?: boolean; blocked?: boolean;
 }) {
+  const titleId = useId();
   if (data.withheld || !data.lines) return null;
   const fees = data.lines.totals.unattached;
   if (!providers.length && !fees.length) return null;
   return (
-    <section className="service-statement" aria-labelledby="service-statement-title">
-      <h2 id="service-statement-title">{x(l, "serviceSummary")}</h2>
+    <section className={monthly?"service-statement monthly-ledger":"service-statement"} aria-labelledby={titleId}>
+      <h2 id={titleId}>{x(l, "serviceSummary")}</h2>
+      {monthly && <>
+        <div className="ledger-scope"><bdi>{data.period}</bdi> · <bdi>{data.top.contract}</bdi></div>
+        <div className="ledger-head">
+          <span>{l==="ko"?"서비스 및 계약 항목":l==="ar"?"الخدمات وبنود العقد":"Services and contract items"}</span>
+          <span>{l==="ko"?"계약 기준율":l==="ar"?"نسبة العقد الأساسية":"Contract rate"}</span>
+          <span>{l==="ko"?"청구 금액":l==="ar"?"المبلغ":"Charge"}</span>
+        </div>
+      </>}
       {!monthly && <>
       <div className="statement-total">
         <strong>{x(l, "calculatedCharge")}</strong>
@@ -60,12 +84,14 @@ export function ServiceCharges({ l, data, providers, exact, monthly, blocked }: 
         <details key={provider.key} className="statement-provider" open={monthly && providers.length === 1 && provider.services.length > 1 && provider.services.length <= 4}>
           <summary>
             <bdi>{provider.name || x(l, "notGiven")}</bdi>
+            {monthly && <ContractRate l={l} data={data} services={provider.services}/>}
             <Amount amount={provider.amount} currency={provider.currency} exact={exact} />
           </summary>
           {provider.services.map((service) => (
             <details key={service.key}>
               <summary>
                 <bdi>{serviceLabel(provider.name, service.name) || x(l, "notGiven")}</bdi>
+                {monthly && <ContractRate l={l} data={data} services={[service]}/>}
                 <Amount amount={service.amount} currency={service.currency} exact={exact} />
               </summary>
               <ul>

@@ -1,4 +1,10 @@
 :root {
+  --chart-series-1: #1164ae;
+  --chart-series-2: #109483;
+  --chart-series-3: #be700e;
+  --chart-series-4: #7856b7;
+  --chart-series-5: #c34c78;
+  --chart-other: #718191;
   --n-page: #f4f6f8;
   --n-container: #ffffff;
   --n-subtle: #f8fafb;

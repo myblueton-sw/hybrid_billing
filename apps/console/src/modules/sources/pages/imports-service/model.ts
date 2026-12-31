@@ -14,8 +14,10 @@ export function subjectOf(params: URLSearchParams): Subject | null {
   return validSubject(s) ? s : null;
 }
 
+export const validPeriod = (period: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(period);
+
 export function validSubject(s: Subject): boolean {
-  return idPattern.test(s.provider) && idPattern.test(s.scope) && /^\d{4}-(0[1-9]|1[0-2])$/.test(s.period);
+  return idPattern.test(s.provider) && idPattern.test(s.scope) && validPeriod(s.period);
 }
 
 export function sameSubject(a: Subject | null, b: Subject | null): boolean {

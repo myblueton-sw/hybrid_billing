@@ -1,3 +1,6 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
+import { lc } from "../../../../shared/list/list-copy";
+import { clearFocusFilters } from "../../../sources/collected-focus/query";
 import { useEffect, useRef, useState } from "react";
 import { Denied, SignedOut, isDenied, signedOutTitleId } from "../../../../shared/state-view/SignedOut";
 import { PermittedOptions } from "../../../../shared/PermittedOptions";
@@ -191,6 +194,13 @@ export default function Screen({
     setDirty(true);
     setErrors([]);
   }
+  function clearFilters() {
+    if (!canDiscard()) return;
+    setSearch("");
+    const next = clearFocusFilters(params);
+    next.delete("fx-row");
+    go(next);
+  }
   function go(next: URLSearchParams) {
     setDirty(false);
     onDirty(false);
@@ -244,7 +254,14 @@ export default function Screen({
     if (id === row || !current?.data || !canDiscard()) return;
     const next = new URLSearchParams(params);
     next.set("fx-row", id);
-    next.set("focus-snapshot", current.data.snapshot);
+    const { options, rows, selection } = current.data;
+    const month = rows.find((item) => item.id === id)?.charge_month;
+    if (selection.period === "all" && month && options.periods.length === 1 && options.periods[0] === month) {
+      next.set("focus-period", month);
+      next.delete("focus-snapshot");
+    } else {
+      next.set("focus-snapshot", current.data.snapshot);
+    }
     go(next);
   }
   function page(after: number) {
@@ -360,7 +377,7 @@ export default function Screen({
     if (id === "fx-mode") target?.querySelector("input")?.focus();
   }
   const toolbar = (
-    <form
+    <LiveFilterForm textOnly
       className="b05-toolbar filter-toolbar"
       onSubmit={(e) => {
         e.preventDefault();
@@ -431,12 +448,14 @@ export default function Screen({
         </small>
       </label>
       <div className="filter-bar-actions">
-        <Button type="submit">{t(l, "Search", "검색", "بحث")}</Button>
+          {params.get("practice") === "1" && (search || ["provider", "account", "period", "q"].some(k => params.get("focus-" + k))) && current?.error !== "unauthenticated" && (
+            <Button onClick={clearFilters}>{lc.clear(l)}</Button>
+          )}
         <Button blocked={current?.error === "unauthenticated"} reasonId={signedOutTitleId} data-blocked={current?.error === "unauthenticated" ? "signed-out" : undefined} type="button" onClick={current?.error === "unauthenticated" ? undefined : refresh}>
           {t(l, "New query", "새 조회", "استعلام جديد")}
         </Button>
       </div>
-    </form>
+    </LiveFilterForm>
   );
   return (
     <div
@@ -659,7 +678,11 @@ export default function Screen({
                 </ul>
               </div>
             )}
-            {view === "policies" && source && (
+            {view === "policies" && source && (source.data.selection.period === "all" || source.data.selection.period !== source.row.charge_month ? (
+              <Button variant="ghost" className="b05-text-button" onClick={() => focusError("month_required")}>
+                {issueLabel(l, "month_required")}
+              </Button>
+            ) : (
               <div className="b05-workspace">
                 <RuleEditor
                   locale={l}
@@ -728,7 +751,7 @@ export default function Screen({
                   </section>
                 </aside>
               </div>
-            )}
+            ))}
             {view === "imports" && (
               <ManualEvidence
                 locale={l}

@@ -1,3 +1,4 @@
+import { operationsQuery } from "../../../../shared/scope-query";
 import { sumDecimals, totalsByCurrency } from "../../../calculation/pages/claim-history/model";
 import type { Row, RunRead, Summary } from "./api";
 
@@ -13,7 +14,7 @@ export function scopeOf(query: URLSearchParams): Scope {
 }
 
 export function carried(query: URLSearchParams): URLSearchParams {
-  const next = new URLSearchParams();
+  const next = operationsQuery(query);
   for (const k of ["lang", "service", "review"]) {
     const v = query.get(k);
     if (v !== null) next.set(k, v);

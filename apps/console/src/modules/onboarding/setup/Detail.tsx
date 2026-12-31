@@ -5,12 +5,13 @@ import { accountDisplay, accountValue, cloudHref, handoffLink, hubPath, hubState
 import { t } from "./screen-copy";
 import { nextKey, stateKey } from "./states";
 import { CopyButton, displayDate, Ltr, ProblemNote, type Say, type Write } from "./parts";
-import { Recipe } from "./Recipe";
+import { OperatorLink, Recipe, StackGuide, useLocalOperator } from "./Recipe";
 import { ImplicitText, optionLabel, questionLabel } from "./steps";
 import { RetireConfirm } from "./Wizard";
 import type { Saving } from "./use-setup";
 import type { Connection } from "./connections";
-import { ConnectionState, ConnectionStatus, connNextKey, type CheckAction } from "./Connection";
+import { CheckButton, ConnectionState, ConnectionStatus, connNextKey, type CheckAction } from "./Connection";
+import { Icon } from "../../../shared/controls/Icon";
 import { Button } from "../../../shared/controls/Button";
 
 
@@ -35,6 +36,8 @@ export function DetailView({ l, detail, params, origin, panel, saving, say, writ
   const [asking, setAsking] = useState(false);
   const retire = useRef<HTMLButtonElement>(null);
   const state = hubStateOf(detail);
+  const available = useLocalOperator();
+  const needsReader = connection?.lastCheck?.reason === "not_configured";
   const editable = !detail.valuesMasked && detail.state === "open" && !detail.cloudRemoved;
   const account = accountDisplay(detail.values[accountValue] ?? "", detail.valuesMasked);
   const entries = wizardEntries({ cloud: detail.cloud, evaluation: detail.evaluation, hasAccount: !!detail.values[accountValue], whoDone: false });
@@ -47,7 +50,7 @@ export function DetailView({ l, detail, params, origin, panel, saving, say, writ
     <article className="cloud-detail" aria-labelledby="cloud-detail-title" data-panel={panel || undefined}>
       <div className="cloud-detail-top">
         <p className="cloud-back cloud-detail-back">
-          <a href={cloudHref(params, hubPath)}>{t(l, "hub.back")}</a>
+          <a href={cloudHref(params, hubPath)}><Icon name="chevron-down" />{t(l, "hub.back")}</a>
         </p>
         {panel && (
           <Button className="cloud-panel-close" onClick={onClose}>
@@ -55,72 +58,48 @@ export function DetailView({ l, detail, params, origin, panel, saving, say, writ
           </Button>
         )}
       </div>
-      <h2 id="cloud-detail-title" className="cloud-detail-title" tabIndex={-1}>
-        <bdi>{detail.label}</bdi>
-      </h2>
+      <header className="cloud-identity">
+        <div className="cloud-source-mark" aria-hidden="true" />
+        <div className="cloud-name">
+          <h2 id="cloud-detail-title" className="cloud-detail-title" tabIndex={-1}><bdi>{detail.label}</bdi></h2>
+          <span className="cloud-state">{connection ? <ConnectionState l={l} connection={connection} /> : t(l, stateKey(state))}</span>
+        </div>
+        <div className="cloud-meta">
+          <span>{detail.cloud === "aws" ? t(l, "detail.account") : <Ltr>{detail.cloud}</Ltr>} {account ? <Ltr mono>{account.text}</Ltr> : t(l, "detail.noAccount")}</span>
+          {account?.copyable && <CopyButton l={l} value={account.text} name={t(l, "step.account")} say={say} write={write} />}
+          <span>{t(l, "detail.created")} <Ltr>{displayDate(detail.createdAt) || "—"}</Ltr></span>
+        </div>
+        {connection?.readerConfigured && check && !detail.valuesMasked && <CheckButton l={l} check={check(connection.id)} />}
+        {!needsReader && (!connection?.latest || connection.status === "needs_attention" || connection.lastCheck?.state === "partial") && (
+          <p className="cloud-note">{t(l, connection ? connNextKey(connection, !detail.valuesMasked) : nextKey(state))}</p>
+        )}
+      </header>
       {detail.valuesMasked && <p className="cloud-rights">{t(l, "detail.viewOnly")}</p>}
       {detail.state === "retired" && <p>{t(l, "detail.retired")}</p>}
       {detail.rulesChanged && detail.invalidated.length > 0 && <p className="cloud-notice">{t(l, "detail.rulesChanged", { n: detail.invalidated.length })}</p>}
-      <dl className="cloud-facts">
-        <div>
-          <dt>{t(l, "detail.cloud")}</dt>
-          <dd>{detail.cloud === "aws" ? t(l, "cloud.aws") : <Ltr>{detail.cloud}</Ltr>}</dd>
+      {connection && !detail.valuesMasked && needsReader && (
+        <div className="cloud-reader">
+          <strong>{t(l, "register.reader")}</strong>
+          <p>{t(l, "register.readerHelp")}</p>
+          <div className="cloud-meta">
+            <span>{t(l, "register.id")} <Ltr mono>{connection.id}</Ltr></span>
+            <CopyButton l={l} value={connection.id} name={t(l, "register.id")} say={say} write={write} />
+          </div>
+          {available ? <OperatorLink l={l} /> : <StackGuide l={l} />}
         </div>
-        <div>
-          <dt>{t(l, "detail.account")}</dt>
-          <dd>
-            {account ? <Ltr mono>{account.text}</Ltr> : t(l, "detail.noAccount")}
-            {account?.copyable && (
-              <>
-                {" "}
-                <CopyButton l={l} value={account.text} name={t(l, "step.account")} say={say} write={write} />
-              </>
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt>{t(l, "detail.state")}</dt>
-          <dd>{connection ? <ConnectionState l={l} connection={connection} /> : t(l, stateKey(state))}</dd>
-        </div>
-        <div>
-          <dt>{t(l, "detail.next")}</dt>
-          <dd>{t(l, connection ? connNextKey(connection, !detail.valuesMasked) : nextKey(state))}</dd>
-        </div>
-        <div className="cloud-created">
-          <dt>{t(l, "detail.created")}</dt>
-          <dd>
-            <Ltr>{displayDate(detail.createdAt) || "—"}</Ltr>
-          </dd>
-        </div>
-      </dl>
+      )}
       {connection && check && <ConnectionStatus l={l} connection={connection} canCheck={!detail.valuesMasked} check={check(connection.id)} withState={false} />}
       {saving.problem && <ProblemNote l={l} problem={saving.problem} saving onReload={onReload} onRetry={onRetry} />}
-      {editable && (
-        <div className="cloud-actions">
-          <a className="cloud-primary-link" href={cloudHref(params, wizardRoute(detail.id))}>
-            {t(l, "detail.continue")}
-          </a>
-          {link && <CopyButton l={l} value={link} name={t(l, "who.link")} text={t(l, "detail.copyLink")} say={say} success="copy.linkCopied" write={write} />}
-          <button type="button" ref={retire} aria-busy={saving.busy || undefined} onClick={() => setAsking(true)}>
-            {t(l, "detail.retire")}
-          </button>
-        </div>
-      )}
-      {editable && asking && (
-        <RetireConfirm
-          l={l}
-          onConfirm={() => {
-            setAsking(false);
-            onRetire();
-          }}
-          onCancel={() => {
-            setAsking(false);
-            retire.current?.focus();
-          }}
-        />
-      )}
-      <section className="cloud-summary" aria-labelledby="cloud-answers-title">
-        <h3 id="cloud-answers-title">{t(l, "detail.answers")}</h3>
+      <details className="cloud-fold" open={!connection || undefined}>
+        <summary>{t(l, "detail.settings")}<Icon name="chevron-down" /></summary>
+        {editable && (
+          <div className="cloud-actions">
+            <a className="cloud-primary-link" href={cloudHref(params, wizardRoute(detail.id))}>
+              {t(l, connection?.latest ? "detail.edit" : "detail.continue")}
+            </a>
+            {link && <CopyButton l={l} value={link} name={t(l, "who.link")} text={t(l, "detail.copyLink")} say={say} success="copy.linkCopied" write={write} />}
+          </div>
+        )}
         {(detail.evaluation?.path.length ?? 0) === 0 ? (
           <p>{t(l, "detail.noAnswers")}</p>
         ) : (
@@ -158,12 +137,35 @@ export function DetailView({ l, detail, params, origin, panel, saving, say, writ
             ))}
           </dl>
         )}
-      </section>
+      </details>
       {recipe && "recipe" in recipe && outcome && (
-        <section className="cloud-summary" aria-labelledby="cloud-recipe-title">
-          <h3 id="cloud-recipe-title">{t(l, "recipe.title")}</h3>
-          <Recipe l={l} outcome={outcome} account={detail.values[accountValue] ?? ""} masked={detail.valuesMasked} say={say} write={write} headingLevel={3} />
-        </section>
+        <details className="cloud-fold">
+          <summary>{t(l, connection?.latest ? "detail.guide" : "recipe.title")}<Icon name="chevron-down" /></summary>
+          <Recipe l={l} outcome={outcome} account={detail.values[accountValue] ?? ""} masked={detail.valuesMasked} say={say} write={write} headingLevel={3} received={!!connection?.latest} />
+        </details>
+      )}
+      {editable && (
+        <details className="cloud-fold">
+          <summary>{t(l, "detail.end")}<Icon name="chevron-down" /></summary>
+          <div className="cloud-actions">
+            <button type="button" ref={retire} aria-busy={saving.busy || undefined} onClick={() => setAsking(true)}>
+              {t(l, "detail.retire")}
+            </button>
+          </div>
+          {asking && (
+            <RetireConfirm
+              l={l}
+              onConfirm={() => {
+                setAsking(false);
+                onRetire();
+              }}
+              onCancel={() => {
+                setAsking(false);
+                retire.current?.focus();
+              }}
+            />
+          )}
+        </details>
       )}
     </article>
   );

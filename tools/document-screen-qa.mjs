@@ -12,10 +12,11 @@ const browser=await chromium.launch({headless:true,executablePath:args.chromium}
 const context=await browser.newContext({viewport:{width:1440,height:1000}}),page=await context.newPage();
 const evidence={cases:[],errors:[]};let stage='initial-load';page.on('pageerror',()=>evidence.errors.push('main_page_runtime_error'));page.on('dialog',d=>d.accept());
 const split=proposer.indexOf('=');await context.addCookies([{name:proposer.slice(0,split),value:proposer.slice(split+1),url:args.url,httpOnly:true,sameSite:'Strict'}]);
-let proposalRefusal=!args.mode,losePreparation=false,historyFails=false,holdContext=false,releaseContext,contextReady,releasePrepare,prepareReady;const preparationBodies=[];
+let proposalRefusal=!args.mode,losePreparation=false,historyFails=false,holdContext=false,releaseContext,contextReady,releasePrepare,prepareReady;const preparationBodies=[],preparationStatuses=[];
 let contextDelivered;const contextDelivery=new Promise(resolve=>contextDelivered=resolve);
 const contextWaiting=new Promise(resolve=>contextReady=resolve),prepareWaiting=new Promise(resolve=>prepareReady=resolve);
-await page.route('**/api/**',async route=>{const u=new URL(route.request().url());if(proposalRefusal&&u.pathname.endsWith('/document_evidence.propose')){proposalRefusal=false;const body=route.request().postDataJSON();await route.fulfill({status:422,json:{request_id:body.request_id,code:'invalid_request',retry:false,next_action:'correct_request'}});return;}if(historyFails&&u.pathname.endsWith('/document_evidence.history')){await route.fulfill({status:503,json:{code:'dependency_unavailable'}});return;}if(u.pathname.endsWith('/erp_preparation.prepare'))preparationBodies.push(route.request().postData());const response=await route.fetch({url:args.api+u.pathname+u.search});let delayedContext=false;if(holdContext&&u.pathname.endsWith('/document_evidence.context')){delayedContext=true;contextReady();await new Promise(resolve=>releaseContext=resolve);}if(!args.mode&&u.pathname.endsWith('/erp_preparation.prepare')&&preparationBodies.length===1){prepareReady();await new Promise(resolve=>releasePrepare=resolve);}if(losePreparation&&u.pathname.endsWith('/erp_preparation.prepare')){losePreparation=false;await route.abort('failed');return;}await route.fulfill({response});if(delayedContext)contextDelivered();});
+await page.route('**/api/**',async route=>{const u=new URL(route.request().url());if(proposalRefusal&&u.pathname.endsWith('/document_evidence.propose')){proposalRefusal=false;const body=route.request().postDataJSON();await route.fulfill({status:422,json:{request_id:body.request_id,code:'invalid_request',retry:false,next_action:'correct_request'}});return;}if(historyFails&&u.pathname.endsWith('/document_evidence.history')){await route.fulfill({status:503,json:{code:'dependency_unavailable'}});return;}if(u.pathname.endsWith('/erp_preparation.prepare'))preparationBodies.push(route.request().postData());const response=await route.fetch({url:args.api+u.pathname+u.search});if(u.pathname.endsWith('/erp_preparation.prepare'))preparationStatuses.push(response.status());
+let delayedContext=false;if(holdContext&&u.pathname.endsWith('/document_evidence.context')){delayedContext=true;contextReady();await new Promise(resolve=>releaseContext=resolve);}if(!args.mode&&u.pathname.endsWith('/erp_preparation.prepare')&&preparationBodies.length===1){prepareReady();await new Promise(resolve=>releasePrepare=resolve);}if(losePreparation&&u.pathname.endsWith('/erp_preparation.prepare')){losePreparation=false;await route.abort('failed');return;}await route.fulfill({response});if(delayedContext)contextDelivered();});
 const panel=()=>page.locator('[data-document-panel]:visible');
 async function capture(state,lang,width,selector='[data-document-panel]:visible'){
  const root=page.locator(selector);await root.scrollIntoViewIfNeeded();await root.screenshot({path:`${args.output}/${state}-${lang}-${width}.png`});await page.screenshot({path:`${args.output}/page-${state}-${lang}-${width}.png`,fullPage:true});
@@ -25,6 +26,8 @@ async function capture(state,lang,width,selector='[data-document-panel]:visible'
    if(!node.getClientRects().length)continue;
    const style=getComputedStyle(node);
    const tokens=['--border-section','--border-row','--border-control','--text-body'];
+   if(node.matches(':is(button,input,select,textarea):is(:disabled,[aria-disabled="true"])'))tokens.push('--n-border-disabled');
+   if(node.matches(':is(input, select, textarea):hover:not(:disabled):not(:focus-visible)'))tokens.push('--n-border-control-hover');
    if(node.matches('button.button[data-variant="secondary"]')){
     tokens.push('--border-input');
     if(node.matches(':hover'))tokens.push('--n-border-control-hover');
@@ -36,12 +39,13 @@ async function capture(state,lang,width,selector='[data-document-panel]:visible'
    probe.remove();
    for(const side of ['Top','Right','Bottom','Left']){
     const color=style['border'+side+'Color'];
-    if(parseFloat(style['border'+side+'Width'])>0&&!allowed.includes(color))unexpected.push([node.tagName,color]);
+    if(parseFloat(style['border'+side+'Width'])>0&&!allowed.includes(color))unexpected.push([node.tagName,node.className,color]);
    }
   }
   const unexpectedBorders=unexpected.length;
-  return{overflow:document.documentElement.scrollWidth>innerWidth,direction:getComputedStyle(el).direction,font:getComputedStyle(el).fontFamily,containerWidth:el.getBoundingClientRect().width,unexpectedBorders,clipped:[...el.querySelectorAll('input,textarea,button')].filter(e=>e.getClientRects().length&&(e.getBoundingClientRect().right>innerWidth+1||e.getBoundingClientRect().left< -1)).length};
+  return{styles:unexpected.slice(0,6),overflow:document.documentElement.scrollWidth>innerWidth,direction:getComputedStyle(el).direction,font:getComputedStyle(el).fontFamily,containerWidth:el.getBoundingClientRect().width,unexpectedBorders,clipped:[...el.querySelectorAll('input,textarea,button')].filter(e=>e.getClientRects().length&&(e.getBoundingClientRect().right>innerWidth+1||e.getBoundingClientRect().left< -1)).length};
  });
+ if(result.unexpectedBorders||result.overflow||result.clipped)evidence.layout=result;
  assert.equal(result.overflow,false);assert.equal(result.direction,lang==='ar'?'rtl':'ltr');assert.equal(result.clipped,0);assert.equal(result.unexpectedBorders,0);assert.match(result.font,/IBM Plex/);evidence.cases.push({state,lang,width,...result});
 }
 async function fillPacket(form){
@@ -106,7 +110,8 @@ try{
  await panel().getByRole('button',{name:'Read document and preparation history',exact:true}).click();await panel().getByRole('button',{name:`Inspect · ${documentID}`,exact:true}).click();
  await panel().getByLabel('Reason',{exact:true}).fill('Prepare synthetic internal record');await panel().getByRole('button',{name:'Review before submitting · Prepare internal ERP record',exact:true}).click();
  stage='preparation';losePreparation=!args.mode||args.mode==='reauth';await review().getByRole('button',{name:'Submit reviewed request',exact:true}).click();
- if(!args.mode){await prepareWaiting;await page.locator('[data-document-attempt="pending"]').waitFor();await capture('sending','en',1440,'.b09-doc-attempts');assert.equal(preparationBodies.length,1);await page.locator('.b09-toolbar input').focus();releasePrepare();}
+ const requestSearch=page.locator('#b09-search');
+ if(!args.mode){await prepareWaiting;await page.locator('[data-document-attempt="pending"]').waitFor();await capture('sending','en',1440,'.b09-doc-attempts');assert.equal(preparationBodies.length,1);await requestSearch.focus();releasePrepare();assert.ok(preparationStatuses[0]>=200&&preparationStatuses[0]<300,'expected a successful preparation before dropping the response');}
  if(args.mode==='revoke'){
   stage='hold-safe-revoke';await page.waitForFunction(()=>document.querySelectorAll('[data-document-attempt="recorded"]').length===2);
   await other.getByRole('button',{name:'Read document and preparation history',exact:true}).click();await other.getByRole('button',{name:`Inspect · ${documentID}`,exact:true}).click();
@@ -114,7 +119,7 @@ try{
   await secondPage.waitForFunction(()=>document.querySelectorAll('[data-document-attempt="recorded"]').length===2);await secondPage.screenshot({path:`${args.output}/page-hold-revoked-en-1440.png`,fullPage:true});
   evidence.journey={actualInternalPreparation:true,actualServiceHold:true,independentHoldSafeRevocation:true,preparationHistoryRetained:true};
  }else{
- await page.locator('[data-document-attempt="unknown"]').waitFor();if(!args.mode)assert.ok(await page.locator('.b09-toolbar input').evaluate(e=>e===document.activeElement));
+ await page.locator('[data-document-attempt="unknown"]').waitFor();if(!args.mode)assert.ok(await requestSearch.evaluate(e=>e===document.activeElement));
  if(!args.mode)await attemptsMatrix('unknown');
  const original=preparationBodies[0];assert.ok(original);await page.evaluate(()=>{location.hash='#/approvals?lang=en&view=history';});await page.locator('.b09-screen[data-b09-state="loaded"][data-b09-selected=""]').waitFor();
  if(args.mode==='recovery'){
@@ -147,6 +152,9 @@ try{
  await page.getByRole('button',{name:'Resend identical request',exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('[data-document-attempt="recorded"]').length===2);
  assert.equal(preparationBodies.length,args.mode==='reauth'?3:2);assert.ok(preparationBodies.every(body=>body===original));
  if(!args.mode){
+  assert.equal(preparationStatuses.length,2);
+  assert.ok(preparationStatuses.every(status=>status>=200&&status<300));
+  evidence.retry={statuses:preparationStatuses,identicalBody:true};
   await attemptsMatrix('recorded');
   await page.locator(`[data-b09-record="${args.request}"]:visible`).click();await panel().getByRole('button',{name:'Read document and preparation history',exact:true}).click();await panel().getByRole('button',{name:`Inspect · ${documentID}`,exact:true}).waitFor();
   stage='async-query';historyFails=true;await panel().getByRole('button',{name:'Read document and preparation history',exact:true}).click();await panel().getByText('dependency_unavailable',{exact:true}).first().waitFor();assert.equal(await panel().getByRole('button',{name:/^Inspect/}).count(),0);assert.equal(await page.locator('[data-document-attempt="recorded"]').count(),2);await capture('history-unavailable','en',1440);historyFails=false;

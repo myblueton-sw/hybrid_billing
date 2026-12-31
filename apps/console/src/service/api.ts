@@ -3,6 +3,7 @@ export type OperatingProfile = (typeof operatingProfiles)[number];
 export type OperatingMode = { profile: OperatingProfile; known: boolean };
 export type OrganizationChoice = { selection_token: string; workspaces: string[] };
 export type Session = {
+  loginKind?: "private" | "demo";
   user: string;
   workspace: string;
   role: string;
@@ -135,7 +136,10 @@ export function serviceClient(f: Fetch = fetch.bind(globalThis)) {
     async current(): Promise<Session | null> {
       try {
         const r = await send(f, "/session", { headers: client });
-        return session(await r.json());
+        const current = session(await r.json());
+        const kind = r.headers.get("X-HB-Login-Kind");
+        if (kind === "private" || kind === "demo") current.loginKind = kind;
+        return current;
       } catch (e) {
         if (e instanceof ServiceError && e.failure === "unauthenticated")
           return null;

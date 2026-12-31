@@ -190,3 +190,210 @@
   border-radius: var(--radius-full);
   background: currentColor;
 }
+
+@media screen {
+  .service-shell #main[data-page] #content[data-workspace-page], .recipient main {
+    & :is(.period-trigger, select:not([multiple],[size]), .button[data-variant="secondary"], .button[data-variant="primary"], input[type="month"], input[type="date"]) {
+      border-radius: var(--radius-md);
+      font-variant-numeric: tabular-nums;
+    }
+    & :is(.period-trigger, select:not([multiple],[size]), .button[data-variant="secondary"], input[type="month"], input[type="date"]):not([aria-invalid=true],[aria-disabled=true]) {
+      border-color: var(--border-input);
+      box-shadow: var(--elev-1);
+    }
+    & :is(.period-trigger, select:not([multiple],[size]), .button[data-variant="secondary"]):not([aria-disabled=true]):hover {
+      background-color: var(--surface-muted);
+      border-color: var(--n-border-control-hover);
+    }
+    & :is(.period-trigger, select:not([multiple],[size]), .button):focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+    & .period-trigger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: var(--space-8);
+      max-inline-size: 100%;
+      min-inline-size: 0;
+      padding-inline: var(--space-12);
+      border: 1px solid var(--border-input);
+      background: var(--surface-base);
+      color: var(--brand-900);
+      font: inherit;
+      font-size: var(--text-14);
+      font-weight: var(--weight-strong);
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    & :is(.period-trigger,.button[data-refresh]) {
+      min-block-size: 40px;
+      margin-block: 0;
+    }
+    & .period-trigger .icon-mask {
+      margin-inline-start: auto;
+      inline-size: 16px;
+      block-size: 16px;
+    }
+    & .period-auto {
+      padding: var(--space-2) var(--space-4);
+      font-size: var(--text-12);
+      background: var(--surface-active);
+      color: var(--text-muted);
+      border-radius: var(--radius-sm);
+    }
+    & .button[data-refresh]:not(.cloud-check) svg, & .period-trigger svg {
+      flex: none;
+      color: var(--text-muted);
+    }
+    & .period-popup {
+      box-sizing: border-box;
+      inline-size: min(300px, 100vw - 24px);
+      max-block-size: calc(100dvh - 24px);
+      overflow: auto;
+      padding: var(--space-16);
+      color: var(--text-body);
+      font-size: var(--text-14);
+      font-weight: var(--weight-regular);
+      line-height: 1.5;
+      background: var(--surface-base);
+      border: 1px solid var(--border-container);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--elev-3);
+    }
+    @supports (position-area: block-end) {
+      & .period-popup {
+        position: fixed;
+        inset: auto;
+        position-area: block-end span-inline-end;
+        position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+        margin: var(--space-8) 0;
+      }
+    }
+    & .period-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-block-end: var(--space-12);
+      border-block-end: 1px solid var(--border-divider);
+    }
+    & .period-header select {
+      inline-size: auto;
+      min-inline-size: 6rem;
+    }
+    & .period-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-4);
+      margin-block: var(--space-12);
+    }
+    & .period-grid > *, & .period-reset {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin: 0;
+      min-block-size: 40px;
+      min-inline-size: 0;
+      border: 0;
+      font: inherit;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: var(--radius-sm);
+    }
+    & .period-grid > span {
+      color: var(--n-text-tertiary);
+      background: var(--surface-muted);
+    }
+    & .period-popup button {
+      cursor: pointer;
+      font-weight: var(--weight-strong);
+      color: var(--text-link);
+    }
+    & .period-popup button:hover {
+      background: var(--surface-active);
+    }
+    & .period-popup button[aria-current=date] {
+      background: var(--fill-primary);
+      color: var(--text-on-primary);
+    }
+    & .period-popup :is(.period-default,.period-reset) {
+      margin: 0;
+      inline-size: 100%;
+      padding-block-start: var(--space-12);
+      border-block-start: 1px solid var(--border-divider);
+      text-align: center;
+      font-size: var(--text-13);
+    }
+    @media (max-width: 767px) {
+      & :is(.period-trigger,.button[data-refresh],.period-grid button,.period-reset) {
+        min-block-size: 44px;
+      }
+      & .period-trigger {
+        inline-size: 100%;
+        gap: var(--space-4);
+        padding-inline: var(--space-8);
+      }
+    }
+  }
+}
+@supports (appearance: base-select) {
+  @media screen and (pointer: fine) {
+    :is(.service-shell #main #content, .recipient main) select:not([multiple],[size]),
+    :is(.service-shell #main #content, .recipient main) select:not([multiple],[size])::picker(select) {
+      appearance: base-select;
+    }
+    :is(.service-shell #main[data-page] #content[data-workspace-page], .recipient main) select:not([multiple],[size],[hidden]) {
+      display: inline-flex;
+      justify-content: space-between;
+      background-image: none;
+      align-items: center;
+      padding-inline: var(--space-12);
+      gap: var(--space-8);
+      cursor: pointer;
+    }
+    :is(.service-shell #main #content, .recipient main) select:not([multiple],[size])::picker-icon {
+      content: "";
+      flex: none;
+      inline-size: 16px;
+      block-size: 16px;
+      background: currentColor;
+      mask: url("../../../../../packages/design-system/assets/icons/chevron-down.svg") center / contain no-repeat;
+    }
+    :is(.service-shell #main #content, .recipient main) select::picker(select) {
+      font: inherit;
+      color: var(--text-body);
+      background: var(--surface-base);
+      padding: var(--space-4);
+      margin-block: var(--space-4);
+      max-inline-size: calc(100vw - 24px);
+      max-block-size: min(22rem, 65dvh);
+      border: 1px solid var(--border-container);
+      border-radius: var(--radius-md);
+      box-shadow: var(--elev-3);
+    }
+    :is(.service-shell #main #content, .recipient main) select:not([multiple],[size]) option {
+      min-block-size: 36px;
+      padding: var(--space-8);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    :is(.service-shell #main #content, .recipient main) select:not([multiple],[size]) option:checked {
+      background: var(--int-fill);
+      color: var(--text-link);
+      font-weight: var(--weight-strong);
+    }
+    :is(.service-shell #main #content, .recipient main) select:not([multiple],[size]) option:enabled:hover {
+      background: var(--surface-active);
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .button[data-refresh][aria-busy=true] svg {
+    animation: refresh-turn 1s linear infinite;
+  }
+  @keyframes refresh-turn {
+    to {transform: rotate(360deg)}
+  }
+}

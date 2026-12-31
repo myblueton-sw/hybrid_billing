@@ -1,6 +1,9 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
+import { lc } from "../../../../shared/list/list-copy";
+import { PeriodPicker } from "../../../../shared/controls/PeriodPicker";
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import type { Locale } from "../../../../shared/types";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 import { Denied, SignedOut } from "../../../../shared/state-view/SignedOut";
 import { StateView } from "../../../../shared/state-view/StateView";
 import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
@@ -24,6 +27,7 @@ export function ScopeBar({ l, query, page, periods, busy, onRefresh }: { l: Loca
   const { t, raw } = useHubCopy();
   const scope = listScope(query);
   const [q, setQ] = useState(scope.q);
+  const search = useRef<HTMLInputElement>(null);
   useEffect(() => setQ(scope.q), [scope.q]);
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -32,21 +36,18 @@ export function ScopeBar({ l, query, page, periods, busy, onRefresh }: { l: Loca
   const defaultTypes = page && !scope.type ? page.types.map((x) => typeLabel(l, x)).join(", ") : "";
   return (
     <div className="o04-scope" role="group" aria-label={t(l, "scopeLabel")}>
-      <label className="o04-field">
+      <div className="o04-field">
         <span>{t(l, "month")}</span>
-        <select value={scope.period} onChange={(e) => go(listHref(query, { period: e.target.value, row: null }))}>
-          <option value="">{t(l, "defaultMonth", { period: page && !scope.period ? page.period : "—" })}</option>
-          {periodOptions(page?.period ?? "", periods).map((p) => <option key={p} value={p}>{p}</option>)}
-        </select>
-      </label>
-      <form className="o04-search" role="search" onSubmit={submit}>
+        <PeriodPicker l={l} label={t(l, "month")} value={scope.period} periods={periodOptions(page?.period ?? "", periods)} resolved={page?.period}
+          automatic={scope.period ? (l === "ko" ? "기본 월로 돌아가기" : l === "ar" ? "العودة إلى الشهر الافتراضي" : "Use default month") : t(l, "defaultMonth", { period: page?.period ?? "—" })}
+          onChange={period => go(listHref(query, { period, row: null }))} />
+      </div>
+      <LiveFilterForm className="o04-search" role="search" onSubmit={submit}>
         <label className="o04-field">
           <span>{t(l, "search")}</span>
-          <input type="search" value={q} maxLength={128} placeholder={t(l, "searchHint")} onChange={(e) => setQ(e.target.value)} />
+          <input ref={search} type="search" value={q} maxLength={128} placeholder={t(l, "searchHint")} onChange={(e) => setQ(e.target.value)} />
         </label>
-        <Button type="submit">{t(l, "searchButton")}</Button>
-        {scope.q && <Button variant="ghost" onClick={() => go(listHref(query, { q: null, row: null }))}>{t(l, "clearSearch")}</Button>}
-      </form>
+      </LiveFilterForm>
       <details className="customer-types" open={!!scope.type || undefined}>
         <summary>{t(l, "show")} · {scope.type ? scope.type === "all" ? t(l, "typeAll") : typeLabel(l, scope.type) : t(l, "typeDefault")}</summary>
       <label className="o04-field">
@@ -58,8 +59,15 @@ export function ScopeBar({ l, query, page, periods, busy, onRefresh }: { l: Loca
         </select>
       </label>
       </details>
+      {(scope.q || scope.type || scope.period || q) && (
+        <Button variant="ghost" onClick={() => {
+          setQ("");
+          search.current?.focus();
+          go(listHref(query, { q: null, type: null, period: null, row: null }));
+        }}>{lc.clear(l)}</Button>
+      )}
       <div className="o04-scope-end">
-        <Button onClick={onRefresh} busy={busy}>{t(l, "refresh")}</Button>
+        <RefreshButton onClick={onRefresh} busy={busy}>{t(l, "refresh")}</RefreshButton>
         <a className="button o04-add" data-variant="primary" href={addCustomerHref(query)}>{t(l, "addCustomer")}</a>
       </div>
       {page && (
@@ -123,12 +131,12 @@ export function ListTable({ l, page, rows, next, query, width, selected, more, o
   return (
     <section className="o04-block o04-table-area" aria-labelledby="o04-table-title" style={{ "--o04-table-min": `${listMinRem(keys)}rem` } as CSSProperties}>
       <h2 className="visually-hidden" id="o04-table-title">{t(l, "tableLabel")}</h2>
-      {rows.length === 0 ? <p>{scope.q ? t(l, "noMatch", { q: scope.q }) : t(l, "noRows")}</p> : width === "narrow" ? (
+      {rows.length > 0 && <p className="o04-count" role="status">{next ? t(l, "shownOf", { n: rows.length, matched: page.matched }) : t(l, "shownEnd", { n: rows.length })}</p>}
+      {rows.length === 0 ? <p role="status">{scope.q ? t(l, "noMatch", { q: scope.q }) : t(l, "noRows")}</p> : width === "narrow" ? (
         <Stacked l={l} rows={ordered} page={page} query={query} withheld={withheld} />
       ) : (
         <DataTable id="o04-customers" l={l} label={t(l, "tableLabel")} columns={columns} rows={ordered} rowKey={(r) => r.id} isSelected={(r) => r.id === selected} className="o04-table" />
       )}
-      {rows.length > 0 && <p className="o04-count" role="status">{next ? t(l, "shownOf", { n: rows.length, matched: page.matched }) : t(l, "shownEnd", { n: rows.length })}</p>}
       <p className="o04-muted o04-text">{t(l, "sortedNote")} {rows.some(r => r.chargeAbsent === "not_calculated") && t(l, "unknownCharge")} {t(l, "inquiriesNote")}</p>
       {next && rows.length > 0 && <p className="o04-muted">{t(l, "sortedPartial", { n: rows.length })}</p>}
       {withheld && rows.length > 0 && <p className="o04-muted">{t(l, "withheldNote")}</p>}

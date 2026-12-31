@@ -191,7 +191,7 @@ func TestFocusConnectionRegistersFromAReachedRecipe(t *testing.T) {
 	got := w.focusCommand(a, focusConnRegisterKind, id, map[string]string{"expected": seq})
 	fields := setupFields(got)
 	if got.status != 200 || fields["connection"] != "conn-1" || fields["grain"] != "month" || fields["window_start"] != "2026-11" || fields["domain_count"] != "1" ||
-		fields["lateness_seconds"] != "604800" || fields["replacement_limit"] != "10" || fields["status"] != focusconn.StatusWaiting ||
+		fields["lateness_seconds"] != "604800" || fields["replacement_limit"] != "100" || fields["status"] != focusconn.StatusWaiting ||
 		fields["credential"] != focusread.CredentialRef(SampleWorkspace, "conn-1") {
 		t.Fatalf("register %d %s", got.status, got.raw)
 	}

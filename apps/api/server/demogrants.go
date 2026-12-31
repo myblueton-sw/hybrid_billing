@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/myblueton-sw/hybrid_billing/apps/api/demoload"
 	"github.com/myblueton-sw/hybrid_billing/modules/approvals"
 	"github.com/myblueton-sw/hybrid_billing/modules/commands"
 	"github.com/myblueton-sw/hybrid_billing/modules/draftauthority"
@@ -21,6 +22,8 @@ import (
 const (
 	replayLimit        = "80000"
 	replayRequestUser  = "sample-requester"
+	replayReviewUser   = "sample-invoice-reviewer"
+	replayReviewLogin  = "invoice-reviewer@example.invalid"
 	replayVerifyUser   = "sample-verifier"
 	replayRequestLogin = "requester@example.invalid"
 	replayVerifyLogin  = "verifier@example.invalid"
@@ -76,6 +79,9 @@ func (s *Server) replayAccess() bool {
 	return s.demoSignIn() && s.cfg.replay != nil
 }
 
+func (s *Server) issuanceDemo() bool  { return s.cfg.DemoIssuance && s.demoSignIn() }
+func (s *Server) issuanceRoles() bool { return s.issuanceDemo() || s.replayAccess() }
+
 func (s *Server) issuanceGrantDuration() time.Duration {
 	if s.replayAccess() {
 		return 48 * time.Hour
@@ -103,7 +109,7 @@ func (s *Server) seedDemoGrants(now time.Time) error {
 			fields = demoFields(s.issuanceWindow(now), c)
 		}
 		approver := Admin2Login
-		if s.replayAccess() && c.domain == "input_authority" {
+		if s.replayAccess() && c.domain == "input_authority" || s.issuanceDemo() && (c.domain == "input_authority" || c.domain == "pricing_authority" && c.capability != pricingauthority.Approve) {
 			approver = Admin3Login
 		}
 		grant, err := s.demoTwoPerson(AdminLogin, approver, c.domain, "approve", "demo-console-"+c.capability, fields)
@@ -143,8 +149,8 @@ func (s *Server) seedDemoGrants(now time.Time) error {
 			return err
 		}
 	}
-	if s.cfg.replay != nil {
-		if err := s.seedReplayERPGrants(now); err != nil {
+	if s.issuanceRoles() {
+		if err := s.seedReplayERPGrants(now, ceilings); err != nil {
 			return err
 		}
 	}
@@ -212,7 +218,7 @@ func (s *Server) demoRun(login, command, target string, fields map[string]string
 	return out, nil
 }
 
-func (s *Server) seedReplayERPGrants(now time.Time) error {
+func (s *Server) seedReplayERPGrants(now time.Time, ceilings map[string]string) error {
 	times := map[string]string{"not_before": now.Format(time.RFC3339Nano), "not_after": now.Add(12 * time.Hour).Format(time.RFC3339Nano)}
 	issuance := []demoCapability{
 		{"issuance_protected_authority", protectedauthority.Inspect, SampleAdmin, Admin2Login, Admin3Login},
@@ -229,8 +235,10 @@ func (s *Server) seedReplayERPGrants(now time.Time) error {
 		{"issuance_draft_authority", draftauthority.Submit, SampleAdmin2, AdminLogin, Admin3Login},
 		{"issuance_draft_authority", draftauthority.Approve, SampleAdmin, Admin2Login, Admin3Login},
 	}
-	if s.replayAccess() {
+	if s.issuanceRoles() {
 		issuance = append(issuance,
+			demoCapability{"issuance_draft_authority", draftauthority.Inspect, replayReviewUser, AdminLogin, Admin2Login},
+			demoCapability{"issuance_draft_authority", draftauthority.Approve, replayReviewUser, AdminLogin, Admin2Login},
 			demoCapability{"issuance_protected_authority", protectedauthority.Inspect, replayRequestUser, AdminLogin, Admin2Login},
 			demoCapability{"issuance_protected_authority", protectedauthority.RequestChange, replayRequestUser, AdminLogin, Admin2Login},
 			demoCapability{"issuance_protected_authority", protectedauthority.Inspect, replayVerifyUser, AdminLogin, Admin2Login},
@@ -240,12 +248,20 @@ func (s *Server) seedReplayERPGrants(now time.Time) error {
 	for _, c := range issuance {
 		id := "replay-" + c.domain + "-" + c.capability + "-" + c.recipient
 		fields := demoFields(s.issuanceWindow(now), c)
-		grant, err := s.demoTwoPerson(c.proposer, c.approver, c.domain, "approve", id+"-console", fields)
-		if err != nil {
-			return err
+		key := c.domain + "/" + c.capability
+		grant := ceilings[key]
+		if grant == "" {
+			var err error
+			grant, err = s.demoTwoPerson(c.proposer, c.approver, c.domain, "approve", id+"-console", fields)
+			if err != nil {
+				return err
+			}
+			if s.issuanceRoles() {
+				ceilings[key] = grant
+			}
 		}
 		fields["recipient"], fields["ceiling"] = c.recipient, grant
-		if _, err = s.demoTwoPerson(c.proposer, c.approver, c.domain, "approve", id+"-human", fields); err != nil {
+		if _, err := s.demoTwoPerson(c.proposer, c.approver, c.domain, "approve", id+"-human", fields); err != nil {
 			return err
 		}
 	}
@@ -259,12 +275,18 @@ func (s *Server) seedReplayERPGrants(now time.Time) error {
 			fields := maps.Clone(times)
 			fields["capability"] = capability
 			proposer := AdminLogin
-			if s.replayAccess() {
+			if s.replayAccess() || s.issuanceDemo() && !(domain == "document_authority" && capability == "confirm") {
 				proposer = Admin3Login
 			}
 			grant, err := s.demoTwoPerson(proposer, Admin2Login, domain, "approve", id+"-console", fields)
 			if err != nil {
 				return err
+			}
+			if s.issuanceDemo() && domain == "document_authority" && capability == "inspect" {
+				fields["ceiling"], fields["recipient"] = grant, SampleAdmin
+				if _, err := s.demoTwoPerson(Admin2Login, Admin3Login, domain, "approve", id+"-"+SampleAdmin, fields); err != nil {
+					return err
+				}
 			}
 			for _, recipient := range []string{SampleAdmin2, SampleAdmin3} {
 				if capability != "inspect" && (recipient == SampleAdmin3) != (capability == "confirm") {
@@ -302,10 +324,35 @@ func (s *Server) seedReplayERPGrants(now time.Time) error {
 		return err
 	}
 	limit := map[string]string{"recipient": SampleAdmin, "currency": "USD", "limit": "1200", "from": now.UTC().Format(time.DateOnly), "to": now.UTC().Add(demoGrantValidity).Format(time.DateOnly)}
+	if s.issuanceDemo() {
+		limit["limit"] = demoChargeLimit
+	}
 	if s.replayAccess() {
 		limit["limit"] = replayLimit
 		limit["to"] = now.UTC().Add(s.issuanceGrantDuration()).Format(time.DateOnly)
 	}
 	_, err = s.demoTwoPerson(Admin2Login, Admin3Login, "erp_final_authority", "confirm", "demo-final-limit", limit)
 	return err
+}
+
+func (s *Server) seedRetailIssue(now time.Time) error {
+	start := s.demoLoad.started
+	if start.IsZero() {
+		start = now
+	}
+	return s.seedContractIssue(now, start, "replay-retail", "demo-retail", "demo-contract-retail")
+}
+
+func (s *Server) seedContractIssue(now, start time.Time, id, customer, contract string) error {
+	period := demoload.FirstMonthAfter(start)
+	month, err := gate.NewMonth(period.Year(), int(period.Month()))
+	if err != nil {
+		return err
+	}
+	terms := gate.Terms{Action: gate.Issue, Kind: draftauthority.ResourceKind, Period: gate.Months(month, month+1), Scope: gate.Scope{WorkspaceID: SampleWorkspace, Customer: gate.One(customer), LegalEntity: gate.One("sample-le-seller"), Contract: gate.One(contract)}}
+	valid := gate.Validity{NotBefore: now, NotAfter: now.Add(demoGrantValidity)}
+	if err := s.admin.AddGrant(gate.Grant{ID: id + "-issue-console", ClientID: ConsoleClient, Terms: terms, Validity: valid}); err != nil {
+		return err
+	}
+	return s.admin.AddGrant(gate.Grant{ID: id + "-issue-operator", SubjectID: SampleAdmin, Terms: terms, Validity: valid})
 }

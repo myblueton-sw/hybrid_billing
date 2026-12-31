@@ -1,8 +1,12 @@
 import type { Row } from "./runs-api";
 import type { Summary, Inspection } from "../../../issuance/pages/invoices/api";
 
+export function contractDocuments(period: string, row: Row, docs: readonly Summary[]) {
+  return docs.filter(d => d.period === period && d.customer_id === row.customer && d.contract === row.contract);
+}
+
 export function matchingDocument(period: string, row: Row, docs: readonly Summary[]) {
-  const matches = docs.filter(d => d.period === period && d.customer_id === row.customer && d.contract === row.contract);
+  const matches = contractDocuments(period, row, docs);
   const [doc] = matches;
   if (!doc || matches.length !== 1 || !doc.candidate || row.candidates.length !== 1 || row.candidates[0].id !== doc.candidate) return;
   return doc;

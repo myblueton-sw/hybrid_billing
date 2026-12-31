@@ -37,6 +37,7 @@ var postRoutes = []postRoute{
 	{"/api/v1/auth/logout", false},
 	{"/api/v1/auth/link", false},
 	{"/api/v1/auth/redeem", false},
+	{"/api/v1/internal-months", true},
 	{"/api/v1/intake/uploads", true},
 	{"/api/v1/intake/artifacts/{id}/reattach", true},
 	{"/api/v1/demo/load", false},

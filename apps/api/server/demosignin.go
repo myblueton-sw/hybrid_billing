@@ -23,10 +23,10 @@ func (s *Server) seedDemoPasswords() error {
 	}
 	s.demo = nil
 	logins := demoLogins()
-	if s.replayAccess() {
-		logins = append(logins, replayRequestLogin, replayVerifyLogin)
+	if s.issuanceRoles() {
+		logins = append(logins, replayRequestLogin, replayVerifyLogin, replayReviewLogin)
 	}
-	if s.cfg.PortalPublication == "@sample" {
+	if s.issuanceDemo() || s.cfg.PortalPublication == "@sample" || s.cfg.PortalPublication == sampleReissues {
 		logins = append(logins, MemberLogin)
 		if s.replayAccess() {
 			for _, m := range replayRecipients[1:] {

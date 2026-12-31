@@ -45,7 +45,7 @@ export function AccountMenuView({ l, session, environment, preview, actions, ope
           onOpen(next);
         }}
       >
-        <span className="account-menu-text">
+        <span className="account-menu-text" data-short={shellCopy.account(l)}>
           {session ? <bdi dir="ltr">{session.user}</bdi> : shellCopy.account(l)}
           {session && <bdi dir="ltr" className="account-workspace" title={c.workspace(l) + " · " + session.workspace}>{session.workspace}</bdi>}
         </span>

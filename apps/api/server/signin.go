@@ -140,7 +140,11 @@ func (s *Server) presession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token := encode(random(tokenBytes))
-	http.SetCookie(w, &http.Cookie{Name: PresessionCookie, Value: token, Path: presessionPath, HttpOnly: true, SameSite: http.SameSiteStrictMode,
+	path := presessionPath
+	if s.cfg.AWSCostAccount != "" {
+		path = ownerPath + "/v1/auth"
+	}
+	http.SetCookie(w, &http.Cookie{Name: PresessionCookie, Value: token, Path: path, HttpOnly: true, SameSite: http.SameSiteStrictMode,
 		Secure: r.TLS != nil, MaxAge: int(presessionAge / time.Second)})
 	writeJSON(w, http.StatusOK, request, map[string]string{"csrf_token": token})
 }
@@ -263,8 +267,23 @@ func (s *Server) writeLogin(w http.ResponseWriter, r *http.Request, login string
 		return
 	}
 	s.limit.refund()
-	http.SetCookie(w, got.cookie)
-	writeJSON(w, http.StatusOK, request, loginBody{User: got.answer.User(), Workspace: got.answer.Workspace(), Role: string(got.answer.Role()), Login: login, CSRF: got.csrf})
+	if s.cfg.AWSCostAccount != "" {
+		if !s.pairLogin(w, r, got) {
+			s.rollbackOpened(got.verifier, true)
+			failCode(w, commands.DependencyUnavailable, request)
+			return
+		}
+	} else {
+		if s.demoSignIn() && r.Header.Get("Sec-Fetch-Site") == "same-origin" {
+			s.sessions.mu.Lock()
+			if active := s.sessions.byID[got.verifier]; active != nil {
+				active.directDemo = true
+			}
+			s.sessions.mu.Unlock()
+		}
+		http.SetCookie(w, got.cookie)
+		writeJSON(w, http.StatusOK, request, loginBody{User: got.answer.User(), Workspace: got.answer.Workspace(), Role: string(got.answer.Role()), Login: login, CSRF: got.csrf})
+	}
 	s.recordSignedIn(got.answer.User(), got.answer.Workspace(), got.verifier, r)
 }
 
@@ -546,6 +565,9 @@ func (s *Server) activate(ctx context.Context, body map[string]string) string {
 		s.log.Error("integration grants rolled back incompletely")
 	} else if err != nil {
 		s.log.Error("integration grants failed at activation")
+	}
+	if s.cfg.AWSCostAccount != "" && s.seedReaderGrants(s.clock(), s.bootUser) != nil {
+		s.log.Error("cost reader grant failed at activation")
 	}
 	s.activationBundles(s.bootUser, s.clock())
 	s.boot.live = false

@@ -143,7 +143,7 @@ function FileFacts({ ctx, a }: { ctx: IntakeContext; a: ArtifactDetail }) {
         <div className="pv-span"><dt>{ic.colSubject(l)}</dt><dd><SubjectCell a={a} /></dd></div>
         <div><dt>{ic.colDocument(l)}</dt><dd><Mono v={a.document} /> · {ic.revision(l)} <bdi dir="ltr">{a.revision}</bdi></dd></div>
         <div><dt>{ic.colState(l)}</dt><dd className="live-strong">{ic.state(l, a.state)}</dd></div>
-        <div className="pv-span"><dt>{ic.colDigest(l)}</dt><dd><span className="ik-digest"><Mono v={a.bytes} /></span></dd></div>
+        <div className="pv-span"><dt>{ic.colDigest(l)}</dt><dd><details className="audit-fold"><summary>{l==="ko"?"파일 식별값 보기":l==="ar"?"عرض بصمة الملف":"Show file fingerprint"}</summary><span className="ik-digest"><Mono v={a.bytes} /></span></details></dd></div>
         <div><dt>{ic.colSize(l)}</dt><dd><bdi dir="ltr">{a.size}</bdi></dd></div>
         <div><dt>{ic.colRows(l)}</dt><dd><bdi dir="ltr">{a.rows}</bdi></dd></div>
         <div className="pv-span"><dt>{ic.colChecks(l)}</dt><dd><Checks l={l} a={a} /></dd></div>

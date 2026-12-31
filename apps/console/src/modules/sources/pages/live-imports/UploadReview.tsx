@@ -79,9 +79,10 @@ export default function UploadReview({
           )}
         </dt>
         <dd>
-          <bdi>{intent.profile.period_start}</bdi>
-          <br />
-          <bdi>{intent.profile.period_end}</bdi>
+          <bdi dir="ltr" className="live-period">
+            <span>{intent.profile.period_start}</span>
+            <span>– {intent.profile.period_end}</span>
+          </bdi>
         </dd>
       </dl>
       <p>
@@ -89,9 +90,7 @@ export default function UploadReview({
           "Same revision and bytes return the existing receipt. Changed bytes require a new revision. Invalid input may be quarantined.",
           "같은 리비전·파일은 기존 결과를 반환합니다. 내용이 바뀌면 새 리비전이 필요합니다. 유효하지 않은 입력은 격리될 수 있습니다.",
           "تعيد المراجعة والبيانات المتطابقتان الاستلام السابق. تتطلب البيانات المعدلة مراجعة جديدة. قد تُعزل المدخلات غير الصالحة.",
-        )}
-      </p>
-      <p>
+        )}{" "}
         {copy(
           "After sending, closing this page does not cancel server processing. If the outcome is unknown, inspect saved receipts before retrying.",
           "전송 후 화면을 닫아도 서버 처리는 취소되지 않습니다. 결과가 불분명하면 재시도 전에 저장된 결과를 확인하세요.",

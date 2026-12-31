@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"errors"
+	"github.com/myblueton-sw/hybrid_billing/modules/focusread"
 	"slices"
 	"sort"
 	"strconv"
@@ -269,6 +270,9 @@ func (s *Server) manifestRows(workspace string, at intake.Subject, number uint64
 		if err != nil {
 			return nil, mapIntake(err)
 		}
+		if at.Provider == focusread.ProviderAWS && !s.currentAWSArtifact(at, stored.Spec) {
+			return nil, refuse(commands.InvalidStage, normalize.RecordMismatch)
+		}
 		if (stored.Spec.Profile == usageProfile15) != (expect.Profile.ID() == usageProfile15) {
 			return nil, refuse(commands.InvalidStage, normalize.RecordMismatch)
 		}
@@ -340,6 +344,9 @@ func (s *Server) runNormalization(ctx commands.Context) (map[string]string, erro
 	expect := sourcefile.Expect{Layout: sourcefile.Cells, Allow: func(name string) bool { return allow[name] }, Ignore: func(name string) bool { return ignore[name] },
 		Required: []string{cost, currency}, Amount: cost, Currency: currency, Profile: profile}
 	at := intake.Subject{WorkspaceID: ctx.Workspace, Provider: key.Provider, Scope: f["scope"], Period: f["period"]}
+	if key.Provider == focusread.ProviderAWS && (s.cfg.Seed != SeedNone || key.SourceVersion != focusExport || cost != focusCostField || currency != focusCurrency || len(ignore) > 0) {
+		return nil, refuse(commands.InvalidRequest, "source_version")
+	}
 	if key.SourceVersion == focusUsage15 && (cost != "BilledCost" || currency != "BillingCurrency" || s.cfg.Seed != SeedSample) {
 		return nil, refuse(commands.InvalidRequest, "source_version")
 	}

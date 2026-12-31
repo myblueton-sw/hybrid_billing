@@ -118,6 +118,7 @@ export function MoneyBody({ l, money, period }: { l: Locale; money: Money; perio
           );
         })
       )}
+      <div className="u01-context">
       <ul className="u01-counts">
         <li>{h.customers(l, { n: money.customers })}</li>
         {money.notCalculated > 0 && <li><strong>{h.notCalculated(l, { n: money.notCalculated })}</strong></li>}
@@ -126,6 +127,7 @@ export function MoneyBody({ l, money, period }: { l: Locale; money: Money; perio
         {money.notCalculated === 0 && money.customers > 0 && <li>{h.allCalculated(l)}</li>}
       </ul>
       <details className="home-basis"><summary>{l==="ko"?"금액 산정 기준":l==="ar"?"أساس الحساب":"Calculation basis"}</summary><p className="u01-muted">{h.basisNote(l)}</p></details>
+      </div>
       {money.notCalculated > 0 && <p className="u01-muted">{h.notCalculatedNote(l)}</p>}
       {money.waived.length > 0 && (
         <p className="u01-muted">
@@ -176,8 +178,10 @@ export function BillRunBody({ l, run, monthLink, closingLink }: { l: Locale; run
           {run.blockers.map((b, i) => <li key={b.code + i}>{blockerText(l, b.code).replace("{period}", "\u2066" + b.period.replace("-", "\u2011") + "\u2069")}</li>)}
         </ul>
       )}
-      {previousLine(copy, l, run)}
-      <p><a href={monthLink}>{h.openRun(l, { period: run.period })}</a></p>
+      <div className="u01-run-footer">
+        {previousLine(copy, l, run)}
+        <a className="button" data-variant="primary" href={monthLink}>{h.openRun(l, { period: run.period })}</a>
+      </div>
     </>
   );
 }

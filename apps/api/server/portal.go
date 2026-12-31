@@ -29,6 +29,13 @@ type portalInvoice struct {
 
 type portalCaseOperator struct{ User, MembershipVersion string }
 type portalRelease struct {
+	sample                              *samplePortalRelease
+	Draft                               string               `json:",omitempty"`
+	DraftDigest                         string               `json:",omitempty"`
+	DownloadPermission                  string               `json:",omitempty"`
+	DownloadFormat                      string               `json:",omitempty"`
+	DownloadRevision                    string               `json:",omitempty"`
+	Replaces                            string               `json:",omitempty"`
 	CasePermission                      string               `json:",omitempty"`
 	CaseOperators                       []portalCaseOperator `json:",omitempty"`
 	Workspace, Customer, State, Release string
@@ -110,6 +117,10 @@ func readPortalGrants(path string) []portalGrant {
 }
 
 func selectPortalGrant(grants []portalGrant, workspace, user string, version uint64, now time.Time) (portalGrant, bool) {
+	return (*Server)(nil).selectPortalGrant(grants, workspace, user, version, now)
+}
+
+func (s *Server) selectPortalGrant(grants []portalGrant, workspace, user string, version uint64, now time.Time) (portalGrant, bool) {
 	var denied portalGrant
 	var selected *portalGrant
 	for i := range grants {
@@ -125,6 +136,9 @@ func selectPortalGrant(grants []portalGrant, workspace, user string, version uin
 	if selected == nil {
 		return denied, false
 	}
+	projected := *selected
+	projected.Documents = s.releasedDocuments(projected, now)
+	selected = &projected
 	seen := map[string]bool{}
 	for _, item := range selected.Documents {
 		v := item.Invoice
@@ -132,6 +146,9 @@ func selectPortalGrant(grants []portalGrant, workspace, user string, version uin
 			return denied, false
 		}
 		seen[v.Number] = true
+	}
+	if _, ok := portalReplacements(*selected); !ok {
+		return denied, false
 	}
 	sort.SliceStable(selected.Documents, func(i, j int) bool {
 		return selected.Documents[i].Invoice.Issued > selected.Documents[j].Invoice.Issued
@@ -141,9 +158,13 @@ func selectPortalGrant(grants []portalGrant, workspace, user string, version uin
 
 func (s *Server) portalInvoices(w http.ResponseWriter, r *http.Request) {
 	request := r.Header.Get("X-Request-Id")
+	if s.trainingPortal() {
+		s.simulation.mu.Lock()
+		defer s.simulation.mu.Unlock()
+	}
 	s.domain.RLock()
 	defer s.domain.RUnlock()
-	_, a, ok := s.self(w, r)
+	active, a, ok := s.self(w, r)
 	if !ok {
 		return
 	}
@@ -165,18 +186,33 @@ func (s *Server) portalInvoices(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, request, page)
 		return
 	}
-	grant, ok := readPortalGrant(s.cfg.PortalPublication, a.Workspace(), a.User(), a.MembershipVersion(), s.clock())
+	grant, ok := s.invoiceGrant(active, a)
 	if !ok || !s.clock().Before(grant.Until) {
 		deny()
 		return
 	}
 	documents := map[string]string{}
+	allocations := map[string]portalAllocation{}
+	replacements, _ := portalReplacements(grant)
+	downloads := map[string]string{}
 	invoices := make([]portalInvoice, 0, len(grant.Documents))
 	for _, doc := range grant.Documents {
 		invoices = append(invoices, doc.Invoice)
-		if key := publishedCaseKey(grant, doc); key != "" && !s.held() {
+		if key := portalDownloadKey(grant, doc, replacements[doc.Invoice.Number]); key != "" && !s.held() {
+			downloads[doc.Invoice.Number] = key
+		}
+		if doc.sample != nil {
+			documents[doc.Invoice.Number] = doc.sample.token
+			if doc.sample.allocation != nil {
+				allocations[doc.Invoice.Number] = *doc.sample.allocation
+			}
+		} else if key := publishedCaseKey(grant, doc); key != "" && !s.held() {
 			documents[doc.Invoice.Number] = key
 		}
 	}
-	writeJSON(w, http.StatusOK, request, map[string]any{"case_documents": documents, "demo": s.demoSignIn(), "recipient": grant.Recipient, "invoices": invoices, "expires_in": int(grant.Until.Sub(s.clock()).Seconds())})
+	page := map[string]any{"csv_documents": downloads, "replacements": replacements, "case_documents": documents, "demo": s.demoSignIn(), "recipient": grant.Recipient, "invoices": invoices, "expires_in": int(grant.Until.Sub(s.clock()).Seconds())}
+	if len(allocations) > 0 {
+		page["allocations"] = allocations
+	}
+	writeJSON(w, http.StatusOK, request, page)
 }

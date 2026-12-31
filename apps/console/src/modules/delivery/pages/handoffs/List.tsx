@@ -1,7 +1,9 @@
+import { lc } from "../../../../shared/list/list-copy";
+import { PeriodPicker } from "../../../../shared/controls/PeriodPicker";
 import { useEffect, useRef, useState } from "react";
 import type { Locale } from "../../../../shared/types";
 import type { AdminClient } from "../../../../service/admin";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 import { Denied, SignedOut } from "../../../../shared/state-view/SignedOut";
 import { StateView } from "../../../../shared/state-view/StateView";
 import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
@@ -29,14 +31,12 @@ export function ScopeBar({ l, query, periods, names, busy, onRefresh }: { l: Loc
   return (
     <div className="i03-scope" role="group" aria-label={t(l, "scopeLabel")}>
       {periods.length > 0 && (
-        <label className="i03-field">
+        <div className="i03-field">
           <span>{t(l, "month")}</span>
-          <select value={scope.period} onChange={(e) => go(listHref(query, { period: e.target.value || null, customer: null }))}>
-            <option value="">{t(l, "latestMonth", { period: periods[0] })}</option>
-            {scope.period && !periods.includes(scope.period) && <option value={scope.period} disabled>{scope.period}</option>}
-            {periods.map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
-        </label>
+          <PeriodPicker l={l} label={t(l, "month")} value={scope.period} periods={periods} resolved={periods[0]}
+            automatic={t(l, "latestMonth", { period: periods[0] })}
+            onChange={period => go(listHref(query, { period: period || null, customer: null }))} />
+        </div>
       )}
       {customers.length > 0 && (
         <label className="i03-field">
@@ -47,8 +47,10 @@ export function ScopeBar({ l, query, periods, names, busy, onRefresh }: { l: Loc
           </select>
         </label>
       )}
+      {query.get("practice") === "1" && (scope.customer || scope.period) &&
+        <Button onClick={() => go(listHref(query, { customer: null, period: null }))}>{lc.clear(l)}</Button>}
       <div className="i03-scope-end">
-        <Button onClick={onRefresh} busy={busy}>{t(l, "refresh")}</Button>
+        <RefreshButton onClick={onRefresh} busy={busy}>{t(l, "refresh")}</RefreshButton>
       </div>
     </div>
   );
@@ -186,7 +188,10 @@ export function ListView({ ctx, reader, width, onPhase }: { ctx: Context; reader
   };
   return (
     <>
-      <p className="i03-rights i03-text">{t(l, "rights")}</p>
+      <details className="task-guide">
+        <summary>{l==="ko"?"다른 담당자가 확인한 뒤 다운로드할 수 있습니다":l==="ar"?"يمكن التنزيل بعد تأكيد شخص آخر":"Download after a second person confirms the file"}</summary>
+        <p className="i03-rights i03-text">{t(l, "rights")}</p>
+      </details>
       <ScopeBar l={l} query={query} periods={periods ?? []} names={ctx.names} busy={phase.kind === "loading"} onRefresh={refresh} />
       {notice && <p className="i03-notice" role="status">{notice}</p>}
       {phase.kind === "loading" ? <StateView l={l} evidence={{ kind: "loading" }} note={t(l, "loading")} />

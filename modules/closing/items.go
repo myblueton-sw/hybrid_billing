@@ -34,6 +34,15 @@ func late(at, due time.Time) time.Duration {
 }
 
 func (r *Registry) Complete(workspace, id, target, stageName string, e Evidence, actor Actor) (ItemView, error) {
+	return r.complete(workspace, id, target, stageName, e, actor, false)
+}
+
+func (r *Registry) CheckComplete(workspace, id, target, stageName string, e Evidence, actor Actor) error {
+	_, err := r.complete(workspace, id, target, stageName, e, actor, true)
+	return err
+}
+
+func (r *Registry) complete(workspace, id, target, stageName string, e Evidence, actor Actor, check bool) (ItemView, error) {
 	now := r.enter()
 	defer r.leave()
 	if !itemForm(workspace, id, target, stageName, actor) || !validID(e.Kind) || !validID(e.Reference) {
@@ -71,6 +80,9 @@ func (r *Registry) Complete(workspace, id, target, stageName string, e Evidence,
 	}
 	if err := r.room(c, 1); err != nil {
 		return ItemView{}, err
+	}
+	if check {
+		return ItemView{}, nil
 	}
 	c.seq++
 	it.state = ItemDone

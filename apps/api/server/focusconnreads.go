@@ -30,22 +30,26 @@ func focusFilesBody(files []focusconn.File) []any {
 }
 
 func focusCheckBody(c focusconn.Check) map[string]any {
-	return map[string]any{"at": intakeTime(c.At), "trigger": c.Trigger, "period": c.Period, "document": c.Document, "state": c.State, "outcome": c.Outcome,
+	body := map[string]any{"at": intakeTime(c.At), "trigger": c.Trigger, "period": c.Period, "document": c.Document, "state": c.State, "outcome": c.Outcome,
 		"reason": c.Reason, "revision": c.Revision, "execution_id": c.ExecutionID, "manifest_sha256": c.Manifest, "files": focusFilesBody(c.Files),
 		"file_count": c.FileCount, "rows": c.Rows, "expected_rows": c.ExpectedRows, "late": c.Late}
+	if c.AssembledSHA256 != "" {
+		body["assembled_sha256"] = c.AssembledSHA256
+	}
+	return body
 }
 
 func (s *Server) focusConnBody(v focusconn.View) map[string]any {
 	c := v.Connection
 	var lastCheck any
-	if n := len(v.Checks); n > 0 {
-		lastCheck = focusCheckBody(v.Checks[n-1])
+	if !v.Observation.At.IsZero() {
+		lastCheck = focusCheckBody(v.Observation)
 	}
 	var latest any
 	if n := len(v.Revisions); n > 0 {
 		r := v.Revisions[n-1]
 		latest = map[string]any{"document": r.Document, "period": r.Period, "revision": r.Revision, "execution_id": r.ExecutionID, "sha256": r.SHA256,
-			"rows": r.Rows, "artifact": r.Artifact, "at": intakeTime(r.At), "late": r.Late}
+			"file_count": r.FileCount, "rows": r.Rows, "artifact": r.Artifact, "at": intakeTime(r.At), "late": r.Late}
 	}
 	held := []any{}
 	for _, h := range v.Held {
@@ -129,7 +133,7 @@ func (s *Server) readFocusConn(w http.ResponseWriter, r *http.Request) {
 	deliveries := []any{}
 	for _, d := range view.Revisions {
 		deliveries = append(deliveries, map[string]any{"document": d.Document, "period": d.Period, "revision": d.Revision, "execution_id": d.ExecutionID,
-			"sha256": d.SHA256, "rows": d.Rows, "artifact": d.Artifact, "at": intakeTime(d.At), "late": d.Late})
+			"sha256": d.SHA256, "file_count": d.FileCount, "rows": d.Rows, "artifact": d.Artifact, "at": intakeTime(d.At), "late": d.Late})
 	}
 	body["revision"], body["checks"], body["deliveries"] = s.Revision(), checks, deliveries
 	writeJSON(w, http.StatusOK, request, body)

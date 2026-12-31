@@ -2,7 +2,7 @@ import { editKind, entryLabels, entryTitle } from "./EntryFields";
 import { AdjustmentStart, type EntryInput } from "./AdjustmentStart";
 import { ScopedEditor, type Proposed } from "./ScopedEditor";
 import { sumDecimals } from "../../../calculation/pages/claim-history/model";
-import { postingScope } from "./scoped-edit";
+import { postingScope,quoteEdit } from "./scoped-edit";
 import type { Explanation } from "../../../calculation/pages/billing-runs/explain-api";
 import "../../../../shared/amount/amount.css";
 import { useEffect, useRef, useState } from "react";
@@ -30,7 +30,7 @@ function ChangeSummary({ edit, l }: { edit: Proposed; l: Locale }) {
   const large = !delta.startsWith("-") && !sumDecimals([delta, "-" + before]).startsWith("-");
   const amount = (value: string) => <Amount amount={value} currency={currency} exact />;
   return <div className="adj-summary">
-    <strong>{edit.alias && <><bdi>{edit.alias}</bdi> · </>}<bdi>{edit.description}</bdi></strong>
+    <strong>{edit.label} · {edit.alias && <><bdi>{edit.alias}</bdi> · </>}<bdi>{edit.description}</bdi></strong>
     {edit.calculation && <bdi>{edit.calculation}</bdi>}
     <dl>
       <div><dt>{tr("beforeLine")}</dt><dd>{amount(before)}</dd></div>
@@ -220,7 +220,7 @@ export function AdjustmentView({
     if (!remaining || !d || !scope || block || !writable || stale || !scope.rows.some(x=>x.id===edit.line)) return;
     const target=edit.kind==="target_total";
     begin({op:"add",label:edit.kind,target:d.id,reference:edit.description,edit,
-      fixed:{...rev,...(edit.alias?{alias:edit.alias}:{}),...(edit.method!=="fixed"?{input_basis:edit.method,input_rate:edit.input}:{}),kind:target?"target_total":"fixed",entry:(edit.kind==="discount" ? "discount-"+edit.type : edit.kind)+"-"+unique(),line:edit.line,[target?"target":"amount"]:edit.amount},
+      fixed:{...rev,...(edit.alias?{alias:edit.alias}:{}),...(edit.method!=="fixed"?{input_basis:edit.method==="scope"?"base_scope":"base_line",input_rate:edit.input}:{}),kind:target?"target_total":"fixed",entry:(edit.kind==="discount" ? "discount-"+edit.type : edit.kind)+"-"+unique(),line:edit.line,[target?"target":"amount"]:edit.amount},
       fields:[{
           name: "reason",
           label: tr("reason"),
@@ -237,8 +237,17 @@ export function AdjustmentView({
   };
   const canStart = writable && !!choice && !d && !after && !page.next &&
     !page.rows.some(r => ["open","submitted","released"].includes(r.state) && !r.resolution);
+  const rateBase=choice?.c.rateBase;
+  const first=intent?.transfer;
+  const preview=first?.input && rateBase && first.type!=="target_total" ? quoteEdit(editKind(first.type),first.input,first.method!=="fixed",rateBase.amount,first.total,rateBase.amount,rateBase.scale,rateBase.mode):null;
+  const postingLabel=(id:string)=>{
+    const line=scope?.rows.find(x=>x.id===id);
+    return line?.bundle ? tr("bundle") : line?.name && line.name!==id ? line.name : tr("line");
+  };
   const History = canStart ? "details" : "div";
   const editable = d && ["open", "submitted"].includes(d.state);
+  const removal = intent?.op === "remove" && d?.entries.find(e => e.active && e.id === intent.fixed.entry);
+  const difference = removal && d?.differences.find(x => x.entry === removal.id)?.amount;
   if (intent)
     return (
       <>
@@ -248,12 +257,21 @@ export function AdjustmentView({
         command={`adjustment.${intent.op}`}
         expected={revisionOf(api)}
         proposal={false}
-        action={intent.edit?.label ?? tr(intent.label)}
-        overview={intent.transfer?.input ? <p className="entry-review">
+        action={intent.edit ? tr("saveItem") : intent.transfer?.input ? tr("startDraft") : tr(intent.label)}
+        overview={removal && d ? <div className="adj-summary">
+          <strong><bdi>{removal.alias || entryTitle(l,removal.id,removal.kind)}</bdi></strong>
+          <span><bdi>{postingLabel(removal.line)}</bdi></span>
+          <dl><div>
+            <dt>{difference || removal.kind==="fixed" ? tr("savedAmount") : tr("target_total")}</dt>
+            <dd>{money(d.currency,difference || (removal.kind==="fixed" ? removal.amount : removal.target),difference || removal.kind==="fixed" ? "adjustment" : "total")}</dd>
+          </div></dl>
+        </div> : intent.transfer?.input ? <p className="entry-review">
+          <span className="entry-stage">{tr("draftStep")}</span>
           {intent.transfer.alias && <><bdi>{intent.transfer.alias}</bdi> · </>}{entryLabels(l)[intent.transfer.type]} · {intent.transfer.method!=="fixed"
             ? <bdi>{intent.transfer.input}%</bdi>
             : <Amount currency={intent.transfer.currency} amount={(editKind(intent.transfer.type) === "discount" ? "-" : "") + intent.transfer.input} exact={exact}/>}
 
+          {preview&&first&&<><br/><Amount amount={first.total} currency={first.currency} exact={exact}/> · <Amount amount={preview.delta} currency={first.currency} exact/> → <strong><Amount amount={preview.net} currency={first.currency} exact={exact}/></strong></>}
         </p> : intent.edit && <ChangeSummary edit={intent.edit} l={l}/>}
         rationaleLabel={intent.edit || intent.transfer?.input ? (l==="ko"?"항목 설명 (필수)":l==="ar"?"وصف البند (مطلوب)":"Item description (required)") : undefined}
         target={intent.target}
@@ -276,10 +294,12 @@ export function AdjustmentView({
               ] as [string, React.ReactNode][])
             : []),
         ]}
-        refusalTitle={tr("failed")}
+        refusalTitle={tr("refused")}
         describe={(e) => (
           <>
-            {tr("failed")} {e instanceof AdminError && <bdi>{[e.code, ...e.fields, e.request].join(" ")}</bdi>}
+            {e instanceof AdminError && e.fields.includes("candidate_mismatch") ? tr("candidateMismatch") :
+              e instanceof AdminError && e.fields.includes("base_consumed") ? tr("lockedBase") : tr("failed")}
+            {e instanceof AdminError && <details><summary>{tr("diagnostics")}</summary><bdi>{[e.code, ...e.fields, e.request].join(" ")}</bdi></details>}
           </>
         )}
         final={() => true}
@@ -293,7 +313,7 @@ export function AdjustmentView({
     );
   return (
     <>
-      {(canStart || (editable && writable && !stale && !block)) && <div className="entry-count" role="status">
+      {used>0 && editable && writable && !stale && !block && <div className="entry-count" role="status">
         <strong>{l==="ko"?"조정 항목":l==="ar"?"بنود التسوية":"Adjustment items"}</strong>
         <bdi dir="ltr">{used} / 100</bdi>
         <span>{l==="ko"?`삭제 포함 · ${remaining}개 추가 가능`:l==="ar"?`يشمل المحذوف · المتبقي ${remaining}`:`Includes removed items · ${remaining} remaining`}</span>
@@ -301,12 +321,20 @@ export function AdjustmentView({
       {!canStart && <div className="adj-tools">
         <Button blocked={unsaved} onClick={() => change(reset)}>{tr("refresh")}</Button>
       </div>}
-      {d?.state==="released" && !d.resolution && <dl className="adj-breakdown">
+      {d&&!d.resolution&&!stale&&d.entries.some(e=>e.active)&&<>
+        {d.state==="open" && <h4 className="entry-stage">{tr("savedItems")}</h4>}
+        <div className="adjustment-ledger">
         {d.entries.filter(e=>e.active).map(e=><div key={e.id}>
-          <dt>{e.alias && <><bdi>{e.alias}</bdi> · </>}{entryTitle(l,e.id,e.kind)}</dt>
-          <dd>{money(d.currency,e.amount || e.target,e.kind==="fixed"?"adjustment":"total")}</dd>
+          <strong><bdi>{e.alias || entryTitle(l,e.id,e.kind)}</bdi>
+            <span className="ledger-reason"><bdi>{e.description || tr(e.reason)}</bdi></span>
+          </strong>
+          <span><bdi>{postingLabel(e.line)}</bdi></span>
+          {(e.alias||e.input_rate)&&<span>{e.alias&&entryTitle(l,e.id,e.kind)}{e.alias&&e.input_rate?" · ":""}{e.input_rate&&e.input_rate+"%"}</span>}
+          {money(d.currency,d.differences.find(x=>x.entry===e.id)?.amount||e.amount||e.target,e.kind==="fixed"?"adjustment":"total")}
+          {writable&&editable&&action("remove",{...rev,entry:e.id})}
         </div>)}
-      </dl>}
+        <div><strong>{tr(status(d))} · {tr("total")}</strong>{money(d.currency,d.total,"total")}</div>
+      </div></>}
       {page.missing ? (
         <p>{tr(mode === "single_enterprise" ? "internal" : "missing")}</p>
       ) : (
@@ -324,7 +352,8 @@ export function AdjustmentView({
           )}
           {!d && !page.closed && !page.partial && block === "unknown" && <p role="alert">{tr("unknown")}</p>}
           {block==="waived" && <p>{tr("waived")}</p>}
-          {canStart && choice && <AdjustmentStart history={{...history,currency:choice.c.convertedCurrency || choice.c.currency}} l={l} total={choice.c.converted || choice.c.total}
+          {canStart && choice?.c.adjustmentLocked && <p role="status">{tr("lockedBase")}</p>}
+          {canStart && choice && !choice.c.adjustmentLocked && <AdjustmentStart rateBase={rateBase} history={{...history,currency:choice.c.convertedCurrency || choice.c.currency}} l={l} total={choice.c.converted || choice.c.total}
             currency={choice.c.convertedCurrency || choice.c.currency} onDirty={dirty => {setUnsaved(dirty); onDirty(dirty);}}
             onContinue={entry => {
               const id = unique();
@@ -332,13 +361,13 @@ export function AdjustmentView({
               setIntent({
                 op:"open", target:id, label:"new", fields:[],
                 fixed:{candidate:choice.c.id,candidate_digest:choice.c.digest},
-                reference:[choice.customer, choice.contract, choice.c.id, choice.c.converted || choice.c.total, choice.c.convertedCurrency || choice.c.currency].join(" · "),
+                reference:[locked.name||choice.customer,choice.contract].join(" · "),
                 transfer:{...entry, id, candidate:choice.c.id, digest:choice.c.digest, currency:choice.c.convertedCurrency || choice.c.currency,
                   period:page.period, customer:choice.customer, contract:choice.contract, total:choice.c.converted || choice.c.total},
               });
               onDirty(true);
             }}/>}
-          {writable && choice && replace && !block && (
+          {writable && choice && replace && !block && !choice.c.adjustmentLocked && (
             <div className="adj-tools">
               <Button
                 variant="primary"
@@ -483,7 +512,7 @@ export function AdjustmentView({
                   </table>
                 </div>
                 </details>
-                <h4>{tr("changes")}</h4>
+                <details><summary>{tr("changes")}</summary>
                 {d.entries.map((e) => (
                   <div key={e.id}>
                     <div className={e.active ? "" : "adj-removed"}>
@@ -514,10 +543,10 @@ export function AdjustmentView({
                         </bdi>
                       </small>
                     ) : (
-                      writable && editable && !stale && action("remove", { ...rev, entry: e.id })
+                      null
                     )}
                   </div>
-                ))}
+                ))}</details>
                 {d.check && (
                   <details>
                     <summary>{tr("check")}</summary>

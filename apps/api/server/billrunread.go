@@ -19,19 +19,29 @@ const (
 	billRunCostRule   = "candidate_input_cost"
 )
 
+type adjustmentRateBase struct {
+	Amount string `json:"amount"`
+	Scale  int    `json:"scale"`
+	Mode   string `json:"mode"`
+	Bundle bool   `json:"bundle"`
+}
+
 type billRunCandidateRead struct {
-	ID                string `json:"id"`
-	Digest            string `json:"digest"`
-	Total             string `json:"rating_total"`
-	Currency          string `json:"currency"`
-	CostBasis         string `json:"cost_basis"`
-	Cost              string `json:"cost,omitzero"`
-	ApprovalState     string `json:"approval_state"`
-	Approval          string `json:"approval,omitzero"`
-	Rejected          bool   `json:"rejected_request"`
-	Converted         string `json:"converted_total,omitzero"`
-	ConvertedCurrency string `json:"converted_currency,omitzero"`
-	Snapshot          string `json:"fx_snapshot,omitzero"`
+	SelfIssue         bool                `json:"self_issue,omitempty"`
+	AdjustmentLocked  bool                `json:"adjustment_locked,omitempty"`
+	RateBase          *adjustmentRateBase `json:"rate_base,omitempty"`
+	ID                string              `json:"id"`
+	Digest            string              `json:"digest"`
+	Total             string              `json:"rating_total"`
+	Currency          string              `json:"currency"`
+	CostBasis         string              `json:"cost_basis"`
+	Cost              string              `json:"cost,omitzero"`
+	ApprovalState     string              `json:"approval_state"`
+	Approval          string              `json:"approval,omitzero"`
+	Rejected          bool                `json:"rejected_request"`
+	Converted         string              `json:"converted_total,omitzero"`
+	ConvertedCurrency string              `json:"converted_currency,omitzero"`
+	Snapshot          string              `json:"fx_snapshot,omitzero"`
 }
 
 type billRunItemRead struct {
@@ -302,10 +312,23 @@ func (s *Server) billRunRow(workspace string, cycle closing.CycleView, target st
 		if err != nil {
 			return billRunRowRead{}, nil, 0, err
 		}
-		read := billRunCandidateRead{ID: ref.id, Digest: ref.digest, Total: result.Total, Currency: result.Currency, CostBasis: string(result.CostBasis), Cost: cost,
+		read := billRunCandidateRead{SelfIssue: s.selfConfiguration(workspace, ref.view), AdjustmentLocked: s.adjustmentPrepared(workspace, ref.view) || s.selfReserved(workspace, ref.view), ID: ref.id, Digest: ref.digest, Total: result.Total, Currency: result.Currency, CostBasis: string(result.CostBasis), Cost: cost,
 			ApprovalState: fact.state, Approval: approval, Rejected: fact.rejected}
 		if converted := ref.view.Envelope.FXResult; converted != nil && in.FX != nil {
 			read.Converted, read.ConvertedCurrency, read.Snapshot = converted.Total, converted.Currency, in.FX.Snapshot
+		}
+		projected := s.replayERP(ref.view)
+		if draft, err := adjustmentDraft(ref.id, projected); err == nil && projected.Digest == ref.digest {
+			for _, line := range draft.Lines {
+				if line.ID == monthlyDocumentLine {
+					continue
+				}
+				if read.RateBase != nil {
+					read.RateBase = nil
+					break
+				}
+				read.RateBase = &adjustmentRateBase{line.Amount, draft.Base.Scale, draft.Base.Mode, line.Charge == "monthly-bundle"}
+			}
 		}
 		row.Candidates = append(row.Candidates, read)
 		figures = append(figures, billRunFigure{currency: result.Currency, basis: string(result.CostBasis), charge: result.Total, cost: cost, costable: costable})

@@ -74,9 +74,9 @@ test("with the demo data every tab reads real scopes and explains its empty stat
     }
   }
   const ledger = visible(render(trace, "ledger"));
-  assert.match(ledger, /North managed cloud \(sample\) sample-contract-01/);
-  assert.match(ledger, /Cloud usage cloud-usage Billed in Hybrid Billing/);
-  assert.match(ledger, /Managed service managed-service Not billed/);
+  assert.match(ledger, /North managed cloud \(sample\) ID sample-contract-01/);
+  assert.match(ledger, /Cloud usage ID cloud-usage Billed in Hybrid Billing/);
+  assert.match(ledger, /Managed service ID managed-service Not billed/);
   assert.match(ledger, /No billing scope recorded/);
   assert.match(ledger, /None applied yet/);
   assert.match(ledger, /No charge has applied coverage yet/);
@@ -104,7 +104,7 @@ test("applied coverage, sources, reversals, external orders and holds render wit
   assert.match(visible(ledger), /reversed USD 10.01/);
   const partial = visible(render(trace, "partial"));
   assert.match(partial, /prepay-1 North managed cloud \(sample\)/);
-  assert.match(partial, /North Trading \(sample\) app-1 2026-11-01 to 2026-12-01 USD 0.00/);
+  assert.match(partial, /North Trading \(sample\) ID app-1 2026-11-01 to 2026-12-01 USD 0.00/);
   assert.match(partial, /Limit/);
   assert.match(partial, /USD 500.00/);
   assert.match(partial, /USD 123.46/);
@@ -114,7 +114,7 @@ test("applied coverage, sources, reversals, external orders and holds render wit
   assert.match(reversals, /USD 10.01/);
   const refs = visible(render(trace, "references"));
   assert.match(refs, /ERP order 4711/);
-  assert.match(refs, /Overlapping coverage hold-1/);
+  assert.match(refs, /Overlapping coverage ID hold-1/);
   assert.match(refs, /On hold/);
   const north = visible(render(trace, "ledger", "en", "sample-le-north"));
   assert.doesNotMatch(north.slice(north.indexOf("Billing scope")), /Demo Retail Co\./);

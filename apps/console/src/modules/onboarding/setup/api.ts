@@ -149,6 +149,7 @@ export type Change =
   | { kind: "start"; cloud: string; label: string }
   | { kind: "answer"; id: string; seq: number; answer: Answer }
   | { kind: "exit"; id: string; seq: number; exit: "use_detected" | "go_back" }
+  | { kind: "register"; id: string; seq: number }
   | { kind: "retire"; id: string; seq: number };
 
 export function commandOf(change: Change): { id: CommandId; target: string; fields: Record<string, string> } {
@@ -163,6 +164,8 @@ export function commandOf(change: Change): { id: CommandId; target: string; fiel
     }
     case "exit":
       return { id: "onboarding.setup_exit", target: targetOf(change.id), fields: { expected: String(change.seq), exit: change.exit } };
+    case "register":
+      return { id: "onboarding.connection_register", target: targetOf(change.id), fields: { expected: String(change.seq) } };
     case "retire":
       return { id: "onboarding.setup_retire", target: targetOf(change.id), fields: { expected: String(change.seq) } };
   }
@@ -193,10 +196,11 @@ export function setupClient(api: Commander) {
 
 export type SetupClient = ReturnType<typeof setupClient>;
 
-export type Problem = "signedOut" | "denied" | "busy" | "stale" | "missing" | "reauth" | "invalid" | "stage" | "limit" | "other";
+export type Problem = "overlap" | "signedOut" | "denied" | "busy" | "stale" | "missing" | "reauth" | "invalid" | "stage" | "limit" | "other";
 
 export function problemOf(e: unknown): Problem {
   if (!(e instanceof AdminError)) return "other";
+  if (e.fields.some((field) => field.startsWith("overlap_"))) return "overlap";
   if (e.failure === "unauthenticated") return "signedOut";
   if (e.failure === "denied") return "denied";
   if (e.failure === "approval_stale" || e.failure === "conflict") return "stale";

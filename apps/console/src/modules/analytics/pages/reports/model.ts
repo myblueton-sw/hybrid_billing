@@ -1,3 +1,4 @@
+import { operationsQuery } from "../../../../shared/scope-query";
 import type { AmountInput } from "../../../../shared/amount/amount-model";
 import { currencyDigits, grouped, moneyIsRounded, roundHalfEven } from "../../../calculation/pages/billing-runs/runs-model";
 import { providerNone, validId, validPeriod, type Basis, type Dimension, type BilledEntry, type Figures, type FxEntry, type MarginEntry, type Month, type Query, type Report, type Row } from "./api";
@@ -70,7 +71,7 @@ export function reportHref(params: URLSearchParams, changes: Record<string, stri
 }
 
 function carried(params: URLSearchParams, extra: Record<string, string> = {}): string {
-  const next = new URLSearchParams();
+  const next = operationsQuery(params);
   for (const k of ["lang", "service"]) {
     const v = params.get(k);
     if (v !== null) next.set(k, v);
@@ -81,7 +82,11 @@ function carried(params: URLSearchParams, extra: Record<string, string> = {}): s
 }
 
 export const billRunsHref = (params: URLSearchParams) => `#/billing-runs${carried(params)}`;
-export const billRunHref = (period: string, params: URLSearchParams) => (period ? `#/billing-runs/${encodeURIComponent(period)}${carried(params)}` : billRunsHref(params));
+export function billRunHref(period: string, params: URLSearchParams) {
+  if (!period) return billRunsHref(params);
+  const customer = params.get("customer") ?? "";
+  return `#/billing-runs/${encodeURIComponent(period)}${carried(params, validId(customer) ? { customer } : {})}`;
+}
 export const fxRecordsHref = (params: URLSearchParams) => `#/exchange-rates${carried(params, { view: "records", fx: "charges" })}`;
 export const homeHref = (params: URLSearchParams) => `#/home${carried(params)}`;
 

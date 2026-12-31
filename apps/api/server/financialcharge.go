@@ -76,7 +76,11 @@ func (s *Server) requestFinancialCharge(ctx commands.Context) (approvals.Request
 	if err != nil {
 		return approvals.RequestView{}, financialChargeEvidenceError(err)
 	}
-	if err := s.fxCorrection(ctx.Workspace, e.Input, ctx.Fields["correction"]); err != nil {
+	correction, allowed := demoCorrection(s.demoRenewal(ctx.Workspace, e.Input, e.Subject.Digests["result"]), ctx.Fields["correction"])
+	if !allowed {
+		return approvals.RequestView{}, commands.Fail(commands.PrerequisiteFailed)
+	}
+	if err := s.fxCorrection(ctx.Workspace, e.Input, correction); err != nil {
 		return approvals.RequestView{}, err
 	}
 	subject := e.Subject
@@ -120,14 +124,18 @@ func (s *Server) decideFinancialCharge(ctx commands.Context, kind string) (appro
 		if s.preserve == nil {
 			return approvals.RequestView{}, commands.Fail(commands.DependencyUnavailable)
 		}
-		if err := s.fxCorrection(ctx.Workspace, e.Input, b.Correction); err != nil {
+		correction, allowed := demoCorrection(s.demoRenewal(ctx.Workspace, e.Input, e.Subject.Digests["result"]), b.Correction)
+		if !allowed {
+			return approvals.RequestView{}, commands.Fail(commands.PrerequisiteFailed)
+		}
+		if err := s.fxCorrection(ctx.Workspace, e.Input, correction); err != nil {
 			return approvals.RequestView{}, err
 		}
 		reconciled, runs, err := s.reconciledItemsLocked(ctx.Workspace, e.Input.Customer, e.Input.Normalized.Binding.Period)
 		if err != nil {
 			return approvals.RequestView{}, commands.Fail(commands.EvidenceStale)
 		}
-		plan, err := s.preserve.prepareSeal(sealRequest{workspace: ctx.Workspace, request: ctx.Target, evidence: e, correction: evidence.CorrectionReason(b.Correction), reconciled: reconciled})
+		plan, err := s.preserve.prepareSeal(sealRequest{workspace: ctx.Workspace, request: ctx.Target, evidence: e, correction: evidence.CorrectionReason(correction), reconciled: reconciled})
 		if err != nil {
 			return approvals.RequestView{}, sealFailure(err)
 		}

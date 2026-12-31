@@ -19,7 +19,7 @@ export function RunBadge({ l, status, label = runStatusLabel }: { l: Locale; sta
 }
 
 export function Amount({ amount, currency, exact }: { amount: string; currency: string; exact: boolean }) {
-  return <bdi dir="ltr" className="b08r-amount" title={`${amount} ${currency}`}>{moneyText(amount, currency, exact)}</bdi>;
+  return <bdi dir="ltr" className="b08r-amount" title={`${amount} ${currency}`}>{moneyText(amount, currency, exact).slice(0,-currency.length)}<span className="money-unit">{currency}</span></bdi>;
 }
 
 export function MoneyLines({ l, money, exact }: { l: Locale; money: readonly Money[]; exact: boolean }) {
@@ -36,7 +36,7 @@ export function MarginShort({ l, margins, exact }: { l: Locale; margins: readonl
           {m.absent ? (
             <><span>{c.noMargin(l)}</span> <span className="b08r-muted">{c.marginAbsent(l)}</span></>
           ) : (
-            <><Amount amount={m.margin} currency={m.currency} exact={exact} />{" "}<bdi dir="ltr" className="b08r-muted">{m.percent ? percentText(m.percent) : "—"}</bdi></>
+            <>{m.margin.startsWith("-") && /[1-9]/.test(m.margin) && <StatusBadge tone="warning">{l==="ko"?"원가 초과":l==="ar"?"التكلفة أعلى من الرسوم":"Cost exceeds charge"}</StatusBadge>} <Amount amount={m.margin} currency={m.currency} exact={exact} />{" "}<bdi dir="ltr" className="b08r-muted">{m.percent ? percentText(m.percent) : "—"}</bdi></>
           )}
         </span>
       ))}
@@ -51,7 +51,7 @@ export function MarginInline({ l, margins, exact }: { l: Locale; margins: readon
       {margins.map((m) => (
         <span key={m.currency + m.basis} className="b08r-margin-line">
           {c.marginLine(l)}{" "}
-          {m.absent ? c.noMargin(l) : <><Amount amount={m.margin} currency={m.currency} exact={exact} /> · <bdi dir="ltr">{m.percent ? percentText(m.percent) : "—"}</bdi></>}
+          {m.absent ? c.noMargin(l) : <>{m.margin.startsWith("-") && /[1-9]/.test(m.margin) && <StatusBadge tone="warning">{l==="ko"?"원가 초과":l==="ar"?"التكلفة أعلى من الرسوم":"Cost exceeds charge"}</StatusBadge>} <Amount amount={m.margin} currency={m.currency} exact={exact} /> · <bdi dir="ltr">{m.percent ? percentText(m.percent) : "—"}</bdi></>}
         </span>
       ))}
     </>

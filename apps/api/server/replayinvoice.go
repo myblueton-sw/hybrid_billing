@@ -142,6 +142,9 @@ func replayWithoutMonthly(c chargeCandidate, fee rating.Charge) (chargeCandidate
 }
 
 func (s *Server) replayERP(c chargeCandidate) chargeCandidate {
+	if s != nil && s.issuanceDemo() && len(c.Envelope.Result.Netted) > 0 {
+		return demoNetted(c)
+	}
 	if fee, ok := monthlyCharge(c); ok {
 		if _, found := s.replayFile(c); !found {
 			return s.replayUsageERP(c)
@@ -424,6 +427,14 @@ func (s *Server) replayStatement(recipient replayRecipient, document string) (ma
 	}
 	v.Issued = p.Review.Coverage.Date
 	v.Number = "DEMO-" + recipient.number + "-" + period + "-" + p.Draft.Digest[:12]
+	if b.Schema == selfSchema {
+		snap, e := s.financialIssuance.selfSnapshot(p.Draft)
+		if e != nil {
+			return nil, false
+		}
+		v.Number = snap.Number
+		v.Issued = snap.IssuedAt.UTC().Format(time.DateOnly)
+	}
 	v.Tax = b.Tax
 	v.Total = p.Draft.Draft.Total
 	if !validPortalInvoice(v, s.clock()) {

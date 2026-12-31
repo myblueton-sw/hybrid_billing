@@ -1,3 +1,4 @@
+import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
 import { CommandPanel } from "../../../../shared/preservation/CommandPanel";
@@ -30,7 +31,7 @@ export function Mappings({ ctx }: { ctx: NormalizeContext }) {
     <section className="pv-section" aria-labelledby="nz-mappings">
       <h3 id="nz-mappings">{nc.mappings(l)}</h3>
       <p className="pv-note">{nc.mappingsLead(l)}</p>
-      <form className="list-filters" noValidate onSubmit={submit}>
+      <LiveFilterForm className="list-filters ik-subject" noValidate onSubmit={submit}>
         {error && <p className="service-field-error" role="alert">{pc.field.invalid(l)}</p>}
         <div className="list-filter-grid">
           {(["provider", "source_version"] as const).map((name) => (
@@ -40,8 +41,7 @@ export function Mappings({ ctx }: { ctx: NormalizeContext }) {
             </div>
           ))}
         </div>
-        <div className="live-buttons"><Button type="submit">{nc.show(l)}</Button></div>
-      </form>
+      </LiveFilterForm>
       {key && <AdoptionView ctx={ctx} k={key} key={key.provider + "|" + key.source_version + "|" + ctx.generation} />}
     </section>
   );

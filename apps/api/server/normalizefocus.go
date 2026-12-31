@@ -203,3 +203,17 @@ func (p *normalizedCharges) registerUsage15() error {
 func usage15Mapping() string {
 	return pyDigest(map[string]any{"source": focusEvidenceSource, "contract": focus.UsageDigest15, "structure": focus.Digest15, "target": focusTarget15})
 }
+
+var monthDecimal, _ = decimal.NewProfile(focusProfile())
+
+type monthAmount struct{ decimal.Decimal }
+
+func parseMonthAmount(text string) (monthAmount, error) {
+	v, err := decimal.Parse(monthDecimal, text)
+	return monthAmount{v}, err
+}
+
+func (m monthAmount) plus(value monthAmount) (monthAmount, error) {
+	v, err := decimal.Add(monthDecimal, m.Decimal, value.Decimal)
+	return monthAmount{v}, err
+}

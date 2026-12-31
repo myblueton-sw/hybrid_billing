@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { focusHref, focusQuery } from "./query";
+import { clearFocusFilters, focusHref, focusQuery, uniqueBillingAccount } from "./query";
 test("overview to source and back preserve complete pinned selection but reset offsets", () => {
   const params = new URLSearchParams({
     lang: "ko",
@@ -61,4 +61,25 @@ test("direct and post-filter source return pins the validated loaded snapshot", 
     ).get("focus-snapshot"),
     "b".repeat(64),
   );
+});
+
+test("operations clears a filtered source without changing its cost basis or return context", () => {
+  const params = new URLSearchParams("practice=1&portfolio=group&returnMonth=2025-11&focus-provider=AWS&focus-period=2025-11&focus-account=a&focus-q=abc&focus-after=3&focus-snapshot=old&focus-basis=effective_cost");
+  const reset = clearFocusFilters(params);
+  assert.equal(focusQuery(reset).toString(), "basis=effective_cost");
+  const next = new URLSearchParams(focusHref("/source-data", reset).split("?")[1]);
+  assert.equal(next.get("practice"), "1");
+  assert.equal(next.get("portfolio"), "group");
+  assert.equal(next.get("returnMonth"), "2025-11");
+  assert.equal(params.get("focus-q"), "abc");
+});
+
+test("billing links resolve only one exact authorized mapping on a complete page", () => {
+  const one = { id: "core", provider: "azure", billing_account: "finance" };
+  const list = [one, { ...one, id: "test", billing_account: "finance-test" }];
+  assert.equal(uniqueBillingAccount(list, "azure", "finance", 2), "core");
+  assert.equal(uniqueBillingAccount(list, "azure", "finance", 3), "");
+  assert.equal(uniqueBillingAccount(list, "azure", "fin", 2), "");
+  assert.equal(uniqueBillingAccount(list, "aws", "finance", 2), "");
+  assert.equal(uniqueBillingAccount([one, { ...one, id: "other" }], "azure", "finance", 2), "");
 });

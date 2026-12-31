@@ -125,7 +125,11 @@ def load_registry(directory=REGISTRY):
 
 def _load_registry(directory):
     registry = {}
-    for path in sorted(Path(directory).glob('*.json')):
+    directory = Path(directory)
+    bundled = directory.resolve() == REGISTRY.resolve()
+    for path in sorted(directory.glob('*.json')):
+        if bundled and path.name in {'1.5.json', '1.5-usage.json'}:
+            continue
         if path.stat().st_size > 128_000:
             raise Rejected('registry_size')
         entry = json.loads(path.read_text())

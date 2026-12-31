@@ -1,3 +1,4 @@
+import { operationsSuffix } from "../../../../shared/scope-query";
 import { DiagnosticDetails } from "../../../../service/CommandDiagnostics";
 import type { CommandDiagnostic } from "../../../../service/command-diagnostics";
 import { diagnosticCopy } from "../../../../service/diagnostic-copy";
@@ -28,7 +29,7 @@ import "../../../../shared/domain-screen-ui/work/screen.css";
 import "../../../identity/pages/users/live.css";
 import "../../console-stack.css";
 import "./live.css";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 
 type Props = {
   locale: Locale;
@@ -202,12 +203,15 @@ export default function LiveIntegrations({ locale: l, view: rawView, params, ses
       <div className="p02-scope">
         <dl className="p02-scope-facts">
           <div><dt>{k.workspace(l)}</dt><dd>{page ? <Known l={l} value={session.workspace} /> : "—"}</dd></div>
-          <div><dt>{k.revision(l)}</dt><dd>{page ? <Known l={l} value={page.revision} /> : "—"}</dd></div>
+          <div><dt className="visually-hidden">{k.revision(l)}</dt><dd><details className="audit-fold"><summary>{k.revision(l)}</summary>{page ? <Known l={l} value={page.revision} /> : "—"}</details></dd></div>
           <div><dt>{k.now(l)}</dt><dd>{page ? fsi(stamp(l, page.now)) : "—"}</dd></div>
         </dl>
-        <Button type="button" className="p02-reload" onClick={() => refresh()}>{k.reload(l)}</Button>
+        <RefreshButton type="button" className="p02-reload" onClick={() => refresh()}>{k.reload(l)}</RefreshButton>
       </div>
-      <p className="live-note-rule p02-statement"><strong>{k.statementLead(l)}</strong> {k.statement(l)}</p>
+      <details className="task-guide p02-statement">
+        <summary>{k.statementLead(l)}</summary>
+        <p>{k.statement(l)}</p>
+      </details>
       {page && configured && (
         page.rights === null ? (
           <p className="p02-rights" id="p02-rights" data-rights="unknown">{r.rightsUnknown(l)}</p>
@@ -266,7 +270,7 @@ export default function LiveIntegrations({ locale: l, view: rawView, params, ses
             <p className="live-empty">{k.unknown(l)} ({ltr(sectionState)})</p>
           )}
           {view === "clients" ? (
-            <ClientsView {...shared} />
+            <ClientsView {...shared} context={operationsSuffix(params)} />
           ) : view === "modules" ? (
             sectionState === "configured" ? <ModulesView {...shared} /> : sectionState === "not_configured" ? <p className="live-empty">{k.sectionEmpty(l, "modules")}</p> : null
           ) : view === "channels" ? (

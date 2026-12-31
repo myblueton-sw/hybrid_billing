@@ -1,10 +1,13 @@
+import { useLocation } from "../../../../shared/navigation";
+import { operationsSuffix } from "../../../../shared/scope-query";
 import { useState } from "react";
 import type { Locale } from "../../../../shared/types";
 import type { Explanation } from "./explain-api";
 import { Amount } from "./RunParts";
 import { chargeDifference } from "./explain-model";
 
-export function ChargeReview({l,data,exact,adjustment}:{adjustment?:{expanded:boolean;toggle:()=>void;panel:React.ReactNode};l:Locale;data:Explanation;exact:boolean}) {
+export function ChargeReview({l,data,exact,adjustment}:{adjustment?:{expanded:boolean;toggle:()=>void};l:Locale;data:Explanation;exact:boolean}) {
+  const context = operationsSuffix(new URLSearchParams(useLocation().split("?")[1]));
   const [supplier, setSupplier] = useState("");
   const [target, setTarget] = useState("");
   const [mode, setMode] = useState("target");
@@ -18,7 +21,6 @@ export function ChargeReview({l,data,exact,adjustment}:{adjustment?:{expanded:bo
     <button type="button" className="mw-edit" aria-expanded={adjustment.expanded} aria-controls="mw-adjustments" onClick={adjustment.toggle}>
       {t("조정 내역","Adjustments","التسويات")}
     </button>
-    {adjustment.panel}
   </> : null;
   const billed = candidate.basis==="billed" && candidate.cost && !candidate.converted && candidate.currency===sale.currency;
   const variance = billed ? chargeDifference(supplier,candidate.cost) : null;
@@ -29,10 +31,10 @@ export function ChargeReview({l,data,exact,adjustment}:{adjustment?:{expanded:bo
   const back = {"bill-month":period,"bill-contract":top.contract};
   const rates = new URLSearchParams({...back,view:"setup",record:"policy",contract:top.contract,lang:l});
   const contract = new URLSearchParams({...back,contract:top.contract,buyer:top.customer,on:period+"-01",lang:l});
-  return <>
-      {adjustment && <button type="button" className="mw-edit" aria-expanded={adjustment.expanded} aria-controls="mw-adjustments" onClick={adjustment.toggle}><span aria-hidden="true">{adjustment.expanded ? "−" : "+"}</span> {adjustment.expanded ? t("입력 닫기","Close editor","إغلاق المحرر") : t("할인·추가 요금 입력","Add a discount or charge","إضافة خصم أو رسم")}</button>}
-    {adjustment?.panel}
-    <section className="charge-review">
+  if (adjustment) return <>
+      <button type="button" className="mw-edit" aria-expanded={adjustment.expanded} aria-controls="mw-adjustments" onClick={adjustment.toggle}><span aria-hidden="true">{adjustment.expanded ? "−" : "+"}</span> {adjustment.expanded ? t("입력 닫기","Close editor","إغلاق المحرر") : t("할인·추가 요금 입력","Add a discount or charge","إضافة خصم أو رسم")}</button>
+  </>;
+  return <section className="charge-review">
     <div className="charge-checks">
       <details>
         <summary>{t("공급사 청구액 비교","Compare supplier charges","مقارنة رسوم المورد")}{billed && <span><small>{t("원천 비용","Billed cost","التكلفة المفوترة")}</small>{money(candidate.cost)}</span>}</summary>
@@ -44,7 +46,7 @@ export function ChargeReview({l,data,exact,adjustment}:{adjustment?:{expanded:bo
           </label>
           <output aria-live="polite">{t("원천 비용 대비 차액","Variance from billed cost","الفرق عن التكلفة المفوترة")} {supplier===""?"—":variance===null?invalid:money(variance)}</output>
         </div>}
-        <a href={"#/reconciliation?"+new URLSearchParams({...back,lang:l})}>{t("공급사 대사 열기","Open reconciliation","فتح المطابقة")}</a>
+        <a href={"#/reconciliation?"+new URLSearchParams({...back,lang:l}) + context}>{t("공급사 대사 열기","Open reconciliation","فتح المطابقة")}</a>
       </details>
       {!adjustment && <details>
         <summary>{t("고객 청구액 조정 미리보기","Preview a customer adjustment","معاينة تسوية العميل")}<span><small>{t("세전 청구액","Charge before tax","الرسوم قبل الضريبة")}</small>{money(sale.amount)}</span></summary>
@@ -64,9 +66,8 @@ export function ChargeReview({l,data,exact,adjustment}:{adjustment?:{expanded:bo
     <details className="contract-settings">
       <summary>{t("계약·요율 확인","Contract and rates","العقد والتعرفة")}</summary>
       <p><bdi>{period}</bdi> · <bdi>{top.contract}</bdi> · <bdi>{sale.currency}</bdi></p>
-      <a href={"#/contracts?"+contract}>{t("계약 범위","Contract scope","نطاق العقد")}</a>
-      <a href={"#/rates?"+rates}>{t("계약 요율 설정","Contract rates","تعرفة العقد")}</a>
+      <a href={"#/contracts?"+contract + context}>{t("계약 범위","Contract scope","نطاق العقد")}</a>
+      <a href={"#/rates?"+rates + context}>{t("계약 요율 설정","Contract rates","تعرفة العقد")}</a>
     </details>
-    </section>
-  </>;
+    </section>;
 }

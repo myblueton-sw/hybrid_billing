@@ -14,7 +14,7 @@ import { Amount } from "./RunParts";
 import type { Row } from "./runs-api";
 import "../../../issuance/pages/approval-inbox/screen.css";
 
-type Props = {setup?:(terms:boolean)=>void;l:Locale; row:Row; period:string; mode:"charge"|"erp"|"final"; onDirty:(dirty:boolean)=>void; reload:()=>void};
+type Props = {openInvoice?:()=>void;setup?:(terms:boolean)=>void;l:Locale; row:Row; period:string; mode:"charge"|"erp"|"final"; onDirty:(dirty:boolean)=>void; reload:()=>void};
 type Match = {data:Data; record:ApprovalRecord};
 const idle = ()=>{};
 
@@ -53,16 +53,16 @@ export function MonthlyApproval(props:Props) {
   const [turn,refresh]=useState(0);
   useEffect(()=>{
     const c=new AbortController();
-    findApproval(row,period,mode==="final",c.signal).then(m=>{if(!c.signal.aborted)setRead(m??"empty");},()=>{if(!c.signal.aborted)setRead("error");});
+    findApproval(row,period,mode==="final" && !row.candidates[0]?.selfIssue,c.signal).then(m=>{if(!c.signal.aborted)setRead(m??"empty");},()=>{if(!c.signal.aborted)setRead("error");});
     return ()=>c.abort();
   },[row,period,mode,turn]);
   if(!read)return <p role="status">{t("승인 요청 조회 중…","Checking approvals…","جارٍ التحقق من الاعتمادات…")}</p>;
-  if(typeof read==="string")return <div><p role="status">{read==="error"?t("승인 조회 권한과 연결을 확인하세요.","Check approval access and connection.","تحقق من الاتصال والصلاحية."):mode==="final"?t("연결할 최종 승인 요청이 한 건이어야 합니다. ERP에서 결과 적용과 최종 승인 요청을 확인하세요.","A single final approval request is required. Check the applied result and final request under ERP.","يلزم طلب اعتماد نهائي واحد. تحقق من نتيجة نظام تخطيط الموارد وطلب الاعتماد."):t("선택한 요금과 일치하는 승인 요청을 확인하세요.","Check the approval request for this charge.","تحقق من طلب اعتماد الرسوم.")}</p>
+  if(typeof read==="string")return <div><p role="status">{read==="error"?t("승인 조회 권한과 연결을 확인하세요.","Check approval access and connection.","تحقق من الاتصال والصلاحية."):mode==="final"?t("계약의 발행 방식과 승인 상태를 확인하세요.","Check the contract issuance method and approval status.","تحقق من طريقة الإصدار وحالة الاعتماد."):t("선택한 요금과 일치하는 승인 요청을 확인하세요.","Check the approval request for this charge.","تحقق من طلب اعتماد الرسوم.")}</p>
     <Button onClick={()=>{setRead(undefined);refresh(v=>v+1);}}>{t("다시 조회","Refresh","تحديث")}</Button></div>;
   return <BoundApproval {...props} {...read}/>;
 }
 
-function BoundApproval({setup,l,row,period,mode,reload,onDirty,record,data}:Props&Match){
+function BoundApproval({openInvoice,setup,l,row,period,mode,reload,onDirty,record,data}:Props&Match){
   const t=(ko:string,en:string,ar:string)=>l==="ko"?ko:l==="ar"?ar:en;
   const scope=JSON.stringify([record.id,record.evidence.revision,data.snapshot,data.permission_revision]);
   const decision=useDecision(data,record,scope,false,reload);
@@ -85,9 +85,9 @@ function BoundApproval({setup,l,row,period,mode,reload,onDirty,record,data}:Prop
   const amount=record.amounts[0];
   return <section className="mw-approval">
     <div className="mw-document">
-      <strong>{mode==="final"?t("ERP 최종 승인액","ERP final amount","المبلغ النهائي"):t("조정 전 요금","Original charge","الرسوم قبل التسوية")}</strong>
+      <strong>{mode==="final" && !row.candidates[0]?.selfIssue?t("ERP 최종 승인액","ERP final amount","المبلغ النهائي"):t("조정 전 요금","Original charge","الرسوم قبل التسوية")}</strong>
       {amount?.candidate && <Amount amount={amount.candidate} currency={amount.currency} exact={false}/>}
-      <bdi>{record.id}</bdi>
+      <details className="audit-fold"><summary>{t("요청 번호","Request ID","رقم الطلب")}</summary><bdi>{record.id}</bdi></details>
     </div>
     {!approved&&<DecisionPanel locale={l} record={record} binding={decision} surface="desktop" refresh={reload}/>}
     {mode==="erp"&&approved&&<>
@@ -95,6 +95,6 @@ function BoundApproval({setup,l,row,period,mode,reload,onDirty,record,data}:Prop
       <Attempts locale={l} binding={{...documents,state:{...ds,entries}}}/>
       {preps.length>0&&<ResultScreen key={JSON.stringify(preps)} scope={{customer:row.customer,period,preparations:preps}} locale={l} onDirty={setResultEditing} onState={idle}/>}
     </>}
-    {final&&digest&&<CreateDraft setup={setup} locale={l} binding={drafts} request={record.id} digest={digest} onDirty={setEditing} onOpen={reload}/>}
+    {final&&digest&&<CreateDraft contract={row.contract} setup={setup} locale={l} binding={drafts} request={record.id} digest={digest} onDirty={setEditing} onOpen={openInvoice??reload} onCreated={openInvoice}/>}
   </section>;
 }

@@ -70,6 +70,9 @@ func (s *Server) financialChargeDefinitions() []commands.Definition {
 		if kind == "request" {
 			fields = []commands.Field{{Name: "candidate", Type: commands.ID, Required: true}, {Name: "digest", Type: commands.Text, Required: true},
 				{Name: "correction", Type: commands.Enum, Values: []string{string(evidence.WrongItems), string(evidence.WrongSubject), string(evidence.Recalculated), string(evidence.ConfirmedInError)}}}
+			if s.issuanceDemo() {
+				fields[2].Values = append(fields[2].Values, demoReapproval)
+			}
 		}
 		if approval {
 			permission.Action = gate.Approve

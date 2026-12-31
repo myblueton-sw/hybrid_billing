@@ -27,7 +27,7 @@ func (j *journeySetup) grant(t *testing.T, f world, namespace, capability, recip
 	provisionIssuanceCapability(t, f, namespace, capability, recipient, fmt.Sprintf("journey-draft-%02d-", j.grants))
 }
 
-func confirmJourneyConfiguration(t *testing.T, f world) *journeySetup {
+func confirmJourneyConfiguration(t *testing.T, f world, self ...bool) *journeySetup {
 	t.Helper()
 	j := &journeySetup{logins: map[string]string{"registrar": MemberLogin}}
 	for _, ns := range issuanceAuthorityNamespaces {
@@ -45,6 +45,9 @@ func confirmJourneyConfiguration(t *testing.T, f world) *journeySetup {
 		t.Fatal(context.raw)
 	}
 	spec := configurationSpec()
+	if len(self) > 0 && self[0] {
+		spec.Mode, spec.Profile = selfMode, selfProfile
+	}
 	settings := map[string]string{"contract": spec.Contract, "on": "2026-11-16", "scope_digest": field(context, "scope_digest"), "mode": spec.Mode, "profile": spec.Profile, "region": spec.Region, "tax": spec.Tax, "zone": spec.Zone, "languages": "en,ko,ar"}
 	proposal := draftRun(f, f.as(AdminLogin), "issuance_setup.propose_configuration", "journey-draft-configuration", settings)
 	f.ok(t, "propose configuration", proposal, "proposed", "")
@@ -58,9 +61,9 @@ func confirmJourneyConfiguration(t *testing.T, f world) *journeySetup {
 	return j
 }
 
-func completeJourneySetup(t *testing.T, f world, skip string) *journeySetup {
+func completeJourneySetup(t *testing.T, f world, skip string, self ...bool) *journeySetup {
 	t.Helper()
-	j := confirmJourneyConfiguration(t, f)
+	j := confirmJourneyConfiguration(t, f, self...)
 	c := j.configuration
 	people := map[string]string{"registrar": SampleMember}
 	for _, role := range []string{"admitter", "requester", "verifier", "approver"} {

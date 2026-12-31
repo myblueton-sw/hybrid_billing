@@ -1,8 +1,10 @@
+import { lc } from "../../../../shared/list/list-copy";
+import { PeriodPicker } from "../../../../shared/controls/PeriodPicker";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "../../../../shared/types";
-import { BeforeDraft } from "./BeforeDraft";
+import { BeforeDraft, reviewRows } from "./BeforeDraft";
 import { loadRuns } from "../../../calculation/pages/billing-runs/runs-api";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 import { Denied, SignedOut } from "../../../../shared/state-view/SignedOut";
 import { StateView } from "../../../../shared/state-view/StateView";
 import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
@@ -32,30 +34,39 @@ function invoicePeriods(rows: Summary[], runs: string[], requested: string) {
   return [...new Set([...periodsOf(rows), ...runs, requested].filter(Boolean))].sort().reverse();
 }
 
-export function ScopeBar({ l, query, docs, busy, onRefresh, runPeriods = [] }: { runPeriods?: string[]; l: Locale; query: URLSearchParams; docs: Documents | null; busy: boolean; onRefresh: () => void }) {
+export function ScopeBar({ l, query, docs, busy, onRefresh, runPeriods = [], run, names }: { run?: RunRead | null; names?: ReadonlyMap<string, string>; runPeriods?: string[]; l: Locale; query: URLSearchParams; docs: Documents | null; busy: boolean; onRefresh: () => void }) {
   const { t } = useInvoiceCopy();
   const scope = scopeOf(query);
   const rows = docs?.rows ?? [];
   const periods = invoicePeriods(rows, runPeriods, scope.period);
   const period = scope.period || periods[0] || "";
   const customers = customersOf(rows, period);
+  const operations = query.get("practice") === "1";
+  if (operations && docs && run?.kind === "loaded" && run.run.period === period && !run.partial) {
+    const seen = new Set(customers.map(c => c.id));
+    for (const { customer } of reviewRows(docs, run)) {
+      if (seen.has(customer)) continue;
+      seen.add(customer);
+      customers.push({ id: customer, name: names?.get(customer) || customer });
+    }
+    customers.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  }
   if (scope.customer && docs && !customers.some(c => c.id === scope.customer)) return (
     <div className="i01-scope">
       <p><bdi>{period}</bdi> · <bdi>{scope.customer}</bdi></p>
-      <a href={listHref(query, {customer:null, period:null})}>{l === "ko" ? "모든 고객 보기" : l === "ar" ? "عرض كل العملاء" : "Show all customers"}</a>
-      <Button onClick={onRefresh} busy={busy}>{t(l, "refresh")}</Button>
+      <a href={listHref(query, {customer:null})}>{l === "ko" ? "모든 고객 보기" : l === "ar" ? "عرض كل العملاء" : "Show all customers"}</a>
+      <RefreshButton onClick={onRefresh} busy={busy}>{t(l, "refresh")}</RefreshButton>
     </div>
   );
   return (
     <div className="i01-scope" role="group" aria-label={t(l, "scopeLabel")}>
       {periods.length > 0 && (
-        <label className="i01-field">
+        <div className="i01-field">
           <span>{t(l, "month")}</span>
-          <select value={scope.period && periods.includes(scope.period) ? scope.period : ""} onChange={(e) => go(listHref(query, { period: e.target.value || null, customer: null }))}>
-            <option value="">{t(l, "latestMonth", { period: periods[0] })}</option>
-            {periods.map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
-        </label>
+          <PeriodPicker l={l} label={t(l, "month")} value={scope.period} periods={periods} resolved={periods[0]}
+            automatic={t(l, "latestMonth", { period: periods[0] })}
+            onChange={period => go(listHref(query, { period: period || null, customer: null }))} />
+        </div>
       )}
       {customers.length > 1 ? (
         <label className="i01-field">
@@ -68,8 +79,10 @@ export function ScopeBar({ l, query, docs, busy, onRefresh, runPeriods = [] }: {
       ) : customers.length === 1 ? (
         <p className="i01-scope-text" dir="auto">{t(l, "oneCustomer", { name: customers[0].name })}</p>
       ) : null}
+      {operations && (scope.customer || scope.period) &&
+        <Button onClick={() => go(listHref(query, { customer: null, period: null }))}>{lc.clear(l)}</Button>}
       <div className="i01-scope-end">
-        <Button onClick={onRefresh} busy={busy}>{t(l, "refresh")}</Button>
+        <RefreshButton onClick={onRefresh} busy={busy}>{t(l, "refresh")}</RefreshButton>
       </div>
     </div>
   );
@@ -125,7 +138,7 @@ export function ListTable({ l, docs, run, query, width, onRefresh, corrections, 
       <p className="i01-text">{t(l, "noDocuments")}</p>
       <div className="i01-empty-actions">
         <a href={draftsHref(query)}>{t(l, "openDrafts")}</a>
-        {onRefresh && <Button onClick={onRefresh}>{t(l, "refresh")}</Button>}
+        {onRefresh && <RefreshButton onClick={onRefresh}>{t(l, "refresh")}</RefreshButton>}
       </div>
     </section>
   );
@@ -225,14 +238,23 @@ export function ListView({ l, client, reader, query, width, names, onPhase }: { 
   const refresh = () => setTurn((n) => n + 1);
   const hasDocuments = named?.rows.some(row => row.period === period && (!scope.customer || row.customer_id === scope.customer));
   const review = named && run?.kind === "loaded" && run.run.period === period && <BeforeDraft l={l} docs={named} run={run} query={query} names={names} />;
-  const head = named?.count === 0 && !period ? null : <ScopeBar runPeriods={runPeriods} l={l} query={query} docs={named} busy={phase.kind === "loading"} onRefresh={refresh} />;
-  return (
-    <>
-      {head}
+  const head = named?.count === 0 && !period ? null : <ScopeBar run={run} names={names} runPeriods={runPeriods} l={l} query={query} docs={named} busy={phase.kind === "loading"} onRefresh={refresh} />;
+  const rights = (
       <details className="invoice-access">
         <summary>{l==="ko"?"청구서 발행 권한":l==="ar"?"صلاحيات إصدار الفواتير":"Invoice permissions"}</summary>
         <p className="i01-rights i01-text">{t(l, "rights")}</p>
       </details>
+  );
+  if (phase.kind === "problem" && phase.problem.kind === "denied") {
+    return <>
+      <ListProblem l={l} problem={phase.problem} onRetry={refresh} />
+      {rights}
+    </>;
+  }
+  return (
+    <>
+      {head}
+      {rights}
       {!hasDocuments && review}
       {phase.kind === "loading" ? <StateView l={l} evidence={{ kind: "loading" }} note={t(l, "loading")} />
         : phase.kind === "problem" ? <ListProblem l={l} problem={phase.problem} onRetry={() => setTurn((n) => n + 1)} />

@@ -1,28 +1,28 @@
-.hb-cases { margin-block: 1.5rem; border-block-start: 1px solid #d9e1ea; padding-block-start: 1rem; color:#183048; font-size:.875rem }
-.hb-cases header,.hb-cases form,.hb-case-actions,.hb-cases li {display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1rem}
+.hb-cases { margin-block: var(--space-24); border-block-start: 1px solid var(--n-border-container); padding-block-start: var(--space-16); color:var(--brand-900); font-size:var(--text-14)}
+.hb-cases header,.hb-cases form,.hb-case-actions,.hb-cases li {display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-12) var(--space-16)}
 .hb-cases header,.hb-cases li {justify-content:space-between}
-.hb-cases header h2 {font-size:1rem;margin:0}
-.hb-cases form {align-items:end;margin-block:.75rem}
-.hb-cases label {display:grid;gap:.375rem;font-weight:500}
+.hb-cases header h2 {font-size:var(--text-16);margin:0}
+.hb-cases form {align-items:end;margin-block:var(--space-12)}
+.hb-cases label {display:grid;gap:var(--space-4);font-weight:var(--weight-strong)}
 .hb-cases ul {padding:0;margin:0;list-style:none}
-.hb-cases li {padding-block:1rem;border-block-start:1px solid #e3e9ef}
-.hb-cases small {display:block;color:#52677b;margin-block-start:.25rem}
-.hb-cases a {color:#145898;text-underline-offset:.2em}
-.hb-cases select { min-block-size: 32px; min-inline-size: min(160px,100%); max-inline-size: 100%; font: inherit; color: inherit; background: white; border: 1px solid var(--border-input,#8995a2); padding-inline: 8px; border-radius:0 }
-.hb-cases :is(small,button.button) {font-size: .875rem}
-.hb-cases header {margin-block-end: 1rem}
+.hb-cases li {padding-block:var(--space-16);border-block-start:1px solid var(--n-border-divider)}
+.hb-cases small {display:block;color:var(--n-text-secondary);margin-block-start:var(--space-4)}
+.hb-cases a {color:var(--int-hover);text-underline-offset:.2em}
+.hb-cases select { min-block-size: 32px; min-inline-size: min(160px,100%); max-inline-size: 100%; font: inherit; color: inherit; background: white; border: 1px solid var(--border-input,var(--n-border-control)); padding-inline: var(--space-8); border-radius:0 }
+.hb-cases :is(small,button.button) {font-size: var(--text-14)}
+.hb-cases header {margin-block-end: var(--space-16)}
 .hb-cases .case-action-col {inline-size: 30%}
 .hb-cases .hb-case-actions form {margin:0}
-.hb-cases .hb-case-actions {gap:8px}
+.hb-cases .hb-case-actions {gap:var(--space-8)}
 @media(max-width: 760px) {
   .hb-cases :is(label,form,select,button[type=submit],.hb-case-actions) {inline-size:100%}
   #content .hb-cases .dt-table {display:block;min-inline-size:0}
   #content .hb-cases .dt-table thead {position:absolute;clip-path:inset(50%);inline-size:1px;block-size:1px;overflow:hidden}
   #content .hb-cases .dt-table colgroup {display:none}
   #content .hb-cases .dt-table :is(tbody,tr){display:block}
-  #content .hb-cases .dt-table td {display:grid;grid-template-columns: 34% minmax(0,1fr);padding: 8px 0;gap:4px;inline-size:auto}
+  #content .hb-cases .dt-table td {display:grid;grid-template-columns: 34% minmax(0,1fr);padding: var(--space-8) 0;gap:var(--space-4);inline-size:auto}
   #content .hb-cases .dt-table td::before {content:attr(data-label);color:var(--text-muted);grid-row:span 2}
-  #content .hb-cases .dt-table td:last-child {grid-template-columns:1fr;padding-block-end:20px}
+  #content .hb-cases .dt-table td:last-child {grid-template-columns:1fr;padding-block-end:var(--space-20)}
 }
 @media(max-width:760px) {
   #content .hb-cases .dt :is(.dt-scroll,.dt-table,tbody,tr,td) {
@@ -35,12 +35,45 @@
     min-block-size:40px;
     align-items:start;
     grid-auto-rows:auto;
-    padding-block:10px;
+    padding-block:calc(var(--space-8) + var(--space-2));
     overflow-wrap:anywhere;
   }
-  #content .hb-cases .dt-table td small {font-size:12px;line-height:16px;margin-block-start:2px}
-  #content .hb-cases .dt-table td:last-child {row-gap:8px;padding-block-end:16px}
-  #content .hb-cases .hb-case-actions form {display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+  #content .hb-cases .dt-table td small {font-size:var(--text-12);line-height:16px;margin-block-start:var(--space-2)}
+  #content .hb-cases .dt-table td:last-child {row-gap:var(--space-8);padding-block-end:var(--space-16)}
+  #content .hb-cases .hb-case-actions form {display:grid;gap:var(--space-8);grid-template-columns:minmax(0,1fr)}
   #content .hb-cases .hb-case-actions :is(select,button) {block-size:40px}
   #content .hb-cases .hb-case-actions button {inline-size:auto;justify-self:start}
 }
+.hb-cases .case-result {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:var(--space-8) var(--space-16);
+  min-inline-size:0;
+}
+.hb-cases .case-completed {
+  display:inline-block;
+  padding:var(--space-4) var(--space-8);
+  font-size:var(--text-13);
+  font-weight:var(--weight-strong);
+  color:var(--brand-900);
+  background:var(--surface-active);
+  border-radius:var(--radius-sm);
+}
+.hb-cases .case-result button {
+  white-space:normal;
+  flex-wrap:wrap;
+  overflow-wrap:anywhere;
+  max-inline-size:100%;
+}
+.hb-cases .hb-case-actions input {min-inline-size:0;max-inline-size:100%}
+@media(max-width:760px) {
+  .hb-cases .case-result {inline-size:100%;justify-content:space-between}
+  .hb-cases .case-result button {min-block-size:44px}
+}
+
+.hb-cases .case-filters {display:flex;align-items:end;gap:var(--space-12);flex-wrap:wrap;margin-block:var(--space-16)}
+.hb-cases .case-filters label {font-size:var(--text-13);min-inline-size:0}
+.hb-cases .case-filters :is(input,select,button) {min-block-size:var(--space-40);min-inline-size:0;max-inline-size:100%;font-size:var(--text-14)}
+.hb-cases .case-filters :is(input,select) {border:1px solid var(--border-input);border-radius:var(--radius-sm);padding-inline:var(--space-8);font-weight:var(--weight-regular)}
+.hb-cases .case-filters [role=status] {align-self:center;font-variant-numeric:tabular-nums}

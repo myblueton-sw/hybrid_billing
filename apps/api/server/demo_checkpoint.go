@@ -7,14 +7,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"runtime"
 	"sync/atomic"
 	"time"
 
-	"github.com/myblueton-sw/hybrid_billing/internal/demostate"
+	"github.com/myblueton-sw/hybrid_billing/apps/api/internal/checkpoint"
 	"github.com/myblueton-sw/hybrid_billing/modules/appendjournal"
 	"github.com/myblueton-sw/hybrid_billing/modules/erpledger"
 )
@@ -32,9 +31,10 @@ type demoCheckpoint struct {
 	dir       string
 	log       *appendjournal.Journal
 	head      demoCommit
-	data      *demostate.Codec
+	data      *checkpoint.Snapshot
 	failed    atomic.Bool
 	originals map[string][]byte
+	seals     demoSeals
 	finishing string
 	prior     map[string]bool
 }
@@ -137,7 +137,7 @@ func (s *Server) openDemoCheckpoint() error {
 	if len(entries) > 0 {
 		last := entries[len(entries)-1]
 		if last.Kind != "commit" || json.Unmarshal(last.Body, &h) != nil || !demoIntakePrefix(s.cfg.Data, h.Intake) {
-			return demostate.ErrInvalid
+			return checkpoint.ErrInvalid
 		}
 	}
 	journal, err := demoJournalDigest(s.cfg.Data, h.Intake)
@@ -150,18 +150,18 @@ func (s *Server) openDemoCheckpoint() error {
 		}
 		for slot := 0; slot <= 1; slot++ {
 			if _, err := os.Lstat(d.path(slot)); !errors.Is(err, os.ErrNotExist) {
-				return demostate.ErrInvalid
+				return checkpoint.ErrInvalid
 			}
 		}
 		return nil
 	}
-	if h.Version != d.head.Version || h.Workspace != s.Workspace() || h.Replay != d.head.Replay || h.Journal != journal || h.Slot < 0 || h.Slot > 1 {
-		return demostate.ErrInvalid
+	if (h.Version != 1 && h.Version != 2) || h.Workspace != s.Workspace() || h.Replay != d.head.Replay || h.Journal != journal || h.Slot < 0 || h.Slot > 1 {
+		return checkpoint.ErrInvalid
 	}
 	path := d.path(h.Slot)
 	st, err := os.Lstat(path)
-	if err != nil || !st.Mode().IsRegular() || st.Size() > demostate.MaxBytes || runtime.GOOS != "windows" && (!owned(st) || st.Mode().Perm()&0077 != 0) {
-		return demostate.ErrInvalid
+	if err != nil || !st.Mode().IsRegular() || st.Size() > checkpoint.MaxBytes || runtime.GOOS != "windows" && (!owned(st) || st.Mode().Perm()&0077 != 0) {
+		return checkpoint.ErrInvalid
 	}
 	f, err := os.Open(path)
 	if err != nil {
@@ -170,14 +170,17 @@ func (s *Server) openDemoCheckpoint() error {
 	defer f.Close()
 	now, err := f.Stat()
 	if err != nil || !os.SameFile(st, now) {
-		return demostate.ErrInvalid
+		return checkpoint.ErrInvalid
 	}
-	b, err := io.ReadAll(io.LimitReader(f, demostate.MaxBytes+1))
-	if err != nil || sha256.Sum256(b) != h.Content {
-		return demostate.ErrInvalid
+	data, err := checkpoint.Read(f, h.Content)
+	if err != nil {
+		return err
 	}
 	d.head = h
-	d.data = demostate.Reader(b)
+	d.data = data
+	if h.Version == 2 {
+		return d.data.Fields(nil, &d.originals, &d.seals)
+	}
 	return d.data.Fields(nil, &d.originals)
 }
 
@@ -187,14 +190,15 @@ func (s *Server) restoreDemoOriginals() error {
 		return nil
 	}
 	p := s.chargeProducer
+	s.restoreDemoAnchors(d.seals)
 	for id, body := range d.originals {
 		v, err := p.intake.Artifact(s.Workspace(), id)
 		if err != nil || v.Spec.Subject.WorkspaceID != s.Workspace() || v.Spec.ID != id {
-			return demostate.ErrInvalid
+			return checkpoint.ErrInvalid
 		}
 		digest, err := s.preserve.keepSource(v.Spec, body)
 		if err != nil || digest != v.Spec.Bytes {
-			return demostate.ErrInvalid
+			return checkpoint.ErrInvalid
 		}
 	}
 	return nil
@@ -218,6 +222,10 @@ func (s *Server) finishDemoStart() error {
 		return err
 	}
 	d.data = nil
+	if !s.restoreDemoSeals(d.seals) {
+		return checkpoint.ErrInvalid
+	}
+	d.seals = nil
 	return nil
 }
 
@@ -227,10 +235,11 @@ func (s *Server) writeDemoCheckpoint() error {
 		return nil
 	}
 	if d.failed.Load() {
-		return demostate.ErrInvalid
+		return checkpoint.ErrInvalid
 	}
-	c := demostate.Writer()
-	if err := c.Fields(nil, &d.originals); err != nil {
+	c := checkpoint.Writer()
+	seals := s.captureDemoSeals()
+	if err := c.Fields(nil, &d.originals, &seals); err != nil {
 		return err
 	}
 	if err := s.demoRecords(c); err != nil {
@@ -241,6 +250,7 @@ func (s *Server) writeDemoCheckpoint() error {
 		return err
 	}
 	h := d.head
+	h.Version = 2
 	h.Intake, err = demoIntakeHead(s.cfg.Data)
 	if err != nil {
 		return err
@@ -327,16 +337,12 @@ func demoRecordFields(x any) []any {
 	return nil
 }
 
-type demoRegistry interface {
-	DemoCheckpoint(*demostate.Codec, string) error
-}
-
-func (s *Server) demoRecords(c *demostate.Codec) error {
+func (s *Server) demoRecords(c *checkpoint.Snapshot) error {
 	w := s.Workspace()
 	p, a, i, e := s.chargeProducer, s.inputReviews, s.financialIssuance, s.documentERP
 	ledger, ok := e.ledger.(*erpledger.Registry)
 	if !ok {
-		return demostate.ErrInvalid
+		return checkpoint.ErrInvalid
 	}
 	j := &s.demoLoad
 	j.mu.Lock()
@@ -366,46 +372,44 @@ func (s *Server) demoRecords(c *demostate.Codec) error {
 		&i.configurations, &i.configurationScopes, &i.draftReviews, &i.draftReviewOrders, &i.drafts, &i.draftScopes, &i.changes, &i.changeOrders, &i.channels, &i.kindReservations, &i.attestations, &i.protectedRules, &i.termIntents, &i.termScopes, &i.bindingIntents, &i.profiles, &i.scopes); err != nil {
 		return err
 	}
-	for _, r := range []demoRegistry{s.approvals, a.registry, a.basis, a.exact, ledger, i.fields, i.terms, i.documents} {
-		if err := r.DemoCheckpoint(c, w); err != nil {
-			return err
-		}
+	if err := c.Registries(w, s.approvals, a.registry, a.basis, a.exact, ledger, i.fields, i.terms, i.documents); err != nil {
+		return err
 	}
 	if c.Reading() {
 		if (j.state != "" && j.state != demoLoadIdle && j.state != demoLoadDone && j.state != demoLoadFailed) || j.started.After(s.clock().Add(time.Minute)) {
-			return demostate.ErrInvalid
+			return checkpoint.ErrInvalid
 		}
 		for k, v := range p.candidates.records {
 			if k[0] != w {
-				return demostate.ErrInvalid
+				return checkpoint.ErrInvalid
 			}
 			if _, err := decodeCandidate(v); err != nil {
-				return demostate.ErrInvalid
+				return checkpoint.ErrInvalid
 			}
 		}
 		for _, v := range s.approvalIndex {
 			if v.Workspace != w {
-				return demostate.ErrInvalid
+				return checkpoint.ErrInvalid
 			}
 		}
 		for _, v := range s.financialCharges {
 			if v.Workspace != w {
-				return demostate.ErrInvalid
+				return checkpoint.ErrInvalid
 			}
 		}
 		for _, v := range s.financialFinals {
 			if v.Workspace != w {
-				return demostate.ErrInvalid
+				return checkpoint.ErrInvalid
 			}
 		}
 		for _, v := range i.drafts {
 			if v.Workspace != w {
-				return demostate.ErrInvalid
+				return checkpoint.ErrInvalid
 			}
 		}
 		for _, v := range i.configurations {
 			if v.Workspace != w {
-				return demostate.ErrInvalid
+				return checkpoint.ErrInvalid
 			}
 		}
 	}
@@ -417,19 +421,32 @@ func (s *Server) captureDemoSources() error {
 		if a.WorkspaceID != s.Workspace() || a.Unavailable || s.checkpoint.prior[a.ID] {
 			continue
 		}
-		v, err := s.preserve.registry.Artifact(a.WorkspaceID, a.ID)
+		_, err := s.preserve.registry.Artifact(a.WorkspaceID, a.ID)
 		if err != nil {
 			if s.checkpoint.prior == nil {
 				continue
 			}
-			return demostate.ErrInvalid
+			return checkpoint.ErrInvalid
 		}
-		body, err := s.preserve.bytesOf(v)
-		if err != nil || int64(len(body)) != a.Size || fmt.Sprintf("%x", sha256.Sum256(body)) != a.Bytes {
-			return demostate.ErrInvalid
+		if err := s.keepDemoOriginal(a.ID, a.Bytes, a.Size); err != nil {
+			return err
 		}
-		s.checkpoint.originals[a.ID] = body
 	}
+	return nil
+}
 
+func (s *Server) keepDemoOriginal(id, digest string, size int64) error {
+	v, err := s.preserve.registry.Artifact(s.Workspace(), id)
+	if err != nil {
+		return checkpoint.ErrInvalid
+	}
+	body, err := s.preserve.bytesOf(v)
+	if err != nil || int64(len(body)) != size || fmt.Sprintf("%x", sha256.Sum256(body)) != digest {
+		return checkpoint.ErrInvalid
+	}
+	if old, ok := s.checkpoint.originals[id]; ok && !bytes.Equal(old, body) {
+		return checkpoint.ErrInvalid
+	}
+	s.checkpoint.originals[id] = body
 	return nil
 }

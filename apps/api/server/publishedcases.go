@@ -22,8 +22,8 @@ func publishedCaseKey(g portalGrant, d portalRelease) string {
 	return key
 }
 
-func (s *Server) publishedCaseTargets(a identity.Answer, operator bool, targets map[string]portalCaseTarget, owners map[string]replayRecipient) time.Time {
-	grants := readPortalGrants(s.cfg.PortalPublication)
+func (s *Server) publishedCaseTargets(a identity.Answer, operator bool, targets map[string]portalCaseTarget, owners map[string]replayRecipient, resolutions map[string]portalResolution) time.Time {
+	grants := readPortalGrants(s.publicationPath())
 	now := s.clock()
 	var until time.Time
 	for _, g := range grants {
@@ -38,10 +38,11 @@ func (s *Server) publishedCaseTargets(a identity.Answer, operator bool, targets 
 			}
 			version = member.Version
 		}
-		grant, ok := selectPortalGrant(grants, g.Workspace, g.User, version, now)
+		grant, ok := s.selectPortalGrant(grants, g.Workspace, g.User, version, now)
 		if !ok {
 			continue
 		}
+		links := s.portalResolutions(grant)
 		for _, doc := range grant.Documents {
 			key := publishedCaseKey(grant, doc)
 			if key == "" {
@@ -60,6 +61,9 @@ func (s *Server) publishedCaseTargets(a identity.Answer, operator bool, targets 
 				until = grant.Until
 			}
 			v := doc.Invoice
+			if link, found := links[v.Number]; found {
+				resolutions[key] = link
+			}
 			targets[key] = portalCaseTarget{Document: key, Recipient: g.Recipient, Period: v.Period, Number: v.Number, Total: v.Total, Currency: v.Currency}
 			owners[key] = replayRecipient{user: g.User, customer: g.Customer}
 		}

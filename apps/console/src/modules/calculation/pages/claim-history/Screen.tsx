@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAdminClient } from "../../../../service/context";
 import type { AdminClient } from "../../../../service/admin";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 import { Field } from "../../../../shared/controls/Field";
 import { Denied, SignedOut } from "../../../../shared/state-view/SignedOut";
 import { StateView } from "../../../../shared/state-view/StateView";
@@ -103,7 +103,7 @@ export default function Screen({ locale: l, params, view: rawView, onState, onDi
     <section className="b10-screen" data-layout="containers" data-b10-state={phase.kind} data-b10-view={view} aria-busy={phase.kind === "loading"} aria-label={tabLabel(l, view)}>
       <div className="b10-head">
         <p className="b10-rights">{c.rights(l)}</p>
-        {phase.kind === "loaded" && <Button size="compact" onClick={() => setTurn((n) => n + 1)}>{c.refresh(l)}</Button>}
+        {phase.kind === "loaded" && <RefreshButton size="compact" onClick={() => setTurn((n) => n + 1)}>{c.refresh(l)}</RefreshButton>}
       </div>
       {phase.kind === "loading" ? (
         <StateView l={l} evidence={{ kind: "loading" }} note={c.loading(l)} />

@@ -421,7 +421,7 @@ export const ty = {
     ),
   signInAgain: (l: Locale) => t(l, "Sign in again", "다시 로그인", "تسجيل الدخول مجددًا"),
   done: {
-    propose: (l: Locale, n: number) => t(l, `Change ${n} proposed as a draft.`, `변경 ${n}을(를) 초안으로 제안했습니다.`, `اقتُرح التغيير ${n} كمسودة.`),
+    propose: (l: Locale, n: number) => t(l, `Change ${n} proposed as a draft.`, `로그인 정책 변경 초안을 저장했습니다. 변경 번호 ${n}`, `اقتُرح التغيير ${n} كمسودة.`),
     revise: (l: Locale, n: number) => t(l, `Change ${n} revised; it is a draft again.`, `변경 ${n}을(를) 수정했습니다. 다시 초안 상태입니다.`, `عُدِّل التغيير ${n} وعاد مسودة.`),
     validate: (l: Locale, n: number) => t(l, `Change ${n} validation recorded.`, `변경 ${n}의 검증을 기록했습니다.`, `سُجّل التحقق من التغيير ${n}.`),
     approve: (l: Locale, n: number) => t(l, `Change ${n} independently approved.`, `변경 ${n}을(를) 독립 승인했습니다.`, `اعتُمد التغيير ${n} اعتمادًا مستقلًا.`),

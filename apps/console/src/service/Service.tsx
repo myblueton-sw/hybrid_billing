@@ -1,3 +1,4 @@
+import { CorrectionReview } from "../app/SplitInvoices";
 import { CustomerInvoices, portalRoute } from "../modules/customer-portal/pages/workspace/CustomerInvoices";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Locale } from "../shared/types";
@@ -13,6 +14,8 @@ import { Reauthenticate } from "./Reauthenticate";
 import { stepUpGate } from "./reauth-model";
 import { leaveDeliberately, stayAgain, watchRestore } from "../shared/unload-intent";
 import "./service.css";
+import { ownerClient, ownerConsole, restoreOwnerCosts, sessionChanged } from "./owner";
+import { text as localText } from "../shared/copy";
 import { localPreviewLogin } from "./local-preview";
 import { loadDemoSignIn, type DemoSignIn } from "./demo-signin";
 import { afterSignIn, emailValid, localeOf, loginValid, passwordProblem, serviceUrl, shellLocale } from "./helpers";
@@ -179,9 +182,9 @@ function failureMessage(l: Locale, e: unknown, fallback = c.failed): string {
 }
 
 export function SignIn({ locale: l, client, status, onSession, notice }: {
-  locale: Locale; client: ServiceClient; status: string; onSession: (s: Session) => void; notice?: ReactNode;
+  locale: Locale; client: ServiceClient; status: string; onSession: (s: Session, owner?: boolean) => void; notice?: ReactNode;
 }) {
-  const [choice, setChoice] = useState<(OrganizationChoice & { expires: number }) | null>(null);
+  const [choice, setChoice] = useState<(OrganizationChoice & { expires: number; issuer: ServiceClient }) | null>(null);
   const [selected, setSelected] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const [email, setEmail] = useState(""), [password, setPassword] = useState("");
@@ -196,10 +199,12 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
     setMessage("");
     loginButton.current?.focus();
   };
+  const [knownTraining,setTraining]=useState(false);
   const [demo, setDemo] = useState<DemoSignIn | null>(null);
   useEffect(() => {
     let live = true;
     void loadDemoSignIn().then((d) => { if (!live) return;
+      setTraining(!!d?.accounts.some(a=>a.login==="invoice-reviewer@example.invalid") && !d?.accounts.some(a=>a.login!=="member@example.invalid" && Object.hasOwn(portalAccounts,a.login)));
       const accounts = d?.accounts.filter(a => portalRoute(location.hash) === Object.hasOwn(portalAccounts, a.login));
       setDemo(d && accounts?.length ? { ...d, accounts } : null); });
     return () => { live = false; };
@@ -214,15 +219,26 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
     }, Math.max(0, choice.expires - Date.now()));
     return () => window.clearTimeout(timeout);
   }, [choice, l]);
-  const signInAs = async (login: string, secret: string) => {
+  const unified = ownerConsole && !portalRoute(location.hash);
+  const signInAs = async (login: string, secret: string, sample = false) => {
     setBusy(true);
     try {
-      const result = await client.login(login, secret);
+      const issuer = unified && !sample ? ownerClient() : client;
+      if (sample) {
+        const current = await loadDemoSignIn();
+        const account = current?.accounts.find(a => a.login === login);
+        if (!current || current.workspace !== demo?.workspace || !account ||
+            portalRoute(location.hash) !== Object.hasOwn(portalAccounts, login)) {
+          throw new ServiceError("unavailable");
+        }
+        secret = account.password;
+      }
+      const result = await issuer.login(login, secret);
       setPassword("");
       if ("workspaces" in result) {
         setSelected("");
-        setChoice({ ...result, expires: Date.now() + 120000 });
-      } else onSession(result);
+        setChoice({ ...result, issuer, expires: Date.now() + 120000 });
+      } else { sessionChanged(); onSession(result, unified && !sample); }
     } catch (err) {
       setPassword("");
       setMessage(failureMessage(l, err));
@@ -231,13 +247,14 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
       setBusy(false);
     }
   };
-  const signInDemo = (login: string, secret: string) => {
+  const signInDemo = (login: string) => {
     if (!demo || busy) return;
+    if(knownTraining && login==="invoice-reviewer@example.invalid" && location.hash.split("?")[0]==="#/home") history.replaceState(null,"","#/home?review=split&lang="+l);
     setEmail(login);
-    setPassword(secret);
+    setPassword("");
     setProblems([]);
     setMessage("");
-    void signInAs(login, secret);
+    void signInAs(login, "", true);
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -256,7 +273,9 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
       if (!selected || busy) return;
       setBusy(true);
       try {
-        onSession(await client.chooseOrganization(choice.selection_token, selected));
+        const next = await choice.issuer.chooseOrganization(choice.selection_token, selected);
+        sessionChanged();
+        onSession(next, unified && choice.issuer !== client);
       } catch (err) {
         setChoice(null);
         setMessage(failureMessage(l, err, c.ended));
@@ -297,6 +316,7 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
         {status === "signed-out" && <p className="service-status" role="status">{c.signedOut(l)}</p>}
         {status === "ended" && <p className="service-status" role="status">{c.ended(l)}</p>}
         <h1>{c.signIn(l)}</h1>
+        {unified && <p className="service-hint">{localText(l,"Sign in to view your connected AWS account. For sample data, choose a demo account below.","연결된 AWS 비용을 보려면 로그인하세요. 예시 데이터는 아래 데모 계정에서 확인할 수 있습니다.","سجّل الدخول لعرض تكاليف حساب AWS المتصل. للبيانات التجريبية اختر حسابًا أدناه.")}</p>}
         {(problems.length > 0 || message) && (
           <Summary locale={l} title={message || c.check(l)} problems={problems} focusKey={tick} />
         )}
@@ -311,13 +331,13 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
           </div>
         </form>
         {(demo || preview) && (
-          <details className="service-demo" open>
+          <details className="service-demo" open={!unified}>
             <summary>{c.demoAccounts(l)}</summary>
             {demo && <p className="service-hint">{c.demoAccountsHint(l)}</p>}
             <div className="service-demo-accounts">
               {demo?.accounts.map((a) => (
-                <Button key={a.login} blocked={busy} onClick={() => signInDemo(a.login, a.password)}>
-                  <span className="sr-only">{c.signInAsDemo(l)} </span><span>{portalAccounts[a.login] ? (l==="ko"?"고객":l==="ar"?"عميل":"Customer") : (l==="ko"?"운영자":l==="ar"?"مشغّل":"Operator")} · <bdi dir="ltr">{portalAccounts[a.login] ?? a.login}</bdi></span><span className="entry-direction" aria-hidden="true" />
+                <Button key={a.login} blocked={busy} onClick={() => signInDemo(a.login)}>
+                  <span className="sr-only">{c.signInAsDemo(l)} </span><span>{portalAccounts[a.login] ? (l==="ko"?"고객":l==="ar"?"عميل":"Customer") : a.login==="invoice-reviewer@example.invalid" ? (l==="ko"?"청구서 검토자":l==="ar"?"مراجع الفواتير":"Invoice reviewer") : (l==="ko"?"운영자":l==="ar"?"مشغّل":"Operator")} · <bdi dir="ltr">{a.login==="member@example.invalid" && knownTraining ? "Arbor Bay Retail · C0001" : portalAccounts[a.login] ?? a.login}</bdi></span><span className="entry-direction" aria-hidden="true" />
                 </Button>
               ))}
               {preview && <Button blocked={busy} onClick={fillPreview}>{c.fillLocalSample(l)}</Button>}
@@ -474,11 +494,12 @@ export function Activate({ locale: l, client, token }: { locale: Locale; client:
 }
 
 export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: ServiceClient }) {
-  const client = useMemo(() => given ?? serviceClient(), [given]);
+  const client = useMemo(() => given ?? (ownerConsole && location.pathname === "/activate" && new URLSearchParams(location.search).get("owner") === "1" ? ownerClient() : serviceClient()), [given]);
   const [locale, setLocale] = useState<Locale>(() => {
     const initial = localeOf(location.search);
     return location.pathname === "/activate" ? initial : shellLocale(location.hash, initial);
   });
+  const [ownerCosts, setOwnerCosts] = useState(false);
   const [session, setSessionState] = useState<Session | null | undefined>(undefined);
   const sessionRef = useRef<Session | null | undefined>(undefined);
   const setSession = useCallback((next: Session | null | undefined) => {
@@ -489,7 +510,13 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
   const [failed, setFailed] = useState(false);
   const [hash, setHash] = useState(location.hash);
   useEffect(() => {
-    const update = () => setHash(location.hash);
+    const update = () => {
+      if (location.pathname === "/activate" && location.hash) {
+        location.reload();
+        return;
+      }
+      setHash(location.hash);
+    };
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
@@ -548,11 +575,29 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
     const expected = sessionRef.current;
     let active = true;
     client.current().then(
-      (s) => { if (!active || sessionRef.current !== expected) return;setFailed(false); setSession(s); },
+      async (s) => {
+        if (!active || sessionRef.current !== expected) return;
+        const owner = ownerConsole && s ? await restoreOwnerCosts(s) : false;
+        if (!active || sessionRef.current !== expected) return;
+        if (owner === null) {
+          setSession(null);
+          setStatus("ended");
+          return;
+        }
+        setOwnerCosts(owner);
+        setFailed(false);
+        setSession(s);
+      },
       () => { if (active && sessionRef.current === expected) setFailed(true); },
     );
     return () => { active = false; };
   }, [client, activating, check]);
+  useEffect(() => {
+    if (!ownerConsole || !session || typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel("hb-console-session");
+    channel.onmessage = () => retireAuthentication(session);
+    return () => channel.close();
+  }, [session, retireAuthentication]);
   const changeLocale = (v: Locale) => {
     const q = new URLSearchParams(location.search);
     q.set("lang", v);
@@ -561,6 +606,7 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
   };
   const signOutIn = async (l: Locale) => {
     if (session) await client.logout(session).catch(() => undefined);
+    sessionChanged();
     leaveDeliberately();
     location.assign(serviceUrl("signin", l, "signed-out") + (portalRoute(location.hash) ? "#/portal/overview" : ""));
   };
@@ -570,13 +616,14 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
   if (session) {
     const shown = shellLocale(hash, locale);
     const signOut = () => { setLocale(shown); void signOutIn(shown); };
-    if (portalRoute(hash)) {
+    if (!ownerCosts && session.user==="sample-invoice-reviewer" && session.workspace==="sample-workspace" && hash.split("?")[0]==="#/home" && new URLSearchParams(hash.split("?")[1]).get("review")==="split") return <CorrectionReview l={shown} csrf={session.csrf} signOut={signOut}/>;
+    if (!ownerCosts && portalRoute(hash)) {
       return <CustomerInvoices key={hash} locale={shown} session={session} signOut={signOut} />;
     }
     return (
-      <ServiceContext.Provider value={{ session, signOut, endSession: () => retireAuthentication(session), stepUp, client: authenticatedClient }}>
+      <ServiceContext.Provider value={{ session, ownerCosts, signOut, endSession: () => retireAuthentication(session), stepUp, client: authenticatedClient }}>
         <ServiceAccountRecoveryProvider client={authenticatedClient!} session={session} isCurrentSession={matchesSession}>
-        <div lang={shown} dir={shown === "ar" ? "rtl" : "ltr"}><Notice locale={shown} /></div>
+        {!ownerCosts && <div lang={shown} dir={shown === "ar" ? "rtl" : "ltr"}><Notice locale={shown} /></div>}
         {app}
         {prompt && (
           <Reauthenticate
@@ -600,7 +647,13 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
             <p>{c.unavailable(locale)}</p>
             <Button onClick={() => setCheck((n) => n + 1)}>{c.tryAgain(locale)}</Button>
           </div>
-        ) : undefined} onSession={(s) => { history.replaceState(null, "", "/?service=api&lang=" + locale + afterSignIn(location.hash, locale)); setHash(location.hash); setSession(s); }} />
+        ) : undefined} onSession={(s,owner=false) => {
+          const target = owner && (!location.hash || location.hash.split("?")[0]==="#/home") ? "#/source-data?view=overview" : location.hash;
+          history.replaceState(null, "", "/?service=api&lang=" + locale + afterSignIn(target, locale));
+          setHash(location.hash);
+          setOwnerCosts(owner);
+          setSession(s);
+        }} />
     </Frame>
   );
 }

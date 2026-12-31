@@ -47,7 +47,7 @@ func configurationKind(spec financialConfigurationSpec) (issuance.Kind, error) {
 	if spec.Revision != 1 || !validRequestID(spec.Contract) || spec.ContractRevision == 0 || !validRequestID(spec.BillingProfile) || spec.BillingRevision == 0 {
 		return issuance.Kind{}, commands.Fail(commands.InvalidRequest)
 	}
-	kind, err := issuanceProfileKind(financialIssuanceProfileSpec{ID: spec.ID, Mode: spec.Mode, Profile: spec.Profile, Region: spec.Region, Tax: spec.Tax, Zone: spec.Zone, Languages: spec.Languages})
+	kind, err := documentProfileKind(financialIssuanceProfileSpec{ID: spec.ID, Mode: spec.Mode, Profile: spec.Profile, Region: spec.Region, Tax: spec.Tax, Zone: spec.Zone, Languages: spec.Languages}, selfSetup(spec))
 	if err != nil {
 		return issuance.Kind{}, err
 	}

@@ -56,10 +56,11 @@ export function ScopedEditor({
   const [input, setInput] = useState(initial?.input ?? "");
   const line = scope.rows.find((x) => x.id === selected);
   const bundle = scope.rows[0].bundle;
-  const basis = method === "scope" ? scope.rows.length>1 ? scope.subtotal : undefined : line?.current;
-  const scale = currencyDigits(d.currency);
+  const basis = method==="scope" && scope.rows.length!==1 ? undefined : line?.source;
+  const conflict=rateOnly(type) && (bundle || d.entries.some(e=>e.active&&e.line===selected&&/^discount-(ri|sp)-/.test(e.id)));
+  const scale = d.rate_scale ?? currencyDigits(d.currency);
   const proposal =
-    line && basis
+    line && basis && !conflict && (method==="fixed" || d.rate_mode && d.rate_scale===scale)
       ? quoteEdit(
           kind,
           input,
@@ -67,7 +68,7 @@ export function ScopedEditor({
           line.current,
           d.total,
           basis,
-          scale,
+          scale,d.rate_mode,
         )
       : null;
   const name = (x: Scope["rows"][number]) =>
@@ -81,10 +82,11 @@ export function ScopedEditor({
   };
   const methodLabel =
     method === "scope"
-      ? t("계정 순액 기준", "Account net", "صافي الحساب")
-      : t("항목 순액 기준", "Line net", "صافي البند");
+      ? t("전체 사용료 기준", "Account usage", "صافي الحساب")
+      : t("조정 전 항목 기준", "Original line", "صافي البند");
   return (
     <section className="adj-editor">
+      {initial?.input && <p role="status" className="entry-stage">{tr("pendingItem")}</p>}
       <PreviousEntries l={l} history={history} apply={v=>{
         setSelected(scope.rows.length===1?scope.rows[0].id:"");
         setAlias(v.alias);setNote(v.note);setType(v.type);setInput(v.input);setMethod(v.method);onDirty(true);
@@ -95,7 +97,7 @@ export function ScopedEditor({
         </strong>
         <bdi>{scope.account}</bdi>
         <span>
-          {t("계정 순액", "Account net", "صافي الحساب")}{" "}
+          {t("계정 순액", "Account usage", "صافي الحساب")}{" "}
           <Amount currency={d.currency} amount={scope.subtotal} exact />
         </span>
       </header>
@@ -139,6 +141,13 @@ export function ScopedEditor({
           setInput("");
           onDirty(!!alias||!!note);
         }}/>
+        {(type==="general"||type==="once") && <label>{t("계산 방식","Calculation","طريقة الحساب")}
+          <select value={method} onChange={e=>{setMethod(e.target.value);reset()}}>
+            <option value="fixed">{d.currency}</option>
+            <option value="percent">{t("항목","Line","البند")} %</option>
+            {(scope.rows.length===1||method==="scope")&&<option value="scope" disabled={scope.rows.length!==1}>{t("전체 사용료","Total usage","إجمالي الاستخدام")} %</option>}
+          </select>
+        </label>}
         <label>
           {method === "fixed" ? d.currency : "%"} · {label}
           <input
@@ -158,44 +167,11 @@ export function ScopedEditor({
         <EntryAlias l={l} value={alias} change={v=>{setAlias(v);onDirty(!!v||!!input||!!note)}}/>
       </div>
       <EntryHint l={l} type={type}/>
-      {(type === "general" || type === "once") && (
-        <details className="adj-percent" open={method!=="fixed"} key={kind}>
-          <summary>{method === "fixed" ? t("비율로 계산", "Calculate by percentage", "الحساب بالنسبة المئوية") : methodLabel + " %"}</summary>
-        <label>
-          {t("계산 방식", "Basis", "أساس الحساب")}
-          <select
-            value={method}
-            onChange={(e) => {
-              setMethod(e.target.value);
-              reset();
-            }}
-          >
-            <option value="fixed">{d.currency}</option>
-            <option value="percent">
-              {t("항목 순액", "Line net", "صافي البند")} %
-            </option>
-            {method==="scope" && scope.rows.length===1 && <option disabled value="scope">{t("기준 재선택 필요","Choose a new basis","اختر أساسًا جديدًا")}</option>}
-            {scope.rows.length > 1 && (
-              <option value="scope">
-                {t("계정 순액", "Account net", "صافي الحساب")} %
-              </option>
-            )}
-          </select>
-        </label>
-        </details>
-      )}
-      {method === "scope" && (
-        <p>
-          {t(
-            "고정료를 제외한 계정 순액으로 계산해 선택한 항목 한 곳에 반영합니다.",
-            "Calculated on the account net excluding the contract fee and posted to the selected line only.",
-            "يُحسب على صافي الحساب دون رسوم العقد ويُطبق على البند المحدد فقط.",
-          )}
-        </p>
-      )}
+      {conflict && <p role="alert">{t("묶음 요금 또는 약정 할인이 이미 있는 항목에는 RI·SP를 추가할 수 없습니다.","A bundle or a line with a commitment discount cannot receive another RI or SP discount.","لا يمكن إضافة خصم التزام إلى حزمة أو بند عليه خصم التزام.")}</p>}
+      {method==="scope" && scope.rows.length!==1 && <p role="alert">{t("여러 청구 항목이 있습니다. 대상과 계산 방식을 다시 선택하세요.","Select a line and a new basis for this multi-line charge.","اختر بندًا وأساسًا جديدًا لهذه الرسوم المتعددة.")}</p>}
       {line && (
         <p>
-          {tr("source")}{" "}
+          {method!=="fixed" && <>{methodLabel} <Amount amount={line.source} currency={d.currency} exact/> · </>}{tr("source")}{" "}
           <Amount amount={line.current} currency={d.currency} exact />{" "}
           {proposal && (
             <>
@@ -206,7 +182,7 @@ export function ScopedEditor({
           )}
         </p>
       )}
-      {input && line && !proposal && (
+      {input && line && !conflict && !proposal && (
         <p role="alert">
           {rateOnly(type) ? t("할인 후 금액은 양수여야 하며 할인액은 통화 자릿수에 맞아야 합니다.", "Keep the line positive and the discount exact at currency precision.", "يجب أن يبقى البند موجبًا وأن يطابق الخصم دقة العملة.") : t(
             "양수를 입력하세요. 조정 후 항목 금액은 0보다 커야 합니다. 반올림이 필요하면 정액으로 입력하세요.",
@@ -251,7 +227,7 @@ export function ScopedEditor({
               });
           }}
         >
-          <span aria-hidden="true">+ </span>{t("변경 검토", "Review change", "مراجعة التغيير")}
+          {t("증빙 입력 및 검토", "Add evidence and review", "أدخل الإثبات وراجع")}
         </Button>
       </footer>
     </section>

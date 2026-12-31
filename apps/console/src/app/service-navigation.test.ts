@@ -25,6 +25,13 @@ test("business navigation preserves service mode and shared scope without leakin
     ),
     "U01",
   );
+  assert.equal(serviceQuery(new URLSearchParams("cycle-month=2026-01"),"S04").get("cycle-month"),"2026-01");
+  assert.equal(serviceQuery(new URLSearchParams("cycle-month=other"),"S04").has("cycle-month"),false);
+  const demo = serviceQuery(new URLSearchParams("exercise=1&portfolio=group&returnMonth=2025-11&unit=example"), "S04");
+  assert.equal(demo.get("portfolio"), "group");
+  assert.equal(demo.get("returnMonth"), "2025-11");
+  assert.equal(demo.has("unit"), false);
+  assert.equal(serviceQuery(new URLSearchParams("portfolio=group&returnMonth=2025-11"), "S04").has("portfolio"), false);
   assert.equal(q.get("service"), "local");
   assert.equal(q.get("period"), "2026-10");
   assert.equal(q.get("ccy"), "USD");
@@ -46,7 +53,7 @@ test("the billing-centered sections come in one fixed order with the design's en
       billing: ["B08", "B09", "U02"],
       customers: ["O04", "O03", "O01", "B04", "B05"],
       invoices: ["I01", "B11", "I02"],
-      costs: ["S04", "B01", "B03", "B06", "B07", "S01", "S03", "S06"],
+      costs: ["S04", "B01", "B03", "B06", "B07", "S02", "S01", "S03", "S06"],
       reports: ["R01", "R02"],
       administration: ["M01", "P02", "P01"],
     },
@@ -145,9 +152,9 @@ test("menu entries carry the design's billing-centered names", () => {
 
 test("the page header, the document title and the menu search read the same label source as the menu", () => {
   const app = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
-  assert.match(app, /const pageTitle = screen \? pageTitleOf\(l, screen\.id, operating\.profile\) : "";/);
-  assert.match(app, /document\.title = `\$\{screen \? local\(l, screenLabel\(screen\.id, operating\.profile\)\) : "Hybrid Billing"\} · Hybrid Billing`;/);
-  assert.match(app, /`\$\{local\(l, screenLabel\(s\.id, operating\.profile\)\)\} \$\{s\.id\}`/);
+  assert.match(app, /const pageTitle = .*navigationId \? pageTitleOf\(l, navigationId, operating\.profile\) : "";/);
+  assert.match(app, /document\.title = `\$\{pageTitle \|\| "Hybrid Billing"\} · Hybrid Billing`;/);
+  assert.match(app, /\$\{local\(l, screenLabel\(s\.id, operating\.profile\)\)\} \$\{s\.id\}`/);
   assert.match(app, /mode=\{operating\}/);
   assert.match(app, /title=\{pageTitle\}/);
   assert.equal(app.includes("navigationLabels"), false);

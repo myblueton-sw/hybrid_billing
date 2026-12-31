@@ -68,6 +68,12 @@ function below(pairs: [string, string][], minimum: number): string[] {
 const tones = ["neutral", "info", "success", "warning", "danger"];
 const surfaces = ["--surface-base", "--surface-muted", "--surface-active"];
 
+test("cost chart series reach 3:1 against the plot and legend surfaces", () => {
+  const series = ["--chart-series-1", "--chart-series-2", "--chart-series-3", "--chart-series-4", "--chart-series-5", "--chart-other"];
+  const pairs = series.flatMap((fg) => ["--surface-base", "--surface-active"].map((bg): [string, string] => [fg, bg]));
+  assert.deepEqual(below(pairs, 3), []);
+});
+
 test("every status foreground reaches 4.5:1 on its own background and on the base surface", () => {
   const pairs = tones.flatMap((tone): [string, string][] => [
     [`--status-${tone}-fg`, `--status-${tone}-bg`],

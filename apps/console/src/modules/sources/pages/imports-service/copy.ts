@@ -153,9 +153,9 @@ export const ic = {
       "공급자 파일을 올리고, 공급자·범위·기간별로 받은 내용을 확인하고, 추출본을 검증한 뒤 완전한 입력 매니페스트를 게시합니다.",
       "ارفع ملفات المزوّد، وتحقّق ممّا استُلم لكل مزوّد ونطاق وفترة، وتحقّق من المستخرَجات، وانشر بيان إدخال مكتملًا."),
   separate: (l: Locale) =>
-    t(l, "This is the intake service. Local imports kept by the separate local service are a different source and are not counted here.",
-      "이 화면은 수집 서비스입니다. 별도 로컬 서비스가 보관한 로컬 가져오기는 다른 원천이며 여기에서 집계하지 않습니다.",
-      "هذه خدمة الاستلام. الاستيرادات المحلية التي تحفظها الخدمة المحلية المنفصلة مصدر مختلف ولا تُحتسب هنا."),
+    t(l, "Local imports are listed separately.",
+      "로컬에서 가져온 파일은 별도로 확인할 수 있습니다.",
+      "تظهر الملفات المستوردة محليًا في قائمة منفصلة."),
   receipts: (l: Locale) => t(l, "Open local collection receipts", "로컬 수집 접수 열기", "افتح إيصالات التجميع المحلية"),
   memory: (l: Locale) =>
     t(l, "File bytes are kept in memory only. After a restart, originals are marked as not held until the same bytes are re-attached.",

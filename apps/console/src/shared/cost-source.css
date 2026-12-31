@@ -1,0 +1,21 @@
+.cx-source {
+  display: inline-flex;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--surface-muted);
+  margin-block-end: var(--space-12);
+}
+.cx-source button {
+  background: transparent;
+  font: inherit;
+  color: var(--text-muted);
+  min-block-size: 40px;
+  padding-inline: var(--space-16);
+  border: 0;
+  cursor: pointer;
+}
+.cx-source button[aria-pressed="true"] {
+  background: var(--surface-base);
+  color: var(--text-body);
+  font-weight: var(--weight-strong);
+}

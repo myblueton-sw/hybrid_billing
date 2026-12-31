@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/hex"
 	"errors"
+	"github.com/myblueton-sw/hybrid_billing/modules/focusread"
 	"net/http"
 	"slices"
 	"sort"
@@ -81,6 +82,12 @@ func (s *Server) uploadExpect(q map[string][]string) (sourcefile.Expect, bool) {
 }
 
 func (s *Server) mappingExpect(get func(string) string) (sourcefile.Expect, bool) {
+	if get("provider") == focusread.ProviderAWS {
+		return sourcefile.Expect{}, false
+	}
+	return s.connectionExpect(get)
+}
+func (s *Server) connectionExpect(get func(string) string) (sourcefile.Expect, bool) {
 	revision, err := strconv.ParseUint(get("mapping_revision"), 10, 64)
 	if err != nil || revision == 0 {
 		return sourcefile.Expect{}, false
@@ -357,6 +364,12 @@ func (s *Server) storeChecked(workspace string, uploader intake.Actor, f map[str
 	sealed, gaps, err := p.intake.Seal(workspace, id)
 	if err == nil {
 		state = sealed
+	}
+	if err == nil && sealed == intake.Sealed && len(gaps) == 0 && at.Purpose == intake.PurposeCost && sampleLabel(at.Provider) && s.checkpoint != nil && s.issuanceDemo() && workspace == SampleWorkspace && uploader.Kind == intake.Human && s.demoLoad.view().State != demoLoadRunning {
+		if err := s.keepDemoOriginal(id, spec.Bytes, spec.Size); err != nil {
+			s.checkpoint.failed.Store(true)
+			return nil, commands.Fail(commands.DependencyUnavailable)
+		}
 	}
 	names := make([]string, 0, len(gaps))
 	for _, gap := range gaps {

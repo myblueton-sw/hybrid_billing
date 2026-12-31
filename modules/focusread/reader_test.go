@@ -311,3 +311,22 @@ func TestDirStoreRefusesEscapes(t *testing.T) {
 		t.Fatalf("missing: %v", err)
 	}
 }
+
+func TestReadRejectsChangedManifestForCompleteExecution(t *testing.T) {
+	ex := buildExport(t, testExec, -1)
+	store := &mapStore{objects: ex.objects()}
+	req := testRequest(t)
+	first, err := Read(context.Background(), store, req)
+	if err != nil || first.State != Complete {
+		t.Fatal(err)
+	}
+	store.objects[ex.manifestKey] = append(ex.manifest, ' ')
+	if _, err = Read(context.Background(), store, req); !errors.Is(err, ErrManifestChanged) {
+		t.Fatal(err)
+	}
+	store.objects[ex.manifestKey] = ex.manifest
+	got, err := Read(context.Background(), store, req)
+	if err != nil || !got.Unchanged || got.Revision != first.Revision {
+		t.Fatalf("%+v %v", got, err)
+	}
+}

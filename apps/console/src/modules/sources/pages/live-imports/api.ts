@@ -74,6 +74,8 @@ export async function request<T>(
   } catch {
     throw new ServiceError(response.status === 401 ? "unauthenticated" : "service_unavailable", "");
   }
+  if (response.status === 403 && (base === "/api/owner/months" || base === "/api/owner/connection"))
+    throw new ServiceError("permission_denied", "");
   if (!response.ok)
     throw new ServiceError(refusalCode(response.status, body), body?.request_id ?? "");
   if (body && typeof body === "object") delete body.request_id;

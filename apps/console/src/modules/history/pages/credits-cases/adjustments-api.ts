@@ -25,6 +25,7 @@ export type Adjustment = Totals & {
   approver?: string;
 };
 export type Detail = Adjustment & {
+  rate_mode?:string; rate_scale?:number;
   lines: { id: string; charge?: string; amount: string; adjusted: string }[];
   entries: {
     id: string;
@@ -40,7 +41,7 @@ export type Detail = Adjustment & {
     description?: string;
     alias?: string;
     input_rate?: string;
-    input_basis?: "scope" | "percent";
+    input_basis?: "scope" | "percent" | "base_line" | "base_scope";
     written_at: string;
     removed_by: string;
     removed_at: string;
@@ -92,6 +93,7 @@ export function detailOf(raw: Record<string, unknown>, selected: string, period:
   const r = raw.adjustment as Detail;
   validate(r, period, contract);
   need(
+    (r.rate_scale===undefined && r.rate_mode===undefined || Number.isInteger(r.rate_scale) && typeof r.rate_mode==="string") &&
     r.id === selected &&
       typeof raw.partial === "boolean" &&
       Array.isArray(r.lines) &&
@@ -105,7 +107,7 @@ export function detailOf(raw: Record<string, unknown>, selected: string, period:
           id(e.id) &&
           (e.alias === undefined || typeof e.alias === "string") &&
           ((e.input_basis === undefined && e.input_rate === undefined) ||
-           ((e.input_basis === "percent" || e.input_basis === "scope") && typeof e.input_rate==="string" && decimal(e.input_rate))) &&
+           ((e.input_basis === "percent" || e.input_basis === "scope" || e.input_basis==="base_line" || e.input_basis==="base_scope") && typeof e.input_rate==="string" && decimal(e.input_rate))) &&
           (e.description === undefined || typeof e.description === "string") &&
           id(e.author) &&
           id(e.line) &&

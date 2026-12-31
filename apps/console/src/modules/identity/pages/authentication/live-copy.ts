@@ -38,7 +38,8 @@ export const p = {
       "من 5 إلى 720 دقيقة، تُحسب من آخر تسجيل دخول أو تأكيد لكلمة المرور لكل شخص. بعد انقضائها يجب عليه تسجيل الدخول مجددًا.",
     ),
   stepNone: (l: Locale) => t(l, "Use the 15-minute default", "기본값 15분 사용", "استخدام القيمة الافتراضية 15 دقيقة"),
-  stepWithin: (l: Locale) => t(l, "Set a shorter time", "더 짧은 시간 지정", "تحديد مدة أقصر"),
+  stepWithin: (l: Locale) => t(l, "Custom time", "시간 직접 지정", "تحديد مدة مخصصة"),
+  cappedStep: (l: Locale, value: string, cap: string) => t(l, `Configured ${value} · Maximum ${cap}`, `설정 ${value} · 적용 상한 ${cap}`, `المدة المحددة ${value} · الحد الأقصى ${cap}`),
   stepHint: (l: Locale) =>
     t(
       l,

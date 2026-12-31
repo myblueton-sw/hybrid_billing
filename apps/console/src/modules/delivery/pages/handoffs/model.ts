@@ -1,3 +1,4 @@
+import { operationsQuery } from "../../../../shared/scope-query";
 import type { DocumentState, ExportRow, ExportState } from "./api";
 
 export type Scope = { period: string; customer: string };
@@ -12,7 +13,7 @@ export function scopeOf(query: URLSearchParams): Scope {
 }
 
 export function carried(query: URLSearchParams): URLSearchParams {
-  const next = new URLSearchParams();
+  const next = operationsQuery(query);
   for (const k of ["lang", "service", "review"]) {
     const v = query.get(k);
     if (v !== null) next.set(k, v);

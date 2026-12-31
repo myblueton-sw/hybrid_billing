@@ -230,3 +230,60 @@
     gap: var(--space-4);
   }
 }
+
+#main #content .ik-live form.ik-subject {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-12);
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  min-inline-size: 0;
+  inline-size: 100%;
+  box-sizing: border-box;
+  border: 0;
+  box-shadow: none;
+}
+#main #content form.ik-subject .list-filter-grid {
+  flex: 1 1 34rem;
+  min-inline-size: 0;
+  max-inline-size: none;
+  gap: var(--space-12);
+  align-items: end;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+#main #content form.ik-subject :is(.service-field, .live-buttons) {
+  min-inline-size: 0;
+  margin: 0;
+}
+#main #content form.ik-subject input {
+  min-inline-size: 0;
+  inline-size: 100%;
+  block-size: 40px;
+  box-sizing: border-box;
+}
+#main #content form.ik-subject .service-field-error {
+  flex: 1 0 100%;
+  margin: 0;
+}
+@media (max-width: 760px) {
+  #main #content .ik-live form.ik-subject {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  }
+  #main #content form.ik-subject .list-filter-grid {
+    display: contents;
+  }
+  #main #content form.ik-subject .live-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-8);
+  }
+  #main #content form.ik-subject :is(.live-buttons:has(button + button), .service-field-error) {
+    grid-column: 1 / -1;
+  }
+  #main #content form.ik-subject .live-buttons button {
+    flex: 1 1 auto;
+    min-block-size: 44px;
+  }
+}

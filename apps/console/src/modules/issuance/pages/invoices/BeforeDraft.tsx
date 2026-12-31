@@ -4,15 +4,19 @@ import type { Documents, RunRead } from "./api";
 import { monthHref, scopeOf } from "./model";
 import { Amount } from "./Parts";
 
+export function reviewRows(docs: Documents, run: Extract<RunRead, { kind: "loaded" }>) {
+  const existing = new Set(docs.rows.filter(d => d.period === run.run.period).map(d => d.contract));
+  return run.rows.filter(r => !existing.has(r.contract)
+    && r.status !== "waived" && r.status !== "invoiced" && r.charge.length);
+}
+
 export function BeforeDraft({ l, docs, run, query, names }: {
   l: Locale; docs: Documents; run: RunRead | null; query: URLSearchParams; names: ReadonlyMap<string, string>;
 }) {
   if (run?.kind !== "loaded") return null;
   const { period } = run.run;
   const { customer } = scopeOf(query);
-  const existing = new Set(docs.rows.filter(d => d.period === period).map(d => d.contract));
-  const rows = run.rows.filter(r => (!customer || customer === r.customer) && !existing.has(r.contract)
-    && r.status !== "waived" && r.status !== "invoiced" && r.charge.length);
+  const rows = reviewRows(docs, run).filter(r => !customer || customer === r.customer);
   if (!rows.length) return null;
   const text = (ko: string, en: string, ar: string) => l === "ko" ? ko : l === "ar" ? ar : en;
   const month = monthHref(period,query);

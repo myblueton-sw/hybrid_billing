@@ -30,7 +30,14 @@ test("actual server HTTP journey is accepted by draft decoders and mutation clie
  const publication={portal_number:"DEMO-MEDIA-"+approved.period+"-"+approved.digest.slice(0,12),portal_issued:"2026-12-20"};
  const issued={...envelope("approved"),fields:{...envelope("approved").fields,...publication}};
  assert.equal(inspectionOf(issued,draft,actor).portal_number,publication.portal_number);
- for(const patch of [{portal_issued:"2026-02-30"},{portal_number:"other"},{module_observation:"matching_unapproved"}]){
+ const serial="INV-0123456789abcdef0123-000001";
+ const selfIssued={...issued,fields:{...issued.fields,portal_number:serial}};
+ assert.equal(inspectionOf(selfIssued,draft,actor).portal_number,serial);
+ for(const portal_number of [serial.slice(0,-1),serial+"0",serial.replace("000001","000000"),serial.toUpperCase(),publication.portal_number+"0"]){
+  assert.throws(()=>inspectionOf({...issued,fields:{...issued.fields,portal_number}},draft,actor),DraftError);
+ }
+ const invalidFields: Record<string,string>[] = [{portal_issued:"2026-02-30"},{portal_number:"other"},{module_observation:"matching_unapproved"}];
+ for(const patch of invalidFields){
   assert.throws(()=>inspectionOf({...issued,fields:{...issued.fields,...patch}},draft,actor),DraftError);
  }
  for(const action of ["submit","prepare_approval","approve"] as const) {

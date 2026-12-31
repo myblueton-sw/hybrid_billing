@@ -33,6 +33,9 @@ export default function DraftScreen({locale:l,onState,onDirty}:{locale:Locale;on
  useEffect(()=>{onDirty?.(binding.unresolved||editing);return()=>onDirty?.(false);},[binding.unresolved,editing,onDirty]);
  useEffect(()=>{onState(JSON.stringify({view:"drafts",state:state.inspection.error||state.list.error?"error":state.inspection.loading||state.list.loading?"loading":draft?"draft-detail":"draft-list"}),items);},[state.inspection.error,state.list.error,state.inspection.loading,state.list.loading,draft,onState]);
  useEffect(()=>{if(draft)heading.current?.focus();},[draft]);
+ const approved=draft?.review?.state==="approved";
+ const completed=approved&&state.entries.length>0&&state.entries.every(e=>e.phase==="recorded"&&e.intent.draft===draft.draft);
+ const outcomes=<DraftOutcomes locale={l} binding={binding} onInspect={inspect}/>;
  function discard(){return !editing||window.confirm(t(l,"Discard the unsaved action form?","저장하지 않은 작업 입력을 버릴까요?","هل تريد تجاهل بيانات الإجراء غير المحفوظة؟"));}
  function inspect(id:string){if(discard()){setLines([""]);void store?.open(id);}}
  function refresh(){if(!discard())return;setPages([""]);setLines([""]);void store?.list();}
@@ -45,7 +48,7 @@ export default function DraftScreen({locale:l,onState,onDirty}:{locale:Locale;on
    <Button onClick={refresh} blocked={!store||state.list.loading}>{t(l,"Refresh","새로 조회","تحديث")}</Button>
    <p>{t(l,"Demo records. Approving a draft does not issue or deliver the invoice.","데모 기록입니다. 초안 승인 후 발행과 전달은 별도로 진행합니다.","سجلات تجريبية. لا يؤدي اعتماد المسودة إلى إصدار الفاتورة أو تسليمها.")}</p>
   </header>
-  <DraftOutcomes locale={l} binding={binding} onInspect={inspect}/>
+  {completed?<details><summary>{t(l,"Draft operation results","초안 작업 결과","نتائج عمليات المسودة")} ({state.entries.length})</summary>{outcomes}</details>:outcomes}
   <DraftFeedback locale={l} error={binding.error??state.list.error} loading={state.list.loading}/>
   <div className={"b09-draft-workspace"+(!page?" b09-draft-single":"")}>
    <section aria-label={t(l,"Draft list","초안 목록","قائمة المسودات")}>
@@ -65,7 +68,7 @@ export default function DraftScreen({locale:l,onState,onDirty}:{locale:Locale;on
       <bdi>{customer(draft)}</bdi>
       {mono(`${draft.currency} ${fixedMoney(draft.total,draft.scale)}`)}
      </h3>
-     <p>{mono(draft.period)} · {draftStateLabel(l,draft.submission_state)} · {draftStateLabel(l,draft.review?.state??"none")}</p>
+     <p>{mono(draft.period)} · {!approved&&<>{draftStateLabel(l,draft.submission_state)} · </>}<span>{draftStateLabel(l,draft.review?.state??"none")}</span></p>
      <p><a href={detailHref(draft.draft,new URLSearchParams({lang:l,customer:draft.customer_id,period:draft.period}))}>{t(l,"View customer invoice","고객 청구서 보기","عرض فاتورة العميل")}</a></p>
     <DraftActions key={draft.snapshot} locale={l} binding={binding} onDirty={setEditing}/>
     <DraftFeedback locale={l} loading={state.context.loading} error={state.context.error}/>

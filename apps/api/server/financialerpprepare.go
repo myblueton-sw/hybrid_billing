@@ -178,7 +178,7 @@ func (a *financialERP) prepareLocked(workspace, id, digest, key, consumer string
 	if err != nil {
 		return fail(commands.EvidenceStale)
 	}
-	if !a.server.adjustmentDocumentCurrent(b, candidate) || a.server.pendingAdjustment(workspace, candidate.Envelope.Input.Normalized.Binding.Contract, candidate.Envelope.Input.Normalized.Binding.Period) {
+	if a.server.selfConfiguration(workspace, candidate) || a.server.selfReserved(workspace, candidate) || !a.server.adjustmentDocumentCurrent(b, candidate) || a.server.pendingAdjustment(workspace, candidate.Envelope.Input.Normalized.Binding.Contract, candidate.Envelope.Input.Normalized.Binding.Period) {
 		return fail(commands.EvidenceStale)
 	}
 	sub, total, err := documentSubmission(b, a.server.replayERP(candidate), subject, key)

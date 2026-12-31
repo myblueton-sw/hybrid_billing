@@ -54,7 +54,7 @@ export function Records({ l, reads, conversions, view, onView, turn, onDenied, n
   const props = { l, reads, turn, onError };
   return (
     <div className="fx-records">
-      <div className="fx-intro"><p>{f.lead(l)}</p><p>{f.rights(l)}</p>
+      <div className="fx-intro"><details className="audit-fold"><summary>{l==="ko"?"환산 기준과 권한":l==="ar"?"أساس التحويل والصلاحيات":"Conversion basis and permissions"}</summary><p>{f.lead(l)}</p><p>{f.rights(l)}</p></details>
         <nav aria-label={f.sections(l)} className="fx-nav">
           <ul>{views.map((v) => <li key={v}><Button type="button" variant="ghost" aria-current={v === view ? "page" : undefined} onClick={() => onView(v)}>{f.view(l, v)}</Button></li>)}</ul>
         </nav>

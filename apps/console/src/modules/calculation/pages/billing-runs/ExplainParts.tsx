@@ -1,3 +1,5 @@
+import { useLocation } from "../../../../shared/navigation";
+import { operationsSuffix } from "../../../../shared/scope-query";
 import type { Locale } from "../../../../shared/types";
 import { Button } from "../../../../shared/controls/Button";
 import { DataTable, type Column } from "../../../../shared/table/DataTable";
@@ -30,7 +32,7 @@ export function ExplainTop({ l, data, exact }: { l: Locale; data: Explanation; e
           <dt>{x(l, "kpiMargin")}</dt>
           <dd className="b08x-kpi">{top.margin.length ? (
             <span className="b08r-lines">{top.margin.map((m) => (m.absent ? <span key={m.currency}>{c.noMargin(l)} <span className="b08r-muted">{c.marginAbsent(l)}</span></span> : (
-              <span key={m.currency}><Amount amount={m.margin} currency={m.currency} exact={exact} /> <span className="b08x-kpi-sub">· <bdi dir="ltr">{m.percent ? percentText(m.percent) : "—"}</bdi></span></span>
+              <span key={m.currency}>{m.margin.startsWith("-") && /[1-9]/.test(m.margin) && <strong className="loss-note">{l==="ko"?"청구액보다 원가가 높습니다":l==="ar"?"التكلفة أعلى من الرسوم":"Cost exceeds charge"}</strong>}<Amount amount={m.margin} currency={m.currency} exact={exact} /> <span className="b08x-kpi-sub">· <bdi dir="ltr">{m.percent ? percentText(m.percent) : "—"}</bdi></span></span>
             )))}</span>
           ) : <span className="b08r-muted">{c.noMargin(l)}</span>}</dd>
         </div>
@@ -110,11 +112,11 @@ export function ChargeCell({ l, line, exact }: { l: Locale; line: Line; exact: b
   return <span className="b08r-lines">{line.charges.map((ch, i) => <Amount key={i} amount={ch.amount} currency={ch.currency} exact={exact} />)}</span>;
 }
 
-function SourceCell({ l, line, period, lang }: { l: Locale; line: Line; period: string; lang: string }) {
+function SourceCell({ l, line, period, lang, context }: { context: string; l: Locale; line: Line; period: string; lang: string }) {
   const first = line.sources[0];
   if (!first) return <span className="b08r-muted">{x(l, "noSource")}</span>;
   return (
-    <a href={sourceHref(line, period, lang)} title={x(l, "sourceLink")}>
+    <a href={sourceHref(line, period, lang) + context} title={x(l, "sourceLink")}>
       <Fill text={xRaw(l, "sourceRow")} values={{ position: <Ltr v={first.position} />, document: <Id v={first.document} /> }} />
       {line.sources.length > 1 && <> <Ltr v={`(+${line.sources.length - 1})`} /></>}
     </a>
@@ -151,6 +153,7 @@ export const linesStep = 50;
 export function ExplainLines({ l, data, lines, items, shown, next, exact, lang, more, moreFailed, onMore }: {
   l: Locale; data: Explanation; lines: Lines; items: readonly Line[]; shown: number; next: string; exact: boolean; lang: string; more: boolean; moreFailed: boolean; onMore: () => void;
 }) {
+  const context = operationsSuffix(new URLSearchParams(useLocation().split("?")[1]));
   const t = lines.totals;
   const accounts = accountsOf(data, items);
   const single = accounts.length <= 1;
@@ -169,7 +172,7 @@ export function ExplainLines({ l, data, lines, items, shown, next, exact, lang, 
     { key: "unit", col: "b08x-c-unit", header: x(l, "colUnit"), label: x(l, "colUnit"), kind: "num", cell: (r) => { const u = unitCostOf(r.cost, r.quantity); return u ? <bdi dir="ltr" title={u.exact ? undefined : `${r.cost} / ${r.quantity}`}>{`${u.exact ? "" : "≈ "}${groupDigits(u.text)} ${r.currency}`}</bdi> : ""; } },
     { key: "cost", col: "b08x-c-cost", header: x(l, "colCost"), label: x(l, "colCost"), kind: "num", cell: (r) => (r.cost ? <Amount amount={r.cost} currency={r.currency} exact={exact} /> : <span className="b08r-muted">{x(l, "notGiven")}</span>) },
     { key: "rule", col: "b08x-c-rule", header: x(l, "colRule"), label: x(l, "colRule"), cell: (r) => <RuleCell l={l} line={r} layers={data.layers} /> },
-    { key: "source", col: "b08x-c-source", header: x(l, "colSource"), label: x(l, "colSource"), cell: (r) => <SourceCell l={l} line={r} period={data.period} lang={lang} /> },
+    { key: "source", col: "b08x-c-source", header: x(l, "colSource"), label: x(l, "colSource"), cell: (r) => <SourceCell context={context} l={l} line={r} period={data.period} lang={lang} /> },
   ];
   const groups = single ? [{ account: "", rows: visible }] : accounts.map((a) => ({ account: a.account, rows: visible.filter((r) => r.account === a.account) })).filter((g) => g.rows.length > 0);
   return (

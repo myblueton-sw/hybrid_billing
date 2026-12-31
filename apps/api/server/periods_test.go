@@ -245,3 +245,31 @@ func TestTheWindowBeforeTheSweep(t *testing.T) {
 	}
 	f.failed(t, "the ended administrator acts", f.runWith(f.as(Admin2Login), f.revision(root), "identity.suspend_user", SampleMember, map[string]string{}), commands.Unauthenticated)
 }
+
+func TestRoleEndSurvivesFirstPassword(t *testing.T) {
+	f := setup(t, SeedSample).ready()
+	root := f.as(AdminLogin)
+	until := f.at(36 * 24 * time.Hour)
+	got := f.run(root, "identity.create_user", usersTarget, map[string]string{
+		"login": "expiry@example.invalid", "email": "expiry@example.invalid", "role": "member", "role_until": until,
+	})
+	if got.status != 200 {
+		t.Fatalf("create returned %d", got.status)
+	}
+	fields := got.body["fields"].(map[string]any)
+	user := fields["user_id"].(string)
+	if row := f.row(root, user); row["membership"] != nil || row["invitation_expires"] == "" {
+		t.Fatal("expected pending invitation before password setup")
+	}
+	link := f.collect(root, fields["link_ref"].(string))
+	if link.status != 200 {
+		t.Fatalf("link pickup returned %d", link.status)
+	}
+	if result := f.redeem(linkToken(link.body["url"].(string)), pw); result.status != 204 {
+		t.Fatalf("first password returned %d", result.status)
+	}
+	member, ok := f.row(root, user)["membership"].(map[string]any)
+	if !ok || member["role"] != "member" || member["role_until"] != until {
+		t.Fatal("accepted membership did not preserve the requested role and end")
+	}
+}

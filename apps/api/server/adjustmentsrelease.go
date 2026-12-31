@@ -179,6 +179,12 @@ func restateAdjustment(p *adjustmentProof, c chargeCandidate, charges map[string
 
 func (s *Server) adjustmentPreflight(ws string, e *adjustmentHistory, c chargeCandidate) error {
 	unavailable := correctionRefuse("document_path_unavailable")
+	if s.cfg.Seed == SeedSample && s.selfConfiguration(ws, c) {
+		if _, _, err := selfRows(c, e.proof()); err != nil {
+			return unavailable
+		}
+		return nil
+	}
 	if s.cfg.Seed != SeedSample || s.documentERP == nil || s.financialIssuance == nil {
 		return unavailable
 	}

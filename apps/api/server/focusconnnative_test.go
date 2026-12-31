@@ -39,7 +39,7 @@ func (c *overviewCheck) connectionRecord(r map[string]any) {
 	c.need(r["semantic_profile"] == "focus-consumed-v1" || r["semantic_profile"] == "exploratory-query-only", "semantic profile")
 	c.need(receiptDecimalIn(r["registered_domains"], big.NewInt(1), big.NewInt(10000)), "registered_domains")
 	c.need(receiptDecimalIn(r["allowed_lateness_seconds"], big.NewInt(0), big.NewInt(604800)), "allowed_lateness_seconds")
-	c.need(receiptDecimalIn(r["replacement_limit"], big.NewInt(1), big.NewInt(10)), "replacement_limit")
+	c.need(receiptDecimalIn(r["replacement_limit"], big.NewInt(1), big.NewInt(100)), "replacement_limit")
 	start, _ := r["window_start"].(string)
 	end, _ := r["window_end"].(string)
 	c.need(receiptMicros(start) && receiptMicros(end) && strings.HasSuffix(start, "T00:00:00Z") && strings.HasSuffix(end, "T00:00:00Z"), "window instants %s %s", start, end)
@@ -144,7 +144,7 @@ func TestFocusConnectionsAnswerTheRegisteredConnections(t *testing.T) {
 	first, second := records[0].(map[string]any), records[1].(map[string]any)
 	if first["connection"] != "conn-1" || first["focus_version"] != "1.2" || first["grain"] != "month" || first["window_start"] != "2026-11-01T00:00:00Z" ||
 		first["window_end"] != "2027-01-01T00:00:00Z" || first["registered_domains"] != "1" || first["semantic_profile"] != connectionsSemantic ||
-		first["allowed_lateness_seconds"] != "604800" || first["replacement_limit"] != "10" || second["connection"] != "conn-2" ||
+		first["allowed_lateness_seconds"] != "604800" || first["replacement_limit"] != "100" || second["connection"] != "conn-2" ||
 		second["window_start"] != "2026-12-01T00:00:00Z" || second["window_end"] != "2027-01-01T00:00:00Z" {
 		t.Fatalf("records %v %v", first, second)
 	}
@@ -221,7 +221,7 @@ func TestFocusConnectionsPageAtTwentyFive(t *testing.T) {
 		t.Fatalf("second page %v %v", second["next_after"], err)
 	}
 	broken := append([]focusconn.View{}, views[0])
-	broken[0].Connection.Replacements = 11
+	broken[0].Connection.Replacements = 101
 	if _, err := focusConnectionRecords("w", "1.2", broken, start); err != errFocusSource {
 		t.Errorf("a replacement limit outside the contract %v", err)
 	}

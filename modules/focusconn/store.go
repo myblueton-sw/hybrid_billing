@@ -9,6 +9,8 @@ import (
 )
 
 type record struct {
+	watermark    map[string]string
+	observation  Check
 	conn         Connection
 	seq          uint64
 	resumedAt    time.Time
@@ -183,7 +185,7 @@ func (st *Store) applyRegister(op Op) error {
 	c.Domains = slices.Clone(c.Domains)
 	sp.next = n
 	sp.order = append(sp.order, c.ID)
-	sp.records[c.ID] = &record{conn: c, seq: 1, last: map[string]Check{}, revisions: map[string][]Revision{}}
+	sp.records[c.ID] = &record{watermark: map[string]string{}, conn: c, seq: 1, last: map[string]Check{}, revisions: map[string][]Revision{}}
 	return nil
 }
 
@@ -222,11 +224,18 @@ func (rec *record) admits(c Check) bool {
 	default:
 		return false
 	}
+	if c.AssembledSHA256 != "" && (c.FileCount < 2 || !digestPattern.MatchString(c.AssembledSHA256)) {
+		return false
+	}
+	if c.Outcome == Duplicate {
+		versions := rec.revisions[c.Document]
+		return c.State == Complete && len(versions) > 0 && validParts(c) && validFiles(c.Files, false) && !c.Late && versions[len(versions)-1].SHA256 == c.digest() && olderExport(rec.watermark[c.Document], c.ExecutionID)
+	}
 	if c.Outcome != Registered {
 		known := c.Outcome == "" || c.Outcome == Superseded || c.Outcome == Held || c.Outcome == Refused
 		return known && validFiles(c.Files, false) && (c.State == Complete) == (c.Outcome != "") && !c.Late
 	}
-	if len(c.Files) != 1 || c.FileCount != 1 || c.Rows < 1 || c.Rows != c.ExpectedRows || c.Files[0].Rows != c.Rows || !validFiles(c.Files, true) {
+	if !validParts(c) || c.Rows < 1 || !digestPattern.MatchString(c.digest()) || !validFiles(c.Files, true) {
 		return false
 	}
 	held := rec.revisions[c.Document]
@@ -254,12 +263,53 @@ func (rec *record) note(c Check) {
 		rec.checks = slices.Delete(rec.checks, 0, len(rec.checks)-MaxChecks)
 	}
 	rec.last[c.Period] = c
+	rec.lastChecked = c.At
+	rec.observation = c
+	if c.Outcome == Registered || c.Outcome == Duplicate {
+		rec.watermark[c.Document] = c.ExecutionID
+	}
 	if c.Outcome == Registered {
 		f := c.Files[0]
 		rec.revisions[c.Document] = append(rec.revisions[c.Document], Revision{Document: c.Document, Period: c.Period, Revision: c.Revision, ExecutionID: c.ExecutionID,
-			SHA256: f.SHA256, Rows: f.Rows, Artifact: f.Artifact, At: c.At, Late: c.Late})
+			SHA256: c.digest(), FileCount: c.FileCount, Rows: c.Rows, Artifact: f.Artifact, At: c.At, Late: c.Late})
 		rec.lastDelivery = c.At
 	}
+}
+
+func (c Check) digest() string {
+	if len(c.Files) == 1 {
+		return c.Files[0].SHA256
+	}
+	return c.AssembledSHA256
+}
+
+func validParts(c Check) bool {
+	if len(c.Files) == 0 || len(c.Files) > MaxFiles || len(c.Files) != c.FileCount || c.Rows != c.ExpectedRows {
+		return false
+	}
+	remaining := c.Rows
+	for i, f := range c.Files {
+		if f.Rows < 0 || f.Rows > remaining || f.Artifact != c.Files[0].Artifact {
+			return false
+		}
+		for _, prev := range c.Files[:i] {
+			if prev.Name == f.Name || prev.SHA256 == f.SHA256 {
+				return false
+			}
+		}
+		remaining -= f.Rows
+	}
+	return remaining == 0
+}
+
+func olderExport(candidate, last string) bool {
+	const format = "20060102T150405Z"
+	if len(candidate) < len(format) || len(last) < len(format) {
+		return false
+	}
+	a, err := time.Parse(format, candidate[:len(format)])
+	b, e := time.Parse(format, last[:len(format)])
+	return err == nil && e == nil && a.Before(b)
 }
 
 func periodEnd(period string) time.Time {
@@ -274,7 +324,7 @@ func (st *Store) Plan(workspace, id string, c Check) (Check, bool) {
 	}
 	held := rec.revisions[c.Document]
 	switch {
-	case c.FileCount != 1 || len(c.Files) != 1:
+	case !validParts(c):
 		c.Outcome, c.Reason = Held, ReasonMultipleFiles
 	case c.Rows < 1:
 		c.Outcome, c.Reason = Held, ReasonNoRows
@@ -282,7 +332,9 @@ func (st *Store) Plan(workspace, id string, c Check) (Check, bool) {
 		c.Outcome = Duplicate
 	case len(held) > 0 && held[len(held)-1].Revision >= c.Revision:
 		c.Outcome = Superseded
-	case len(held) > 0 && held[len(held)-1].SHA256 == c.Files[0].SHA256:
+	case len(held) > 0 && olderExport(c.ExecutionID, rec.watermark[c.Document]):
+		c.Outcome = Superseded
+	case len(held) > 0 && held[len(held)-1].SHA256 == c.digest():
 		c.Outcome = Duplicate
 	case len(held) > rec.conn.Replacements:
 		c.Outcome, c.Reason = Held, ReasonReplacementLimit
@@ -303,8 +355,9 @@ func (st *Store) Record(workspace, id string, c Check) (Op, bool) {
 		return Op{}, false
 	}
 	rec.lastChecked = c.At
+	rec.observation = c
 	rec.answered(c)
-	if c.Outcome == Duplicate {
+	if c.Outcome == Duplicate && !olderExport(rec.watermark[c.Document], c.ExecutionID) {
 		return Op{}, false
 	}
 	if prior, seen := rec.last[c.Period]; seen && c.Outcome != Registered && same(prior, c) {

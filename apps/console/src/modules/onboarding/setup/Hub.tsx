@@ -42,8 +42,13 @@ export function HubView({ l, data, conns = { status: "loading" }, params, select
         <h2 id="cloud-hub-title">{t(l, "hub.title")}</h2>
         {data.status === "ready" && data.rows.length > 0 && connect}
       </header>
-      {!(data.status === "ready" && data.rows.length === 0) && <p className="cloud-prose">{t(l, "hub.purpose")}</p>}
-      {notice && <p className="cloud-notice">{t(l, notice)}</p>}
+      {!delivery && !(data.status === "ready" && data.rows.length === 0) && <p className="cloud-prose">{t(l, "hub.purpose")}</p>}
+      {notice === "hub.noticeReading" ? (
+        <details className="cloud-frequency">
+          <summary>{t(l, "hub.schedule")}</summary>
+          <p className="cloud-note">{t(l, notice)}</p>
+        </details>
+      ) : notice && <p className="cloud-notice">{t(l, notice)}</p>}
       {conns.status === "error" && data.status === "ready" && data.rows.length > 0 && (
         <p role="status" className="cloud-note">
           {t(l, "conn.readError")}

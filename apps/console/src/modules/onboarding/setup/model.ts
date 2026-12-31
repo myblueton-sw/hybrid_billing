@@ -1,3 +1,4 @@
+import { operationsQuery } from "../../../shared/scope-query";
 import { evaluate, goBack, optionStates, shippedRules, useDetected, type Option, type OptionState, type Outcome, type Question, type Result, type Rules } from "./rules";
 import { setupIdPattern, type SetupRow } from "./api";
 
@@ -136,7 +137,7 @@ export function handoffLink(page: string, id: string, step: string): string {
 }
 
 export function cloudHref(params: URLSearchParams, path: string, extra: Record<string, string> = {}): string {
-  const q = new URLSearchParams();
+  const q = operationsQuery(params);
   for (const key of ["lang", "service"]) {
     const v = params.get(key);
     if (v) q.set(key, v);

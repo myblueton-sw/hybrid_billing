@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { Summary, Inspection } from "../../../issuance/pages/invoices/api";
 import type { Row } from "./runs-api";
-import { matchingDocument, matchesInspection } from "./workspace";
+import { contractDocuments, matchingDocument, matchesInspection } from "./workspace";
 
 const period = "2027-01";
 const row = { customer:"buyer", contract:"cloud", candidates:[{id:"charge"}] } as Row;
@@ -24,4 +24,11 @@ test("reject changed invoice identity, digest or monetary fields before actions"
   for (const key of ["draft","digest","customer_id","period","currency","scale","total"]) {
     assert.equal(matchesInspection(doc,{...inspection,[key]:"other"}),false);
   }
+});
+
+test("list every scoped document without automatically selecting one", () => {
+  const another = {...doc, draft:"another", candidate:"older"};
+  const records = [doc, {...doc, customer_id:"other"}, {...doc, period:"2026-12"}, {...doc, contract:"other"}, another];
+  assert.deepEqual(contractDocuments(period,row,records), [doc,another]);
+  assert.equal(matchingDocument(period,row,records),undefined);
 });

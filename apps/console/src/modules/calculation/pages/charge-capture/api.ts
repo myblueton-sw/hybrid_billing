@@ -17,7 +17,7 @@ export type InputLine = { id: string; cls: string; sku: string; service: string;
 export type Charge = { rule: string; kind: string; line: string; amount: string };
 export type Claim = { row: string; rule: string; mode: string; start: string; end: string; quantity: string; amount: string; currency: string; credit: boolean; state: string };
 export type RecordedBinding = { binding: string; version: number; digest: string; run: string; account: string; from: string; to: string };
-export type CandidateDetail = Candidate & { inputs: InputLine[]; charges: Charge[]; exclusions: { line: string; reason: string }[]; notSold: { line: string; outcome: string }[]; claims: Claim[]; run: string; review: string; binding: RecordedBinding | null };
+export type CandidateDetail = Candidate & { renewal?: "blocked" | "recalculated"; inputs: InputLine[]; charges: Charge[]; exclusions: { line: string; reason: string }[]; notSold: { line: string; outcome: string }[]; claims: Claim[]; run: string; review: string; binding: RecordedBinding | null };
 
 export const reviewListBound = 100;
 export const reviewStates = ["awaiting_confirmation", "blocked", "eligible", "rejected"] as const;
@@ -65,6 +65,7 @@ export function candidateDetailOf(body: Raw): CandidateDetail {
   const p = obj(r.provenance);
   return {
     ...candidateOf(r),
+    renewal: r.demo_renewal === "recalculated" ? "recalculated" : r.demo_renewal === undefined ? undefined : "blocked",
     inputs: list(r.input_lines).map((x) => ({ id: str(x.id), cls: str(x.class), sku: str(x.sku), service: str(x.service), cost: amount(x.cost), quantity: amount(x.quantity), currency: str(x.currency) })),
     charges: list(r.charges).map((x) => ({ rule: str(x.rule), kind: str(x.kind), line: str(x.line), amount: amount(x.amount) })),
     exclusions: list(r.exclusions).map((x) => ({ line: str(x.line), reason: str(x.reason) })),

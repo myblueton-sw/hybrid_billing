@@ -127,11 +127,11 @@ export function ProposeForm({ l, api, draft, templates, approved, workspace, rev
     if (kind === "policy") facts.push([b.usesTemplate(l), chosen ? <Mono v={chosen.id} /> : b.noTemplate(l)]);
     return (
       <div className="bs-propose">
-        <h4 className="pv-panel-title" ref={title} tabIndex={-1}>{heading}</h4>
+        <h4 className="pv-panel-title" ref={title} tabIndex={-1}>{draft.supersedes ? heading : <Mono v={prepared.id} />}</h4>
         <p className="live-note-rule" role="status">{b.prepared(l)}</p>
         {guided}
         <CommandPanel l={l} api={api} command={commandOf(kind, "propose")} target={prepared.id} expected={revision} proposal action={b.propose(l, kind)} refusalTitle={b.refusedTitle(l)}
-          fixed={proposeValues(prepared, { supersedes: draft.supersedes, template: chosen })} facts={facts} note={<><p>{b.proposeNote(l)}</p><details open={!contract}><summary>{b.specTitle(l)}</summary><SpecView l={l} text={pretty(prepared.spec)} /></details></>} describe={describe(l)}
+          fixed={proposeValues(prepared, { supersedes: draft.supersedes, template: chosen })} facts={facts} note={<><p>{b.proposeNote(l)}</p><details><summary>{b.specTitle(l)} · <Mono v={prepared.id} /></summary><SpecView l={l} text={pretty(prepared.spec)} /></details></>} describe={describe(l)}
           final={(err) => refusalOf(err) === "stale"} onSignedOut={onSignedOut} onClose={() => setPrepared(null)} onDone={() => onDone(prepared.id)} />
         <div className="live-buttons"><Button type="button" onClick={() => setPrepared(null)}>{b.edit(l)}</Button></div>
       </div>
@@ -176,13 +176,15 @@ export function ProposeForm({ l, api, draft, templates, approved, workspace, rev
       <div className="service-field bs-spec">
         <label htmlFor={`${base}-spec`}>{b.spec(l)}</label>
         {errors.spec && <p className="service-field-error" id={`${base}-spec-error`}>{errors.spec}</p>}
-        <textarea id={`${base}-spec`} dir="ltr" rows={16} className="live-mono" value={spec} spellCheck={false} aria-invalid={!!errors.spec || undefined} aria-describedby={described("spec", errors.spec)} onChange={(e) => { setSpec(e.target.value); setErrors((x) => ({ ...x, spec: undefined })); }} />
+        <textarea id={`${base}-spec`} dir="ltr" rows={9} className="live-mono" value={spec} spellCheck={false} aria-invalid={!!errors.spec || undefined} aria-describedby={described("spec", errors.spec)} onChange={(e) => { setSpec(e.target.value); setErrors((x) => ({ ...x, spec: undefined })); }} />
         <div className="service-hint">
           <p id={`${base}-spec-hint`}>{b.specHint(l, kind)}</p>
           {kind !== "template" && <p>{b.afterToday(l)}</p>}
           {binding && <p>{k.mergeNote(l)}</p>}
-          <p className="bs-members-title">{b.required(l)}</p>
-          <dl className="bs-members">{members(l, kind).map(([n, d]) => <div key={n}><dt><bdi dir="ltr" className="live-mono">{n}</bdi></dt><dd>{d}</dd></div>)}</dl>
+          <details className="task-guide">
+            <summary>{b.required(l)}</summary>
+            <dl className="bs-members">{members(l, kind).map(([n, d]) => <div key={n}><dt><bdi dir="ltr" className="live-mono">{n}</bdi></dt><dd>{d}</dd></div>)}</dl>
+          </details>
         </div>
         {!spec.trim() && (
           <div className="bs-example">

@@ -29,7 +29,7 @@ test("the list ends with next action, orders rows that need action first and not
   const text = visible(html);
   assert.match(text, /Name Status in the bill run Charge, 2027-01 Accounts Change from last month Next action/);
   assert.doesNotMatch(text, /\bType\b|Open inquiries Next/);
-  assert.match(text, /Open inquiries are not shown yet: inquiries are not connected in this build\./);
+  assert.match(text, /Select a customer to review inquiries by month\./);
   const order = [...html.matchAll(/id="o04-row-([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(order, ["demo-fintech", "demo-media", "demo-retail", "sample-le-north", "sample-le-south", "demo-customer"]);
   assert.match(text, /North Holdings \(sample\) In review 6,970\.11 USD 1 of 4 charged No previous bill run to compare Decide the approval/);
@@ -83,7 +83,9 @@ test("the scope bar shows the month source, search and the type filter in every 
   for (const l of locales) {
     const html = renderToStaticMarkup(<ScopeBar l={l} query={new URLSearchParams("lang=" + l)} page={listOf(listBody())} periods={["2026-12"]} busy={false} onRefresh={noop} />);
     assert.match(html, /role="search"/);
-    assert.match(html, /<option value="2026-12">2026-12<\/option>/);
+    assert.match(html, /class="period-trigger"/);
+    assert.match(html, /<option value="2026">2026<\/option>/);
+    assert.match(html, /aria-label="2027-01" aria-current="date"/);
     assert.match(html, /value="internal_unit"/);
   }
   const en = visible(renderToStaticMarkup(<ScopeBar l="en" query={query} page={listOf(listBody())} periods={[]} busy={false} onRefresh={noop} />));
@@ -193,7 +195,7 @@ test("Korean and Arabic render every section without English fallbacks for the m
   assert.match(ko, /계약에서 열기/);
   const ar = visible(table("ar"));
   assert.match(ar, /البتّ في الاعتماد/);
-  assert.match(ar, /لا تُعرض الاستفسارات المفتوحة بعد/);
+  assert.match(ar, /اختر عميلاً لمراجعة الاستفسارات حسب الشهر/);
   assert.doesNotMatch(ar, /Not available yet|Decide the approval/);
 });
 

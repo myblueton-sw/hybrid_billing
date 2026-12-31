@@ -55,7 +55,7 @@ func (a *financialIssuance) currentDraftContext(workspace, actor, request, diges
 		f["current_eligibility"] = "unavailable"
 		return
 	}
-	source, err := a.server.financialIssuanceSourceLocked(workspace, request, digest, actor)
+	source, err := a.server.draftSource(workspace, request, digest, actor)
 	if err != nil {
 		f["current_eligibility"] = draftContextSourceStatus(err)
 		if f["current_eligibility"] == "ineligible" {

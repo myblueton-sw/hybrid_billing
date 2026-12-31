@@ -74,6 +74,7 @@ export function PreviousEntries({l, history, apply}: {
             {options.map((v,i)=><option key={i} value={i}>{i+1}. {v.alias || v.note} · {entryLabels(l)[v.type]} · {v.input ? v.input+(v.method==="fixed"?" "+currency:"%") : "—"}</option>)}
           </select>
         </label>
+        {index && month===period && <span role="status">{t("현재 초안의 항목을 복사합니다. 저장하면 새 항목으로 추가됩니다.","Saving this copy adds another item to the current draft.","يؤدي حفظ النسخة إلى إضافة بند آخر إلى المسودة الحالية.")}</span>}
         <button type="button" className="mw-edit" disabled={!index} onClick={()=>{
           if(index && options[Number(index)]) {apply(options[Number(index)]);if(box.current)box.current.open=false}
         }}>{t("입력값 가져오기","Fill in fields","تعبئة الحقول")}</button>

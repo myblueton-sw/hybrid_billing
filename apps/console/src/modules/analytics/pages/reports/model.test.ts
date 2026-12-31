@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { reportOf, reportPath, providerNone } from "./api";
-import { amountInput, chargeKey, drillHref, fxLines, fxRecordsHref, totalsLines, legacyOf, marginShown, monthLines, scopeOf, shiftMonth, tabOf } from "./model";
+import { billRunHref, amountInput, chargeKey, drillHref, fxLines, fxRecordsHref, totalsLines, legacyOf, marginShown, monthLines, scopeOf, shiftMonth, tabOf } from "./model";
 import { body } from "./fixtures";
 import { copyKeys, modeKeys, reportCopy } from "./copy";
 
@@ -79,4 +79,11 @@ test("every mode override names an existing key and only party nouns or run noun
   assert.equal(enterprise.t("en", "tabCustomer"), "By department");
   assert.equal(reportCopy("group").t("ko", "tabCustomer"), "계열사별");
   for (const key of copyKeys) for (const l of ["en", "ko", "ar"] as const) assert.ok(msp.t(l, key).length > 0, `${l} ${key}`);
+});
+
+test("monthly billing retains only the report customer and navigation context", () => {
+  const params = new URLSearchParams("lang=ko&customer=demo-fintech&provider=azure&view=month&after=x");
+  assert.equal(billRunHref("2027-01", params), "#/billing-runs/2027-01?lang=ko&customer=demo-fintech");
+  params.set("customer", "invalid id");
+  assert.equal(billRunHref("2027-01", params), "#/billing-runs/2027-01?lang=ko");
 });

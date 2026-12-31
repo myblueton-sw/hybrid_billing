@@ -1,10 +1,5 @@
 @media screen {
   :is(.service-shell, .entry-shell) {
-    --radius-xs: 0;
-    --radius-sm: 0;
-    --radius-md: 0;
-    --radius-lg: 0;
-    --elev-1: none;
     --nav-item-h: 36px;
     --sidenav-w: 240px;
     background: var(--surface-base);
@@ -14,14 +9,14 @@
   @media (min-width: 1280px) {
     .service-shell .shell-header {
       grid-template-columns: minmax(max-content, 1fr) minmax(12rem, min(28vw, 400px)) minmax(max-content, 1fr);
-      padding-inline: 20px 8px;
+      padding-inline: var(--space-20) var(--space-8);
     }
     .service-shell .shell-header .brand-logo {
       block-size: 28px;
     }
     .service-shell .shell-header .header-control {
-      font-size: 13px;
-      padding-inline: 12px;
+      font-size: var(--text-13);
+      padding-inline: var(--space-12);
     }
   }
   .service-shell .planning-layout:has(> .planning-sidebar[data-nav="persistent"]) {
@@ -46,7 +41,7 @@
   .service-shell .service-navigation :is(summary, .service-direct > a) {
     min-block-size: var(--nav-item-h);
     justify-content: start;
-    gap: 10px;
+    gap: calc(var(--space-8) + var(--space-2));
   }
   .service-shell .service-navigation :is(details > summary, .service-direct > a)::before {
     content: "";
@@ -60,36 +55,36 @@
     margin-inline-start: auto;
   }
   .service-shell .service-navigation details a {
-    padding-inline-start: 40px;
+    padding-inline-start: var(--space-40);
   }
   .service-shell .service-navigation a[aria-current="page"] {
     color: var(--text-body);
-    background: var(--hb-brand-100);
-    font-weight: 600;
+    background: var(--int-fill);
+    font-weight: var(--weight-strong);
   }
   .service-shell .service-navigation a:has(.interim-suffix) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
-    padding-block: 6px;
+    padding-block: calc(var(--space-4) + var(--space-2));
     overflow-wrap: anywhere;
   }
   .service-shell .service-navigation .service-direct a:has(.interim-suffix) {
     grid-template-columns: 18px minmax(0, 1fr);
-    column-gap: 10px;
+    column-gap: calc(var(--space-8) + var(--space-2));
   }
   .service-direct a:has(.interim-suffix) .interim-suffix {
     grid-column: 2;
   }
   .service-shell .service-navigation .interim-suffix {
-    font-size: 12px;
+    font-size: var(--text-12);
     line-height: 16px;
     color: var(--text-muted);
     white-space: normal;
   }
   .service-shell .service-navigation details:not([open]) summary,
   .service-shell .service-navigation .service-direct a:not([aria-current]) {
-    color: var(--hb-brand-900);
+    color: var(--brand-900);
   }
   .service-shell .service-navigation details > a:not([aria-current]) {
     color: var(--text-muted);
@@ -98,7 +93,7 @@
     color: var(--text-body);
   }
   .service-shell .planning-main {
-    padding-inline: clamp(16px, 2vw, 32px);
+    padding-inline: clamp(var(--space-16), 2vw, var(--space-32));
     background: var(--surface-base);
   }
   .service-shell .planning-main > #content {
@@ -107,7 +102,7 @@
     box-shadow: none;
   }
   .service-shell .header-demo-loaded {
-    padding: 4px 0;
+    padding: var(--space-4) 0;
     min-block-size: 32px;
     border: 0;
     border-block-end: 1px solid var(--border-divider);
@@ -125,7 +120,7 @@
   .service-shell .data-source-notes .header-demo-loaded {
     margin: 0;
     border: 0;
-    font-size: 14px;
+    font-size: var(--text-14);
   }
   .service-shell .data-source-notes .header-demo-steps[open] {
     flex-basis: 100%;
@@ -138,15 +133,15 @@
     white-space: normal;
   }
   .service-shell .page-header h1 {
-    color: var(--hb-brand-900);
+    color: var(--brand-900);
     letter-spacing: -0.02em;
-    font-size: clamp(22px, 2vw, 28px);
+    font-size: var(--text-28);
     line-height: 1.3;
-    font-weight: 600;
+    font-weight: var(--weight-strong);
   }
   .service-shell .page-header-description {
     max-inline-size: 80ch;
-    font-size: 14px;
+    font-size: var(--text-14);
     line-height: 20px;
     color: var(--text-muted);
   }
@@ -157,14 +152,14 @@
   .service-shell #content :is(.box-panel, .panel, .src-box, .u01-section, .b08x-section, .b08r-summary, .b08r-table-area, .m01-filters, .unified-filters, .kpi-group) {
     background: var(--surface-base);
     border: 0;
-    border-block-start: 1px solid var(--border-section);
+    border-block-start: 1px solid var(--n-border-container);
     padding: var(--space-16) 0;
     box-shadow: none;
   }
   .service-shell #content :is(.u01-section, .b08x-section, .src-box, .panel, .box-panel) > :is(h2, h3) {
-    font-size: 18px;
+    font-size: var(--text-18);
     line-height: 24px;
-    font-weight: 600;
+    font-weight: var(--weight-strong);
   }
   .service-shell #content :is(.u01-tiles, .kpi-grid, .b08r-summary-grid, .b08x-figures) {
     gap: 1px;
@@ -174,19 +169,19 @@
   .service-shell #content :is(.u01-tile, .kpi-tile, .b08r-tile, .b08x-figures > div) {
     border: 0;
     background: var(--surface-base);
-    padding: 8px 16px;
+    padding: var(--space-8) var(--space-16);
     box-shadow: none;
   }
   .service-shell #content :is(.u01-value, .kpi-value, .b08r-kpi, .b08x-kpi .b08r-amount) {
-    font-size: 20px;
+    font-size: var(--text-20);
     line-height: 1.4;
-    font-weight: 600;
+    font-weight: var(--weight-strong);
     font-variant-numeric: tabular-nums;
   }
   .service-shell #content :is(.u01-tile dt, .kpi-label, .b08x-figures dt, .b08x-facts dt, .service-field > label) {
     font-size: var(--text-12);
     line-height: 16px;
-    font-weight: 600;
+    font-weight: var(--weight-strong);
     color: var(--text-muted);
   }
   .service-shell #content .m01-filter-fields {
@@ -213,10 +208,10 @@
   .service-shell #content table thead th {
     font-size: var(--text-12);
     line-height: 18px;
-    font-weight: 600;
-    color: var(--hb-brand-900);
-    padding-block: 10px;
-    background: var(--hb-brand-50);
+    font-weight: var(--weight-strong);
+    color: var(--brand-900);
+    padding-block: calc(var(--space-8) + var(--space-2));
+    background: var(--n-subtle);
     border-block-end: 1px solid var(--border-container);
   }
   .service-shell #content table :is(.num, .amount, .b08r-amount) {
@@ -228,13 +223,13 @@
   }
   .charge-product {
     display: grid;
-    gap: 2px;
+    gap: var(--space-2);
     overflow-wrap: anywhere;
   }
   .charge-product > span {
     font-size: var(--text-12);
     color: var(--text-muted);
-    font-weight: 400;
+    font-weight: var(--weight-regular);
   }
   .charge-product > bdi:empty {
     display: none;
@@ -242,12 +237,12 @@
   .charge-product > bdi:empty ~ span {
     font-size: inherit;
     color: inherit;
-    font-weight: 600;
+    font-weight: var(--weight-strong);
   }
   .service-shell #content .b08x-jump ul {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 20px;
+    gap: var(--space-8) var(--space-20);
     padding: 0;
     list-style: none;
   }
@@ -265,11 +260,11 @@
     transform: rotate(90deg);
   }
   .service-shell .planning-main .page-header {
-    row-gap: 4px;
-    margin-block-end: 16px;
+    row-gap: var(--space-4);
+    margin-block-end: var(--space-16);
   }
   .service-shell .page-header-crumbs {
-    font-size: 13px;
+    font-size: var(--text-13);
   }
   .service-shell .page-header-crumbs a:not(:hover) {
     text-decoration: none;
@@ -281,7 +276,7 @@
     .list-filters, .ops-screen > .ops-scope
   ) {
     background: var(--surface-muted);
-    padding: 12px 16px;
+    padding: var(--space-12) var(--space-16);
     border: 0;
     box-shadow: none;
     min-inline-size: 0;
@@ -296,29 +291,29 @@
   ) {
     min-inline-size: 0;
     padding-inline: 0;
-    padding-block: 16px;
+    padding-block: var(--space-16);
     border: 0;
-    border-block-start: 1px solid var(--border-section);
+    border-block-start: 1px solid var(--n-border-container);
     box-shadow: none;
     background: var(--surface-base);
   }
   .service-shell #content :is(.list-filter-grid, .live-toolbar, .ops-form) {
-    gap: 12px 16px;
+    gap: var(--space-12) var(--space-16);
   }
   .service-shell #content :is(.list-filter-grid, .live-toolbar, .ops-scope) :is(select, input[type="search"]) {
     max-inline-size: min(100%, 320px);
     min-inline-size: 0;
   }
   .service-shell #content :is(.live-list, .ops-panel, .i01-block, .r01-block, .pv-section, .u02-list, .interim-panel) > h2 {
-    font-size: 18px;
+    font-size: var(--text-18);
     line-height: 24px;
-    margin-block: 0 12px;
-    font-weight: 600;
+    margin-block: 0 var(--space-12);
+    font-weight: var(--weight-strong);
   }
   .service-shell #content .interim-panel {
     max-inline-size: none;
     display: grid;
-    gap: 8px;
+    gap: var(--space-8);
     align-content: start;
   }
   .service-shell #content .interim-panel p {
@@ -328,17 +323,17 @@
   .service-shell #content .u01-top {
     border: 0;
     border-block: 1px solid var(--border-divider);
-    padding: 12px 0;
+    padding: var(--space-12) 0;
     box-shadow: none;
   }
   .service-shell #content .u01-scope {
     align-items: center;
-    gap: 8px 16px;
+    gap: var(--space-8) var(--space-16);
   }
   .service-shell #content .u01-scope .u01-field {
     flex-flow: row wrap;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-8);
   }
   .service-shell #content .u01-scope .u01-field select {
     min-inline-size: 0;
@@ -346,7 +341,7 @@
     max-inline-size: 100%;
   }
   .service-shell #content .u01-tile:first-child .b08r-amount {
-    font-size: clamp(22px, 2.2vw, 32px);
+    font-size: var(--text-28);
     line-height: 1.2;
   }
   .service-shell #content .u01-tiles .u01-tile:first-child {
@@ -358,20 +353,20 @@
   }
   .service-shell #content .u01-section > .u01-muted,
   .service-shell #content .u01-currency > .u01-muted {
-    font-size: 13px;
+    font-size: var(--text-13);
     margin: 0;
   }
   .service-shell #content .u01-counts {
-    gap: 8px 24px;
+    gap: var(--space-8) var(--space-24);
   }
   .service-shell.planning-portal .planning-portal-nav {
-    gap: 8px;
+    gap: var(--space-8);
     background: var(--surface-base);
     border-block-end: 1px solid var(--border-divider);
   }
   .service-shell.planning-portal .planning-portal-nav button[aria-current="page"] {
     color: var(--text-body);
-    font-weight: 600;
+    font-weight: var(--weight-strong);
     background: var(--surface-muted);
     border-color: transparent;
     text-decoration: underline;
@@ -380,12 +375,12 @@
   .service-shell.planning-portal #content .ops-screen .ops-panel {
     padding-inline: 0;
     border: 0;
-    border-block-start: 1px solid var(--border-section);
+    border-block-start: 1px solid var(--n-border-container);
     box-shadow: none;
   }
   .service-shell.planning-portal #content .ops-unknown {
-    font-size: 14px;
-    font-weight: 600;
+    font-size: var(--text-14);
+    font-weight: var(--weight-strong);
     color: var(--text-muted);
   }
   @container (min-width: 52rem) {
@@ -409,7 +404,7 @@
       flex-flow: row wrap;
       align-items: baseline;
       justify-content: space-between;
-      gap: 4px 12px;
+      gap: var(--space-4) var(--space-12);
       padding-inline: 0;
     }
     .service-shell #content .u01-tile dd {
@@ -439,7 +434,7 @@
   }
   .account-menu-text .account-workspace {
     color: var(--topbar-text-secondary);
-    font-size: 12px;
+    font-size: var(--text-12);
   }
 }
 
@@ -453,76 +448,76 @@
   .service-shell .file-handoff-link {
     display: inline-flex;
     align-items: center;
-    padding-inline: 16px;
+    padding-inline: var(--space-16);
     min-block-size: 32px;
-    background: var(--hb-ink-primary);
+    background: var(--n-text);
     color: white;
-    font-weight: 600;
+    font-weight: var(--weight-strong);
     text-decoration: none;
   }
   .service-shell .file-handoff-link:hover {
     text-decoration: underline;
   }
   .service-shell #content :is(.portal-connection, .b01-empty, .b03-empty, .interim-panel) {
-    padding: 16px 20px;
+    padding: var(--space-16) var(--space-20);
     background: var(--surface-muted);
-    border-block: 1px solid var(--border-section);
+    border-block: 1px solid var(--n-border-container);
     max-inline-size: none;
   }
   .service-shell .portal-connection {
-    margin-block-end: 16px;
-    font-weight: 600;
+    margin-block-end: var(--space-16);
+    font-weight: var(--weight-strong);
   }
   .service-shell #content .interim-panel > h2 {
     margin: 0;
   }
   .service-shell #content .interim-panel a {
-    font-weight: 600;
+    font-weight: var(--weight-strong);
   }
   .service-shell #content :is(.i01-lines-table, .o04-table, .b09-table, .i03-table) .cell-num {
     font-variant-numeric: tabular-nums;
-    font-weight: 600;
+    font-weight: var(--weight-strong);
   }
   .service-shell #content .i01-lines-table tbody th {
-    font-weight: 600;
+    font-weight: var(--weight-strong);
     overflow-wrap: anywhere;
   }
   .service-shell #content .i01-facts > div:nth-child(3) dd {
-    font-size: 18px;
+    font-size: var(--text-18);
     line-height: 24px;
-    font-weight: 600;
+    font-weight: var(--weight-strong);
   }
   .service-shell #content :is(.i01-rights, .i03-rights, .u01-scope-note, .pv-note, .p02-rights) {
-    font-size: 13px;
+    font-size: var(--text-13);
     line-height: 20px;
     color: var(--text-muted);
   }
   .service-shell #content :is(.p01-scope-facts, .p02-scope-facts, .p03-scope-facts, .p04-scope-facts, .p05-scope-facts) {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 28px;
+    gap: var(--space-8) calc(var(--space-24) + var(--space-4));
     margin: 0;
     min-inline-size: 0;
   }
   .service-shell #content :is(.p01-scope-facts, .p02-scope-facts, .p03-scope-facts, .p04-scope-facts, .p05-scope-facts) dt {
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: var(--text-12);
     line-height: 16px;
   }
   .service-shell #content .r01-months ol {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
     list-style: none;
-    gap: 8px 24px;
+    gap: var(--space-8) var(--space-24);
     padding: 0;
   }
   .service-shell #content .r01-months li {
-    border-block-start: 1px solid var(--border-section);
-    padding-block: 8px;
+    border-block-start: 1px solid var(--n-border-container);
+    padding-block: var(--space-8);
     font-variant-numeric: tabular-nums;
   }
   .service-shell #content .r01-months li:not([data-state="no_bill_run"]) {
-    font-weight: 600;
+    font-weight: var(--weight-strong);
   }
   .service-shell #content .r01-months li[data-state="no_bill_run"] {
     color: var(--text-muted);
@@ -531,8 +526,8 @@
     white-space: nowrap;
   }
   .service-shell #content :is(.p01-scope, .p02-scope, .p03-scope, .p04-scope, .p05-scope, .o01-scope, .o02-scope, .o03-scope, .o04-scope, .m01-filters, .unified-filters, .pricing-toolbar, .i03-scope, .b09-toolbar) {
-    gap: 12px 16px;
-    padding: 12px 16px;
+    gap: var(--space-12) var(--space-16);
+    padding: var(--space-12) var(--space-16);
   }
   .service-shell #content .ik-subject .list-filter-grid {
     display: grid;
@@ -540,7 +535,7 @@
     max-inline-size: 66rem;
   }
   .service-shell #content .ik-live .pv-section {
-    padding-block: 12px;
+    padding-block: var(--space-12);
   }
   .service-shell #content .b09-toolbar .filter-bar-actions {
     margin-inline-start: 0;
@@ -548,7 +543,7 @@
   }
   .service-shell #content .b09-screen .b09-meta.attach-row {
     border: 0;
-    padding: 6px 16px;
+    padding: calc(var(--space-4) + var(--space-2)) var(--space-16);
     font-size: var(--text-12);
     line-height: 18px;
   }
@@ -560,7 +555,7 @@
       display: flex;
       flex-wrap: wrap;
       align-items: end;
-      gap: 8px 16px;
+      gap: var(--space-8) var(--space-16);
     }
     .service-shell #content .ik-subject :is(h3, .service-field-error) {
       flex-basis: 100%;
@@ -571,23 +566,23 @@
   }
   @media (max-width: 767px) {
     .service-shell .page-header-title {
-      gap: 8px;
+      gap: var(--space-8);
       flex-wrap: wrap;
       align-items: center;
     }
     .service-shell .page-header .page-header-description {
-      font-size: 13px;
+      font-size: var(--text-13);
       line-height: 19px;
     }
     .service-shell .page-header .page-header-actions {
       inline-size: auto;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: var(--space-8);
     }
     .service-shell .service-related-toggle {
       min-block-size: 32px;
-      font-size: 13px;
-      padding-inline: 10px;
+      font-size: var(--text-13);
+      padding-inline: calc(var(--space-8) + var(--space-2));
     }
     .service-shell .planning-tabs {
       scrollbar-width: thin;
@@ -596,49 +591,49 @@
     }
     .service-shell .planning-tabs [role="tab"] {
       scroll-snap-align: start;
-      padding-inline: 10px;
+      padding-inline: calc(var(--space-8) + var(--space-2));
     }
     .service-shell #content .u01-scope {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: end;
-      gap: 6px 12px;
+      gap: calc(var(--space-4) + var(--space-2)) var(--space-12);
     }
     .service-shell #content .u01-scope > p {
       grid-column: 1 / -1;
-      font-size: 13px;
+      font-size: var(--text-13);
       line-height: 18px;
     }
     .service-shell #content .u01-refresh {
       grid-area: 1 / 2;
     }
     .service-shell #content :is(.u01-home, .u01-work, .ik-live, .b09-inbox, .o04-scope, .r01-scope) {
-      gap: 12px;
+      gap: var(--space-12);
     }
     .service-shell #content :is(.u01-section, .p02-section, .pv-section, .i03-block, .o04-block, .i01-block, .live-panel, .b09-inbox) {
-      padding-block: 12px;
+      padding-block: var(--space-12);
     }
   }
 }
 
 @media screen and (max-width: 767px) {
   .service-shell .mobile-related {
-    margin-block-start: 20px;
-    padding-block: 16px;
-    border-block-start: 1px solid var(--border-section);
+    margin-block-start: var(--space-20);
+    padding-block: var(--space-16);
+    border-block-start: 1px solid var(--n-border-container);
   }
   .service-shell .mobile-related .service-related-menu {
     position: static;
-    margin-block-start: 4px;
+    margin-block-start: var(--space-4);
     max-inline-size: 100%;
   }
 }
 
 @media screen {
   .service-shell #content .button[data-variant="secondary"] {
-    --button-fg: var(--hb-brand-900);
+    --button-fg: var(--brand-900);
     --button-border: var(--n-border-control);
-    --button-hover-bg: var(--hb-brand-50);
+    --button-hover-bg: var(--n-subtle);
     --button-hover-fg: var(--text-link);
     --button-hover-border: var(--text-link);
     padding-inline: var(--space-12);
@@ -651,17 +646,17 @@
     outline-offset: 2px;
   }
   .service-shell #content :is(.planning-tabs, .tab-list) [role="tab"]:not([aria-selected="true"], [aria-disabled="true"], :disabled):hover {
-    background: var(--hb-brand-50);
-    color: var(--hb-brand-900);
+    background: var(--n-subtle);
+    color: var(--brand-900);
   }
   .service-shell #content :is(.list-pager, .b05-pager, .b06-pager, .b07-pager, .b08-pager, .b11-pager, .pricing-pager, .vm-pager, .rs-pager) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 4px 8px;
+    gap: var(--space-4) var(--space-8);
     margin-block: 0;
-    padding: 6px 12px;
+    padding: calc(var(--space-4) + var(--space-2)) var(--space-12);
     min-block-size: 44px;
     background: var(--surface-muted);
     border-block: 0;
@@ -678,24 +673,24 @@
     margin-inline-end: auto;
   }
   .service-shell #content .list-pager-size .b09-count {
-    color: var(--hb-brand-900);
-    font-weight: 600;
+    color: var(--brand-900);
+    font-weight: var(--weight-strong);
   }
   .service-shell #content .list-pager-nav {
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 4px;
+    gap: var(--space-4);
   }
   .service-shell #content :is(.list-pager-nav, .b05-pager, .b06-pager, .b07-pager, .b08-pager, .b11-pager, .pricing-pager, .vm-pager, .rs-pager) > button {
     flex: 0 1 auto;
-    gap: 4px;
+    gap: var(--space-4);
     min-block-size: 32px;
-    padding: 4px 8px;
+    padding: var(--space-4) var(--space-8);
     border-color: transparent;
     color: var(--text-link);
     background: transparent;
     font-size: var(--text-14);
-    font-weight: 600;
+    font-weight: var(--weight-strong);
     line-height: 20px;
     white-space: normal;
     --direction: 1;
@@ -708,11 +703,11 @@
       --n-text-disabled: var(--text-muted);
       --n-border-disabled: transparent;
       --n-fill-disabled: transparent;
-      font-weight: 400;
+      font-weight: var(--weight-regular);
     }
     &:not([aria-disabled="true"], [aria-busy="true"], :disabled):hover {
-      background: var(--hb-brand-100);
-      color: var(--hb-brand-900);
+      background: var(--int-fill);
+      color: var(--brand-900);
     }
     &:not(:only-of-type, :last-of-type)::before,
     &:not(:only-of-type):last-of-type::after {
@@ -729,7 +724,7 @@
   }
   @media (max-width: 767px) {
     .service-shell #content :is(.list-pager, .b05-pager, .b06-pager, .b07-pager, .b08-pager, .b11-pager, .pricing-pager, .vm-pager, .rs-pager) {
-      padding-inline: 8px;
+      padding-inline: var(--space-8);
     }
     .service-shell #content :is(.list-pager-nav, .b05-pager, .b06-pager, .b07-pager, .b08-pager, .b11-pager, .pricing-pager, .vm-pager, .rs-pager) > button {
       min-block-size: 44px;
@@ -783,7 +778,7 @@
     align-items: center;
     padding-inline: var(--space-16);
     min-block-size: var(--control-h);
-    background: var(--hb-ink-primary);
+    background: var(--n-text);
     color: white;
     font-weight: var(--weight-strong);
     text-decoration: none;
@@ -863,7 +858,7 @@
   }
   .service-shell .service-navigation :is(summary, .service-direct > a) {
     min-block-size: 40px;
-    font-weight: 600;
+    font-weight: var(--weight-strong);
     gap: var(--space-12);
   }
   .service-shell .service-navigation details[open] {
@@ -874,7 +869,7 @@
   }
   .service-shell .service-navigation details > a {
     min-block-size: 32px;
-    padding-inline-start: 42px;
+    padding-inline-start: calc(var(--space-40) + var(--space-2));
     padding-inline-end: var(--space-12);
     line-height: var(--text-14-lh);
     overflow-wrap: anywhere;
@@ -885,8 +880,8 @@
     text-underline-offset: 3px;
   }
   .service-shell .service-navigation a[aria-current="page"] {
-    background: var(--hb-brand-100);
-    color: var(--hb-brand-900);
+    background: var(--int-fill);
+    color: var(--brand-900);
     font-weight: var(--weight-strong);
   }
   .service-shell .service-navigation [data-section="administration"] {

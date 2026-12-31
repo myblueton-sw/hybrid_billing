@@ -1,9 +1,10 @@
+import { PeriodPicker } from "../../../../shared/controls/PeriodPicker";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { ScreenProps, Locale } from "../../../../shared/types";
 import { useLocation } from "../../../../shared/navigation";
 import { useAdminClient, useOperatingMode } from "../../../../service/context";
 import { shellCopy } from "../../../../app/shell-copy";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 import { Denied, SignedOut } from "../../../../shared/state-view/SignedOut";
 import { StateView } from "../../../../shared/state-view/StateView";
 import { TechnicalRef } from "../../../../shared/state-view/TechnicalRef";
@@ -78,11 +79,11 @@ export function HomeBody({ l, summary, query, recent, narrow, onJump, scope }: {
   return (
     <>
       <div className="u01-headline">
-        {scope}
         <header className="u01-heading">
           <h2>{h.heading(l, { month: summary.period })}</h2>
           <p className="u01-muted">{asOfText(l, summary.asOf)}</p>
         </header>
+        {scope}
         <details className="home-jump"><summary>{h.onThisPage(l)}</summary>
         <nav className="u01-anchors" aria-label={h.onThisPage(l)}>
           <ul>
@@ -115,16 +116,13 @@ export function ScopeBar({ l, summary, periods, query, refresh }: { l: Locale; s
   const options = periodOptions(summary, periods);
   return (
     <div className="u01-scope" role="group" aria-label={h.scopeLabel(l)}>
-      <label className="u01-field">
+      <div className="u01-field">
         <span>{h.month(l)}</span>
-        <select
-          value={asked}
-          onChange={(e) => { location.hash = periodHref(query, e.target.value); }}
-        >
-          <option value="">{h.defaultMonth(l, { period: summary && !asked ? summary.period : "—" })}</option>
-          {options.map((p) => <option key={p} value={p}>{p}</option>)}
-        </select>
-      </label>
+        <PeriodPicker l={l} label={h.month(l)} value={asked} periods={options} resolved={summary?.period}
+          automatic={asked ? (l === "ko" ? "기본 월로 돌아가기" : l === "ar" ? "العودة إلى الشهر الافتراضي" : "Use default month") : h.defaultMonth(l, { period: summary?.period ?? "—" })}
+          onChange={period => { location.hash = periodHref(query, period); }} />
+      </div>
+      {refresh && <div className="u01-refresh">{refresh}</div>}
       <details className="home-scope-info">
         <summary>{h.scopeLabel(l)}</summary>
       {summary && (
@@ -135,7 +133,6 @@ export function ScopeBar({ l, summary, periods, query, refresh }: { l: Locale; s
       <p className="u01-muted u01-scope-note">{scopeNote(l)}</p>
       </details>
       {!mode.known && <p className="u01-muted u01-scope-note" role="note" data-u01-mode-notice="">{shellCopy.profileUnset(l)}</p>}
-      {refresh && <div className="u01-refresh">{refresh}</div>}
     </div>
   );
 }
@@ -213,7 +210,7 @@ export default function Screen({ locale: l, onState }: ScreenProps & { view?: st
   }
   const scope = (
       <div className="u01-top">
-        <ScopeBar l={l} summary={summary} periods={periods} query={query} refresh={<Button onClick={() => setTurn((n) => n + 1)} busy={phase.kind === "loading"}>{h.refresh(l)}</Button>} />
+        <ScopeBar l={l} summary={summary} periods={periods} query={query} refresh={<RefreshButton onClick={() => setTurn((n) => n + 1)} busy={phase.kind === "loading"}>{h.refresh(l)}</RefreshButton>} />
       </div>
   );
   return (

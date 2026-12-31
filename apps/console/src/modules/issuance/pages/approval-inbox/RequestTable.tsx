@@ -1,3 +1,4 @@
+import { MarginRisk, useRiskReads } from "./MarginRisk";
 import { useEffect, useRef } from "react";
 import type { Locale } from "../../../../shared/types";
 import { DataTable, type Column } from "../../../../shared/table/DataTable";
@@ -109,13 +110,14 @@ export function RequestTable({ l, records, selected, select, actor, capability, 
   l: Locale; records: readonly ApprovalRecord[]; selected: ApprovalRecord | undefined; select: (id: string | null) => void; actor: string; capability: boolean;
   picking?: Picking; eligible: readonly ApprovalRecord[]; locked: boolean; compact?: boolean;
 }) {
+  const months = useRiskReads(records);
   const all: Column<ApprovalRecord>[] = [
     { key: "customer", header: ix(l, "colCustomer"), label: ix(l, "colCustomer"), rowHeader: true, col: "b09-c-customer", cell: (r) => <Customer l={l} r={r} selected={selected?.id === r.id} select={select} compact={compact} /> },
     { key: "period", header: ix(l, "colPeriod"), label: ix(l, "colPeriod"), kind: "date", col: "b09-c-period", cell: (r) => (r.target.period ? <bdi dir="ltr">{r.target.period}</bdi> : <span className="b09-meta"><MissingSource l={l} /></span>) },
     { key: "kind", header: ix(l, "colKind"), label: ix(l, "colKind"), cell: (r) => kindShort(l, r.kind) },
     { key: "amount", header: ix(l, "colAmount"), label: ix(l, "colAmount"), kind: "num", col: "b09-c-amount", cell: (r) => (
       r.amounts.length === 0 ? <span className="b09-meta">{notProvided(l)}</span> : (
-        <span className="b09-lines">{r.amounts.map((a) => <span key={a.currency + a.basis}>{a.candidate === null ? notProvided(l) : <bdi dir="ltr" className="b09-amount" title={`${a.candidate} ${a.currency}`}>{moneyText(a.candidate, a.currency, false)}</bdi>}</span>)}</span>
+        <span className="b09-lines">{r.amounts.map((a) => <span key={a.currency + a.basis}>{a.candidate === null ? notProvided(l) : <bdi dir="ltr" className="b09-amount" title={`${a.candidate} ${a.currency}`}>{moneyText(a.candidate, a.currency, false)}</bdi>}</span>)}<MarginRisk l={l} r={r} months={months}/></span>
       )
     ) },
     { key: "change", header: ix(l, "colChange"), label: ix(l, "colChange"), col: "b09-c-change", cell: (r) => <ChangeCell l={l} r={r} /> },

@@ -1,3 +1,4 @@
+import { FilePicker } from "../../../../shared/controls/FilePicker";
 import { useContext, useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { AdminError, attempt, type Attempt } from "../../../../service/admin";
 import { Summary, type Problems } from "../../../../service/Service";
@@ -167,7 +168,7 @@ export function UploadPanel({ ctx, mode, onClose, onSending }: { ctx: IntakeCont
           <div className="service-field">
             <label htmlFor={id + "-file"}>{ic.file(l)}</label>
             {errors.file && <p className="service-field-error" id={id + "-file-error"}>{errors.file}</p>}
-            <input id={id + "-file"} type="file" aria-invalid={!!errors.file || undefined} aria-describedby={id + "-file-hint"}
+            <FilePicker locale={l} filename={file?.name ?? ""} id={id + "-file"}  aria-invalid={!!errors.file || undefined} aria-describedby={id + "-file-hint"}
               onChange={(e) => { setFile(e.target.files?.[0] ?? null); set("file", ""); }} />
             <p className="service-hint" id={id + "-file-hint"}>{ic.fileHint(l, mib(maxBytes || 64 * 1024 * 1024))}</p>
           </div>
@@ -201,7 +202,7 @@ export function UploadPanel({ ctx, mode, onClose, onSending }: { ctx: IntakeCont
           <dl className="pv-facts">
             <div><dt>{ic.file(l)}</dt><dd><bdi dir="ltr" className="live-mono">{file?.name}</bdi></dd></div>
             <div><dt>{ic.colSize(l)}</dt><dd><bdi dir="ltr">{file?.size}</bdi></dd></div>
-            <div className="pv-span"><dt>{ic.digestLocal(l)}</dt><dd><span className="ik-digest"><Mono v={digest} /></span></dd></div>
+            <div className="pv-span"><dt>{ic.digestLocal(l)}</dt><dd><details className="audit-fold"><summary>{l==="ko"?"파일 식별값 보기":l==="ar"?"عرض بصمة الملف":"Show file fingerprint"}</summary><span className="ik-digest"><Mono v={digest} /></span></details></dd></div>
             {mode.kind === "reattach" && <div><dt>{ic.colFile(l)}</dt><dd><Mono v={mode.artifact} /></dd></div>}
             {Object.entries(shown).map(([name, v]) => (
               <div key={name}><dt>{name === "provider" ? ic.provider(l) : name === "scope" ? ic.scope(l) : name === "period" ? ic.period(l) : fields.find((s) => s.name === name)?.label}</dt><dd><bdi dir="ltr" className="live-mono">{v}</bdi></dd></div>
@@ -243,7 +244,7 @@ export function RefusalBox({ l, boxRef, text, children }: { l: IntakeContext["l"
 export function RefusedFacts({ l, r }: { l: IntakeContext["l"]; r: Refused }) {
   return (
     <dl className="pv-facts ik-refused">
-      <div className="pv-span"><dt>{ic.colDigest(l)}</dt><dd><span className="ik-digest"><Mono v={r.digest} /></span></dd></div>
+      <div className="pv-span"><dt>{ic.colDigest(l)}</dt><dd><details className="audit-fold"><summary>{l==="ko"?"파일 식별값 보기":l==="ar"?"عرض بصمة الملف":"Show file fingerprint"}</summary><span className="ik-digest"><Mono v={r.digest} /></span></details></dd></div>
       <div><dt>{ic.colFormat(l)}</dt><dd><Mono v={r.format} /></dd></div>
       <div><dt>{ic.colSize(l)}</dt><dd><bdi dir="ltr">{r.size}</bdi></dd></div>
       <div className="pv-span"><dt>{ic.colReasons(l)}</dt><dd><Reasons l={l} codes={r.reasons} /></dd></div>

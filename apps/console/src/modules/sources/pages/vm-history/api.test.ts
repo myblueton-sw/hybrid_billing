@@ -78,3 +78,9 @@ test("tabs, deep links and failures map as the plan says", () => {
   assert.equal(failureOf(new AdminError("stage", [], 0, "", "invalid_stage")), "rejected");
   assert.equal(failureOf(new Error("x")), "unavailable");
 });
+
+test("a host counter inside its current state envelope keeps its measurement fields", () => {
+  const host = assetDetailOf({...assetBody, counters:{items:[{counter:{id:"east-energy",unit:"J",quantity:"energy",interval:300},state:"live"}]}});
+  assert.equal(host.counters.items[0].id,"east-energy");
+  assert.equal(host.counters.items[0].interval,300);
+});

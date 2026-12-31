@@ -56,9 +56,9 @@ test("the section order and each section's membership are the same in every mode
   }
   assert.deepEqual(sectionOrder(nav("en", { profile: "msp", known: false })), fixed);
   const expected: Record<OperatingProfile, Record<string, string[]>> = {
-    msp: { customers: ["O04", "O03", "O01", "B04", "B05"], costs: ["S04", "B01", "B03", "B06", "B07", "S01", "S03", "S06"] },
-    single_enterprise: { customers: ["O04", "O01", "O03", "B04", "B05"], costs: ["B03", "S04", "B01", "B06", "B07", "S01", "S03", "S06"] },
-    group: { customers: ["O01", "O04", "O03", "B04", "B05"], costs: ["S04", "B01", "B03", "B06", "B07", "S01", "S03", "S06"] },
+    msp: { customers: ["O04", "O03", "O01", "B04", "B05"], costs: ["S04", "B01", "B03", "B06", "B07", "S02", "S01", "S03", "S06"] },
+    single_enterprise: { customers: ["O04", "O01", "O03", "B04", "B05"], costs: ["B03", "S04", "B01", "B06", "B07", "S02", "S01", "S03", "S06"] },
+    group: { customers: ["O01", "O04", "O03", "B04", "B05"], costs: ["S04", "B01", "B03", "B06", "B07", "S02", "S01", "S03", "S06"] },
   };
   for (const profile of operatingProfiles) {
     const html = nav("en", known(profile), "O04");

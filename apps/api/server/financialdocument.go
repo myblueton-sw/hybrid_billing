@@ -278,7 +278,7 @@ func issuanceDraftFromSource(p financialIssuanceProfile, id, language string) (i
 
 func issuanceDraftFromEvidence(kind issuance.Kind, mode, sourceProfile string, source financialIssuanceSource, id, language string) (issuance.Draft, error) {
 	fail := func() (issuance.Draft, error) { return issuance.Draft{}, commands.Fail(commands.PrerequisiteFailed) }
-	if mode != "erp_issuance" || sourceProfile != "synthetic_erp_document_v1" || kind.Class != issuance.ClassERP || kind.Credit || kind.Statutory || !slices.Contains(kind.Languages, language) || !validRequestID(id) || len(id) > 128 || source.Scale < 0 || source.Scale > 4 || len(source.Rows) == 0 || len(source.Rows) > 100 {
+	if !documentClassMatches(mode, sourceProfile, kind.Class) || kind.Credit || kind.Statutory || !slices.Contains(kind.Languages, language) || !validRequestID(id) || len(id) > 128 || source.Scale < 0 || source.Scale > 4 || len(source.Rows) == 0 || len(source.Rows) > 100 {
 		return fail()
 	}
 	for _, subject := range []string{kind.ID, source.Customer, source.Document.IssuerLegalEntityID} {
@@ -330,6 +330,9 @@ func issuanceDraftFromEvidence(kind issuance.Kind, mode, sourceProfile string, s
 			}
 			if value.Sign() > 0 {
 				label := "Row " + row.ID + " / " + component.text
+				if source.Schema == selfSchema {
+					label = map[string]string{"en": "Cloud services", "ko": "클라우드 서비스", "ar": "الخدمات السحابية"}[language]
+				}
 				if row.Line == "line-"+monthlySource(source.Workspace, source.Contract.ContractID, source.Period) {
 					label = "Monthly service fee"
 					if language == "ko" {
@@ -346,7 +349,7 @@ func issuanceDraftFromEvidence(kind issuance.Kind, mode, sourceProfile string, s
 		}
 	}
 	gross, err := decimal.Add(profile, net, tax)
-	if err != nil || gross.Sign() <= 0 || len(strings.ReplaceAll(gross.String(), ".", "")) > 30 || len(d.Lines) == 0 || len(d.Lines) > 200 || documentFixed(net, source.Scale) != source.Net || documentFixed(tax, source.Scale) != source.Tax || gross.String() != source.Subject.Amount {
+	if err != nil || gross.Sign() <= 0 || len(strings.ReplaceAll(gross.String(), ".", "")) > 30 || len(d.Lines) == 0 || len(d.Lines) > 200 || documentFixed(net, source.Scale) != source.Net || documentFixed(tax, source.Scale) != source.Tax || !sameAmount(gross.String(), expectedDocumentAmount(source)) {
 		return fail()
 	}
 	d.Total = gross.String()

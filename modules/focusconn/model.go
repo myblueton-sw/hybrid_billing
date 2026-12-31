@@ -16,8 +16,8 @@ const (
 	GrainMonth          = "month"
 	LatenessSeconds     = 604800
 	MaxLatenessSeconds  = 604800
-	ReplacementLimit    = 10
-	MaxReplacementLimit = 10
+	ReplacementLimit    = 100
+	MaxReplacementLimit = 100
 
 	ScopeAccount      = "account"
 	ScopeOrganization = "organization"
@@ -138,22 +138,23 @@ type File struct {
 }
 
 type Check struct {
-	At           time.Time `json:"at"`
-	Started      time.Time `json:"started,omitempty"`
-	Trigger      string    `json:"trigger"`
-	Period       string    `json:"period"`
-	Document     string    `json:"document,omitempty"`
-	State        string    `json:"state"`
-	Outcome      string    `json:"outcome,omitempty"`
-	Reason       string    `json:"reason,omitempty"`
-	Revision     int       `json:"revision,omitempty"`
-	ExecutionID  string    `json:"execution_id,omitempty"`
-	Manifest     string    `json:"manifest_sha256,omitempty"`
-	Files        []File    `json:"files,omitempty"`
-	FileCount    int       `json:"file_count,omitempty"`
-	Rows         int64     `json:"rows,omitempty"`
-	ExpectedRows int64     `json:"expected_rows,omitempty"`
-	Late         bool      `json:"late,omitempty"`
+	AssembledSHA256 string    `json:"assembled_sha256,omitempty"`
+	At              time.Time `json:"at"`
+	Started         time.Time `json:"started,omitempty"`
+	Trigger         string    `json:"trigger"`
+	Period          string    `json:"period"`
+	Document        string    `json:"document,omitempty"`
+	State           string    `json:"state"`
+	Outcome         string    `json:"outcome,omitempty"`
+	Reason          string    `json:"reason,omitempty"`
+	Revision        int       `json:"revision,omitempty"`
+	ExecutionID     string    `json:"execution_id,omitempty"`
+	Manifest        string    `json:"manifest_sha256,omitempty"`
+	Files           []File    `json:"files,omitempty"`
+	FileCount       int       `json:"file_count,omitempty"`
+	Rows            int64     `json:"rows,omitempty"`
+	ExpectedRows    int64     `json:"expected_rows,omitempty"`
+	Late            bool      `json:"late,omitempty"`
 }
 
 type Op struct {
@@ -168,6 +169,7 @@ type Op struct {
 }
 
 type Revision struct {
+	FileCount   int       `json:"file_count,omitempty"`
 	Document    string    `json:"document"`
 	Period      string    `json:"period"`
 	Revision    int       `json:"revision"`
@@ -180,6 +182,7 @@ type Revision struct {
 }
 
 type View struct {
+	Observation  Check
 	Connection   Connection
 	Seq          uint64
 	Status       string

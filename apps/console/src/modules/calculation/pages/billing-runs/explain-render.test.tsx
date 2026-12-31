@@ -28,6 +28,7 @@ test("the charge explanation shows top, lines, layer order, excluded groups, fee
   assert.doesNotMatch(html, /data-label="Account"/);
   assert.match(text, /Account 0SYNTH-RETAIL-000001 · sample-provider-03/);
   assert.match(html, /<nav class="b08x-jump"/);
+  assert.match(html, /Source review record[^]*<details class="audit-fold"><summary>Audit details<\/summary>[^]*Calculation digest/);
   assert.match(text, /Unit cost is cost divided by quantity/);
   assert.match(text, /Totals come from the server/);
   assert.match(text, /3 of 117 lines shown/);
@@ -179,6 +180,14 @@ test("service totals require complete reconciled source lines and keep fees sepa
   const groups = serviceCharges(data, lines.items, "");
   assert.deepEqual(groups?.[0].services.map((s) => [s.name, s.amount]), [["Compute", "20.000000000000000001"], ["Storage", "2"]]);
   assert.match(visible(render(data)), /Charges by service.*Calculated charge 72\.00 USD.*Fees not tied to a line 50\.00 USD.*Compute 20\.00 USD.*Storage 2\.00 USD/);
+  const monthly = () => renderToStaticMarkup(<ExplanationBody l="ko" data={data} items={lines.items} next="" exact={false} lang="ko" more={false} moreFailed={false} onMore={()=>undefined}
+    adjustment={{expanded:false,toggle:()=>undefined,panel:null,after:<span>inline-work</span>}}/>).split('<details class="b08x-calculation"')[0];
+  assert.match(visible(monthly()), /계약 기준율.*8%.*조정 전 계산액 72\.00 USD.*inline-work/);
+  assert.doesNotMatch(monthly(), /contract-settings|#\/rates/);
+  const rule = lines.items[0].charges[0].rule;
+  lines.items[0].charges[0].rule = "unrecorded";
+  assert.match(visible(monthly()), /Compute 계약 기준율 — 20\.00 USD/);
+  lines.items[0].charges[0].rule = rule;
   data.layers[0].providerName = "Oracle";
   lines.items[2].productName = "OKE_CONTROL_PLANE";
   lines.items[2].sku = "OKE-01";

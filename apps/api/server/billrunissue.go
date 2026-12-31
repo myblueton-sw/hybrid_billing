@@ -70,6 +70,17 @@ func (h billRunIssueHandler) Apply(ctx commands.Context) (commands.Outcome, erro
 		}
 		rec.Op, rec.Reason = closingOpItemReplace, reasonIssueEvidenceStale
 	}
+	if draft := s.financialIssuance.drafts[document]; draft.Application != nil && selfSetup(draft.Application.Configuration.Spec) {
+		if stale {
+			return commands.Outcome{}, refuse(commands.EvidenceStale)
+		}
+		if err := s.closing.registry.CheckComplete(ws, id, contract, closing.StageIssue, closing.Evidence{Kind: closing.EvidenceInternal, Reference: document}, closing.Actor{ID: ctx.User, Kind: closing.KindHuman}); err != nil {
+			return commands.Outcome{}, closingRefusal(err)
+		}
+	}
+	if err := s.issueSelfInvoice(ws, ctx.User, document); err != nil {
+		return commands.Outcome{}, err
+	}
 	before := s.closingCycleSeq(ws, id)
 	out, err := s.closing.apply(&rec, false)
 	if err != nil {
@@ -189,6 +200,11 @@ func (s *Server) documentCovered(workspace, document string, covered []billRunCa
 		return false
 	}
 	b := source.Basis
+	if b.Schema == selfSchema {
+		if _, err := a.selfSnapshot(p); err != nil {
+			return false
+		}
+	}
 	proof, err := s.adjustmentBinding(workspace, b.Contract.ContractID, b.Period)
 	return err == nil && reflect.DeepEqual(proof, b.Adjustment) && (proof == nil || proof.Run == b.Candidate && proof.Digest == b.CandidateDigest && sameAmount(proof.Total, b.Net))
 }

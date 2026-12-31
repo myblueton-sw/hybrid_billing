@@ -131,7 +131,8 @@ test("the Corrections tab shows the closed month's corrections, chains, totals a
   const body = listBody({ suggested: ["sample-contract-01"], unlinked: ["draft-south-01"] });
   const html = within("msp", <MonthBody l="en" docs={docs} run={loadedRun([runRow("sample-contract-01", "done")], "closed")} corrections={read(body)} period="2026-11" query={new URLSearchParams("lang=en")} />);
   const text = visible(html);
-  assert.match(text, /Month 2026-11 2026-10/);
+  assert.match(html, /aria-label="2026-11" aria-current="date"/);
+  assert.match(html, /aria-label="2026-10"/);
   assert.match(html, /<h4 id="i01-chain-draft-north-01"><span class="i01-lines"><span dir="auto">North Holdings \(sample\)<\/span><span class="i01-id">/);
   assert.match(html, /role="region" aria-labelledby="i01-chain-draft-north-01"/);
   assert.match(text, /Credit note cor-1 Waiting for approval/);

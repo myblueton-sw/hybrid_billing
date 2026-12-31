@@ -126,6 +126,8 @@ func (s *Server) adjustmentRow(ws string, e *adjustmentHistory, detail bool) (ma
 		for _, x := range v.Differences {
 			diffs = append(diffs, map[string]string{"entry": x.Entry, "kind": x.Kind, "line": x.Line, "charge": x.Charge, "current": x.Current, "target": x.Target, "amount": x.Amount})
 		}
+		row["rate_mode"] = d.Base.Mode
+		row["rate_scale"] = d.Base.Scale
 		row["entries"] = entries
 		row["lines"] = lines
 		row["differences"] = diffs

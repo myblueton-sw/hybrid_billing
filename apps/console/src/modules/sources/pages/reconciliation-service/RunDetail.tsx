@@ -107,7 +107,7 @@ export function Links({ l, d }: { l: Locale; d: LiveRun }) {
       {doc ? <Facts rows={[[rc(l, "period"), <Code v={doc.period} />], [rc(l, "manifest"), <Code v={String(doc.manifest)} />], [rc(l, "artifact"), <Code v={doc.artifact} />],
         [rc(l, "extracted"), doc.extracted ? rc(l, "yes") : rc(l, "no")], [rc(l, "documentLines"), <bdi dir="ltr">{doc.lines}</bdi>]]} /> : <p>{rc(l, "noDocument")}</p>}
       <h5>{rc(l, "countedLink")}</h5>
-      {counted ? <Facts rows={[[rc(l, "countedRuns"), <>{counted.runs.map((r) => <Code key={r} v={r} />)}</>], [rc(l, "rows"), <bdi dir="ltr">{counted.rows}</bdi>], [rc(l, "digest"), <CodeLine v={counted.digest} long />]]} /> : <p>{rc(l, "noCounted")}</p>}
+      {counted ? <Facts rows={[[rc(l, "countedRuns"), <>{counted.runs.map((r) => <Code key={r} v={r} />)}</>], [rc(l, "rows"), <bdi dir="ltr">{counted.rows}</bdi>], [rc(l, "digest"), <details className="audit-fold"><summary>{l==="ko"?"감사 상세":l==="ar"?"تفاصيل التدقيق":"Audit details"}</summary><CodeLine v={counted.digest} long /></details>]]} /> : <p>{rc(l, "noCounted")}</p>}
       <h5>{rc(l, "billingLink")}</h5>
       {billing ? <Facts rows={[[rc(l, "customer"), <Code v={billing.customer} />], [rc(l, "period"), <Code v={billing.period} />], [rc(l, "artifact"), <Code v={billing.artifact} />],
         [rc(l, "sealed"), billing.sealed ? rc(l, "yes") : rc(l, "no")], [rc(l, "linkedAt"), <Stamp l={l} at={billing.linked} />]]} /> : <p>{rc(l, "noBilling")}</p>}
@@ -184,7 +184,7 @@ export function TombstoneDetail({ l, d, heading }: { l: Locale; d: EvictedRun; h
           [rc(l, "period"), <Code v={s.period} />],
           [rc(l, "voidReason"), s.voidReason ? voidReasonText(l, s.voidReason) : "—"],
           [rc(l, "colSuperseded"), s.superseded ? rc(l, "yes") : rc(l, "no")],
-          [rc(l, "digest"), <CodeLine v={s.digest} long />],
+          [rc(l, "digest"), <details className="audit-fold"><summary>{l==="ko"?"감사 상세":l==="ar"?"تفاصيل التدقيق":"Audit details"}</summary><CodeLine v={s.digest} long /></details>],
           [rc(l, "opened"), <Stamp l={l} at={s.opened} />],
         ]} />
       </section>

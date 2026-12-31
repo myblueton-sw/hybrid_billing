@@ -25,7 +25,7 @@ export function Quarantine({ ctx }: { ctx: IntakeContext }) {
                     <tbody>
                       {[...data.refusals].reverse().map((r, i) => (
                         <tr key={r.digest + r.at + i}>
-                          <td className="pv-first"><span className="ik-digest"><Mono v={r.digest} /></span></td>
+                          <td className="pv-first"><details className="audit-fold"><summary>{l==="ko"?"파일 식별값 보기":l==="ar"?"عرض بصمة الملف":"Show file fingerprint"}</summary><span className="ik-digest"><Mono v={r.digest} /></span></details></td>
                           <td data-label={ic.colFormat(l)}><Mono v={r.format} /></td>
                           <td data-label={ic.colSize(l)} className="pv-num"><bdi dir="ltr">{r.size}</bdi></td>
                           <td data-label={ic.colReasons(l)}><Reasons l={l} codes={r.reasons} /></td>

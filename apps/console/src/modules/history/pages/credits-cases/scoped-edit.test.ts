@@ -91,3 +91,10 @@ test("the posting scope binds the source and revision, excludes fee principal an
   d.lines[0].charge = "monthly-bundle";
   assert.equal(postingScope(d, data)?.rows[0].bundle, true);
 });
+
+test("percentage uses the source and pinned rounding for each entry",()=>{
+  assert.deepEqual(quoteEdit("discount","10",true,"79338.86","79338.86","79338.86",2,"half_even"),{delta:"-7933.89",after:"71404.97",net:"71404.97"});
+  assert.equal(quoteEdit("discount","5",true,"71404.97","71404.97","79338.86",2,"half_even")?.delta,"-3966.94");
+  assert.equal(quoteEdit("discount","10",true,"2.05","2.05","2.05",2,"half_even")?.delta,"-0.2");
+  assert.equal(quoteEdit("discount","10",true,"2.05","2.05","2.05",4,"half_even")?.delta,"-0.205");
+});

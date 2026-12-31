@@ -14,6 +14,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/myblueton-sw/hybrid_billing/modules/focusread"
+	"github.com/myblueton-sw/hybrid_billing/modules/identity"
 	"github.com/myblueton-sw/hybrid_billing/modules/normalize"
 )
 
@@ -99,7 +101,20 @@ type focusCollected struct {
 }
 
 func (s *Server) readFocusOverview(scope readerScope, target *url.URL) (map[string]any, error) {
-	return s.focusOverview(scope.workspace, target)
+	if s.cfg.AWSCostAccount == "" {
+		return s.focusOverview(scope.workspace, target)
+	}
+	if s.cfg.Seed != SeedNone || scope.workspace != s.bootWorkspace || scope.user != s.bootUser || scope.role != string(identity.Administrator) {
+		return nil, focusRefusal{http.StatusForbidden, "permission_denied"}
+	}
+	if target.RawQuery != "" {
+		return nil, focusRefusal{http.StatusBadRequest, focusRequestBad}
+	}
+	summary, e := focusread.ReadConsole(s.cfg.Data, scope.workspace, s.cfg.AWSCostAccount, time.Now())
+	if e != nil {
+		return nil, focusRefusal{http.StatusServiceUnavailable, "aws_collection_pending"}
+	}
+	return map[string]any{"classification": "verified-aws-month", "financial_authority": false, "aws_costs": summary}, nil
 }
 
 func (s *Server) focusOverview(workspace string, target *url.URL) (map[string]any, error) {

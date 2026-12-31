@@ -2,6 +2,8 @@ import type { Locale } from "../../../../../shared/types";
 import { stepError } from "./step-copy";
 
 const words = {
+ waitUntil: ["The verification channel is still in its waiting period. Earliest request time", "인증 채널의 대기 기간이 끝나야 요청할 수 있습니다. 요청 가능 시각", "لا تزال قناة التحقق في فترة الانتظار. أقرب وقت للطلب"],
+ refreshAfter: ["Reload after that time to check again.", "해당 시각 이후 새로 조회해 주세요.", "أعد تحميل الصفحة بعد ذلك الوقت للتحقق مجددًا."],
  purpose: ["Requests to replace a protected sample reference. Each is verified and decided by people other than the requester.", "보호된 샘플 참조를 바꾸려는 요청입니다. 각 요청은 요청자가 아닌 다른 담당자가 검증하고 결정합니다.", "طلبات لاستبدال مرجع تجريبي محمي. يتحقق من كل طلب ويبتّ فيه أشخاص غير مقدّم الطلب."],
  fields: ["Protected settings", "보호된 설정", "الإعدادات المحمية"],
  document_recipient: ["Document recipient", "문서 수신자", "مستلم المستند"],

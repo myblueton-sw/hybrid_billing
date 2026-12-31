@@ -133,7 +133,7 @@ export function assetDetailOf(b: Raw): AssetDetail {
     asset: assetOf(b.asset), limit: num(b.limit),
     spans: paged(b.spans, (v) => { const r = obj(v); return { id: id(r.id), from: str(r.from), to: str(r.to), cpus: str(r.cpus), memory: sizeOf(r.memory), disk: sizeOf(r.disk), organization: str(r.organization), basis: str(r.basis) }; }),
     placements: paged(b.placements, (v) => { const r = obj(v); return { id: id(r.id), vm: str(r.vm), host: str(r.host), from: str(r.from), to: str(r.to), basis: str(r.basis) }; }),
-    counters: paged(b.counters, (v) => { const r = obj(v); return { id: id(r.id), unit: str(r.unit), quantity: str(r.quantity), kind: str(r.kind), role: str(r.role), interval: num(r.interval), meter: str(r.meter) }; }),
+    counters: paged(b.counters, (v) => { const row = obj(v); const r = maybe(row.counter) ?? row; return { id: id(r.id), unit: str(r.unit), quantity: str(r.quantity), kind: str(r.kind), role: str(r.role), interval: num(r.interval), meter: str(r.meter) }; }),
   };
 }
 

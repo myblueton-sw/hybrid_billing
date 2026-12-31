@@ -69,3 +69,12 @@ export function Button({ variant = "secondary", size = "default", type = "button
     </>
   );
 }
+
+export function RefreshButton({ children, ...props }: ButtonProps) {
+  return <Button {...props} data-refresh="">
+    <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 10a8 8 0 1 0-1.4 7M20 4v6h-6"/>
+    </svg>
+    {children}
+  </Button>;
+}

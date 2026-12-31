@@ -679,6 +679,7 @@ export type CommandId =
   | "onboarding.setup_answer"
   | "onboarding.setup_exit"
   | "onboarding.setup_retire"
+  | "onboarding.connection_register"
   | "onboarding.connection_check"
   | "input.inspect"
   | "input.prepare"
@@ -1038,6 +1039,9 @@ export function adminClient(csrf: string, f: Fetch = fetch.bind(globalThis), ste
       authenticationListeners.add(listener);
       if (authenticationLost) listener();
       return () => { authenticationListeners.delete(listener); };
+    },
+    internalMonths(input?: { File?: string; Preview?: string; Connection?: string; Period?: string }) {
+      return send("/internal-months", input ? {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(input)} : {method:"GET"}, attempt().request);
     },
     ...sessionQueryClient(send, () => attempt().request, validatedRead),
     ...serviceQueryClient(send, () => attempt().request, validatedRead),

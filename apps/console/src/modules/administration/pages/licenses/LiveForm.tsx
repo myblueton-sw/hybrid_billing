@@ -1,3 +1,4 @@
+import { FilePicker } from "../../../../shared/controls/FilePicker";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Locale } from "../../../../shared/types";
 import { licenseSignedFields, signedEnvelopeOf, type LicenseMode, type LicensePage, type SignedEnvelope } from "../../../../service/licenses";
@@ -44,7 +45,7 @@ export default function LiveForm({ l, page, offline, busy, submit }: { l: Locale
   </fieldset>}
   {initialized && offline && <>
    <div className="service-field"><label htmlFor="p07-file">{k(l,"file")}</label><p id="p07-file-help">{k(l,"fileHelp")}</p>
-    <input id="p07-file" type="file" accept=".json,application/json" disabled={busy} aria-describedby="p07-file-help" aria-invalid={problem?.field==="p07-file" || undefined} onChange={async(e)=>{
+    <FilePicker locale={l} id="p07-file"  accept=".json,application/json" disabled={busy} aria-describedby="p07-file-help" aria-invalid={problem?.field==="p07-file" || undefined} onChange={async(e)=>{
      const file=e.target.files?.[0], n=++sequence.current;setEnvelope(null);setConsent(false);setProblem(null);setReading(!!file);
      if(!file) return;
      try {if(file.size>12000) throw Error();const parsed=signedEnvelopeOf(await file.text());if(alive.current && n===sequence.current)setEnvelope(parsed);}

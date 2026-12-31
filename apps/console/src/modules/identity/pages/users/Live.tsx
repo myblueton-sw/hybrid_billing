@@ -34,7 +34,7 @@ import { appliedKeys, filterViews, linkOf, selectableIds, loginParts, lostPerson
 import { FilterBand, PagingArea, ScopeLine, type Paging } from "./filters";
 import { Denied } from "../../../../shared/state-view/SignedOut";
 import { titles as screenTitles, local as screenLocal } from "../../../../planning/copy";
-import { Button } from "../../../../shared/controls/Button";
+import { Button, RefreshButton } from "../../../../shared/controls/Button";
 import { StatusBadge } from "../../../../shared/controls/StatusBadge";
 
 type Mode =
@@ -73,6 +73,11 @@ export function Reason({ l, value, onChange, error, id = "live-reason" }: { l: L
   return (
     <div className="service-field live-reason">
       <label htmlFor={id}>{w.reason(l)}</label>
+      <textarea
+        id={id} rows={3} value={value} aria-invalid={error ? true : undefined}
+        aria-describedby={[id + "-hint", error ? id + "-error" : ""].filter(Boolean).join(" ")}
+        onChange={(e) => onChange(e.target.value)}
+      />
       <p className="service-hint" id={id + "-hint"}>{w.reasonHint(l)}</p>
       {error && (
         <p className="service-field-error" id={id + "-error"}>
@@ -80,11 +85,6 @@ export function Reason({ l, value, onChange, error, id = "live-reason" }: { l: L
           {error}
         </p>
       )}
-      <textarea
-        id={id} rows={3} value={value} aria-invalid={error ? true : undefined}
-        aria-describedby={[id + "-hint", error ? id + "-error" : ""].filter(Boolean).join(" ")}
-        onChange={(e) => onChange(e.target.value)}
-      />
       <p className="live-counter" aria-live={n > 230 ? "polite" : "off"}>{w.bytes(l, n)}</p>
     </div>
   );
@@ -370,8 +370,12 @@ function Detail({ l, user, self, notice, onAction, serverTime, onJob }: {
 }
 
 function SetupText({ l, u }: { l: Locale; u: UserRow }) {
-  if (u.link_purpose === "set") return <At l={l} template={fc.setLinkAt(l)} iso={u.link_expires} zone={false} />;
-  if (u.link_purpose === "reset") return <At l={l} template={fc.resetLinkAt(l)} iso={u.link_expires} zone={false} />;
+  if (u.link_purpose === "set" || u.link_purpose === "reset") {
+    return <>
+      <At l={l} template={u.link_purpose === "set" ? fc.setLinkAt(l) : fc.resetLinkAt(l)} iso={u.link_expires} zone={false} />
+      {!u.membership && u.invitation_expires && <><br /><At l={l} template={w.invitationPending(l, "{at}")} iso={u.invitation_expires} zone={false} /></>}
+    </>;
+  }
   if (u.invitation_expires) return <At l={l} template={w.invitationPending(l, "{at}")} iso={u.invitation_expires} zone={false} />;
   return <>{setup(l, u)}</>;
 }
@@ -913,7 +917,7 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
             <div className="live-heading">
               <h2>{title}</h2>
               {status === "ready" && users.length > 0 && <p className="live-meta m01-count">{count}</p>}
-              {view !== "membership" && !stranded && (
+              {view !== "membership" && !stranded && mode.kind !== "create" && (
                 <Button type="button" variant="primary" className="live-create" onClick={() => { setNotice(""); setMode({ kind: "create" }); }}>{w.create(l)}</Button>
               )}
               <p className="live-meta m01-listmeta">
@@ -931,7 +935,7 @@ export default function LiveUsers({ locale: l, view, session, onSignOut, onView,
           )}
             <div className="live-tools">
               <div ref={setDensityHost}/>
-              <Button id="m01-reload" type="button" onClick={() => refresh()}>{w.reload(l)}</Button>
+              <RefreshButton id="m01-reload" type="button" onClick={() => refresh()}>{w.reload(l)}</RefreshButton>
 
             </div>
           </div>

@@ -1,3 +1,5 @@
+import { ConnectionChoice, ConnectionNav, connectionPanel } from "./ConnectionJourney";
+import { t as connectionText } from "../modules/onboarding/setup/screen-copy";
 import { BackToTop } from "./BackToTop";
 import { AdministratorGuide, guideTitle } from "./AdministratorGuide";
 import { operationsSuffix } from "../shared/scope-query";
@@ -211,11 +213,17 @@ export default function App() {
   const cycle = !directoryMode && demoFocusAccess && !!screen && Object.hasOwn(cyclePaths,screen.id) && !route.objectId && !route.cloud && !route.tab && !route.step && !params.get("view") && !params.has("practice") && !params.has("schedule") && !params.has("collected") && !params.has("setup") && !params.has("bill-month");
   const nativeCollector = !privateAdmin && !demoServer && activeSession?.role==="administrator" && activeSession.user==="admin" && audience==="admin" && !developer;
   const collector = (demoFocusAccess || privateAdmin || nativeCollector) && !!screen && ["S02","S04","B08"].includes(screen.id) && !route.cloud && !route.objectId;
-  const focusDemo = demoFocusAccess && (live.cloudOnboarding && params.get("setup")!=="manual" || screen?.id==="S04" && params.get("demoFocus")==="1");
+  const unified = !!serviceSession && audience === "admin" && !privateAdmin && !developer && !["local","preview"].includes(params.get("service") ?? "");
+  const manage = unified && connectionInspection && !route.cloud && !cycle && !directoryMode;
+  const setupPage = unified && live.cloudOnboarding && !cycle && !directoryMode;
+  const choosing = setupPage && demoFocusAccess && !params.has("schedule") &&
+    (params.get("setup") === "choose" || (!params.has("setup") && !params.has("exercise") && !params.has("collected")));
+  const focusDemo = !choosing && demoFocusAccess && (live.cloudOnboarding && params.get("setup")!=="manual" || screen?.id==="S04" && params.get("demoFocus")==="1");
   const sbDemo=screen?.id==="B03"&&!privateAdmin&&audience==="admin"&&(!serviceSession&&mode==="synthetic"||demoServer);
   const sbOpen=sbDemo&&params.get("showback")==="1";
   const scheduleInbox = demoFocusAccess && activeSession && ["sample-admin","sample-admin-2"].includes(activeSession.user) && screen?.id==="B09" && !route.objectId && !route.denied;
-  const pageTitle = scheduleInbox ? local(l,["일반 업무 승인함","General approvals","اعتمادات العمل العامة"]) : directoryMode && screen ? portfolioLabels(profile,portfolioText(l))[screen.id] : (privateAdmin||sbOpen)&&navigationId==="B03"?local(l,["서비스별 비용","Costs by service","التكاليف حسب الخدمة"]):privateAdmin && navigationId==="S02"?local(l,["계정 추가","Add account","إضافة حساب"]):privateAdmin && navigationId==="R01"?analysisTitle(l):privateAdmin && navigationId==="I01"?invoiceTitle(l,business):navigationId ? pageTitleOf(l, navigationId, operating.profile) : "";
+  const journeyTitle = manage ? connectionText(l,"journey.title") : setupPage && params.get("schedule")==="1" && collector ? connectionText(l,"journey.schedule") : setupPage ? connectionText(l,"journey.add") : "";
+  const pageTitle = journeyTitle ? journeyTitle : scheduleInbox ? local(l,["일반 업무 승인함","General approvals","اعتمادات العمل العامة"]) : directoryMode && screen ? portfolioLabels(profile,portfolioText(l))[screen.id] : (privateAdmin||sbOpen)&&navigationId==="B03"?local(l,["서비스별 비용","Costs by service","التكاليف حسب الخدمة"]):privateAdmin && navigationId==="S02"?local(l,["계정 추가","Add account","إضافة حساب"]):privateAdmin && navigationId==="R01"?analysisTitle(l):privateAdmin && navigationId==="I01"?invoiceTitle(l,business):navigationId ? pageTitleOf(l, navigationId, operating.profile) : "";
   const portfolioKey = JSON.stringify([l,profile,screen?.id,...["cycle-month","area","unit","analysis","group"].map(k=>params.get(k))]);
   const screenKey = directoryMode ? portfolioKey : `${liveService}:${screen?.id ?? route.path}:${audience}:${scopeSignature(screen?.id ?? "", screen?.scopeKeys ?? [], params)}:${scope}:${route.objectId ?? ""}:${mode}:${scenario}:${persona}:${liveOverview || liveCollectedSource || liveReadWorkbench || liveSourceData || liveEvidence || liveOnboarding || connectionInspection ? params.toString() : ""}`;
   const tabs = directoryMode || cycle || screen?.id === "U02" || privateAdmin || sbOpen ? [] : (screen?.tabs ?? []);
@@ -268,7 +276,7 @@ export default function App() {
     if (connectionInspection)
       for (const key of [...next.keys()])
         if (key.startsWith("connection-")) next.delete(key);
-    const url = planningUrl(route.path, next, { ...changes, view: ops?params.get("view")??"":tab });
+    const url = planningUrl(route.path, next, { ...changes, view: ops || manage ? params.get("view")??"":tab });
     if (languageOnly) {
       history.replaceState(history.state, "", url);
       window.dispatchEvent(new HashChangeEvent("hashchange"));
@@ -340,11 +348,17 @@ export default function App() {
     return () => setNavigationGuard(null);
   }, [dirty, l, screenKey]);
   const allowed = planningScreens.filter((s) => visibleTo(s, context));
+  const paired = unified && allowed.some(s => s.id === "S01") && allowed.some(s => s.id === "S02");
   const filtered = allowed.filter((s) =>
+    (paired && s.id === "S01" && [connectionText(l,"journey.title"),connectionText(l,"journey.add"),local(l,screenLabel("S02",operating.profile)),"S02","AWS","FOCUS"].some(word=>word.toLowerCase().includes(search.toLowerCase()))) ||
     `${privateAdmin && s.id==="R01"?analysisTitle(l):privateAdmin && s.id==="I01"?invoiceTitle(l,business):privateAdmin && s.id==="S02"?local(l,["계정 추가 사용자 초대 AWS Azure GCP OCI FOCUS","Add account invite user AWS Azure GCP OCI FOCUS","إضافة حساب دعوة مستخدم AWS"]):""} ${local(l, screenLabel(s.id, operating.profile))} ${costSearchTerms(operating.profile,s.id,true)} ${privateAdmin && s.id==="B03"?local(l,["서비스별 비용","Costs by service","التكاليف حسب الخدمة"]):""} ${s.id}`
       .toLowerCase()
       .includes(search.toLowerCase()),
   );
+  const journey = manage ? {
+    panel: connectionPanel(params),
+    addHref: paired ? planningUrl("/onboarding", serviceQuery(params, "S01"), demoFocusAccess ? {setup:"choose"} : {}) : undefined,
+  } : undefined;
   const previousDeveloper = useRef(developer);
   useEffect(() => {
     if (previousDeveloper.current && !developer) {
@@ -372,6 +386,7 @@ export default function App() {
     <>
       <ServiceNavigation
         locale={l}
+        unified={paired}
         ledger={operator}
         entries={filtered}
         business={business}
@@ -590,7 +605,7 @@ export default function App() {
           })
       : [];
   const workflow = screen && !developer && !chromeHidden && !chargePage && !customerPage && !!serviceSession && audience==="admin"
-    ? (screen.id==="B08" && tab==="charges" && params.has("bill-month") ? ["B08"] : operationLinks[screen.id] ?? []).flatMap(id=>{
+    ? (screen.id==="B08" && tab==="charges" && params.has("bill-month") ? ["B08"] : paired && screen.id === "S03" ? ["S01", ...operationLinks.S03] : operationLinks[screen.id] ?? []).flatMap(id=>{
         const target=allowed.find(item=>item.id===id);
         if (!target || interimScreen(id)) return [];
         const query=serviceQuery(params,screen.id);
@@ -599,7 +614,7 @@ export default function App() {
         const path=target.path+(suffix || (id==="B08" && period && /^\d{4}-(0[1-9]|1[0-2])$/.test(period) ? "/"+period : ""));
         if (collector) Object.assign(changes, collectionScope(params, path));
         if (screen.id==="B08" && id==="I01" && route.objectId && /^\d{4}-(0[1-9]|1[0-2])$/.test(route.objectId)) changes.period=route.objectId;
-        const label=suffix ? local(l,["월별 청구로 돌아가기","Return to monthly billing","العودة للفوترة الشهرية"])+" · "+suffix.slice(1) : local(l,screenLabel(id,operating.profile));
+        const label=paired && id === "S01" ? connectionText(l,"journey.title") : suffix ? local(l,["월별 청구로 돌아가기","Return to monthly billing","العودة للفوترة الشهرية"])+" · "+suffix.slice(1) : local(l,screenLabel(id,operating.profile));
         return [{id,label,href:planningUrl(path,query,changes),onGo:()=>navigate(path,changes)}];
       }) : [];
   const destinations = [...workflow, ...relatedLinks.filter(link=>!workflow.some(action=>action.id===link.id))];
@@ -1002,7 +1017,9 @@ export default function App() {
                 title={pageTitle}
                 compact={!developer}
                 description={cycle || privateAdmin ? undefined : pageDescriptionOf(l, screen.id, operating.profile)}
-                actions={cycle ? undefined : privateAdmin ? [<div className="owner-switch" key="owner-switch">
+                actions={cycle || manage || (paired && route.cloud) || (setupPage && !choosing && !focusDemo && !params.has("schedule")) ? undefined : setupPage && paired ? [
+                  <a key="connections" href={planningUrl("/connections", serviceQuery(params, screen.id))}>{connectionText(l,"hub.back")}</a>
+                ] : privateAdmin ? [<div className="owner-switch" key="owner-switch">
                   <button type="button" aria-pressed={!business} onClick={()=>{if(business)navigate("/home");}}>{local(l,["개인 비용","Personal costs","تكاليفي"])}</button>
                   <button type="button" aria-pressed={business} onClick={()=>{if(!business)navigate("/customers");}}>{local(l,["고객 청구","Client billing","فوترة العملاء"])}</button>
                 </div>] : fileLink
@@ -1080,11 +1097,13 @@ export default function App() {
                   onChange={changeScope}
                 />
               )}
+              {manage && !chromeHidden && <ConnectionNav l={l} params={params} views={views} tab={tab}
+                history={allowed.some(s=>s.id==="S03")} schedule={paired && (demoFocusAccess || nativeCollector)} />}
               <nav
                 ref={tabList}
                 className="tab-list planning-tabs"
                 style={
-                  tabs.length === 0 ||
+                  manage || tabs.length === 0 ||
                   chromeHidden ||
                   interimScreen(screen.id) ||
                   liveBilling ||
@@ -1169,6 +1188,7 @@ export default function App() {
               <div
                 id="content" data-workspace-page={screen.id}
                 key={
+                  manage ? JSON.stringify([serviceSession?.session.workspace,serviceSession?.session.user,l,serviceQuery(params,screen.id).toString()]) :
                   liveReadWorkbench || remaining || (collector && params.get("schedule")==="1")
                     ? screen.id + ":" + l
                     : screenKey + ":" + tab + (liveService ? ":" + l : "")
@@ -1177,12 +1197,12 @@ export default function App() {
                 {cycle&&<div className="fc-heading"><h1>{pageTitle}</h1>{backToOverview}</div>}
                 {!cycle&&sbDemo&&<a href={"#/allocations?lang="+l+toolsContext+(sbOpen?"":"&showback=1")}>{sbOpen?local(l,["비용 배분으로 돌아가기","Back to cost allocation","العودة إلى توزيع التكاليف"]):local(l,["서비스별 비용","Costs by service","التكاليف حسب الخدمة"])}</a>}
                 <PageChrome.Provider value={holdChrome}>
-                  {!cycle && !params.has("schedule") && demoFocusAccess && !focusDemo && ["S01","S02","S03","S04"].includes(screen.id) && !route.objectId && !route.cloud &&
+                  {!cycle && !manage && !setupPage && !params.has("schedule") && demoFocusAccess && !focusDemo && ["S01","S02","S03","S04"].includes(screen.id) && !route.objectId && !route.cloud &&
                     <a className="df-shortcut" href={(screen.id==="S04"?"#/source-data?demoFocus=1&":"#/onboarding?exercise=1&")+"lang="+l+toolsContext}>
                       {screen.id==="S04"?local(l,["FOCUS 데모 비용 보기","View FOCUS demo costs","عرض تكاليف FOCUS التجريبية"]):local(l,["FOCUS 데모 연결 및 수집 내역","FOCUS demo connections and deliveries","اتصالات FOCUS التجريبية والدفعات"])}
                     </a>}
-                  {!cycle && collector && serviceSession && (screen.id==="S02" || !params.has("schedule")) && <a className="df-shortcut" href={"#/onboarding?lang="+l+toolsContext+(params.get("schedule")==="1"?"":"&schedule=1")}>{params.get("schedule")==="1"?local(l,["서비스 설정으로 돌아가기","Back to service setup","العودة إلى إعداد الخدمة"]):local(l,["자동 수집 관리","Manage automatic collection","إدارة الجمع التلقائي"])}</a>}
-                  {cycle && serviceSession ? <FocusCycle key={serviceSession.session.csrf + screen.id + params.get("cycle-month")} l={l} csrf={serviceSession.session.csrf} screen={screen.id} params={params} onState={onState}/> : collector && serviceSession && params.get("schedule")==="1" ? <CollectionSchedule key={serviceSession.session.csrf+screen.id} initial={params.get("connection")??""} screen={screen.id} native={nativeCollector} l={l} csrf={serviceSession.session.csrf} demo={demoFocusAccess} onState={onState}/> : focusDemo && serviceSession ? <DemoFocus toolsContext={toolsContext} key={serviceSession.session.csrf+screen.id+params.get("collected")} collected={params.get("collected")==="1"} l={l} costs={screen.id==="S04"} csrf={serviceSession.session.csrf} onState={onState}/> : sbOpen?<DemoPanel l={l}/>:privateAdmin && serviceSession ? <OwnerWorkspace ledger={ownerBook} id={screen.id} hash={hash} l={l} csrf={serviceSession.session.csrf} onState={onState}/> : caseQueue && serviceSession ? <CasePanel demoQueue={demoServer} session={serviceSession.session} locale={l}/> : <ScreenBody live={live} screen={screen} l={l} params={route.subjectId ? new URLSearchParams([...[...params].filter(([k]) => k !== "charge"), ["charge", route.subjectId]]) : params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
+                  {!cycle && !setupPage && collector && serviceSession && (screen.id==="S02" || !params.has("schedule")) && <a className="df-shortcut" href={"#/onboarding?lang="+l+toolsContext+(params.get("schedule")==="1"?"":"&schedule=1")}>{params.get("schedule")==="1"?local(l,["서비스 설정으로 돌아가기","Back to service setup","العودة إلى إعداد الخدمة"]):local(l,["자동 수집 관리","Manage automatic collection","إدارة الجمع التلقائي"])}</a>}
+                  {choosing ? <ConnectionChoice l={l} params={params}/> : cycle && serviceSession ? <FocusCycle key={serviceSession.session.csrf + screen.id + params.get("cycle-month")} l={l} csrf={serviceSession.session.csrf} screen={screen.id} params={params} onState={onState}/> : collector && serviceSession && params.get("schedule")==="1" ? <CollectionSchedule key={serviceSession.session.csrf+screen.id} initial={params.get("connection")??""} screen={screen.id} native={nativeCollector} l={l} csrf={serviceSession.session.csrf} demo={demoFocusAccess} onState={onState}/> : focusDemo && serviceSession ? <DemoFocus toolsContext={toolsContext} key={serviceSession.session.csrf+screen.id+params.get("collected")} collected={params.get("collected")==="1"} l={l} costs={screen.id==="S04"} csrf={serviceSession.session.csrf} onState={onState}/> : sbOpen?<DemoPanel l={l}/>:privateAdmin && serviceSession ? <OwnerWorkspace ledger={ownerBook} id={screen.id} hash={hash} l={l} csrf={serviceSession.session.csrf} onState={onState}/> : caseQueue && serviceSession ? <CasePanel demoQueue={demoServer} session={serviceSession.session} locale={l}/> : <ScreenBody journey={journey} live={live} screen={screen} l={l} params={route.subjectId ? new URLSearchParams([...[...params].filter(([k]) => k !== "charge"), ["charge", route.subjectId]]) : params} tab={tab} audience={audience} mode={mode} scenario={scenario} scope={scope} portal={portal}
                     objectId={route.objectId} cloud={route.cloud} serviceSession={serviceSession} onState={onState} setDirty={setDirty} canLeave={canLeave} />}
                 </PageChrome.Provider>
               </div>

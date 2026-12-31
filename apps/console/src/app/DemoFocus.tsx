@@ -1,3 +1,4 @@
+import { Icon } from "../shared/controls/Icon";
 import { lc } from "../shared/list/list-copy";
 import { DemoAccess } from "./DemoAccess";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
@@ -607,12 +608,16 @@ export function DemoFocus({
   const back = (
     <a
       href={
-        (costs ? "#/onboarding?lang=" : "#/onboarding?setup=manual&lang=") + l + toolsContext
+        (costs
+          ? "#/onboarding?setup=demo&lang="
+          : "#/onboarding?setup=manual&lang=") +
+        l +
+        toolsContext
       }
     >
       {costs
-        ? t("Manage connections", "연결 관리", "إدارة الاتصالات")
-        : t("Open setup wizard", "기존 설정 마법사", "معالج الإعداد")}
+        ? t("Demo services", "데모 서비스", "الخدمات التجريبية")
+        : t("Set up AWS", "AWS 연결 설정", "إعداد اتصال AWS")}
     </a>
   );
   if (error)
@@ -677,8 +682,86 @@ export function DemoFocus({
   };
   const services = t("Service", "서비스", "الخدمة");
   const ready = v.Items.filter((x) => x.Received > 0);
+  const info = (
+    <div className="df-line">
+      <span>
+        <bdi>{v.Period}</bdi> ·{" "}
+        {period ? (
+          t("Sample services", "예시 서비스", "خدمات نموذجية") +
+          " " +
+          v.Items.length
+        ) : ready.length ? (
+          <>
+            {t("First data received", "첫 수집 완료", "استلام أول دفعة")}{" "}
+            <bdi>
+              {ready.length} / {v.Items.length}
+            </bdi>
+          </>
+        ) : current ? (
+          current.Name
+        ) : (
+          t(
+            "Select a service or connect all",
+            "개별 또는 전체 연결을 선택하세요",
+            "اختر خدمة أو اربط الكل",
+          )
+        )}{" "}
+        ·{" "}
+        {v.Items.every((x) => x.Status === "complete")
+          ? period
+            ? t(v.Days + " days", v.Days + "일", "عدد الأيام " + v.Days)
+            : t("31 days complete", "31일 수집 완료", "اكتمل جمع 31 يومًا")
+          : t(
+              "One simulated day per 10s plus report time",
+              "하루치씩 10초 간격 · 보고서 생성 시간 별도",
+              "يوم كل 10 ثوانٍ إضافة إلى وقت إعداد التقرير",
+            )}
+      </span>
+      <div className="df-links">
+        {back}
+        {!costs && (
+          <a href={"#/source-data?demoFocus=1&lang=" + l + toolsContext}>
+            {t(
+              "View two sample months",
+              "두 달치 예시 보기",
+              "عرض شهرين تجريبيين",
+            )}
+          </a>
+        )}
+        {!costs && !!ready.length && (
+          <a
+            href={
+              "#/source-data?demoFocus=1&collected=1&lang=" + l + toolsContext
+            }
+          >
+            {t("View costs", "비용 보기", "عرض التكاليف")}
+          </a>
+        )}
+        {costs && (
+          <a href={"#/source-data?lang=" + l + toolsContext}>
+            {t(
+              "Other cost sources",
+              "다른 비용 데이터",
+              "مصادر التكلفة الأخرى",
+            )}
+          </a>
+        )}
+      </div>
+    </div>
+  );
+  const storage = (
+    <Storage
+      key={v.Revision + "-" + v.Limit}
+      t={t}
+      v={v}
+      busy={busy}
+      save={(Limit, Auto) =>
+        void load({ Action: "capacity", Limit, Auto, Revision: v.Revision })
+      }
+    />
+  );
   return (
-    <section className="df-shell">
+    <section className="df-shell" data-catalog={!costs || undefined}>
       {!linkedPeriod && (
         <>
           <header className="df-line">
@@ -704,101 +787,11 @@ export function DemoFocus({
                 )}
               </p>
             </div>
-            {!costs && !current && available > 0 && (
-              <Button
-                variant="secondary"
-                busy={busy}
-                onClick={() => change("connect", "all")}
-              >
-                {available === v.Items.length
-                  ? t("Connect all", "전체 연결", "ربط الكل")
-                  : t(
-                      "Connect remaining",
-                      "남은 서비스 연결",
-                      "ربط المتبقي",
-                    )}{" "}
-                ({available})
-              </Button>
-            )}
           </header>
-          <div className="df-line">
-            <span>
-              <bdi>{v.Period}</bdi> ·{" "}
-              {period ? (
-                t("Sample services", "예시 서비스", "خدمات نموذجية") +
-                " " +
-                v.Items.length
-              ) : ready.length ? (
-                <>
-                  {t("First data received", "첫 수집 완료", "استلام أول دفعة")}{" "}
-                  <bdi>
-                    {ready.length} / {v.Items.length}
-                  </bdi>
-                </>
-              ) : current ? (
-                current.Name
-              ) : (
-                t(
-                  "Select a service or connect all",
-                  "개별 또는 전체 연결을 선택하세요",
-                  "اختر خدمة أو اربط الكل",
-                )
-              )}{" "}
-              ·{" "}
-              {v.Items.every((x) => x.Status === "complete")
-                ? period
-                  ? t(v.Days + " days", v.Days + "일", "عدد الأيام " + v.Days)
-                  : t(
-                      "31 days complete",
-                      "31일 수집 완료",
-                      "اكتمل جمع 31 يومًا",
-                    )
-                : t(
-                    "One simulated day per 10s plus report time",
-                    "하루치씩 10초 간격 · 보고서 생성 시간 별도",
-                    "يوم كل 10 ثوانٍ إضافة إلى وقت إعداد التقرير",
-                  )}
-            </span>
-            <div className="df-links">
-              {back}
-              {!costs && (
-                <a href={"#/source-data?demoFocus=1&lang=" + l + toolsContext}>
-                  {t(
-                    "View two sample months",
-                    "두 달치 예시 보기",
-                    "عرض شهرين تجريبيين",
-                  )}
-                </a>
-              )}
-              {!costs && !!ready.length && (
-                <a href={"#/source-data?demoFocus=1&collected=1&lang=" + l + toolsContext}>
-                  {t("View costs", "비용 보기", "عرض التكاليف")}
-                </a>
-              )}
-              {costs && (
-                <a href={"#/source-data?lang=" + l + toolsContext}>
-                  {t(
-                    "Other cost sources",
-                    "다른 비용 데이터",
-                    "مصادر التكلفة الأخرى",
-                  )}
-                </a>
-              )}
-            </div>
-          </div>
+          {costs && info}
         </>
       )}
-      {!costs && (!current || current.Status === "blocked") && (
-        <Storage
-          key={v.Revision + "-" + v.Limit}
-          t={t}
-          v={v}
-          busy={busy}
-          save={(Limit, Auto) =>
-            void load({ Action: "capacity", Limit, Auto, Revision: v.Revision })
-          }
-        />
-      )}
+      {!costs && current?.Status === "blocked" && storage}
       <div className="df-choose df-tools">
         {costs && !linkedPeriod && (
           <label>
@@ -863,15 +856,35 @@ export function DemoFocus({
         {toolsContext && (
           <>
             {chosen && (
-              <Button variant="ghost" onClick={() => {
-                pick("");
-                servicePicker.current?.focus();
-              }}>{lc.clear(l)}</Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  pick("");
+                  servicePicker.current?.focus();
+                }}
+              >
+                {lc.clear(l)}
+              </Button>
             )}
             <span role="status" className="df-count">
-              {lc.exact(l)} <bdi>{list.length} / {costs ? ready.length : v.Items.length}</bdi>
+              {lc.exact(l)}{" "}
+              <bdi>
+                {list.length} / {costs ? ready.length : v.Items.length}
+              </bdi>
             </span>
           </>
+        )}
+        {!linkedPeriod && !costs && !current && available > 0 && (
+          <Button
+            variant="secondary"
+            busy={busy}
+            onClick={() => change("connect", "all")}
+          >
+            {available === v.Items.length
+              ? t("Connect all", "전체 연결", "ربط الكل")
+              : t("Connect remaining", "남은 서비스 연결", "ربط المتبقي")}{" "}
+            ({available})
+          </Button>
         )}
       </div>
       {current && !costs && (
@@ -883,7 +896,7 @@ export function DemoFocus({
           change={change}
         />
       )}
-      <span role="status" className="visually-hidden">
+      <span role="status" className="sr-only">
         {notice &&
           t("Settings saved", "설정을 저장했습니다", "حُفظت الإعدادات")}
       </span>
@@ -905,13 +918,17 @@ export function DemoFocus({
                   ? t("Period", "대상 기간", "الفترة")
                   : t("Collection", "수집 상태", "حالة الجمع")}
               </th>
-              <th className="df-number">{t("Fields", "필드", "الحقول")}</th>
-              <th className="df-number">
-                {t("Files", "파일 크기", "حجم الملفات")}
-              </th>
-              <th className="df-number">
-                {t("Demo cost", "데모 비용", "تكلفة تجريبية")}
-              </th>
+              {costs && (
+                <>
+                  <th className="df-number">{t("Fields", "필드", "الحقول")}</th>
+                  <th className="df-number">
+                    {t("Files", "파일 크기", "حجم الملفات")}
+                  </th>
+                  <th className="df-number">
+                    {t("Demo cost", "데모 비용", "تكلفة تجريبية")}
+                  </th>
+                </>
+              )}
               {!costs && (
                 <th className="df-number">
                   {t("Actions", "작업", "الإجراءات")}
@@ -922,6 +939,21 @@ export function DemoFocus({
           <tbody>
             {list.map((x) => {
               const expanded = id === x.ID;
+              const amount =
+                x.ID === "coreweave" ? (
+                  t("Usage only", "사용량만 제공", "استخدام فقط")
+                ) : x.Amount ? (
+                  <>
+                    {x.ID === "databricks" && (
+                      <small>
+                        {t("Estimate", "추정 비용", "تكلفة تقديرية")}{" "}
+                      </small>
+                    )}
+                    <bdi dir="ltr">{x.Amount} USD</bdi>
+                  </>
+                ) : (
+                  "—"
+                );
               const action = [
                 "ready",
                 "permission",
@@ -944,7 +976,7 @@ export function DemoFocus({
                         aria-expanded={expanded}
                         onClick={() => select(expanded ? "" : x.ID)}
                       >
-                        <span aria-hidden="true">{expanded ? "−" : "+"}</span>{" "}
+                        <Icon name="chevron-down" />
                         <bdi>{x.Name}</bdi>{" "}
                         <small dir="ltr">v{x.Version}</small>
                       </button>
@@ -963,31 +995,20 @@ export function DemoFocus({
                         </bdi>
                       )}
                     </td>
-                    <td className="df-number">
-                      <span>{t("Fields", "필드", "الحقول")} </span>
-                      {x.Columns}
-                    </td>
-                    <td className="df-number">
-                      <bdi>{x.Bytes ? size(x.Bytes) : "—"}</bdi>
-                    </td>
-                    <td className="df-number">
-                      {x.ID === "coreweave" ? (
-                        t("Usage only", "사용량만 제공", "استخدام فقط")
-                      ) : x.Amount ? (
-                        <>
-                          {x.ID === "databricks" && (
-                            <small>
-                              {t("Estimate", "추정 비용", "تكلفة تقديرية")}{" "}
-                            </small>
-                          )}
-                          <bdi dir="ltr">{x.Amount} USD</bdi>
-                        </>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
+                    {costs && (
+                      <>
+                        <td className="df-number">
+                          <span>{t("Fields", "필드", "الحقول")} </span>
+                          {x.Columns}
+                        </td>
+                        <td className="df-number">
+                          <bdi>{x.Bytes ? size(x.Bytes) : "—"}</bdi>
+                        </td>
+                        <td className="df-number">{amount}</td>
+                      </>
+                    )}
                     {!costs && (
-                      <td className="df-number">
+                      <td className="df-number df-action">
                         {action !== "connect" && x.Status !== "complete" && (
                           <Button
                             size="compact"
@@ -1026,7 +1047,25 @@ export function DemoFocus({
                   </tr>
                   {expanded && (
                     <tr className="df-expanded">
-                      <td colSpan={costs ? 5 : 6}>
+                      <td colSpan={costs ? 5 : 3}>
+                        {!costs && (
+                          <dl className="df-metadata">
+                            <div>
+                              <dt>{t("Fields", "필드", "الحقول")}</dt>
+                              <dd>{x.Columns}</dd>
+                            </div>
+                            <div>
+                              <dt>{t("Files", "파일 크기", "حجم الملفات")}</dt>
+                              <dd>{x.Bytes ? size(x.Bytes) : "—"}</dd>
+                            </div>
+                            <div>
+                              <dt>
+                                {t("Demo cost", "데모 비용", "تكلفة تجريبية")}
+                              </dt>
+                              <dd>{amount}</dd>
+                            </div>
+                          </dl>
+                        )}
                         <FieldList
                           key={path + x.ID}
                           path={path}
@@ -1042,6 +1081,25 @@ export function DemoFocus({
             })}
           </tbody>
         </table>
+      )}
+      {!costs && !linkedPeriod && (
+        <details
+          className="df-options"
+          open={
+            (v.Items.some((x) => x.Status === "blocked") && !current) ||
+            undefined
+          }
+        >
+          <summary>
+            {t(
+              "Collection and storage",
+              "수집 안내 및 저장 공간",
+              "معلومات الجمع والتخزين",
+            )}
+          </summary>
+          {info}
+          {!current && storage}
+        </details>
       )}
     </section>
   );

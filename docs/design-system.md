@@ -3,7 +3,7 @@ type: DesignSystem
 title: Hybrid Billing active design foundations
 description: Defines the adopted brand assets, the console visual system the owner chose on 2026-12-08 (enterprise cloud console style), its tokens, shell and component rules, and the boundaries of the supplied design-system reference.
 status: draft
-updated: 2026-12-10
+updated: 2026-12-31
 ---
 
 # Active scope and source
@@ -108,3 +108,7 @@ The owner requires installation and operation without dependence on a particular
 The [S04 assistant](features/HYB-558/plan.md) follows the source table with a neutral divider. Keep its prompt and action together, use logical alignment and isolate amounts LTR. The result list collapses at 820px.
 
 The synthetic upload uses S04:schedule:scenario-upload. The comparison fields belong to S04:schedule:scenario. Preserve a full-width summary and align LTR dollar values by the decimal point in each locale. Label each month in the stacked mobile view. Express losses with text and a sign.
+
+## Connection management
+
+[HYB-574](features/HYB-574/design.md) uses one horizontally scrollable row of links for related connection views. Keep the active underline neutral and the focused link visible. A draft action is distinct from opening account details. Separate the AWS and synthetic choices into sibling containers without a shared outer card. Stack those choices below 1024 px and keep catalog actions at content width.

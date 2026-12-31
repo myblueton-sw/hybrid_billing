@@ -1,0 +1,112 @@
+.connection-nav {
+  display: flex;
+  gap: var(--space-24);
+  min-inline-size: 0;
+  overflow-x: auto;
+  border-block-end: 1px solid var(--border-divider);
+  margin-block-end: var(--space-16);
+  scrollbar-width: thin;
+}
+.connection-nav a {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-block-size: 40px;
+  color: var(--text-muted);
+  font-size: var(--text-14);
+  text-decoration: none;
+}
+.connection-nav a[aria-current] {
+  color: var(--text-body);
+  font-weight: var(--weight-strong);
+  text-decoration: underline 2px;
+  text-underline-offset: var(--space-8);
+}
+.connection-nav a:hover {
+  color: var(--text-link);
+}
+.connection-nav a:focus-visible {
+  outline-offset: -2px;
+}
+.service-shell #main #content[data-workspace-page="S02"]:has(> .connection-choice) {
+  background: none;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+}
+.connection-choice {
+  display: grid;
+  gap: var(--space-16);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.connection-choice > section {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--space-12);
+  padding: var(--space-24);
+  background: var(--surface-base);
+  border: 1px solid var(--border-divider);
+  border-radius: var(--radius-lg);
+}
+.connection-choice h2 {
+  min-block-size: 32px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: var(--text-18);
+  margin: 0;
+}
+.connection-choice h2 span {
+  padding: var(--space-4) var(--space-8);
+  background: var(--surface-canvas);
+  font-size: var(--text-14);
+  border-radius: var(--radius-sm);
+}
+.connection-choice p {
+  max-inline-size: 60ch;
+  color: var(--text-muted);
+  margin: 0 0 var(--space-8);
+}
+.connection-choice a {
+  margin-block-start: auto;
+}
+#main .connection-secondary,
+#main .connection-choice .cloud-primary-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: var(--space-16);
+  border-radius: var(--radius-sm);
+  font-weight: var(--weight-strong);
+  min-block-size: 40px;
+  text-decoration: none;
+}
+#main .connection-secondary {
+  color: var(--text-body);
+  background: var(--surface-base);
+  border: 1px solid var(--border-input);
+}
+#main .connection-secondary:hover {
+  background: var(--surface-canvas);
+}
+#main .cloud-area > [hidden] {
+  display: none;
+}
+.connection-invoices > .invoice-entry {
+  margin-block-start: var(--space-16);
+}
+@media (max-width: 1023px) {
+  .connection-choice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 879px), (pointer: coarse) {
+  #main .connection-nav a,
+  #main .connection-secondary,
+  #main .connection-choice .cloud-primary-link,
+  #main #content .cloud-area .cloud-primary-link {
+    min-block-size: 44px;
+  }
+}

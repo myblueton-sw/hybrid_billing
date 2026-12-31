@@ -71,3 +71,7 @@ For [HYB-558](features/HYB-558/plan.md), use a synthetic scheduled delivery in t
 For the three-month synthetic path, generate the file with `python3 tools/group_cost_csv.py hanul.csv` from the repository root. Exercise the upload in all three languages, verify alternate savings and loss cases, and replace the file with invalid input to verify that prior amounts clear. Use the [scheduled source instructions](wiki/README.md#three-month-group-upload).
 
 For [HYB-565](features/HYB-565/plan.md), follow [Product cost analysis](wiki/README.md#product-cost-analysis). Check all 60 products, provider and affiliate filters, empty search, pagination and expanded details at 1440 and 390 pixels in English, Korean and Arabic. Compare the seven-day projection and the three-month savings separately. Invalid replacement files must clear previous results. Check the separate EC2 calculator with its own CSV.
+
+## Connection journey regression
+
+For [S01 and S02](features/HYB-574/design.md), build a console preview with the matching sample API and finish the synthetic load in the [local demo guide](wiki/install-and-build.md). From apps/console run `node tools/admin-menu-layout-qa.mjs --url http://127.0.0.1:8831/` with the local preview origin. Supply the installed Playwright module and Chromium executable through `--playwright-module` and `--chromium` if needed. The fixture must contain a resumable setup, the demo settlement examples and invoice settings. The runner never submits an invoice or a settlement.

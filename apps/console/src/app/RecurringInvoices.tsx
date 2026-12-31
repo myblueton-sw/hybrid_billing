@@ -45,7 +45,7 @@ type Book = {
   Results: Result[] | null;
   Locked: string[] | null;
 };
-type Props = { l: Locale; csrf: string; reload?: () => void; month?: string };
+type Props = { onAvailable?: (ok:boolean) => void; l: Locale; csrf: string; reload?: () => void; month?: string };
 const path = "/api/v1/demo/portfolio";
 const pad = (n: number) => String(n).padStart(2, "0");
 const time = (r: Rule) => pad(r.Hour) + ":" + pad(r.Minute);
@@ -91,7 +91,7 @@ const summary = (t: Translator, r?: Rule) =>
     </span>
   );
 
-export function RecurringInvoices({ l, csrf, reload, month }: Props) {
+export function RecurringInvoices({ l, csrf, reload, month, onAvailable }: Props) {
   const t = tr(l);
   const [open, setOpen] = useState(false);
   const [available, enable] = useState(false);
@@ -104,11 +104,11 @@ export function RecurringInvoices({ l, csrf, reload, month }: Props) {
       signal: c.signal,
     })
       .then((r) => {
-        if (!c.signal.aborted) enable(r.ok);
+        if (!c.signal.aborted) { enable(r.ok); onAvailable?.(r.ok); }
       })
-      .catch(() => {});
+      .catch(() => { if (!c.signal.aborted) onAvailable?.(false); });
     return () => c.abort();
-  }, [csrf]);
+  }, [csrf, onAvailable]);
   if (!available) return null;
   const title = t(
     "Invoice schedules and Odoo",

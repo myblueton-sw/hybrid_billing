@@ -65,7 +65,7 @@ test("hub rows take their state and last delivery from the connection read", () 
   for (const l of locales) {
     const html = hub(read(receiving), l);
     const text = plain(html);
-    assert.ok(text.includes(t(l, "conn.state.receiving")) && text.includes(t(l, "conn.next.receiving")), l);
+    assert.ok(text.includes(t(l, "conn.state.receiving")) && text.includes(t(l, "journey.details")) && !text.includes(t(l, "conn.next.receiving")), l);
     assert.ok(text.includes(t(l, "col.delivery")) && text.includes(t(l, "conn.notConnected")), l);
     assert.ok(text.includes(t(l, "state.listed")), l);
     assert.ok(text.includes(t(l, "hub.noticeReading")) && !text.includes(t(l, "hub.notice")), l);
@@ -73,11 +73,13 @@ test("hub rows take their state and last delivery from the connection read", () 
   }
   for (const l of locales) {
     const text = plain(hub(read({ ...receiving, lastCheckedAt: "2026-12-08T11:30:00Z" }), l));
-    assert.ok(text.includes(t(l, "conn.lastChecked") + " 2026-12-08 11:30 UTC"), l);
-    assert.ok(text.includes(t(l, "hub.period") + " 2026-11 · " + t(l, "hub.revision") + " 1"), l);
-    assert.ok(text.includes(t(l, "hub.rowsCount", { rows: 3 }) + " · " + t(l, "conn.deliveryCounted")), l);
+    assert.ok(!text.includes(t(l, "conn.lastChecked")) && !text.includes(t(l, "hub.revision")), l);
+    const panel = plain(renderToStaticMarkup(<ConnectionStatus l={l} connection={receiving} canCheck check={ready} />));
+    for (const key of ["conn.lastChecked", "conn.period", "conn.version", "conn.rows"] as const)
+      assert.ok(panel.includes(t(l,key)), l);
+    assert.ok(panel.includes(receiving.latest!.period), l);
     assert.ok(!plain(hub(read(waiting), l)).includes("2026-11-16 09:00 UTC"));
-    assert.ok(plain(hub(read(waiting), l)).includes(t(l, "conn.notChecked")));
+    assert.ok(!plain(hub(read(waiting), l)).includes(t(l, "conn.notChecked")));
   }
   const waitingText = plain(hub(read(waiting)));
   assert.ok(waitingText.includes("Waiting for access") && waitingText.includes("None yet") && waitingText.includes("Finish the AWS steps"));
@@ -88,7 +90,7 @@ test("hub rows take their state and last delivery from the connection read", () 
   for (const l of locales) {
     const text = plain(hub(read(refused), l));
     assert.ok(text.includes(t(l, "conn.refusedShort")) && !text.includes(t(l, "conn.heldShort")), l);
-    assert.ok(text.includes(t(l, "hub.oneRow", { rows: 1 })), l);
+    assert.ok(!text.includes(t(l, "hub.oneRow", { rows: 1 })), l);
   }
   const noReader = plain(hub(read({ ...waiting, readerConfigured: false })));
   assert.ok(noReader.includes(t("en", "hub.noticeNoReader")));
@@ -183,4 +185,21 @@ test("a reader without a scheduled check says Check now starts checks, and the p
     <WizardView l="en" detail={detail()} params={params} requested={null} whoDone origin="https://billing.example.test" saving={idle} live="" say={noop} actions={actions} connection={receiving} check={action()} />,
   );
   assert.ok(arrived.includes(">" + t("en", "conn.title") + "</h3>") && !arrived.includes(">" + t("en", "step.access") + "</h3>"));
+});
+
+test("only unresolved open choices with a successful connection read link to resume", () => {
+  const draft = { ...row("setup-9"), question:"aws.kind", outcome:null };
+  for (const l of locales) {
+    const render = (item:SetupRow, conns:ConnRead) => renderToStaticMarkup(
+      <HubView l={l} data={{status:"ready", rows:[item], next:null, more:"idle"}} conns={conns}
+        addHref="#/onboarding?setup=choose" params={new URLSearchParams({lang:l,practice:"1"})}
+        selected={null} onMore={noop} onRetry={noop}/>);
+    const html = render(draft,read());
+    assert.ok(html.includes('href="#/connections/cloud/setup-9/setup?practice=1&amp;lang='+l+'"'),l);
+    assert.ok(html.includes(t(l,"next.choosing")) && html.includes('href="#/onboarding?setup=choose"'),l);
+    for (const change of [{cloudRemoved:true},{state:"retired"},{rulesChanged:true},{question:null}])
+      assert.ok(!render({...draft,...change},read()).includes("setup-9/setup"),l);
+    for (const result of [{status:"error",problem:"busy"} as const, {status:"loading"} as const, read({...receiving,setup:draft.id})])
+      assert.ok(!render(draft,result).includes("setup-9/setup"),l);
+  }
 });

@@ -292,11 +292,18 @@ function StartRoute({ l, params, client, live }: { l: Locale; params: URLSearchP
   return <StartView l={l} params={params} saving={revisionProblem ? { busy: false, problem: revisionProblem } : saving} live={live} onStart={(label) => void start(label)} />;
 }
 
-type CloudProps = { l: Locale; route: CloudRoute | undefined; params: URLSearchParams; onState: OnState; existing: (onState: OnState) => ReactNode };
+export type Journey = { panel: import("../../../app/ConnectionJourney").ConnectionPanel; addHref?: string };
+type CloudProps = { journey?: Journey; l: Locale; route: CloudRoute | undefined; params: URLSearchParams; onState: OnState; existing: (onState: OnState) => ReactNode };
 
 export default function CloudConnections(props: CloudProps) {
   const service = useService();
   if (props.route || !service) return <DemoConnections {...props}/>;
+  if (props.journey && !service.ownerCosts) {
+    return <>
+      <DemoConnections {...props}/>
+      {props.journey.panel === "invoices" && <InvoiceTools l={props.l} session={service.session}/>}
+    </>;
+  }
   return <>
     {service.ownerCosts ? <AWSConnection csrf={service.session.csrf} l={props.l} onState={props.onState}/> : <DemoConnections {...props}/>}
     {!service.ownerCosts && <RecurringInvoices key={service.session.workspace+":"+service.session.user+":msp"} csrf={service.session.csrf} l={props.l}/>}
@@ -304,10 +311,27 @@ export default function CloudConnections(props: CloudProps) {
   </>;
 }
 
-function DemoConnections({ l, route, params, onState, existing }: CloudProps) {
+function InvoiceTools({ l, session }: { l: Locale; session: { csrf: string; user: string } }) {
+  const [recurring, setRecurring] = useState<boolean>();
+  const [automation, setAutomation] = useState<boolean>();
+  return (
+    <div className="connection-invoices">
+      <RecurringInvoices csrf={session.csrf} l={l} onAvailable={setRecurring}/>
+      <InvoiceAutomation l={l} user={session.user} onAvailable={setAutomation}/>
+      {!recurring && !automation && <p role="status">{t(l, recurring === false && automation === false ? "journey.unavailable" : "journey.loading")}</p>}
+    </div>
+  );
+}
+
+function DemoConnections({ l, route, params, onState, existing, journey }: CloudProps) {
   const api = useAdminClient();
   const client = useMemo(() => setupClient(api), [api]);
   const [live, say] = useLive();
+  const [opened, setOpened] = useState(false);
+  useEffect(() => {
+    if (journey?.panel === "settlement") setOpened(true);
+    if (journey && journey.panel !== "sources") onState(JSON.stringify({panel:journey.panel}), [...hubItems, "S01:action:next"]);
+  }, [journey?.panel, onState]);
   const merged = useCallback<OnState>((state, items) => onState(state, [...hubItems, ...items]), [onState]);
   const kind = route?.kind ?? "hub";
   useEffect(() => {
@@ -362,7 +386,7 @@ function DemoConnections({ l, route, params, onState, existing }: CloudProps) {
   if (route?.kind === "new") return <StartRoute l={l} params={params} client={client} live={live} />;
   const close = () => go(params, hubPath);
   const inspect = params.has("view") || params.has("connection");
-  const sources = !selected && (
+  const sources = !journey && !selected && (
     <details className="section-rule cloud-rest" data-layout="containers" open={inspect || undefined}>
       <summary>{t(l, "conn.sources")}</summary>
       {existing(merged)}
@@ -370,9 +394,11 @@ function DemoConnections({ l, route, params, onState, existing }: CloudProps) {
   );
   return (
     <div className="cloud-area">
+      {journey?.panel === "sources" && existing(merged)}
       {inspect && sources}
-      <div className="cloud-split" data-panel={selected ? "open" : undefined}>
+      {(!journey || journey.panel === "list") && <div className="cloud-split" data-panel={selected ? "open" : undefined}>
         <HubView
+          addHref={journey?.addHref}
           l={l}
           data={hub.data}
           conns={conns}
@@ -398,9 +424,11 @@ function DemoConnections({ l, route, params, onState, existing }: CloudProps) {
             <DetailPanel key={selected} l={l} id={selected} params={params} client={client} say={say} onClose={close} onChanged={hub.retry} conns={conns} check={check} />
           </aside>
         )}
-      </div>
+      </div>}
       <LiveRegion message={live} />
-      {!selected && <InternalMonths l={l} />}
+      {journey && (opened || journey.panel === "settlement") &&
+        <div hidden={journey.panel !== "settlement"}><InternalMonths l={l} focused/></div>}
+      {!journey && !selected && <InternalMonths l={l} />}
       {!inspect && sources}
     </div>
   );

@@ -3,6 +3,18 @@ import type { Locale } from "../../../shared/types";
 export const screenCopyReview = { en: "source", ko: "draft-needs-tw-review", ar: "draft-needs-tw-review" } as const;
 
 const copy = {
+  "journey.title": ["Manage connections", "연결 관리", "إدارة الاتصالات"],
+  "journey.list": ["Connections", "연결 목록", "الاتصالات"],
+  "journey.history": ["Received inputs", "수집 내역", "المدخلات المستلمة"],
+  "journey.schedule": ["Automatic collection", "자동 수집", "الجمع التلقائي"],
+  "journey.sources": ["Registered sources", "등록된 수집 원천", "مصادر الجمع المسجلة"],
+  "journey.settlement": ["Monthly settlement", "월 정산", "التسوية الشهرية"],
+  "journey.invoices": ["Invoice automation", "청구서 자동 발행", "الإصدار التلقائي للفواتير"],
+  "journey.add": ["Add connection", "연결 추가", "إضافة اتصال"],
+  "journey.details": ["View details", "상세 보기", "عرض التفاصيل"],
+  "journey.demo": ["Demo data", "데모 데이터", "البيانات التجريبية"],
+  "journey.loading": ["Checking invoice settings…", "청구서 설정 확인 중…", "جارٍ التحقق من إعدادات الفواتير…"],
+  "journey.unavailable": ["Invoice settings are unavailable.", "청구서 설정을 사용할 수 없습니다.", "إعدادات الفواتير غير متاحة."],
   "start.rename": ["Connection name", "연결 이름", "اسم الاتصال"],
   "start.prep": ["How to start collecting costs", "비용 수집까지 3단계", "ثلاث خطوات لجمع بيانات التكلفة"],
   "start.payer": ["Enter your 12-digit AWS account ID and choose the cost scope.", "AWS 계정 ID 12자리를 입력하고 수집 범위를 선택하세요.", "أدخل معرّف حساب AWS المكوّن من 12 رقمًا وحدّد نطاق التكاليف."],

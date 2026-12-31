@@ -111,7 +111,7 @@
     }
   }
 
-  .service-shell #main.planning-main[data-page]:not([data-page="U01"]) #content:not(.pf-wrap):not(:has(> .b08r-screen > .b08r-month)),
+  .service-shell #main.planning-main[data-page]:not([data-page="U01"]) #content:not(.pf-wrap):not(:has(> .b08r-screen > .b08r-month, > .connection-choice)),
   .service-shell #main[data-page="B08"] #content .b08r-month > :is(.b08r-summary, .b08r-table-area, .b08r-split, .b08r-close, .b08r-month-details, .b08r-notes),
   .recipient main > :is(.recipient-body, .recipient-empty, .recipient-inquiries),
   .service-access .service-main .service-task {

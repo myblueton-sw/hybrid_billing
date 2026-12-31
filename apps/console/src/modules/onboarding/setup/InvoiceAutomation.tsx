@@ -90,7 +90,7 @@ const load = async (api: AdminClient, after = "") => {
   return data as Page;
 };
 
-export function InvoiceAutomation({ l, user }: { l: Locale; user: string }) {
+export function InvoiceAutomation({ l, user, onAvailable }: { onAvailable?: (ok:boolean) => void; l: Locale; user: string }) {
   const api = useAdminClient();
   const t = text(l);
   const [open, setOpen] = useState(false);
@@ -99,16 +99,16 @@ export function InvoiceAutomation({ l, user }: { l: Locale; user: string }) {
     let current = true;
     load(api).then(
       () => {
-        if (current) setVisible(true);
+        if (current) { setVisible(true); onAvailable?.(true); }
       },
       () => {
-        if (current) setVisible(false);
+        if (current) { setVisible(false); onAvailable?.(false); }
       },
     );
     return () => {
       current = false;
     };
-  }, [api]);
+  }, [api, onAvailable]);
   const title = t(
     "Invoice automation",
     "청구서 자동 발행",

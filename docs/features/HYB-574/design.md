@@ -52,3 +52,7 @@ The owner requested a simple, working connection screen. Change pending for S02:
 ### Activation design review
 
 Independent contract review passed for fresh aliases. In manual mode reject any prior schedule record for the alias in the installation-bound database while holding the approval lock. Preserve the automatic default, compute the credential binding after the flag, and test both modes. Never interrupt a pending command with polling. Clear ambiguous or stale choices and require a fresh explicit action. Fable 5.2 passed the direction and specified a labelled 480 px selector for multiple accounts, a masked single account otherwise, period and interval, one explicit start action, live status, a collapsed administrator checklist in the 360 px column and secondary links below. Stack on narrow screens with 44 px controls and no selected row fill. Keep activation outside the disclosure.
+
+## Provider depth review after 81eac5e1
+
+The owner asks whether each connection actually works through every level. Root owns a bounded QA report in this folder. Reuse accepted design and code evidence. No product change planned. Compare the 21 identities in the profile catalog and approval tool. Exercise service selection, staged source activation, provider read, receipts, repeats and cost navigation with an isolated seed-none server using the existing offline provider fixtures. Record actual coverage and missing dependencies separately from live provider access. Inspect negative tests and billing limitations. No remote provider credentials or traffic.

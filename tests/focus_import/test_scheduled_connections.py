@@ -38,10 +38,10 @@ def request(base, *providers):
     )
 
 
-def provision(base, p, alias="ops"):
+def provision(base, p, alias="ops", *, manual=False):
     c = config(p)
     key = p + "--" + alias
-    binding = approve(base, key, c)
+    binding = approve(base, key, c, manual_start=manual)
     if binding:
         folder = base.with_name(base.name + "-focus-credentials")
         folder.mkdir(mode=0o700, exist_ok=True)
@@ -103,16 +103,28 @@ def retry(a, key):
 
 
 @pytest.mark.parametrize("p", sorted(FIELDS))
-def test_connect_and_schedule(tmp_path, p, monkeypatch):
+@pytest.mark.parametrize("manual", [False, True])
+def test_connect_and_schedule(tmp_path, p, monkeypatch, manual):
     base = tmp_path / "data"
     base.mkdir(mode=0o700)
-    path, _ = provision(base, p)
+    path, _ = provision(base, p, manual=manual)
     if p == "gcp":
         monkeypatch.setenv("HB_SCHEDULE_GCP__OPS_CREDENTIALS", "synthetic")
     assert bool(path) == (p not in ("aws", "gcp", "oci"))
     key = p + "--ops"
     q = request(base, p)
     a = Schedule(q)
+    if manual:
+        a.tick()
+        item = next(x for x in a.view()["items"] if x["id"] == key)
+        assert item["status"] == "ready" and not item["enabled"]
+        assert item["attempts"] == 0 and not a.costs()["entries"]
+        with pytest.raises(Hold, match="conflict"):
+            a.change(key, "start", item["revision"], "0" * 64)
+        a.change(key, "start", item["revision"], item["pin"])
+        with pytest.raises(Hold, match="conflict"):
+            a.change(key, "start", item["revision"], item["pin"])
+        assert a.get(key)["status"] == "queued"
     with (
         patch.object(FirstRead, "request", remote),
         patch("modules.focus_import.delivery_stream.bucket_reader", listing),
@@ -287,3 +299,19 @@ def test_native_monthly_export(tmp_path, folder):
         assert retry(a, key)["status"] == "scope"
         assert a.costs() == original
         assert reads[5:].count(part) == 1
+
+@pytest.mark.parametrize("primary", ["", "123456789012"])
+def test_manual_approval_rejects_reused_alias(tmp_path, primary):
+    tmp_path.chmod(0o700)
+    key = "cloudflare--ops"
+    cfg = config("cloudflare")
+    binding = approve(tmp_path, key, cfg, primary, manual_start=True)
+    q = dict(request(tmp_path, "cloudflare"), primary=primary)
+    a = Schedule(q)
+    assert binding == sources.credential_binding(tmp_path, key, a.primary, a.profile(key))
+    item = next(x for x in a.view()["items"] if x["id"] == key)
+    a.change(key, "start", 0, item["pin"])
+    a.db.close()
+    (tmp_path / "focus-approved" / (key + ".json")).unlink()
+    with pytest.raises(Hold, match="existing"):
+        approve(tmp_path, key, cfg, primary, manual_start=True)

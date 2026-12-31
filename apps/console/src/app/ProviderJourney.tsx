@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { ConnectionActivation } from "./ConnectionActivation";
+import { useEffect, useState } from "react";
 import { text } from "../shared/copy";
 import type { Locale } from "../shared/types";
 import { Button } from "../shared/controls/Button";
@@ -54,15 +55,20 @@ type Base = {
   restricted?: boolean;
 };
 type Props = Base &
-  Pick<ReturnType<typeof useSchedule>, "view" | "error" | "available" | "load">;
+  Pick<
+    ReturnType<typeof useSchedule>,
+    "view" | "error" | "available" | "load" | "busy"
+  >;
 export function ProviderEntry({ csrf, ...props }: Base & { csrf: string }) {
-  const { available, load, view, error } = useSchedule(
+  const { available, load, view, error, busy } = useSchedule(
     csrf,
     props.demo,
     props.native,
     !!props.restricted,
   );
-  return <ProviderJourney {...{ ...props, available, load, view, error }} />;
+  return (
+    <ProviderJourney {...{ ...props, available, load, view, error, busy }} />
+  );
 }
 
 export function ProviderJourney({
@@ -75,6 +81,7 @@ export function ProviderJourney({
   error,
   available,
   load,
+  busy,
 }: Props) {
   const t = (en: string, ko: string, ar: string) => text(l, en, ko, ar);
   const { label, time } = scheduleText(l);
@@ -102,6 +109,12 @@ export function ProviderJourney({
       ids.includes(x.id.split("--")[0]),
   );
   const accounts = approved.filter((x) => x.id.split("--")[0] === selected);
+  const [requireChoice, setRequireChoice] = useState(false);
+  const unavailable =
+    !!error || !!view?.inactive || (!!view && accounts.length === 0);
+  useEffect(() => {
+    if (current && unavailable) setRequireChoice(true);
+  }, [current?.id, unavailable]);
   const matches = providers.filter((p) =>
     [p.name, p.method, p.info.scope, p.id, p.info.method]
       .join(" ")
@@ -114,27 +127,33 @@ export function ProviderJourney({
     "بيانات تجريبية فقط دون الاتصال بالسحابة.",
   );
   const check =
-    restricted || error === "403" || error === "401"
+    error === "409"
       ? t(
-          "Contact the workspace administrator to check collection access.",
-          "작업 공간 관리자에게 자동 수집 권한을 확인하세요.",
-          "راجع مسؤول مساحة العمل للتحقق من صلاحية الجمع.",
+          "The connection changed. Refresh and review the account again.",
+          "연결 정보가 바뀌었습니다. 새로고침 후 계정을 다시 확인하세요.",
+          "تغيّر الاتصال. حدّث الصفحة وتحقق من الحساب مجددًا.",
         )
-      : error
+      : restricted || error === "403" || error === "401"
         ? t(
-            "Could not load accounts. Check the collector and your session.",
-            "계정을 불러올 수 없습니다. 수집기와 로그인 상태를 확인하세요.",
-            "تعذر تحميل الحسابات. تحقق من أداة الجمع والجلسة.",
+            "Contact the workspace administrator to check collection access.",
+            "작업 공간 관리자에게 자동 수집 권한을 확인하세요.",
+            "راجع مسؤول مساحة العمل للتحقق من صلاحية الجمع.",
           )
-        : !view
-          ? t("Checking accounts…", "계정 확인 중…", "جارٍ فحص الحسابات…")
-          : view.inactive
-            ? t(
-                "Ask the server administrator to enable the collection worker.",
-                "서버 관리자에게 자동 수집기 활성화를 요청하세요.",
-                "اطلب من مسؤول الخادم تفعيل عامل الجمع.",
-              )
-            : null;
+        : error
+          ? t(
+              "Could not load accounts. Check the collector and your session.",
+              "계정을 불러올 수 없습니다. 수집기와 로그인 상태를 확인하세요.",
+              "تعذر تحميل الحسابات. تحقق من أداة الجمع والجلسة.",
+            )
+          : !view
+            ? t("Checking accounts…", "계정 확인 중…", "جارٍ فحص الحسابات…")
+            : view.inactive
+              ? t(
+                  "Ask the server administrator to enable the collection worker.",
+                  "서버 관리자에게 자동 수집기 활성화를 요청하세요.",
+                  "اطلب من مسؤول الخادم تفعيل عامل الجمع.",
+                )
+              : null;
   const status = check && (
     <div className="pj-line" role={error ? "alert" : "status"}>
       {check}
@@ -436,33 +455,12 @@ export function ProviderJourney({
               )}
             </p>
           )}
-          <h3>
-            {t(
-              "Select a billing account",
-              "청구 계정 선택",
-              "اختر حساب الفوترة",
-            )}
-          </h3>
           {status ??
             (accounts.length ? (
-              <>
-                {accounts.map((x) => (
-                  <a
-                    key={x.id}
-                    className="pj-account"
-                    data-schedule-id={x.id}
-                    href={href({ schedule: "1", connection: x.id })}
-                  >
-                    <strong>
-                      <bdi dir="ltr">{connectionLabel(x)}</bdi>
-                    </strong>
-                    <span>{label(x)}</span>
-                    <span>
-                      {t("Review scope", "수집 범위 확인", "مراجعة النطاق")}
-                    </span>
-                  </a>
-                ))}
-              </>
+              <ConnectionActivation
+                {...{ l, demo, accounts, busy, load, requireChoice }}
+                manage={(connection) => href({ schedule: "1", connection })}
+              />
             ) : (
               <div className="pj-line">
                 <p>
@@ -477,30 +475,15 @@ export function ProviderJourney({
                 </Button>
               </div>
             ))}
-          {selected === "aws" && !schedule && (
-            <a className="cloud-primary-link" href={href({ setup: "manual" })}>
-              {t("Set up AWS export", "AWS 내보내기 설정", "إعداد تصدير AWS")}
-            </a>
-          )}
-          {guide && (
-            <a href={guide} target="_blank" rel="noreferrer">
-              {t(
-                "Provider instructions",
-                "공급사 설정 안내",
-                "تعليمات المزوّد",
-              )}{" "}
-              ↗
-            </a>
-          )}
         </div>
-        <aside>
-          <h3>
+        <details className="pj-help">
+          <summary>
             {t(
               "Administrator checklist",
               "관리자 준비 사항",
               "قائمة تحقق المسؤول",
             )}
-          </h3>
+          </summary>
           <label>
             {t("Purpose for checklist", "요청 목적", "غرض الطلب")}
             <select
@@ -543,7 +526,25 @@ export function ProviderJourney({
             {t("Copy checklist", "준비 사항 복사", "نسخ قائمة التحقق")}
           </Button>
           <span role="status">{copied}</span>
-        </aside>
+        </details>
+        <div className="pj-links">
+          {" "}
+          {selected === "aws" && !schedule && (
+            <a className="pj-export" href={href({ setup: "manual" })}>
+              {t("Set up AWS export", "AWS 내보내기 설정", "إعداد تصدير AWS")}
+            </a>
+          )}
+          {guide && (
+            <a href={guide} target="_blank" rel="noreferrer">
+              {t(
+                "Provider instructions",
+                "공급사 설정 안내",
+                "تعليمات المزوّد",
+              )}{" "}
+              ↗
+            </a>
+          )}
+        </div>
       </div>
     </section>
   );

@@ -142,6 +142,8 @@ This mode excludes persistent demo state, the USD reconciliation fixture, replay
 
 To verify provider collection independently, follow [scheduled collection setup](../features/HYB-538/focus-onboarding.md#scheduled-collection) with the worker environment and both server options. Open **Manage connections → Add connection**, choose the service and verify the exact account and window. If the worker is unavailable, enable it on the host and refresh. For pending approval, follow the provider checklist and provision the approved identity privately. Check the first verified delivery and a subsequent unattended check. Sample deliveries cannot validate a production grant.
 
+To let the administrator start collection in the console, add `--manual-start` to the server approval command for a new source. For example, use `python tools/focus_approve.py --data DATA --connection azure--ops --approve --manual-start` after provisioning the worker identity. Replace DATA with the private service data directory. Use a fresh alias that has never been scheduled. In **Add connection**, select Microsoft Azure, verify the masked account and date range and choose **Connect and start collection**. Without the flag, newly approved sources retain automatic startup. Never enter credentials in the console.
+
 ## Monthly scheduling
 
 For the isolated invoice host above, add `--invoice-plan-dir` with an existing owner-only directory outside ephemeral data. Keep that directory fixed and backed up across restarts. Put one private file named `plan-<contract>.json` there per participating contract. Use this field order and the exact identifiers from the approved draft.

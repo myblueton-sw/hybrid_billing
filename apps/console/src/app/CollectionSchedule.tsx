@@ -65,7 +65,7 @@ export function CollectionSchedule({
         action,
       });
   };
-  const { label, time } = scheduleText(l);
+  const { label, time, interval } = scheduleText(l);
   const number = (n?: number) => (n === undefined ? "—" : n.toLocaleString(l));
   const headings = [
     t("Service", "서비스", "الخدمة"),
@@ -96,7 +96,7 @@ export function CollectionSchedule({
     return (
       <section className="fs-schedule">
         <ProviderJourney
-          {...{ l, demo, native, view, available, error, load }}
+          {...{ l, demo, native, view, available, error, load, busy }}
           params={new URLSearchParams(location.hash.split("?")[1])}
           mode="schedule"
         />
@@ -215,17 +215,7 @@ export function CollectionSchedule({
           <div className="fs-bar fs-meta">
             <div>
               <span>{t("Check interval", "확인 주기", "فترة الفحص")}</span>
-              <strong>
-                {item.seconds === 30
-                  ? t("30 seconds", "30초", "30 ثانية")
-                  : item.seconds === 900
-                    ? t("15 minutes", "15분", "15 دقيقة")
-                    : item.seconds === 3600
-                      ? t("Hourly", "매시간", "كل ساعة")
-                      : item.seconds === 21600
-                        ? t("Every six hours", "6시간", "كل ست ساعات")
-                        : t("Daily", "매일", "يوميًا")}
-              </strong>
+              <strong>{interval(item.seconds)}</strong>
             </div>
             <div>
               <span>{t("Next check", "다음 확인", "الفحص التالي")}</span>
@@ -260,8 +250,12 @@ export function CollectionSchedule({
                 <bdi dir="ltr">
                   {item.start} – {item.end}
                 </bdi>{" "}
-                {t("(end excluded)", "(종료일 제외)", "(باستثناء النهاية)")} ·{" "}
-                {t("Checks", "확인 횟수", "الفحوص")}{" "}
+                {t(
+                  "(UTC dates only, times omitted)",
+                  "(UTC 기준 날짜, 시각 생략)",
+                  "(تواريخ UTC دون الأوقات)",
+                )}{" "}
+                · {t("Checks", "확인 횟수", "الفحوص")}{" "}
                 <bdi data-attempts={item.attempts}>{number(item.attempts)}</bdi>
                 {item.last &&
                   objectSources.has(provider) &&

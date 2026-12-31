@@ -41,9 +41,11 @@ export function useSchedule(
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
+  const submitting = useRef(false);
   const load = useCallback(
     async (command?: object) => {
-      if (skip) return;
+      if (skip || submitting.current) return;
+      submitting.current = !!command;
       pending.current?.abort();
       const ac = new AbortController();
       pending.current = ac;
@@ -66,6 +68,7 @@ export function useSchedule(
         if (!ac.signal.aborted) {
           setView(result);
           setError("");
+          return result;
         }
       } catch (e) {
         if (!ac.signal.aborted) {
@@ -73,6 +76,7 @@ export function useSchedule(
           setError(e instanceof Error ? e.message : "failed");
         }
       } finally {
+        if (pending.current === ac) submitting.current = false;
         if (!ac.signal.aborted) setBusy(false);
       }
     },
@@ -168,5 +172,15 @@ export function scheduleText(l: Locale) {
       ? new Date(n * 1000).toISOString().slice(0, 19).replace("T", " ") + " UTC"
       : "—";
 
-  return { time, label };
+  const interval = (seconds: number) =>
+    (
+      ({
+        30: t("30 seconds", "30초", "30 ثانية"),
+        900: t("15 minutes", "15분", "15 دقيقة"),
+        3600: t("Hourly", "매시간", "كل ساعة"),
+        21600: t("Every six hours", "6시간마다", "كل ست ساعات"),
+        86400: t("Daily", "매일", "يوميًا"),
+      }) as Record<number, string>
+    )[seconds] ?? "—";
+  return { time, label, interval };
 }

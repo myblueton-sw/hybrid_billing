@@ -172,7 +172,7 @@ try {
       await page.goBack();
       await search.fill("");
       await page.locator('[data-connector="aws"]').click();
-      await page.locator(".connection-choice .cloud-primary-link").click();
+      await page.locator(".connection-choice .pj-export").click();
       await page.locator(".cloud-wizard").waitFor();
       await page.goBack();
       await page.locator(".connection-choice").waitFor();
@@ -226,6 +226,9 @@ try {
   const scheduleApi = "**/api/v1/demo/focus-schedule";
   const methods = [];
   let failure = false;
+  let conflict = true;
+  let activated = false;
+  let coverage = "both";
   const fixture = (id, account) => ({
     id,
     account,
@@ -241,15 +244,39 @@ try {
   });
   await page.route(scheduleApi, (route) => {
     methods.push(route.request().method());
+    if (route.request().method() === "POST") {
+      assert.deepEqual(route.request().postDataJSON(), {
+        action: "start",
+        provider: "gcp--west",
+        revision: 1,
+        pin: "a".repeat(64),
+      });
+      if (conflict) return route.fulfill({ status: 409, json: {} });
+      activated = true;
+    }
     return failure
       ? route.fulfill({ status: 403, json: {} })
       : route.fulfill({
           json: {
-            items: [
-              fixture("gcp--east", "1234"),
-              fixture("gcp--west", "5678"),
-              { id: "azure", status: "approval" },
-            ],
+            items:
+              coverage === "empty"
+                ? []
+                : [
+                    ...(coverage !== "west"
+                      ? [fixture("gcp--east", "1234")]
+                      : []),
+                    ...(coverage === "east"
+                      ? []
+                      : [
+                          {
+                            ...fixture("gcp--west", "5678"),
+                            ...(activated
+                              ? { status: "queued", enabled: true, revision: 2 }
+                              : {}),
+                          },
+                        ]),
+                    { id: "azure", status: "approval" },
+                  ],
           },
         });
   });
@@ -258,11 +285,37 @@ try {
   assert.equal(await page.locator(".pj-row").count(), 2);
   await list.click();
   await page.locator('[data-connector="gcp"]').click();
-  const accounts = page.locator(".pj-account");
-  await accounts.first().waitFor();
-  assert.equal(await accounts.count(), 2);
-  assert.equal(await page.locator("[data-action=start]").count(), 0);
-  await accounts.last().click();
+  const accounts = page.locator('[data-field="activation-account"]');
+  await accounts.waitFor();
+  assert.equal(await accounts.inputValue(), "");
+  const start = page.locator('[data-action="activate"]');
+  assert.equal(await start.count(), 0);
+  await accounts.selectOption("gcp--west");
+  assert.deepEqual([...new Set(methods)], ["GET"]);
+  await start.click();
+  await page.locator(".pj-focus [role=alert]").waitFor();
+  assert.equal(await start.count(), 0);
+  coverage = "east";
+  await page.locator(".pj-focus [role=alert] button").click();
+  await accounts.waitFor();
+  assert.equal(await accounts.inputValue(), "");
+  assert.equal(await accounts.locator("option").count(), 2);
+  await accounts.selectOption("gcp--east");
+  coverage = "empty";
+  await page.locator(".pj-activation [data-action=refresh]").click();
+  await page.getByText(/승인된 계정이 없습니다/).waitFor();
+  coverage = "west";
+  await page.locator(".pj-focus .pj-line button").click();
+  await accounts.waitFor();
+  assert.equal(await accounts.inputValue(), "");
+  assert.equal(await start.count(), 0);
+  await accounts.selectOption("gcp--west");
+  conflict = false;
+  coverage = "both";
+  await start.click();
+  await page.locator('.pj-activation [data-state="queued"]').waitFor();
+  assert.equal(await start.count(), 0);
+  await page.locator('.pj-activation [data-schedule-id="gcp--west"]').click();
   const account = page.locator('[data-field="account"]');
   await account.waitFor();
   assert.equal(await account.inputValue(), "gcp--west");
@@ -281,7 +334,7 @@ try {
   await page.locator(".pj-focus .pj-line button").click();
   await page.locator(".pj-focus [role=alert]").waitFor();
   assert.equal(await accounts.count(), 0);
-  assert.deepEqual([...new Set(methods)], ["GET"]);
+  assert.equal(methods.filter((m) => m === "POST").length, 2);
   await page.unroute(scheduleApi);
   assert.deepEqual(errors, []);
 } finally {

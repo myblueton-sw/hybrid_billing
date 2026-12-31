@@ -25,7 +25,7 @@
         font-size: var(--text-14);
         line-height: var(--text-14-lh);
       }
-      & :is(.customer-types > summary, .o03-filter-fold > summary, .o01-filters-toggle, .pricing-route a, .o04-stack a, .b08r-row-link) {
+      & :is(.customer-types > summary, .o03-filter-fold > summary, .o01-filters-toggle, .pricing-route a, .o04-stack a) {
         display: inline-flex;
         align-items: center;
         gap: var(--space-8);
@@ -204,4 +204,34 @@
       }
     }
   }
+}
+
+.service-shell #main > .back-to-top {
+  justify-self: start;
+  align-self: start;
+  inline-size: fit-content;
+  min-block-size: 44px;
+  margin-block-start: var(--space-12);
+  padding-inline: var(--space-12);
+  border: 1px solid var(--border-input);
+  border-radius: 0;
+  background: var(--surface-base);
+  color: var(--text-link);
+  font: inherit;
+  cursor: pointer;
+}
+.service-shell #main > .back-to-top:hover { text-decoration: underline; }
+.service-shell #main:focus-visible,
+.service-shell #main > .back-to-top:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -2px;
+}
+@media print {
+  .service-shell #main > .back-to-top { display: none; }
+}
+.service-shell #main .support-panel { border-radius: 0; }
+.service-shell #main .support-panel > a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
 }

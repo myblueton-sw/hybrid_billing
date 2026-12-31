@@ -3,7 +3,7 @@ type: Reference
 title: Console menu and action reference
 description: Screen names, routes, related work, profile differences and unavailable actions.
 status: draft
-ticket: HYB-568
+ticket: HYB-571
 updated: 2026-12-31
 ---
 
@@ -16,6 +16,8 @@ Search by the Korean label, English label, screen ID or hash route. Each ID open
 The tables use [service navigation](../../apps/console/src/app/service-ia.ts) and [screen purposes](../../apps/console/src/planning/purposes.ts) for the MSP profile. The purpose describes the intended task. A **pending** entry opens an interim panel for administrators. Its arrow points to related work available from that panel. Other entries can depend on the session, service mode and data. See [dispatch rules](../../apps/console/src/app/ScreenBody.tsx) and [interim destinations](../../apps/console/src/app/interim-panels.ts).
 
 [Navigation](../../apps/console/src/app/ServiceNavigation.tsx) filters entries by the allowed set. A related screen normally opens under its parent. If the parent is hidden, an allowed child may appear directly. Blank sections disappear. Home and Reports link directly.
+
+Long administrator pages have a **Back to top** button after the content. It returns keyboard focus to the main area and keeps the current URL and filters. Under **Help**, choose **Contribution and support** for the project repository.
 
 ## Profile differences
 
@@ -132,6 +134,8 @@ Order for `single_enterprise` is B03 → S04 → B01 → B06 → B07.
 | [B07](../../apps/console/src/modules/pricing/screens.json) | 마켓플레이스 / Marketplace | `#/marketplace` | Direct entry | Review marketplace transactions and how they enter billing. |
 
 ## 데이터 수집 / Data collection
+
+On the demo **Connections** page, expand **FOCUS · Monthly settlement** to choose a source or review internal charges. Closing the section keeps the current selection while you stay on the page. **View registered sources** opens registration evidence. Direct registration links show that evidence above the cloud list. The invoice automation settings remain separate from settlement.
 
 Administrators can open **Automatic collection** at `#/onboarding?schedule=1`. Choose a service and billing account to check the last successful delivery, retry or pause that account. The cost and monthly billing links on the same row retain the connection. For server-managed credentials, the operator can [configure file rotation](../features/HYB-538/focus-onboarding.md#rotating-credentials) without entering secrets in the console. A connection waiting for its first file has no verified cost yet. In the scheduled cost explorer, choose the provider, billing account, UTC collection window and billing month with currency. The end date is exclusive. The monthly input view retains these selections and excludes estimates, usage-only reports and unassigned periods. The UTC dates can differ from the provider’s billing calendar. Check the [provider rules and examples](../features/HYB-538/provider-contracts.md) before comparing month totals. Verified supplier costs remain provisional until close. The demo worker fills four months from November 2025 through February 2026 for two accounts per provider. The 50,002-row stress test stops collection for the selected account and leaves monthly costs unchanged. Resume collection to continue. See [provider permissions and scheduled collection](../features/HYB-538/focus-onboarding.md#scheduled-collection) for the installation steps and exclusions.
 

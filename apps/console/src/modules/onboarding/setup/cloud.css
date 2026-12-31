@@ -870,3 +870,25 @@
   min-block-size: 32px;
   font-weight: var(--weight-strong);
 }
+
+#main #content .cloud-area > details.cloud-rest {
+  border-block-start: 1px solid var(--border-divider);
+}
+#main #content .cloud-area > .cloud-rest > summary {
+  box-sizing: border-box;
+  min-block-size: 44px;
+  padding-block: var(--space-12);
+  cursor: pointer;
+  color: var(--text-link);
+  font-weight: var(--weight-strong);
+}
+#main #content .cloud-area > .cloud-rest > summary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -2px;
+}
+#main #content .cloud-area > .cloud-rest[open] {
+  padding-block-end: var(--space-16);
+}
+#main #content .cloud-area > .im-panel p { max-inline-size: 72ch; }
+#main #content .cloud-area > .im-panel select { max-inline-size: min(100%, 240px); }
+#main #content .cloud-area > .cloud-rest :is(.button, select, input) { border-radius: 0; }

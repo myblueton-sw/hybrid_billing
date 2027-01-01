@@ -12,7 +12,7 @@ export type Subscription={id:string;provider:string;label:string;state:string;ne
 type Invite={id:string;email:string;draft:string;state:string;until:string};
 export type Book={file?:FileView;revision:number;invites:Invite[];customers:Customer[];contracts:Stored[];drafts:Draft[]};
 type Line={account:string;sub:string;key:string;period:string;currency:string;amount:string;service:string};
-type Result={showback?:import("./showback/model").Data;book?:Omit<Book,"drafts">&{drafts:(Omit<Draft,"contract">&{contract:string})[]};sources?:Subscription[];link?:string;choices?:{id:string;label:string}[];lines?:Line[]};
+type Result={settlement?:import("./showback/Settlement").Result;showback?:import("./showback/model").Data;book?:Omit<Book,"drafts">&{drafts:(Omit<Draft,"contract">&{contract:string})[]};sources?:Subscription[];link?:string;choices?:{id:string;label:string}[];lines?:Line[]};
 const empty:Book={revision:0,invites:[],customers:[],contracts:[],drafts:[]};
 export const partyName=(x:Customer)=>x.alias?x.name+" · "+x.alias:x.name;
 export const customerName=(book:Book,id:string)=>partyName(book.customers.find(x=>x.id===id)!);

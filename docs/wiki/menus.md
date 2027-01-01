@@ -31,6 +31,12 @@ The [session profile](../../apps/console/src/service/api.ts) determines the labe
 
 On O04, select a customer in MSP mode, a department in enterprise mode or a group company in group mode to [review inquiries by month](../../apps/console/src/modules/organizations/pages/customer-hub/List.tsx).
 
+## Personal monthly settlement
+
+Private administrators can open **Personal costs → Monthly settlement** at `#/billing-runs`. Select a connection, month and currency. **Cost mapping** opens the same selection in Costs by service. Register the service, organization and cost center, choose the rule scope and check its impact. Return to Monthly settlement to verify amounts including discounts.
+
+The current UTC month is a preview. Unresolved assignments prevent saving. For a past month, review the selected connection and total, confirm the allocations and save an internal statement. The saved time is in UTC. The Arabic caption separates the calendar date from the 24-hour time. A changed calculation can be compared with the last saved version. This action does not close a period or issue an invoice. The scheduled input route `#/billing-runs?schedule=1` remains a source view. See the [private panel](../../apps/console/src/app/showback/Settlement.tsx).
+
 ## Compare costs in the demo portfolio
 
 On **Home**, select multiple providers, billing accounts or business services. MSP users can also select multiple customers. The [filters](../../apps/console/src/app/PortfolioFilters.tsx) update immediately. A row can match any selection in one field and must match every field in use. For example, selecting AWS and Google Cloud plus two customers limits the results to those providers for those customers.

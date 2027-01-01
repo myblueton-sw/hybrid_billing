@@ -71,7 +71,7 @@ export default function ServiceNavigation({
     ? current
     : active;
   if(privateAdmin) {
-    const menu=business?["O04","O03","I01","S02"]:["U01","I01","S04","B03","S01","S02","S03","R01"];
+    const menu=business?["O04","O03","I01","S02"]:["U01","I01","S04","B03","B08","S01","S02","S03","R01"];
     return <nav className="service-navigation" aria-label={local(locale,["서비스 메뉴","Service navigation","تنقل الخدمة"])}>
       <div className="service-business">{menu.map(id=>{
         const entry=entries.find(s=>s.id===id);
@@ -79,7 +79,7 @@ export default function ServiceNavigation({
         const changes={billing:business?"business":"",...schedule(entry.path)};
         return <div key={id} className="service-direct" data-owner-item={id} data-section={id==="S03"?"data":id==="I01"?"billing":sectionFor(id)?.key}>
           <a href={planningUrl(entry.path,query,changes)} aria-current={active===id?"page":undefined} onClick={e=>{e.preventDefault();onNavigate(entry.path,changes);}}>
-            <span>{id==="B03"?local(locale,["서비스별 비용","Costs by service","التكاليف حسب الخدمة"]):id==="R01"?analysisTitle(locale):id==="I01"?invoiceTitle(locale,business):id==="S02"?local(locale,["계정 추가","Add account","إضافة حساب"]):local(locale,screenLabel(id,profile))}</span>
+            <span>{id==="B08"?local(locale,["월 정산","Monthly settlement","التسوية الشهرية"]):id==="B03"?local(locale,["서비스별 비용","Costs by service","التكاليف حسب الخدمة"]):id==="R01"?analysisTitle(locale):id==="I01"?invoiceTitle(locale,business):id==="S02"?local(locale,["계정 추가","Add account","إضافة حساب"]):local(locale,screenLabel(id,profile))}</span>
           </a>
         </div>;
       })}</div>

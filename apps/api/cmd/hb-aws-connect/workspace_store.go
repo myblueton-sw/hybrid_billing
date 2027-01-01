@@ -51,11 +51,12 @@ type books struct {
 	Invites   []inviteRecord `json:"invites"`
 }
 type journal struct {
-	Catalog catalog
-	Binding string
-	Book    books
-	Digests map[string]string
-	Sources []subscription
+	Settlements map[string][]internalMonth `json:",omitempty"`
+	Catalog     catalog
+	Binding     string
+	Book        books
+	Digests     map[string]string
+	Sources     []subscription
 }
 type workspace struct {
 	fenced                bool

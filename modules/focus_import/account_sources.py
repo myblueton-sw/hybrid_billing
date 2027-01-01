@@ -83,6 +83,7 @@ def sources(base, catalog, owner, workspace):
 
 def window(c, period=None):
     cfg = dict(c)
+    cfg.pop("primaryConsole", None)
     cfg.pop("autoStart", None)
     cfg.pop("credentialFile", None)
     local = cfg.pop("localDelivery", False)

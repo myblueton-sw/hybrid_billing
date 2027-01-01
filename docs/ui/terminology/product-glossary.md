@@ -11,6 +11,7 @@ The owner requested continuous TW review on 2026-11-04 and questioned `원가 �
 
 | Concept ID / canonical alias | Preferred KO | Preferred EN | AR candidate | Definition and forbidden implications | Current scope |
 | --- | --- | --- | --- | --- | --- |
+| personal-internal-month | 월 정산 | Monthly settlement | التسوية الشهرية | Save an internal statement for one past month, source and currency. No closing, invoice or posting. | [Private B08](../../../apps/console/src/app/showback/Settlement.tsx) |
 | connection-management | 연결 관리 | Manage connections | إدارة الاتصالات | Inspect cloud setups and deliveries. Entry does not confer edit rights. | [S01](../../features/HYB-574/design.md) |
 | connection-add | 연결 추가 | Add connection | إضافة اتصال | Choose a setup path. Creating a setup does not confirm data access. | S01, S02 |
 | setup-resume | 설정 계속하기 | Continue setup | متابعة الإعداد | Return to an unfinished choice. The detail read determines editability. | S01 |

@@ -180,7 +180,9 @@ func readConnection(path string) (Connection, error) {
 	return conn, nil
 }
 
-func readPrivate(path string) ([]byte, error) {
+func readPrivate(path string) ([]byte, error) { return readPrivateLimit(path, maxSecretBytes) }
+
+func readPrivateLimit(path string, limit int) ([]byte, error) {
 	if err := privateFile("secrets-dir", path); err != nil {
 		return nil, err
 	}
@@ -189,11 +191,11 @@ func readPrivate(path string) ([]byte, error) {
 		return nil, err
 	}
 	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, maxSecretBytes+1))
+	data, err := io.ReadAll(io.LimitReader(f, int64(limit)+1))
 	if err != nil {
 		return nil, errors.New("secrets-dir: cannot read a secrets file")
 	}
-	if len(data) > maxSecretBytes {
+	if len(data) > limit {
 		return nil, errors.New("secrets-dir: a secrets file is too large")
 	}
 	return data, nil

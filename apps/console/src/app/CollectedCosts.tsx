@@ -1,3 +1,4 @@
+import { useService } from "../service/context";
 import { ProductIntelligence } from "./ProductIntelligence";
 import { CostAssistant } from "./CostAssistant";
 import type { Evidence } from "./cost-assistant";
@@ -82,6 +83,8 @@ export function CollectedCosts({
   demo,
   onState,
 }: Props) {
+  const owner = useService()?.ownerCosts;
+  const scenarios = !billing && !owner;
   const t = (en: string, ko: string, ar: string) => text(l, en, ko, ar);
   const [entries, setEntries] = useState<Entry[]>();
   const [error, setError] = useState(false);
@@ -232,10 +235,10 @@ export function CollectedCosts({
   useEffect(() => {
     onState(JSON.stringify([id, record?.revision, index, error]), [
       billing ? "B08:schedule:input" : "S04:schedule:costs",
-      ...(!billing ? ["S04:schedule:scenario-upload"] : []),
+      ...(scenarios ? ["S04:schedule:scenario-upload"] : []),
       ...(!billing && total && total[2] !== "estimate" ? ["S04:schedule:assistant"] : []),
     ]);
-  }, [id, record?.revision, index, error, billing, onState, total]);
+  }, [id, record?.revision, index, error, billing, scenarios, onState, total]);
   return (
     <>
     <section className="fs-schedule">
@@ -262,9 +265,9 @@ export function CollectedCosts({
         </Button>
       </div>
     </section>
-    {!billing && <ProductIntelligence api={api} csrf={csrf} l={l} />}
+    {scenarios && <ProductIntelligence api={api} csrf={csrf} l={l} />}
     <section className="fs-schedule">
-      {!billing && <details className="fs-group-upload">
+      {scenarios && <details className="fs-group-upload">
         <summary>{t("AWS EC2 · RI and Savings Plans calculator","AWS EC2 · RI 및 Savings Plans 계산기","AWS EC2 · حاسبة RI وSavings Plans")}</summary>
         <CostAssistant api={api} csrf={csrf} demo={demo} l={l}/>
       </details>}

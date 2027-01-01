@@ -6,7 +6,7 @@ import time
 import zlib
 from pathlib import Path
 
-from . import account_sources as connections
+from . import account_sources as connections, primary_console
 from .cost_inputs import CostInputs
 from .charge_model import Controls
 from .provider_period import current_month
@@ -317,6 +317,11 @@ class Schedule:
         else:
             secret = connections.credentials(p, self.workspace)
         w = FirstRead(cfg, self.root, secret)
+        if "primaryConsole" in c:
+            require(w.p == "aws" and w.account == self.primary, "approval")
+            w.primary_delivery = primary_console.delivery(self.base, self.primary, c["primaryConsole"], cfg)
+            _, cfg["inventory"], w.expected_rows, _ = w.primary_delivery
+            w.children = frozenset([self.primary])
         w.local_delivery = c.get("localDelivery") is True
         return w
 
@@ -325,7 +330,10 @@ class Schedule:
         controls = Controls(w.p)
         if w.p in OBJECTS:
             listing = w.sample_listing() if self.demo else None
-            if not self.demo and w.local_delivery:
+            if hasattr(w, "primary_delivery"):
+                def listing():
+                    return primary_console.listing(w)
+            elif not self.demo and w.local_delivery:
 
                 def listing():
                     return connections.approved_listing(self.base, p, w.c)
@@ -436,6 +444,15 @@ class Schedule:
                     state = "approval"
             except Exception:
                 state = "approval"
+            if state == "success" and "primaryConsole" in c:
+                try:
+                    latest = primary_console.delivery(self.base, self.primary, c["primaryConsole"], w.c)
+                    if latest != w.primary_delivery:
+                        state = "waiting"
+                except Hold as error:
+                    state = "waiting" if str(error) == "waiting" else "approval"
+                except (OSError, KeyError, ValueError, TypeError):
+                    state = "approval"
             if state == "success" and c.get("credentialFile"):
                 try:
                     if (

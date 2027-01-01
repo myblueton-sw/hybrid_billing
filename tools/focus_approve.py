@@ -61,7 +61,15 @@ def approve(base, key, c, primary="", *, manual_start=False):
     p = sources.provider(key)
     require(p in FIELDS and re.fullmatch("[a-z0-9]+--[a-z0-9]{1,32}", key), "scope")
     require(isinstance(c, dict), "configuration")
-    needed = set(fields(p, c.get("localDelivery") is True))
+    if c.get("primaryConsole") is True:
+        from modules.focus_import.primary_console import receipt
+
+        require(p == "aws" and set(c) == {"primaryConsole"} and primary, "configuration")
+        _, pin = receipt(base, primary)
+        c = dict(primaryConsole=pin, account=primary, monthly=True, prefix="primary/{month}/")
+        needed = set(c)
+    else:
+        needed = set(fields(p, c.get("localDelivery") is True))
     if p == "vercel" and "org" in c:
         needed.remove("team")
         needed.add("org")
@@ -149,6 +157,7 @@ def main():
     ap.add_argument("--connection", required=True)
     ap.add_argument("--approve", action="store_true", required=True)
     ap.add_argument("--paired", action="store_true")
+    ap.add_argument("--primary-console", action="store_true")
     ap.add_argument(
         "--manual-start",
         action="store_true",
@@ -167,7 +176,11 @@ def main():
     key = args.connection
     p = sources.provider(key)
     require(p in FIELDS, "scope")
-    if sys.stdin.isatty():
+    if args.primary_console:
+        require(args.paired and p == "aws", "scope")
+        owner = input("Existing installation owner account (12 digits): ").strip() if sys.stdin.isatty() else decode(sys.stdin.buffer.read(131073))["ownerAccount"]
+        c = dict(primaryConsole=True, ownerAccount=owner)
+    elif sys.stdin.isatty():
         c = {field: input(field + ": ").strip() for field in fields(p, False)}
         if args.paired:
             c["ownerAccount"] = input(

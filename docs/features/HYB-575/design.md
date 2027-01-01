@@ -16,3 +16,7 @@ The [depth audit](../HYB-574/provider-depth.md) identified two causes. The stand
 ## Integration with PR 1005
 
 On 2027-01-02 the main branch already had a full [worker requirements file](../../../tools/focus-provider-requirements.txt) and shared storage error handling. Retain one set of SDK pins and keep the base console installation separate. Use the shared handler for malformed AWS configuration and check for missing OCI tenancy or region before scope comparison. Retain manual activation and automatic startup coverage. Recheck the combined suites and both installation paths.
+
+## Demo rehearsal on ccd21747
+
+Root will run the private installation path in a disposable local demo with synthetic account approvals, a new administrator, blocked worker sockets and fixture providers. Exercise explicit activation, first collection, status polling, account-specific cost navigation, repeat detection and scheduled checks. Compare persisted receipts and cost classifications. Record only aggregate evidence in this folder. Leave existing installations untouched.

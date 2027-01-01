@@ -194,6 +194,13 @@ class Schedule:
                         }
                     )
                     summary["exhausted"] = s.get("exhausted", False)
+                    if (
+                        self.demo
+                        and not s["enabled"]
+                        and s["status"] == "approval"
+                        and s.get("pin") == pin
+                    ):
+                        summary.update(status="ready", exhausted=False)
             except Exception:
                 summary.update(status="approval", next=0, enabled=False)
             out.append(dict(summary, id=p, seconds=self.interval(p)))
@@ -251,6 +258,38 @@ class Schedule:
             self.db.rollback()
             raise
 
+    def sample_vercel_team(self, key, pin, config):
+        from .charge_model import verified_charges
+
+        project = config["account"] + "-project"
+        first = self.db.execute(
+            "SELECT c.body,r.body FROM cost_inputs c LEFT JOIN receipts r "
+            "USING(provider,pin,revision) WHERE c.provider=? AND c.pin=? "
+            "ORDER BY c.start LIMIT 1",
+            (key, pin),
+        ).fetchone()
+        if first is None:
+            return project
+        body, raw = first
+        require(raw is not None, "partial")
+        receipt = decode(raw)
+        token = receipt["digest"]
+        require(
+            len(token) == 64
+            and set(token) <= set("0123456789abcdef")
+            and receipt.get("projectionHash") == digest(body),
+            "invalid_delivery",
+        )
+        folder = secure_dir(self.root / key)
+        path = secure_dir(folder / pin) / (token + ".jsonl.gz")
+        require(path.is_file() and not path.is_symlink(), "partial")
+        teams = {
+            row.get("SubAccountId")
+            for _, row in verified_charges(path, receipt, config, body)
+        }
+        require(teams in ({"sample"}, {project}), "scope")
+        return teams.pop()
+
     def worker(self, p, s, c):
         cfg = connections.window(c, s.get("period"))
         if self.demo:
@@ -259,6 +298,8 @@ class Schedule:
             base = connections.provider(p)
             if base == "vercel":
                 cfg.pop("org")
+                if self.history:
+                    cfg["team"] = self.sample_vercel_team(p, s["pin"], c)
             if base == "redis" and not self.history:
                 cfg["end"] = "2026-01-03T00:00:00Z"
             rows = self.request["rows"][base]

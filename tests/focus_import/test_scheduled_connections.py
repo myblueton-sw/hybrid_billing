@@ -315,3 +315,56 @@ def test_manual_approval_rejects_reused_alias(tmp_path, primary):
     (tmp_path / "focus-approved" / (key + ".json")).unlink()
     with pytest.raises(Hold, match="existing"):
         approve(tmp_path, key, cfg, primary, manual_start=True)
+
+
+@pytest.mark.parametrize("provider", ["aws", "oci"])
+def test_absent_storage_profile(tmp_path, monkeypatch, provider):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("AWS_CONFIG_FILE", str(tmp_path / "config"))
+    monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(tmp_path / "credentials"))
+    monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
+    monkeypatch.delenv("OCI_CONFIG_FILE", raising=False)
+    pytest.importorskip("boto3" if provider == "aws" else "oci")
+    base = tmp_path / "data"
+    base.mkdir(mode=0o700)
+    provision(base, provider)
+    schedule = Schedule(request(base, provider))
+    schedule.tick()
+    assert schedule.get(provider + "--ops")["status"] == "identity"
+    assert not schedule.costs()["entries"]
+
+
+@pytest.mark.parametrize("provider", ["aws", "oci"])
+@pytest.mark.parametrize(
+    "code,status,state",
+    [
+        ("ExpiredToken", 401, "identity"),
+        ("AccessDenied", 403, "permission"),
+        ("ServiceUnavailable", 503, None),
+    ],
+)
+def test_storage_download_error(provider, code, status, state):
+    from modules.focus_import.first_read import require
+    from modules.focus_import.first_read_sources import bucket_reader
+
+    if provider == "aws":
+        errors = pytest.importorskip("botocore.exceptions")
+        error = errors.ClientError(
+            {"Error": {"Code": code, "Message": "private"}}, "GetObject"
+        )
+    else:
+        errors = pytest.importorskip("oci.exceptions")
+        error = errors.ServiceError(status, code, {}, "private")
+
+    def download(name, limit):
+        raise error
+
+    with patch(
+        "modules.focus_import.first_read_sources.open_bucket",
+        return_value=(["part"], download),
+    ):
+        _, read = bucket_reader(SimpleNamespace(p=provider), require, None, None)
+    with pytest.raises(Hold if state else type(error)) as exc:
+        read("part", 100)
+    if state:
+        assert str(exc.value) == state

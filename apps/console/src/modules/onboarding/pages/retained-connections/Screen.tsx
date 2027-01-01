@@ -54,9 +54,10 @@ function href(
   return "#/connections?" + next.toString();
 }
 function DateValue({ value }: { value: string }) {
+  const [date, clock, zone] = timestamp(value).split(" ");
   return (
     <time dateTime={value}>
-      <bdi dir="ltr">{timestamp(value)}</bdi>
+      <bdi dir="ltr"><span>{date}</span>{" "}<span>{clock}</span> {zone}</bdi>
     </time>
   );
 }
@@ -359,7 +360,7 @@ export default function RetainedConnections(props: Props) {
       </span>
     ) : null;
   const pager =
-    data && data.total !== null && data.total > 0 && requested ? (
+    data && data.total !== null && data.total > 25 && requested ? (
       <nav
         className="retained-connection-pagination"
         aria-label={text(locale, words.page)}
@@ -711,7 +712,7 @@ export default function RetainedConnections(props: Props) {
                               </span>
                               <span>
                                 <span className="retained-connection-interval-label">
-                                  {text(locale, words.to)}
+                                  {text(locale, words.endExclusive)}
                                 </span>
                                 <DateValue value={record.window_end} />
                               </span>

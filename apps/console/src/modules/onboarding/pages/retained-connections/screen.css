@@ -193,14 +193,27 @@
 }
 .retained-connection-interval {
   display: grid;
-  gap: var(--space-12);
+  container: registration-period / inline-size;
+  gap: var(--space-8);
+  font-variant-numeric: tabular-nums;
 }
 .retained-connection-interval > span {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
 .retained-connection-interval-label {
+  color: var(--text-muted);
   font-size: var(--font-size-body);
+}
+.retained-connections-screen time bdi > span {
+  white-space: nowrap;
+}
+@container registration-period (min-width: 340px) {
+  .retained-connection-interval > span {
+    grid-template-columns: 9em minmax(0, 1fr);
+    gap: var(--space-8);
+  }
 }
 .retained-connection-col-medium,
 .retained-connection-col-wide,
@@ -295,10 +308,6 @@
   }
 }
 @container retained-connections (min-width: 1024px) {
-  .retained-connection-has-detail .retained-connection-interval > span {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
-  }
   .retained-connection-has-detail .retained-connection-detail {
     border-block-start: 0;
     border-inline-start: 1px solid var(--border-container);
@@ -339,10 +348,6 @@
   }
 }
 @container retained-connections (min-width: 768px) {
-  .retained-connection-interval > span {
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: var(--space-12);
-  }
   .retained-connection-col-medium {
     display: table-cell;
   }

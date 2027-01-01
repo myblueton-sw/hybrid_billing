@@ -101,7 +101,7 @@ export function useSchedule(
 
   return { api, view, available, error, busy, load };
 }
-export function scheduleText(l: Locale) {
+export function scheduleText(l: Locale, demo: boolean) {
   const t = (en: string, ko: string, ar: string) => text(l, en, ko, ar);
   const status: Record<string, string> = {
     reapprove: t("Scope changed", "수집 범위 변경", "تغيّر النطاق"),
@@ -154,8 +154,22 @@ export function scheduleText(l: Locale) {
       "تحقق من طلب التقرير السابق",
     ),
   };
-  const label = (x: Item) =>
-    x.exhausted
+  const label = (x: Item) => {
+    const provider = x.id.split("--")[0];
+    if (
+      !demo &&
+      !x.exhausted &&
+      x.status === "identity" &&
+      (provider === "aws" || provider === "oci")
+    ) {
+      const name = provider.toUpperCase();
+      return t(
+        `Check the ${name} profile and credentials`,
+        `${name} 프로필과 인증 정보를 확인하세요`,
+        `تحقّق من ملف تعريف ${name} وبيانات الاعتماد`,
+      );
+    }
+    return x.exhausted
       ? t(
           "Stopped · check source",
           "자동 중지 · 확인 필요",
@@ -167,6 +181,7 @@ export function scheduleText(l: Locale) {
           "원본 설정 확인 필요",
           "تحقق من إعداد المصدر",
         ));
+  };
   const time = (n?: number) =>
     n
       ? new Date(n * 1000).toISOString().slice(0, 19).replace("T", " ") + " UTC"

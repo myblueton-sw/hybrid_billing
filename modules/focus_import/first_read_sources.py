@@ -184,10 +184,28 @@ def bucket_reader(worker, check, identifier, bounded):
     if p == "oci":
         import oci
 
-        config = oci.config.from_file(profile_name=identifier(c["profile"]))
+        profile = identifier(c["profile"])
+        try:
+            config = oci.config.from_file(profile_name=profile)
+        except (
+            oci.exceptions.ConfigFileNotFound,
+            oci.exceptions.ProfileNotFound,
+            oci.exceptions.InvalidConfig,
+            oci.exceptions.InvalidKeyFilePath,
+        ):
+            check(False, "identity")
+        check(config.get("tenancy") and config.get("region"), "identity")
         check(config["tenancy"] == bucket and region == config["region"], "scope")
         worker.report_tenancy = bucket
-        client = oci.object_storage.ObjectStorageClient(config, timeout=(5, 30))
+        try:
+            client = oci.object_storage.ObjectStorageClient(config, timeout=(5, 30))
+        except (
+            oci.exceptions.InvalidConfig,
+            oci.exceptions.InvalidKeyFilePath,
+            oci.exceptions.MissingPrivateKeyPassphrase,
+            oci.exceptions.InvalidPrivateKey,
+        ):
+            check(False, "identity")
         page = client.list_objects("bling", bucket, prefix=prefix, limit=129).data
         check(not page.next_start_with, "partial")
         return [x.name for x in page.objects], lambda name, n: bounded(
@@ -250,8 +268,18 @@ def bucket_reader(worker, check, identifier, bounded):
         ),
     )
     if p == "aws":
-        session = boto3.Session(profile_name=identifier(c["profile"]))
-        identity = session.client("sts", **options).get_caller_identity()
+        from botocore import exceptions
+
+        try:
+            session = boto3.Session(profile_name=identifier(c["profile"]))
+            identity = session.client("sts", **options).get_caller_identity()
+        except (
+            exceptions.ProfileNotFound,
+            exceptions.ConfigParseError,
+            exceptions.NoCredentialsError,
+            exceptions.PartialCredentialsError,
+        ):
+            check(False, "identity")
         check(
             identity["Account"] == worker.account and identity["Arn"] == c["principal"],
             "scope",

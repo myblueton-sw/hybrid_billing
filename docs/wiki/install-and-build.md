@@ -3,7 +3,7 @@ type: Runbook
 title: Build Hybrid Billing and run the local demo
 description: Build the Go API and React console from a clean checkout, load synthetic usage and inspect a monthly bill run.
 status: draft
-ticket: HYB-569
+ticket: HYB-575
 updated: 2027-01-01
 sources:
   - resource: ../../go.mod
@@ -139,6 +139,8 @@ This mode excludes persistent demo state, the USD reconciliation fixture, replay
 5. The publication administrator separately supplies a current document.read grant in `sample-reissues.json` under the data directory. Bind scheduled_snapshot to the workspace, customer, draft, draft digest, invoice number, issuer, currency, period and snapshot digest as DownloadRevision. Only document.download with csv permits the download. The [browser test](../../apps/api/server/invoice_scheduler_test.go) includes the exact grant construction. Issued amounts always come from the stored snapshot.
 
 ## Scheduled provider collection
+
+Install [the service requirements](../../tools/console-service-requirements.txt) with the same Python interpreter used by the collector. Run `python -m pip install -r tools/console-service-requirements.txt` from the repository root in that environment and run `python -m pip check`. This includes the SDKs for all 21 providers. Existing installations need the updated dependencies. Each provider still needs its own approved scope and credentials.
 
 To verify provider collection independently, follow [scheduled collection setup](../features/HYB-538/focus-onboarding.md#scheduled-collection) with the worker environment and both server options. Open **Manage connections → Add connection**, choose the service and verify the exact account and window. If the worker is unavailable, enable it on the host and refresh. For pending approval, follow the provider checklist and provision the approved identity privately. Check the first verified delivery and a subsequent unattended check. Sample deliveries cannot validate a production grant.
 

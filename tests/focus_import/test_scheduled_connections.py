@@ -315,3 +315,30 @@ def test_manual_approval_rejects_reused_alias(tmp_path, primary):
     (tmp_path / "focus-approved" / (key + ".json")).unlink()
     with pytest.raises(Hold, match="existing"):
         approve(tmp_path, key, cfg, primary, manual_start=True)
+
+
+@pytest.mark.parametrize("provider,module", [("aws", "boto3"), ("oci", "oci")])
+def test_missing_worker_profile_holds_before_collection(tmp_path, provider, module):
+    env = dict(
+        HOME=str(tmp_path),
+        USERPROFILE=str(tmp_path),
+        AWS_CONFIG_FILE=str(tmp_path / "config"),
+        AWS_SHARED_CREDENTIALS_FILE=str(tmp_path / "credentials"),
+        AWS_EC2_METADATA_DISABLED="true",
+    )
+    with patch.dict(os.environ, env, clear=True), patch("socket.socket.connect") as connect:
+        pytest.importorskip(module)
+        key = provider + "--ops"
+        c = config(provider)
+        c.update(profile="missingprofile", account="123456789012", region="us-east-1")
+        approve(tmp_path, key, c, manual_start=True)
+        schedule = Schedule(request(tmp_path, provider))
+        try:
+            item = next(x for x in schedule.view()["items"] if x["id"] == key)
+            schedule.change(key, "start", item["revision"], item["pin"])
+            schedule.tick()
+            assert schedule.get(key)["status"] == "identity"
+            assert not schedule.costs()["entries"]
+            connect.assert_not_called()
+        finally:
+            schedule.db.close()

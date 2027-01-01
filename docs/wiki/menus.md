@@ -35,7 +35,7 @@ On O04, select a customer in MSP mode, a department in enterprise mode or a grou
 
 Private administrators can open **Personal costs → Monthly settlement** at `#/billing-runs`. Select a connection, month and currency. **Cost mapping** opens the same selection in Costs by service. Register the service, organization and cost center, choose the rule scope and check its impact. Return to Monthly settlement to verify amounts including discounts.
 
-The current UTC month is a preview. Unresolved assignments prevent saving. For a past month, review the selected connection and total, confirm the allocations and save an internal statement. A changed calculation can be compared with the last saved version. This action does not close a period or issue an invoice. The scheduled input route `#/billing-runs?schedule=1` remains a source view. See the [private panel](../../apps/console/src/app/showback/Settlement.tsx).
+The current UTC month is a preview. Unresolved assignments prevent saving. For a past month, review the selected connection and total, confirm the allocations and save an internal statement. The saved time is in UTC. The Arabic caption separates the calendar date from the 24-hour time. A changed calculation can be compared with the last saved version. This action does not close a period or issue an invoice. The scheduled input route `#/billing-runs?schedule=1` remains a source view. See the [private panel](../../apps/console/src/app/showback/Settlement.tsx).
 
 ## Compare costs in the demo portfolio
 

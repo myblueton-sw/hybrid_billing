@@ -68,8 +68,14 @@ function Review({l,ledger,label,scope}:Props & {scope:Scope}){
  }
  const savedLabel=t("Internal statement · saved version","내부 정산 · 저장 버전","التسوية الداخلية · الإصدار المحفوظ")
  const time=new Intl.DateTimeFormat(l,{dateStyle:"medium",timeStyle:"short",timeZone:"UTC"})
+ const savedTime=(saved:string)=>{
+  const date=new Date(saved)
+  if(l!=="ar")return <bdi>{time.format(date)} UTC</bdi>
+  const day=new Intl.DateTimeFormat("ar-AE",{dateStyle:"long",timeZone:"UTC"}).format(date)
+  return <time dateTime={saved} dir="rtl"><span dir="rtl">{day}</span> · <bdi dir="ltr">{date.toISOString().slice(11,16)} UTC</bdi></time>
+ }
  const table=(m:Statement)=><table>
-  <caption>{m.saved?<bdi>{time.format(new Date(m.saved))} UTC</bdi>:t("Internal allocation preview","내부 정산 미리보기","معاينة التسوية الداخلية")}</caption>
+  <caption>{m.saved?savedTime(m.saved):t("Internal allocation preview","내부 정산 미리보기","معاينة التسوية الداخلية")}</caption>
   <thead><tr><th>{t("Organization","담당 조직","المؤسسة")}<small>{t("Cost center","비용 센터","مركز التكلفة")}</small></th><th>{t("Service","서비스","الخدمة")}</th><th>{currency}</th></tr></thead>
   <tbody>{m.lines.map(v=><tr key={v.row}><td>{v.service?.owner||t("Needs review","확인 필요","للمراجعة")}<small>{v.service?.center}</small></td><td>{v.service?.name}<small>{v.product}</small></td><td><bdi>{amount(v.amount)}</bdi></td></tr>)}</tbody>
   <tfoot><tr><th colSpan={2}>{t("Total","합계","المجموع")}</th><th><bdi>{amount(m.total)}</bdi></th></tr></tfoot>

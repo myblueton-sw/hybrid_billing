@@ -1,5 +1,6 @@
 import hashlib
 import re
+from contextlib import contextmanager
 
 from .object_formats import csv_members, selected_parts, source_row
 
@@ -141,7 +142,79 @@ def export_listing(worker, client, check, bounded):
     return [*names, marker], read
 
 
+@contextmanager
+def storage_access(provider, check):
+    from .first_read import Hold
+
+    if provider == "oci":
+        from oci import exceptions as errors
+
+        try:
+            yield
+        except Hold:
+            raise
+        except (
+            errors.ConfigFileNotFound,
+            errors.ProfileNotFound,
+            errors.InvalidConfig,
+            errors.InvalidKeyFilePath,
+            errors.InvalidPrivateKey,
+            errors.MissingPrivateKeyPassphrase,
+        ):
+            check(False, "identity")
+        except errors.ServiceError as error:
+            if error.status in (401, 403):
+                check(False, "identity" if error.status == 401 else "permission")
+            raise
+    elif provider == "aws":
+        from botocore import exceptions as errors
+
+        try:
+            yield
+        except Hold:
+            raise
+        except (
+            errors.ProfileNotFound,
+            errors.ConfigParseError,
+            errors.NoCredentialsError,
+            errors.PartialCredentialsError,
+            errors.CredentialRetrievalError,
+            errors.SSOTokenLoadError,
+            errors.UnauthorizedSSOTokenError,
+            errors.TokenRetrievalError,
+        ):
+            check(False, "identity")
+        except errors.ClientError as error:
+            code = error.response.get("Error", {}).get("Code")
+            if code in {
+                "ExpiredToken",
+                "ExpiredTokenException",
+                "InvalidAccessKeyId",
+                "InvalidClientTokenId",
+                "InvalidToken",
+                "SignatureDoesNotMatch",
+                "UnrecognizedClientException",
+            }:
+                check(False, "identity")
+            if code in {"AccessDenied", "AccessDeniedException", "Forbidden"}:
+                check(False, "permission")
+            raise
+    else:
+        yield
+
+
 def bucket_reader(worker, check, identifier, bounded):
+    with storage_access(worker.p, check):
+        names, read = open_bucket(worker, check, identifier, bounded)
+
+    def guarded_read(name, limit):
+        with storage_access(worker.p, check):
+            return read(name, limit)
+
+    return names, guarded_read
+
+
+def open_bucket(worker, check, identifier, bounded):
     p, c = worker.p, worker.c
     bucket = identifier(c["bucket"])
     region = identifier(c["region"])
@@ -184,28 +257,11 @@ def bucket_reader(worker, check, identifier, bounded):
     if p == "oci":
         import oci
 
-        profile = identifier(c["profile"])
-        try:
-            config = oci.config.from_file(profile_name=profile)
-        except (
-            oci.exceptions.ConfigFileNotFound,
-            oci.exceptions.ProfileNotFound,
-            oci.exceptions.InvalidConfig,
-            oci.exceptions.InvalidKeyFilePath,
-        ):
-            check(False, "identity")
+        config = oci.config.from_file(profile_name=identifier(c["profile"]))
         check(config.get("tenancy") and config.get("region"), "identity")
         check(config["tenancy"] == bucket and region == config["region"], "scope")
         worker.report_tenancy = bucket
-        try:
-            client = oci.object_storage.ObjectStorageClient(config, timeout=(5, 30))
-        except (
-            oci.exceptions.InvalidConfig,
-            oci.exceptions.InvalidKeyFilePath,
-            oci.exceptions.MissingPrivateKeyPassphrase,
-            oci.exceptions.InvalidPrivateKey,
-        ):
-            check(False, "identity")
+        client = oci.object_storage.ObjectStorageClient(config, timeout=(5, 30))
         page = client.list_objects("bling", bucket, prefix=prefix, limit=129).data
         check(not page.next_start_with, "partial")
         return [x.name for x in page.objects], lambda name, n: bounded(
@@ -268,18 +324,8 @@ def bucket_reader(worker, check, identifier, bounded):
         ),
     )
     if p == "aws":
-        from botocore import exceptions
-
-        try:
-            session = boto3.Session(profile_name=identifier(c["profile"]))
-            identity = session.client("sts", **options).get_caller_identity()
-        except (
-            exceptions.ProfileNotFound,
-            exceptions.ConfigParseError,
-            exceptions.NoCredentialsError,
-            exceptions.PartialCredentialsError,
-        ):
-            check(False, "identity")
+        session = boto3.Session(profile_name=identifier(c["profile"]))
+        identity = session.client("sts", **options).get_caller_identity()
         check(
             identity["Account"] == worker.account and identity["Arn"] == c["principal"],
             "scope",

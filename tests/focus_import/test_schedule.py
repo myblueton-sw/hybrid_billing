@@ -500,3 +500,57 @@ def test_portfolio_focus_dimensions(tmp_path):
         assert dims[1]["Quantity"] == 2 * dims[0]["Quantity"]
         assert all(g["SubAccount"] == item["account"] + "-project" for g in dims)
         assert all(g["Resource"].startswith(item["account"] + "-node-") for g in dims)
+
+
+@pytest.mark.parametrize("provider", ["redis", "vercel"])
+def test_demo_resume_after_old_hold(tmp_path, provider):
+    schedule = Schedule(request(tmp_path, provider))
+    command(schedule, "start")
+    held = dict(schedule.get(provider), enabled=False, status="approval", next=0)
+    schedule.put(provider, held)
+    assert schedule.view()["items"][0]["status"] == "ready"
+    assert schedule.get(provider) == held
+    schedule.put(provider, dict(held, pin="0" * 64))
+    assert schedule.view()["items"][0]["status"] == "reapprove"
+    schedule.put(provider, {k: v for k, v in held.items() if k != "pin"})
+    assert schedule.view()["items"][0]["status"] == "approval"
+    schedule.put(provider, held)
+    command(schedule, "start")
+    assert schedule.get(provider)["enabled"]
+
+
+@pytest.mark.parametrize("legacy", [True, False])
+def test_vercel_history_keeps_project_across_restarts(tmp_path, legacy):
+    q = dict(request(tmp_path, "vercel"), multiple=True, history=True)
+    for row in q["rows"]["vercel"]:
+        row.update(
+            BillingPeriodStart="2026-01-01T00:00:00Z",
+            BillingPeriodEnd="2026-02-01T00:00:00Z",
+            ServiceName="Functions",
+            ConsumedUnit="Invocations",
+            ConsumedQuantity="3",
+        )
+    schedule = Schedule(q)
+    if legacy:
+        with patch.object(schedule, "sample_vercel_team", return_value="sample"):
+            schedule.tick()
+    else:
+        schedule.tick()
+    schedule.db.close()
+    schedule = Schedule(q)
+    for _ in range(4):
+        for key in schedule.keys:
+            schedule.put(key, dict(schedule.get(key), next=0))
+        schedule.tick()
+    items = schedule.costs(portfolio=True)["entries"]
+    assert len(items) == 8
+    for entry in items:
+        expected = "sample" if legacy else entry["account"] + "-project"
+        assert {g["SubAccount"] for g in entry["Dimensions"]} == {expected}
+    for key in schedule.keys:
+        assert schedule.get(key)["status"] == "unchanged"
+    schedule.db.execute("DELETE FROM receipts WHERE provider='vercel'")
+    with pytest.raises(Hold, match="partial"):
+        schedule.sample_vercel_team(
+            "vercel", schedule.get("vercel")["pin"], schedule.profile("vercel")
+        )

@@ -4,7 +4,7 @@ title: Build Hybrid Billing and run the local demo
 description: Build the Go API and React console from a clean checkout, load synthetic usage and inspect a monthly bill run.
 status: draft
 ticket: HYB-575
-updated: 2027-01-01
+updated: 2027-01-02
 sources:
   - resource: ../../go.mod
   - resource: ../../apps/api/cmd/hb-api/main.go
@@ -140,7 +140,7 @@ This mode excludes persistent demo state, the USD reconciliation fixture, replay
 
 ## Scheduled provider collection
 
-Install [the service requirements](../../tools/console-service-requirements.txt) with the same Python interpreter used by the collector. Run `python -m pip install -r tools/console-service-requirements.txt` from the repository root in that environment and run `python -m pip check`. This includes the SDKs for all 21 providers. Existing installations need the updated dependencies. Each provider still needs its own approved scope and credentials.
+For a worker that needs all 21 providers, run `python -m pip install -r tools/focus-provider-requirements.txt` and `python -m pip check` in its private Python environment. Use that interpreter for the worker. The base console dependencies alone do not include every SDK. Installation does not grant access. For an AWS or OCI identity hold, check the profile and session under the worker account. For a permission hold, verify the read grant on the approved export. See [provider checks](../features/HYB-538/qualification.md).
 
 To verify provider collection independently, follow [scheduled collection setup](../features/HYB-538/focus-onboarding.md#scheduled-collection) with the worker environment and both server options. Open **Manage connections → Add connection**, choose the service and verify the exact account and window. If the worker is unavailable, enable it on the host and refresh. For pending approval, follow the provider checklist and provision the approved identity privately. Check the first verified delivery and a subsequent unattended check. Sample deliveries cannot validate a production grant.
 

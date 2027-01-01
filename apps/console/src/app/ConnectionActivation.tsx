@@ -23,7 +23,7 @@ export function ConnectionActivation({
   manage,
 }: Props) {
   const t = (en: string, ko: string, ar: string) => text(l, en, ko, ar);
-  const { label, time, interval } = scheduleText(l);
+  const { label, time, interval } = scheduleText(l, demo);
   const [selection, select] = useState<Item | undefined>(() =>
     !requireChoice && accounts.length === 1 ? accounts[0] : undefined,
   );

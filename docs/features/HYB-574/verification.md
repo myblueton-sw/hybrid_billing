@@ -4,7 +4,7 @@ title: Connection journey verification
 description: Results of design, terminology, component and synthetic browser checks on the redesigned administration screens.
 status: draft
 ticket: HYB-574
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Connection journey verification
@@ -43,3 +43,12 @@ The [menu reference](../../wiki/menus.md) and [setup guide](../../wiki/install-a
 - A separate sample installation paused the second Azure account and restarted collection from the form. The worker confirmed delivery. KO, EN and AR captures at 1440, 390 and 320 px showed no horizontal overflow. The scoped form used neutral separators, square controls, a solid primary action and a closed checklist. The [browser regression](../../../apps/console/tools/admin-menu-layout-qa.mjs) also covered a 409 with a sole replacement, empty results followed by a different account, explicit reselection, queued response, stale ID and denial. Console tests passed 2,496 with five skipped. Type checking and the Vite build passed.
 - Independent review passed the CLI contract, session, command and polling boundaries. It flagged remount selection after errors and date-only precision. The bounded re-review passed both corrections. The screen requires a new choice on recovery and identifies UTC dates without promising exact times. External grants, real provider costs, private discovery and expiring approval tasks remain outside the verified scope.
 - Claude Fable 5.2 passed the five-render comparison with the scoped activation design. It reviewed the native Korean desktop, mobile and receipt views plus simulated English and Arabic mobile views. The separate root pass exercised the unselected state and 409 recovery. Owner confirmation remains open.
+
+## Collector correction after 7134cab8
+
+On 2027-01-01 KST, mac_mini, root reproduced both generic failures from the [provider depth review](provider-depth.md#separate-checks-and-gaps) with the real AWS and OCI SDKs, isolated profiles and blocked network calls. Both new scheduler tests failed before the adapter correction. After the correction both yielded the identity hold with zero cost entries. The other 19 providers refused missing credentials and all 21 refused removed approvals in the isolated harness.
+
+- A fresh Python 3.12.13 environment installed the [service requirements](../../../tools/console-service-requirements.txt) alone. The dependency check passed for 77 packages, and all 13 module and symbol probes passed. The OSS and OBS packages emitted Python escape sequence warnings on import.
+- The six affected Python suites passed 147 tests. Console tests passed 2,497 with five skips, including a new three-language regression for profile guidance, aliases, demo isolation and stopped checks. Type checking and the production build passed.
+- Independent design and change review passed for the scoped worker, console, tests and installation guidance. Existing approval, retry, account and billing constraints remain in force. Owner screen acceptance remains separate.
+- Live qualification remains **0 of 21 attempted**. The three running API instances were sample servers without approved jobs. No target installation, approved account scopes, windows or paid query limits were identified. No remote provider operation or production installation took place. For each provider in the matrix, verify the approved identity and scope, first delivery, row counts and repeat behavior against the authorized installation before claiming readiness.

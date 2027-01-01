@@ -4,7 +4,7 @@ title: Console menu and action reference
 description: Screen names, routes, related work, profile differences and unavailable actions.
 status: draft
 ticket: HYB-574
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Console menu and action reference
@@ -136,6 +136,8 @@ Order for `single_enterprise` is B03 → S04 → B01 → B06 → B07.
 ## 데이터 수집 / Data collection
 
 In the signed-in service administrator console, open **Costs → Manage connections**. When both destinations are available, **Add connection** opens S02 from the list. Search the 21 services by name or collection method. Select the provider. If one account is approved, check its masked identifier. If there are several, choose one explicitly. Check the UTC boundary dates and interval, then select **Connect and start collection** for a staged source or **Resume collection** for a paused one. The dates omit the exact boundary times. **Queued** means the worker has work pending. Look for the verified delivery before using costs. **Manage collection** opens receipt details and controls. A changed or missing account requires a fresh choice. Use **Set up AWS export** only for an AWS export. **Practice with demo data** is a separate sample action. An entry in the directory does not establish permission, availability or billing eligibility.
+
+If an AWS or OCI account asks you to check its profile and credentials, have the installation administrator verify the named profile under the collector’s operating system account. Confirm the approved account and region before retrying. If automatic checks have stopped, open the account details to see the cause.
 
 The installation administrator can search **Scheduled accounts** by service, masked account or status. **Manage** opens the exact account. The list distinguishes the last verified delivery from the next planned check. AWS export setups appear separately and have their own identifiers. A missing worker, failed access check or unapproved account requires administrator attention. Expand **Administrator checklist** and choose the purpose and copy it to share privately. Copying neither sends a request nor creates an approval. Verify workspace, source, dates and potential charges before authorizing. Approval can start collection. Keep credentials outside the console.
 

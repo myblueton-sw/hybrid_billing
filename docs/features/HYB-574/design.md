@@ -4,7 +4,7 @@ title: Connection management and service setup
 description: One entry for adding, resuming and monitoring connections in the administrator console.
 status: draft
 ticket: HYB-574
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Connection management and service setup
@@ -56,3 +56,7 @@ Independent contract review passed for fresh aliases. In manual mode reject any 
 ## Provider depth review after 81eac5e1
 
 The owner asks whether each connection actually works through every level. Root owns a bounded QA report in this folder. Reuse accepted design and code evidence. No product change planned. Compare the 21 identities in the profile catalog and approval tool. Exercise service selection, staged source activation, provider read, receipts, repeats and cost navigation with an isolated seed-none server using the existing offline provider fixtures. Record actual coverage and missing dependencies separately from live provider access. Inspect negative tests and billing limitations. No remote provider credentials or traffic.
+
+## Collector correction after 7134cab8
+
+The [depth audit](provider-depth.md) identified two causes. The standard worker requirements omit nine distributions for eight providers. AWS and OCI SDK profile exceptions escape the source adapter (first_read_sources.py lines 185–191 and 243–258) and reach the generic worker fallback (schedule.py lines 378–387). Root owns the service requirements, adapter, focused regression tests, existing schedule label translations, onboarding and wiki. Independent review covers the failure boundary and terminology. Include the tested packages, map only known local profile and credential configuration failures to the existing identity hold and retain scope checks, transport failures, retry stops and billing exclusions. Show AWS and OCI profile guidance without credential values. Verify clean installation, SDK symbols, offline failures, schedule and console suites. Live reads require an identified installation and approved targets, windows and query budgets. Record only aggregate outcomes without identifiers.

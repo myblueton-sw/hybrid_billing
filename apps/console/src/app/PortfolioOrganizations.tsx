@@ -1,3 +1,4 @@
+import {policyState} from "./portfolio-model";
 import type { FocusProof } from "./PortfolioFocusMeter";
 import { useState } from "react";
 import type { FlowProps } from "./PortfolioFlow";
@@ -603,9 +604,7 @@ export function Organizations({
                       </div>
                     ))}
                   </>,
-                  <bdi>
-                    {x.From} – {x.Through}
-                  </bdi>,
+                  <><bdi>{x.From===x.Through?x.From:x.From+" – "+x.Through}</bdi><small>{policyState(x,d.Month,t)}</small></>,
                   x.Percent + "%",
                   actions(x),
                 ],

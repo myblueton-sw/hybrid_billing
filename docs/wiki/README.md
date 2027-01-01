@@ -3,8 +3,8 @@ type: Reference
 title: Hybrid Billing source wiki
 description: Technical overview, document guide and source paths for console and API contributors.
 status: draft
-ticket: HYB-568
-updated: 2026-12-30
+ticket: HYB-573
+updated: 2026-12-31
 ---
 
 # Hybrid Billing source wiki
@@ -29,6 +29,12 @@ With the scheduler enabled, the [primary demo](menus.md#msp-billing-from-schedul
 | What blocks a close? | Open `#/billing-runs/<YYYY-MM>`. Select a contract with `?row=<contract>`. | [Month view](../../apps/console/src/modules/calculation/pages/billing-runs/MonthPage.tsx) uses period details. Check run blockers and close readiness separately from each row's status and hold reason. [Status derivation](../../apps/api/server/billrunstatus.go) |
 | Where did a charge come from? | Open `#/billing-runs/<YYYY-MM>/<contract>`. | [Explanation client](../../apps/console/src/modules/calculation/pages/billing-runs/explain-api.ts) supplies the contract identifier to [GET /api/v1/bill-runs/{period}/customers/{id}](../../apps/api/server/billrunexplain.go). Compare amounts within each currency. |
 | Who can close the month? | Closing (U02) shows progress. Bill runs (B08) contains the close actions. | The [screen specification](../ui/screens/B08/spec.md) separates proposal and approval between two people. Trace [controls](../../apps/console/src/modules/calculation/pages/billing-runs/CloseActions.tsx) and [server checks](../../apps/api/server/billrunclose.go). |
+
+In the sample administrator’s MSP view, **All operations tools** keeps the portfolio month and common filters. Compare customer allocations, settlement and issued amounts with **Reconciliation → Odoo entries**. Separate exercises have their own records and an explicit return link.
+
+For multiple customers, use [recurring MSP issuance](install-and-build.md#manage-the-schedule-in-connections) to follow an approved contract schedule from a locked allocation through independent finance posting. For invoices already issued manually, use **Invoice schedules and Odoo → Manual invoices** to request a separate transfer for a closed month.
+
+To follow a sample invoice into accounting, use the [local Korean Odoo demo](install-and-build.md#manage-the-schedule-in-connections). The two schedule operators and the finance reviewer can compare the invoice and posting references without changing portfolio settlement.
 
 ## FOCUS requests during a trust hold
 
@@ -91,6 +97,12 @@ For AWS EC2, enter one eligible SKU, region, term, quantity and no-upfront all-i
 Sign in as an authorized administrator with the scheduler enabled as described [below](#three-month-group-upload). Open `#/source-data?schedule=1` on localhost or HTTPS. Under **Product cost analysis**, select **Download sample CSV**, choose the saved file and select **Analyze**. Use synthetic data only. This version accepts the [sample layout](../../apps/console/src/app/product-sample.ts) for July through September 2026 UTC in USD. It sends a compressed file to the scheduled scenario endpoint, separately from supplier collection. No import or invoice is created.
 
 The sample covers ten affiliates and ten products each for AWS, Azure, GCP, OCI, Alibaba and VMware. Filter the dashboard and expand a product for details. The October forecast uses the median weekly trend for each weekday over all 92 days. Compare the September estimate from July and August with actual September costs. The signed error uses the actual amount as denominator.
+
+In **Compare providers**, select the leading product under a provider or choose any filtered product in **Product analysis**. Cost questions rank absolute September changes, forecasts rank October cost and savings questions rank positive modeled savings. The usage effect values each resource's quantity change at the preceding month's weighted average billed rate. The remainder is the effective rate effect, which may include discount changes. These figures do not establish operational causes. Check peak days against usage records.
+
+Review the September backtest before using the October projection. An absolute error of at least 10% of positive actual cost prompts a demand review. No percentage is shown for zero actual cost. Compare each resource's offers independently. Unused hours, prepaid balances, minimum licensed cores and overlapping coverage can reduce savings. Qwen prioritizes checks from anonymous categories. The application calculates amounts and displays localized guidance, including exclusions, even when the local model is offline.
+
+When the model is offline or exceeds its time budget, **Calculated analysis** uses the question category to rank the same filtered products. Forecast questions rank October estimates, cost questions rank the magnitude of the September change, and savings or commitment questions rank modeled savings. The model receives a normalized intent instead of the original question. Missing model checks do not remove the calculated figures. If the upload or calculation itself times out, retry the upload.
 
 Sort by October savings and expand a product to see every modeled commitment, paid quantity or budget and net cost. The [policy table](../features/HYB-568/plan.md#policy-evidence) lists the ten matched products and synthetic one-year offers. Unsupported resources and mixed coverage stay at forecast cost. A dash means no eligible comparison. Zero means no positive alternative. Compare negative savings before committing. Monthly estimates assume uniform use within each day and separate resource scopes. The July–September repricing and usage reduction scenario is independent. Do not add those savings to October. Qwen selects a diagnostic from categories. All amounts are calculated separately.
 

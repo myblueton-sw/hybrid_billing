@@ -57,16 +57,22 @@ class Receipt(models.Model):
     _key = models.Constraint("unique(reference)", "Submission already exists.")
     _invoice = models.Constraint("unique(move)", "Invoice is already linked.")
 
-    def _config(self, uid):
+    def _config(self, uid, partner):
         raw = self.env["ir.config_parameter"].sudo().get_param("hb_connect.user.%s" % uid)
         require(raw)
-        return json.loads(raw)
+        cfg = json.loads(raw)
+        if "Customers" in cfg:
+            customer = cfg.pop("Customers").get(str(partner))
+            require(isinstance(customer, str) and re.fullmatch(r"C[0-9]{4}", customer))
+            require(cfg["Scope"]["Connection"] == "msp" and cfg["Scope"]["Customer"] == 0)
+            cfg["Scope"].update(Customer=partner, Connection="msp-" + customer)
+        return cfg
 
     def _allowed(self, scope):
         user = self.env.user
         if self.env.su or not user.has_group("hb_connect.service") or user.has_group("account.group_account_invoice") or user.has_group("hb_connect.finance"):
             raise AccessError("A dedicated submission account is required.")
-        cfg = self._config(user.id)
+        cfg = self._config(user.id, scope["Customer"])
         require(scope == cfg["Scope"] and scope["Provider"] == "odoo19")
         require(scope["Company"] in user.company_ids.ids)
         return cfg
@@ -186,7 +192,7 @@ class Invoice(models.Model):
         receipt = move._hb_receipts()
         require(receipt and not receipt.approver and move.state == "draft")
         require(user.id not in (receipt.service.id, move.create_uid.id))
-        cfg = receipt._config(receipt.service.id)
+        cfg = receipt._config(receipt.service.id, move.partner_id.id)
         require(receipt.binding == digest(cfg) and receipt.service.active)
         receipt._binding(cfg)
         require(fingerprint(move) == receipt.original and move.auto_post == "no")

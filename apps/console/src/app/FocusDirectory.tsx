@@ -1,3 +1,4 @@
+import {providerNames,providerProfileName} from "./provider-names";
 import {focusAccess} from "./focus-access";
 import {useState} from "react";
 import {text as t} from "../shared/copy";
@@ -39,6 +40,7 @@ export function FocusDirectory({l,...ledger}:{l:Locale}&OwnerLedger){
  const [query,setQuery]=useState("");
  const profiles=focusAccess(l);
  const profile=(name:string)=>profiles[name as keyof typeof profiles];
+ const connector=selected?.provider??Object.keys(providerNames).find(k=>providerProfileName(k)===selected?.name);
  const selectedAccess=selected&&profile(selected.name);
  const matches=services.filter(s=>{
    const p=profile(s.name);
@@ -55,7 +57,8 @@ export function FocusDirectory({l,...ledger}:{l:Locale}&OwnerLedger){
  if(selected)return <>
   <header className="directory-title">
     <h2 tabIndex={-1} id="focus-directory-title"><bdi>{selected.name}</bdi> · {selected.provider?auto:preview}</h2>
-    <Button onClick={()=>choose()}>{t(l,"Change service","서비스 변경","تغيير الخدمة")}</Button>
+    {connector&&<a href={"#/onboarding?lang="+l+"&schedule=1&connector="+connector}>{auto}</a>}
+   <Button onClick={()=>choose()}>{t(l,"Change service","서비스 변경","تغيير الخدمة")}</Button>
   </header>
   {selectedAccess&&<dl className="focus-requirements">
    <div><dt>{t(l,"Provider export","공급사 제공 방식","تصدير المزوّد")}</dt>

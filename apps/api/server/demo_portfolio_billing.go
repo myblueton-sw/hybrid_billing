@@ -199,7 +199,7 @@ func (s *sampleLedger) change(cmd ledgerCommand, now time.Time) error {
 		if scheduled && (cmd.Action != "split" || f.Locked == nil || now.Before(*f.Locked)) {
 			return errSimulationConflict
 		}
-		if !closed || len(f.Documents) > 0 || now.Before(f.At) {
+		if !closed || len(f.Documents) > 0 && (f.Split || len(f.Automatic) == 0 || cmd.Action != "split") || now.Before(f.At) {
 			return errSimulationConflict
 		}
 		check, e := s.freeze(h, now)

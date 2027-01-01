@@ -41,11 +41,14 @@ func (s *Server) queueDispatch(m mandate, d financialDraftRecord, v issuance.Sna
 		return false
 	}
 	rec := dispatchRecord{v.Issuer, m.Digest, m.Policy.Contract, b.Period, v.Digest, erpconnect.Submission{Scope: m.Policy.Route.Scope, Invoice: invoice}}
+	return s.storeDispatch(rec)
+}
+func (s *Server) storeDispatch(rec dispatchRecord) bool {
 	raw, e := json.Marshal(rec)
-	if e != nil || exclusiveInvoiceFile(s.cfg.InvoicePlanDir, "outbox-"+v.Issuer+".json", raw) != nil {
+	if e != nil || exclusiveInvoiceFile(s.cfg.InvoicePlanDir, "outbox-"+rec.Job+".json", raw) != nil {
 		return false
 	}
-	s.automation.pending[v.Issuer] = dispatch{Record: rec}
+	s.automation.pending[rec.Job] = dispatch{Record: rec}
 	return true
 }
 
@@ -94,7 +97,13 @@ func (s *Server) nextDispatch() (dispatchRecord, erpconnect.Registry, string) {
 			continue
 		}
 		m, ok := s.automation.policies[r.Contract]
-		if !ok || m.Paused || m.Digest != r.Policy || m.Policy.Route == nil || !s.activeMandate(m, r.Period) {
+		if !ok && s.demoOdoo != nil && item.StatusOnly && r.Job == "monthly-"+s.demoOdoo.claim && r.Period == s.demoOdoo.period {
+			m = s.demoOdoo.recovery
+			ok = m.Digest == r.Policy && s.demoOdooActive(m)
+		} else {
+			ok = ok && s.activeMandate(m, r.Period)
+		}
+		if !ok || m.Paused || m.Digest != r.Policy || m.Policy.Route == nil {
 			continue
 		}
 		route := m.Policy.Route
@@ -102,7 +111,7 @@ func (s *Server) nextDispatch() (dispatchRecord, erpconnect.Registry, string) {
 		if !readPrivate(dir, "outbox-"+key+".json", &live) || !reflect.DeepEqual(live, r) || route.Scope != r.Submission.Scope || os.Getenv("HB_ODOO_ORIGIN") != route.Origin || os.Getenv("HB_ODOO_DATABASE") != route.Database {
 			continue
 		}
-		reg := installedERP(*route)
+		reg := s.automationERP(*route)
 		if reg == nil {
 			continue
 		}
@@ -114,6 +123,9 @@ func (s *Server) nextDispatch() (dispatchRecord, erpconnect.Registry, string) {
 			}
 		}
 		item.Next = s.clock().Add(time.Minute)
+		if s.demoOdoo != nil {
+			item.Next = s.clock().Add(5 * time.Second)
+		}
 		item.Reads++
 		s.automation.pending[key] = item
 		return r, reg, op

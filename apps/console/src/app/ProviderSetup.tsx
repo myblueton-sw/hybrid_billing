@@ -92,7 +92,6 @@ export function ProviderSetup({l,provider,busy,reading,ready,discover,reset}:Pro
    </div>
    <aside>
     <strong>{t(l,"Automatic collection","자동 수집","الجمع التلقائي")}</strong>
-    <p>{provider==="aws"?t(l,"Every 15 minutes","15분마다 확인","كل 15 دقيقة"):t(l,"Checked hourly","1시간마다 확인","كل ساعة")}</p>
     <p>{t(l,"Choose a listed source and start collection. Checking alone does not start it.","확인 결과에서 대상을 선택하고 자동 수집을 시작하세요. 확인만으로는 수집되지 않습니다.","اختر مصدرًا وابدأ الجمع. التحقق وحده لا يبدأ الجمع.")}</p>
     <p>{t(l,"Only the current UTC month is checked. New data appears after the provider updates its report.","UTC 기준 이번 달만 확인합니다. 금액은 공급사가 보고서를 갱신한 후 반영됩니다.","يُفحص الشهر الحالي بتوقيت UTC فقط. تظهر التكاليف بعد تحديث التقرير.")}</p>
     <a href={"#/connections?lang="+l}>{t(l,"View connections","연결 상태 보기","عرض الاتصالات")}</a>

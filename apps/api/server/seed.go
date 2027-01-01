@@ -253,6 +253,14 @@ func (s *Server) Start() error {
 			return err
 		}
 	}
+	if err := s.startRecurring(); err != nil {
+		return err
+	}
+	if s.cfg.DemoOdooMonth != "" {
+		if err := s.startDemoOdoo(); err != nil {
+			return err
+		}
+	}
 	if s.cfg.InvoiceScheduler {
 		s.startInvoiceScheduler()
 	}

@@ -125,7 +125,7 @@ export default function Inbox({
           )}
         </div>
       )}
-      <div className="b09-pager list-pager">
+      {(d.cursor !== null || d.next_cursor !== null) && <div className="b09-pager list-pager">
         <div className="list-pager-size">{counts}</div>
         <nav className="list-pager-nav" aria-label={lc.pages(l, requestTitle)}>
           <Button id="b09-first" blocked={d.cursor === null} onClick={() => page(null)} reasonId="b09-first-reason">{t(l, "First page", "처음으로", "الصفحة الأولى")}</Button>
@@ -133,7 +133,7 @@ export default function Inbox({
           <Button id="b09-next" blocked={d.next_cursor === null} onClick={() => d.next_cursor !== null && page(d.next_cursor)} reasonId="b09-next-reason">{t(l, "Next page", "다음 페이지", "الصفحة التالية")}</Button>
           {d.next_cursor === null && <span id="b09-next-reason" className="visually-hidden">{lc.noNext(l)}</span>}
         </nav>
-      </div>
+      </div>}
       <FullTable l={l} d={d} selected={selected} select={select} />
     </div>
   );

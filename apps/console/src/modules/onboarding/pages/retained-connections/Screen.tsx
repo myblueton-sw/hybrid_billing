@@ -1,3 +1,4 @@
+import { t as connectionText } from "../../setup/screen-copy";
 import { LiveFilterForm } from "../../../../shared/controls/LiveFilterForm";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Denied, SignedOut, isDenied } from "../../../../shared/state-view/SignedOut";
@@ -18,6 +19,7 @@ import { text, timestamp, words, type Words } from "./copy";
 import "./screen.css";
 import { Button } from "../../../../shared/controls/Button";
 type Props = {
+  addHref?: string;
   locale: Locale;
   params: URLSearchParams;
   view: string;
@@ -597,8 +599,8 @@ export default function RetainedConnections(props: Props) {
           </p>
           {noneYet && phase !== "error" && (
             <p>
-              <a href={`#/onboarding?${new URLSearchParams({ lang: locale }).toString()}`}>
-                {text(locale, words.startOnboarding)}
+              <a href={props.addHref ?? `#/onboarding?${new URLSearchParams({ lang: locale }).toString()}`}>
+                {props.addHref ? connectionText(locale,"journey.add") : text(locale, words.startOnboarding)}
               </a>
             </p>
           )}

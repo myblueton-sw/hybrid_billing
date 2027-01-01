@@ -4,7 +4,7 @@ title: Build Hybrid Billing and run the local demo
 description: Build the Go API and React console from a clean checkout, load synthetic usage and inspect a monthly bill run.
 status: draft
 ticket: HYB-567
-updated: 2026-12-30
+updated: 2026-12-31
 sources:
   - resource: ../../go.mod
   - resource: ../../apps/api/cmd/hb-api/main.go
@@ -138,6 +138,12 @@ This mode excludes persistent demo state, the USD reconciliation fixture, replay
 4. Check the scheduled_invoice result and the private `<job>.json` receipt under the data directory for Number, Draft, DraftDigest and SnapshotDigest. A write failure or existing receipt returns reconcile. Never retry issuance to recreate a receipt. Expired sessions, changed evidence, lost permissions or delays over 30 seconds prevent issue. Reconcile any uncertain result against the issued document before further action. A worker panic places the server on hold. Complete the issue stage separately with `bill_run.issue_complete`.
 5. The publication administrator separately supplies a current document.read grant in `sample-reissues.json` under the data directory. Bind scheduled_snapshot to the workspace, customer, draft, draft digest, invoice number, issuer, currency, period and snapshot digest as DownloadRevision. Only document.download with csv permits the download. The [browser test](../../apps/api/server/invoice_scheduler_test.go) includes the exact grant construction. Issued amounts always come from the stored snapshot.
 
+## Scheduled provider collection
+
+To verify provider collection independently, follow [scheduled collection setup](../features/HYB-538/focus-onboarding.md#scheduled-collection) with the worker environment and both server options. Open **Manage connections → Add connection**, choose the service and verify the exact account and window. If the worker is unavailable, enable it on the host and refresh. For pending approval, follow the provider checklist and provision the approved identity privately. Check the first verified delivery and a subsequent unattended check. Sample deliveries cannot validate a production grant.
+
+To let the administrator start collection in the console, add `--manual-start` to the server approval command for a new source. For example, use `python tools/focus_approve.py --data DATA --connection azure--ops --approve --manual-start` after provisioning the worker identity. Replace DATA with the private service data directory. Use a fresh alias that has never been scheduled. In **Add connection**, select Microsoft Azure, verify the masked account and date range and choose **Connect and start collection**. Without the flag, newly approved sources retain automatic startup. Never enter credentials in the console.
+
 ## Monthly scheduling
 
 For the isolated invoice host above, add `--invoice-plan-dir` with an existing owner-only directory outside ephemeral data. Keep that directory fixed and backed up across restarts. Put one private file named `plan-<contract>.json` there per participating contract. Use this field order and the exact identifiers from the approved draft.
@@ -156,11 +162,27 @@ Enable `--unattended-invoices` together with the scheduler, evidence and plan di
 
 ### Manage the schedule in Connections
 
-On an enabled service host, open **Connections → Invoice automation → Manage settings**. Two different human operators need direct closing and issue rights for the customer, issuer, contract and applicable month. Select an approved original in an open period. Confirm the customer, issuer, currency and time zone. Set the last billing month and the local day and time in the following month. A missing calendar day moves to the last day. The host checks only on the scheduled local date.
+On an enabled service host, open **Manage connections → More → Invoice automation → Manage settings**. Two different human operators need direct closing and issue rights for the customer, issuer, contract and applicable month. Select an approved original in an open period. Confirm the customer, issuer, currency and time zone. Set the last billing month and the local day and time in the following month. A missing calendar day moves to the last day. The host checks only on the scheduled local date.
 
 For Odoo, install or upgrade the [companion](../../integrations/odoo/hb_connect/__manifest__.py) to 19.0.1.3.0. Complete the [ERP Connect host setup](#erp-connect) first. Keep the API key on the service host. Match the displayed host and database, connection ID, company, customer, product, sales tax and rounding mode to the binding. Choose **Send draft after issue** to enable delivery. Saving only the connection leaves automatic delivery off. Enter a reason and check the connection. A check expires after five minutes. Correct mismatched IDs, rate or rounding before retrying.
 
 Submit the proposal. The other operator opens the same settings, checks the saved values and connection independently, enters a reason and approves. A finance reviewer separately approves posting inside Odoo. Revoke the policy before editing it. After a restart, submit and approve again for eligible periods. Preserve unresolved outbox records for reconciliation. Never replace an outstanding delivery with a new submission.
+
+For **Invoice schedules and Odoo** in the metered Mirae MSP demo, enable persistent sample data, the FOCUS scheduler and `-demo-issuance`. Install the updated Odoo 19 companion in the dedicated local USD database `hyb538msp`. Set the server's `HB_MSP_ODOO_ORIGIN` to an HTTPS origin on 127.0.0.1 with a port, `HB_MSP_ODOO_CA` to the private CA certificate path and `HB_MSP_ODOO_TOKEN` to the dedicated service credential. Supply `HB_MSP_ODOO_MAPPING` as a JSON object with positive integer IDs for Company, Product and Tax and a Customers object mapping C0001 through C1000 to distinct Odoo partner IDs. Use the same identifiers on restart.
+
+Configure the Odoo service binding as in [ERP Connect](#erp-connect), using sample-workspace, Mirae, USD, connection msp and Customer 0 as a placeholder. Add a top-level Customers map from partner ID strings to the corresponding C-prefixed customer codes. Use a zero-percent demo sales tax and aggregate delivery. Before binding, select a dedicated zero-rate tax group or a neutral group label. A group named for another rate can mislead the reviewer even when the tax amount is zero. Preserve the private `msp-odoo` directory beside the portfolio ledger. Uncertain submissions use the same key for status checks. Reconcile failed records before considering another submission.
+
+The first sample administrator proposes the default or a contract override. The second opens Approval inbox and reviews the schedule separately from general requests. The Manage connections shortcut remains available. A contract override replaces the default until removed. The day is in the following UTC month and clips to its last day. Approval includes overdue locked periods within the selected range. Every eligible allocation retains its own invoice and its own Odoo draft. Finance approves each draft in Odoo. Refresh the results to see the posted entry. Renew expired demo permissions before further processing. No automatic month close or publication occurs.
+
+For completed manual batches, keep the original ledger and its matching Odoo database together. In **Manual invoices**, request one month at a time. Only fully issued, locked batches with uncorrected manual invoices qualify. The second administrator checks the month, count and USD total before approving. Finance posts in Odoo using the same steps as for scheduled documents. A transfer creates no new billing invoices and does not change the schedule. Never delete the attempt files to retry a transfer.
+
+For a single scheduled invoice in the persistent sample workspace, start the API with the existing sample data directory, `-demo-issuance` and `-demo-odoo-month YYYY-MM`. Use the previous calendar month in Asia/Seoul. Omit the separate invoice scheduler, unattended, plan and evidence flags. This opt-in uses only the Korean lab contract `demo-odoo-kr` for KRW 15, including KRW 1 tax. The host requires a private `demo-odoo-YYYY-MM` directory inside its data directory. Preserve the files after the run to prevent repeated issuance.
+
+Use a dedicated local Odoo 19 lab with the companion configured for the sample workspace, issuer `sample-le-seller`, KRW, per-line rounding and 10% included tax. Set the server's `HB_ODOO_ORIGIN` to the lab HTTPS endpoint on 127.0.0.1 with an explicit port, `HB_ODOO_DATABASE` to `hyb566kr`, and supply `HB_ODOO_CA` and `HB_ODOO_TOKEN` privately. Set `HB_DEMO_ODOO_MAPPING` to a JSON object with `Connection` set to `regional-kr` and positive integer IDs for `Company`, `Customer`, `Product` and `Tax` matching the Odoo service binding.
+
+In the demo's operations tools, open **Manage connections → More → Invoice automation → Manage settings**. Use the two sample administrators for proposal and approval. Schedule a future time in the current Seoul month. Once issued, check the draft in Odoo and use a separate finance account to approve and post it. Choose **Refresh status** in the billing dialog to read the latest stored result. The host polls Odoo for the original entry. Refresh can resume a stopped status check after a delivery attempt. The completed schedule does not renew or close any MSP month.
+
+For a disposable local Odoo test, set `HB_ODOO_DRAFT_ONLY=1` on the [regional verification runner](../../integrations/odoo/regional_check.py) and supply private screenshot directories in `HB_SETTINGS_BROWSER` and `HB_COUNTRY_QA_OUTPUT`. This mode checks the scheduled invoice, CSV and a single Odoo draft after recovery. The runner normally approves and posts the test invoice when the flag is absent. The flag applies only to this test, and the temporary schedule ends with the test process.
 
 The service owns the private `settings-<contract>.json` file. Keep each contract in one mode. The console treats existing host-managed files as read-only.
 

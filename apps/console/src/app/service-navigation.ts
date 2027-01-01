@@ -23,7 +23,11 @@ export function serviceQuery(query: URLSearchParams, screen: string) {
     if (["2025-11", "2025-12", "2026-01", "2026-02"].includes(previous)) next.set("returnMonth", previous);
   }
   const month=source.get("cycle-month")
-  if (month==="2026-01"||month==="2026-02") next.set("cycle-month",month);
+  if (month && ["2025-11","2025-12","2026-01","2026-02"].includes(month)) next.set("cycle-month",month);
+  if(next.has("practice") && next.get("portfolio")==="msp"){
+    if(month && next.has("cycle-month"))next.set("returnMonth",month);
+    for(const k of ["account","provider","customer","business"])if(source.get(k)) next.set(k,source.get(k)!);
+  }
   return next;
 }
 

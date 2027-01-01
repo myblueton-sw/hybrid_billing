@@ -420,6 +420,7 @@ export function SplitInvoices(p: FlowProps) {
         " · " + entries.filter((x) => lifecycle(x) === s).length}
     </span>
   );
+  const showStates=filtered.some(row=>lifecycle(row)!=="issued");
   const adjusted = filtered.some(row => row.Total !== row.Base);
   const primary = t("Total billed", "청구 합계", "إجمالي الفواتير");
   return (
@@ -514,7 +515,7 @@ export function SplitInvoices(p: FlowProps) {
               t("Owner", "담당자", "المسؤول"),
               ...(adjusted ? [change] : []),
               money,
-              status,
+              ...(showStates?[status]:[]),
             ]}
             rows={sorted
               .slice((page - 1) * 20, page * 20)
@@ -532,14 +533,14 @@ export function SplitInvoices(p: FlowProps) {
                   group[0].Manager,
                   ...(adjusted ? [num(adjustment(group), true)] : []),
                   num(total(group)),
-                  badge(
+                  ...(showStates?[badge(
                     group.some((x) => x.Pending)
                       ? "pending"
                       : group.some((x) => x.Original !== x.Number)
                         ? "reissued"
                         : "issued",
                     group,
-                  ),
+                  )]:[]),
                 ],
               }))}
           />

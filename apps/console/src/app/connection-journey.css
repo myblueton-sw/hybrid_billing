@@ -1,0 +1,73 @@
+.connection-nav {
+  display: flex;
+  position: relative;
+  gap: var(--space-24);
+  min-inline-size: 0;
+  overflow-x: auto;
+  border-block-end: 1px solid var(--border-divider);
+  margin-block-end: var(--space-16);
+  scrollbar-width: thin;
+}
+.connection-nav a {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-block-size: 40px;
+  color: var(--text-muted);
+  font-size: var(--text-14);
+  text-decoration: none;
+}
+.connection-nav a[aria-current] {
+  color: var(--text-body);
+  font-weight: var(--weight-strong);
+  text-decoration: underline 2px;
+  text-underline-offset: var(--space-8);
+}
+.connection-nav a:hover {
+  color: var(--text-link);
+}
+.connection-nav a:focus-visible {
+  outline-offset: -2px;
+}
+.service-shell
+  #main
+  #content[data-workspace-page="S02"]:has(> .connection-choice) {
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  border: 0;
+  padding: 0;
+}
+#main .connection-secondary,
+#main .connection-choice .cloud-primary-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: var(--space-16);
+  border-radius: 0;
+  font-weight: var(--weight-strong);
+  min-block-size: 40px;
+  text-decoration: none;
+}
+#main .connection-secondary {
+  color: var(--text-body);
+  background: var(--surface-base);
+  border: 1px solid var(--border-input);
+}
+#main .connection-secondary:hover {
+  background: var(--surface-canvas);
+}
+#main .cloud-area > [hidden] {
+  display: none;
+}
+.connection-invoices > .invoice-entry {
+  margin-block-start: var(--space-16);
+}
+@media (max-width: 879px), (pointer: coarse) {
+  #main .connection-nav a,
+  #main .connection-secondary,
+  #main .connection-choice .cloud-primary-link,
+  #main #content .cloud-area .cloud-primary-link {
+    min-block-size: 44px;
+  }
+}

@@ -84,7 +84,7 @@ export function ProviderJourney({
   busy,
 }: Props) {
   const t = (en: string, ko: string, ar: string) => text(l, en, ko, ar);
-  const { label, time } = scheduleText(l);
+  const { label, time } = scheduleText(l, demo);
   const [query, setQuery] = useState("");
   const [purpose, setPurpose] = useState(0);
   const [copied, setCopied] = useState("");

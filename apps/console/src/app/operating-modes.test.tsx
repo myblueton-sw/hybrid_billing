@@ -1,3 +1,4 @@
+import { scheduleText } from "./schedule-view";
 import assert from "node:assert/strict";
 import * as nodeModule from "node:module";
 import test from "node:test";
@@ -286,4 +287,24 @@ test("the unknown profile notice shows once on U01 beside the scope line, and ne
   }
   for (const profile of operatingProfiles) assert.doesNotMatch(scope(profile), /data-u01-mode-notice/, profile);
   assert.doesNotMatch(renderToStaticMarkup(<HomeScope l="en" summary={summaryOf(summaryBody())} periods={[]} query={query} />), /data-u01-mode-notice/);
+});
+
+test("only live AWS and OCI identity holds show SDK profile guidance", () => {
+  const item = {
+    id: "aws--ops", status: "identity", revision: 1, seconds: 60,
+    attempts: 1, next: 0, enabled: true,
+  };
+  for (const locale of ["ko", "en", "ar"] as const) {
+    const { label } = scheduleText(locale, false);
+    const generic = label({ ...item, id: "azure--ops" });
+    assert.equal(scheduleText(locale, true).label(item), generic);
+    for (const provider of ["aws", "oci"]) {
+      const source = { ...item, id: provider + "--ops" };
+      assert.ok(label(source).includes(provider.toUpperCase()));
+      assert.ok(!label(source).includes("ops"));
+      for (const state of [{ exhausted: true }, { status: "permission" }, { status: "scope" }]) {
+        assert.equal(label({ ...source, ...state }), label({ ...source, ...state, id: "azure" }));
+      }
+    }
+  }
 });

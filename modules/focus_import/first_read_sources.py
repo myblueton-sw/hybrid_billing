@@ -175,6 +175,7 @@ def storage_access(provider, check):
             raise
         except (
             errors.ProfileNotFound,
+            errors.ConfigParseError,
             errors.NoCredentialsError,
             errors.PartialCredentialsError,
             errors.CredentialRetrievalError,
@@ -257,6 +258,7 @@ def open_bucket(worker, check, identifier, bounded):
         import oci
 
         config = oci.config.from_file(profile_name=identifier(c["profile"]))
+        check(config.get("tenancy") and config.get("region"), "identity")
         check(config["tenancy"] == bucket and region == config["region"], "scope")
         worker.report_tenancy = bucket
         client = oci.object_storage.ObjectStorageClient(config, timeout=(5, 30))

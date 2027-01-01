@@ -65,7 +65,7 @@ export function CollectionSchedule({
         action,
       });
   };
-  const { label, time, interval } = scheduleText(l);
+  const { label, time, interval } = scheduleText(l, demo);
   const number = (n?: number) => (n === undefined ? "—" : n.toLocaleString(l));
   const headings = [
     t("Service", "서비스", "الخدمة"),

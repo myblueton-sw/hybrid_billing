@@ -317,6 +317,40 @@ def test_manual_approval_rejects_reused_alias(tmp_path, primary):
         approve(tmp_path, key, cfg, primary, manual_start=True)
 
 
+@pytest.mark.parametrize("provider,module", [("aws", "boto3"), ("oci", "oci")])
+@pytest.mark.parametrize("malformed", [False, True])
+def test_unusable_worker_profile_holds_before_collection(tmp_path, provider, module, malformed):
+    if malformed:
+        if provider == "aws":
+            (tmp_path / "config").write_text("[invalid")
+        else:
+            (tmp_path / ".oci").mkdir()
+            (tmp_path / ".oci" / "config").write_text("[missingprofile]\nregion=us-east-1\n")
+    env = dict(
+        HOME=str(tmp_path),
+        USERPROFILE=str(tmp_path),
+        AWS_CONFIG_FILE=str(tmp_path / "config"),
+        AWS_SHARED_CREDENTIALS_FILE=str(tmp_path / "credentials"),
+        AWS_EC2_METADATA_DISABLED="true",
+    )
+    with patch.dict(os.environ, env, clear=True), patch("socket.socket.connect") as connect:
+        pytest.importorskip(module)
+        key = provider + "--ops"
+        c = config(provider)
+        c.update(profile="missingprofile", account="123456789012", region="us-east-1")
+        approve(tmp_path, key, c, manual_start=True)
+        schedule = Schedule(request(tmp_path, provider))
+        try:
+            item = next(x for x in schedule.view()["items"] if x["id"] == key)
+            schedule.change(key, "start", item["revision"], item["pin"])
+            schedule.tick()
+            assert schedule.get(key)["status"] == "identity"
+            assert not schedule.costs()["entries"]
+            connect.assert_not_called()
+        finally:
+            schedule.db.close()
+
+
 @pytest.mark.parametrize("provider", ["aws", "oci"])
 def test_absent_storage_profile(tmp_path, monkeypatch, provider):
     monkeypatch.setenv("HOME", str(tmp_path))

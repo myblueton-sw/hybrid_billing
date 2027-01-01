@@ -146,6 +146,16 @@ To verify provider collection independently, follow [scheduled collection setup]
 
 To let the administrator start collection in the console, add `--manual-start` to the server approval command for a new source. For example, use `python tools/focus_approve.py --data DATA --connection azure--ops --approve --manual-start` after provisioning the worker identity. Replace DATA with the private service data directory. Use a fresh alias that has never been scheduled. In **Add connection**, select Microsoft Azure, verify the masked account and date range and choose **Connect and start collection**. Without the flag, newly approved sources retain automatic startup. Never enter credentials in the console.
 
+### Primary AWS account in the private console
+
+Use an existing installation with an approved AWS export and read profile. Keep the same operating system user and private data directory. Replace ACCOUNT with the paired twelve-digit account, PROFILE with the approved profile name, DATA with the absolute path to the user's `.hybrid-billing-aws/console` directory, and all executable and script placeholders with absolute paths.
+
+1. Build the [reader](../../apps/api/cmd/hb-aws-connect/main.go) with `go build -o READER ./apps/api/cmd/hb-aws-connect`. Use a compatible private console build. Stop duplicate reader and workspace processes first.
+2. Run `python tools/owner_collect.py --reader READER --account ACCOUNT --profile PROFILE` in the foreground. Append `--months YYYY-MM,YYYY-MM` for earlier available exports. The current and preceding UTC months are requested by default. The [supervisor](../../tools/owner_collect.py) retries exited children after 30 seconds. For startup after reboot, register it with the host service manager. No startup job is installed automatically.
+3. Keep the private API's origin and loopback settings. Start it with `--seed none --data DATA --aws-cost-account ACCOUNT --focus-python PYTHON --focus-schedule SCHEDULE`, where SCHEDULE points to `tools/focus_schedule.py`. Keep the approved worker interpreter and the private console proxy configuration.
+4. After a verified delivery from the updated reader, run `python tools/focus_approve.py --data DATA --connection aws--primary --paired --primary-console --approve` once. Enter the paired account when prompted. Check the collection status and compare the row count and currency in Cost explorer. A stale receipt, changed export or missing file blocks a new verified result. Resolve the source issue before approving any change of identity.
+5. The shared worker reads current raw parts. Verified history comes from the signed summaries in [Monthly settlement](menus.md#personal-monthly-settlement). A missing export provides no allocation basis for that month.
+
 ## Monthly scheduling
 
 For the isolated invoice host above, add `--invoice-plan-dir` with an existing owner-only directory outside ephemeral data. Keep that directory fixed and backed up across restarts. Put one private file named `plan-<contract>.json` there per participating contract. Use this field order and the exact identifiers from the approved draft.

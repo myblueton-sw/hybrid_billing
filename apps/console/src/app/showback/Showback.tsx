@@ -1,4 +1,5 @@
 import {useState,Fragment} from "react"
+import {monthTitle} from "./Settlement"
 import {Button} from "../../shared/controls/Button"
 import {text} from "../../shared/copy"
 import type {Locale} from "../../shared/types"
@@ -6,12 +7,12 @@ import {active,decide,group,money,sum,change,type Service,type Entry,type Change
 import "./showback.css"
 
 const distinct=(a:string[])=>[...new Set(a)].sort()
-type Props={l:Locale;data:Data;save:(c:Change)=>Promise<boolean>;busy?:boolean}
-export function Showback({l,data,save,busy}:Props){
+type Props={initial?:URLSearchParams;source?:string;l:Locale;data:Data;save:(c:Change)=>Promise<boolean>;busy?:boolean}
+export function Showback({l,data,save,busy,source,initial}:Props){
  const t=(a:string,b:string,c:string)=>text(l,a,b,c)
  const months=distinct(data.rows.map(r=>r.month)).reverse()
- const [month,setMonth]=useState(months[0])
- const [unit,setUnit]=useState("USD")
+ const [month,setMonth]=useState(initial?.get("period")||months[0])
+ const [unit,setUnit]=useState(initial?.get("currency")||"")
  const [tab,setTab]=useState(0)
  const [all,setAll]=useState(false)
  const [edit,setEdit]=useState<Service>()
@@ -25,7 +26,7 @@ export function Showback({l,data,save,busy}:Props){
  const [notice,say]=useState("")
  const [withdraw,cancelRule]=useState("")
  const units=distinct(data.rows.filter(x=>x.month===month).map(x=>x.currency))
- const currency=units.includes(unit)?unit:units[0]
+ const currency=unit||(units.includes("USD")?"USD":units[0])
  const services=active(data.services,month)
  const rows=data.rows.filter(x=>x.month===month&&x.currency===currency)
  const items=rows.map(r=>decide(r,services,data.rules))
@@ -89,10 +90,12 @@ export function Showback({l,data,save,busy}:Props){
    <div className="sb-line"><Button variant="primary" blocked={busy||!target||!reason.trim()} onClick={()=>run(c)}>{saveText}</Button><Button onClick={clear}>{close}</Button></div></>}
   </div>
  }
- if(!rows.length)return <p>{empty}</p>
+ if(!months.length)return <p>{empty}</p>
+ if(!rows.length)return <div role="alert">{t("Scope unavailable","조회할 수 없는 범위입니다.","النطاق غير متاح")} <Button onClick={()=>{clear();setMonth(months[0]);setUnit("")}}>{t("Latest period","최근 월 보기","أحدث شهر")}</Button></div>
  return <div className="sb">
  <div className="sb-line">
- {[[t("Month","청구 월","الشهر"),month,months,setMonth],[t("Currency","통화","العملة"),currency,units,setUnit]].map(([title,value,list,update])=><label key={String(title)}>{String(title)}<select value={String(value)} onChange={e=>{clear();(update as (v:string)=>void)(e.target.value)}}>{(list as string[]).map(m=><option key={m}>{m}</option>)}</select></label>)}
+ {[[t("Month","청구 월","الشهر"),month,months,setMonth],[t("Currency","통화","العملة"),currency,units,setUnit]].map(([title,value,list,update])=><label key={String(title)}>{String(title)}<select value={String(value)} onChange={e=>{clear();if(update===setMonth)setUnit("");(update as (v:string)=>void)(e.target.value)}}>{(list as string[]).map(m=><option key={m}>{m}</option>)}</select></label>)}
+ {source!==undefined&&<a href={"#/billing-runs?"+new URLSearchParams({source,period:month,currency,lang:l})}>{monthTitle(l)}</a>}
  <div className="sb-total"><span>{pendingText} · {pending.length}</span><bdi>{currency} {money(sum(pending))}</bdi></div>
  </div>
  <div className="sb-stats"><span>{cost} <bdi>{money(sum(items))}</bdi></span><span>{t("Assigned","배정 완료","تم التعيين")} <bdi>{money(sum(items)-sum(pending))}</bdi></span><span>{t("Absolute net groups under review","확인 필요 그룹 순액의 절댓값 합계","مجموع القيم المطلقة للمجموعات قيد المراجعة")} <bdi>{money(sum(pending,true))}</bdi></span></div>

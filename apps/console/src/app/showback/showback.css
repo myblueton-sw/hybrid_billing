@@ -22,7 +22,10 @@
 #main #content .sb .sb-editor{display:grid;align-items:start;gap:var(--space-12);padding:var(--space-16);background:var(--surface-muted);grid-template-columns:minmax(0,1fr);text-align:start;font-weight:var(--weight-regular)}
 #main #content .sb-impact {border-top:1px solid var(--border-container);padding-top:var(--space-12)}
 #main #content .sb-impact bdi{font-weight:var(--weight-bold)}
+#main #content .owner-sheet .sb-line.sb-connection label{width:min(100%,320px)}
 @media(max-width:760px){
+ #main .page-header-title:has(.owner-switch) .page-header-actions{flex:1 1 100%;margin-inline:0;justify-content:flex-start}
+ #main #content .owner-sheet .sb-line.sb-connection label{flex:1 1 100%;width:100%}
  #main #content .sb-line :is(input[type=search],label){flex:1 1 115px}
  #main #content .sb-total{width:100%;text-align:start}
  #main #content .sb :is(td,th){padding:var(--space-8) var(--space-4);font-size:var(--text-13)}

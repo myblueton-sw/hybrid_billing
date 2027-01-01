@@ -19,9 +19,18 @@ type ConsoleCosts struct {
 	Rows     int64         `json:"rows"`
 	Services []ServiceCost `json:"services"`
 }
+
+const maxConsoleBytes = 1 << 20
+
+type consoleHistory struct {
+	Summary   ConsoleCosts
+	Execution string
+}
 type consoleReceipt struct {
 	Workspace, Account, Export, Execution string
 	Summary                               ConsoleCosts
+	Parts                                 []File           `json:"parts,omitempty"`
+	History                               []consoleHistory `json:"history,omitempty"`
 }
 
 func consoleKey(data string, create bool) ([]byte, error) {
@@ -48,17 +57,50 @@ func consoleKey(data string, create bool) ([]byte, error) {
 	return key, nil
 }
 
+type PriorConsole struct {
+	Request  Request
+	Result   Result
+	Services []ServiceCost
+}
+
 func PublishConsole(data, workspace string, req Request, r Result, rows []ServiceCost, now time.Time) error {
-	if workspace == "" || req.Workspace != "aws-"+req.SubAccountID || req.Connection != "aws-focus" || r.State != Complete || r.Revision < 1 || r.Rows <= 0 || len(rows) < 2 || filepath.Clean(req.Downloads) != filepath.Join(filepath.Dir(data), "downloads") {
+	return PublishConsoleMonths(data, workspace, req, r, rows, now, nil)
+}
+
+func PublishConsoleMonths(data, workspace string, req Request, r Result, rows []ServiceCost, now time.Time, history []PriorConsole) error {
+	if len(history) > 13 || req.Period != now.UTC().Format("2006-01") {
 		return errHandoff
+	}
+	if workspace == "" || req.Workspace != "aws-"+req.SubAccountID || req.Connection != "aws-focus" || filepath.Clean(req.Downloads) != filepath.Join(filepath.Dir(data), "downloads") {
+		return errHandoff
+	}
+	summary := func(q Request, result Result, costs []ServiceCost) (ConsoleCosts, bool) {
+		if q.SubAccountID != req.SubAccountID || q.Workspace != req.Workspace || q.Connection != req.Connection || q.Export != req.Export || q.ExpectedExportARN != req.ExpectedExportARN || filepath.Clean(q.Downloads) != filepath.Clean(req.Downloads) || result.State != Complete || result.Revision < 1 || result.Rows <= 0 || len(costs) < 2 || result.ExecutionID == "" {
+			return ConsoleCosts{}, false
+		}
+		return ConsoleCosts{q.Period, now.UTC(), result.Revision, result.Rows, costs}, true
+	}
+	current, ok := summary(req, r, rows)
+	if !ok {
+		return errHandoff
+	}
+	v := consoleReceipt{Workspace: workspace, Account: req.SubAccountID, Export: req.Export, Execution: r.ExecutionID, Summary: current, Parts: r.Files}
+	seen := map[string]bool{}
+	for _, h := range history {
+		m := h.Request.Period
+		prior, valid := summary(h.Request, h.Result, h.Services)
+		if _, err := time.Parse("2006-01", m); err != nil || m >= req.Period || seen[m] || !valid {
+			return errHandoff
+		}
+		seen[m] = true
+		v.History = append(v.History, consoleHistory{prior, h.Result.ExecutionID})
 	}
 	key, e := consoleKey(data, true)
 	if e != nil {
 		return errHandoff
 	}
-	v := consoleReceipt{workspace, req.SubAccountID, req.Export, r.ExecutionID, ConsoleCosts{req.Period, now.UTC(), r.Revision, r.Rows, rows}}
 	b, e := json.Marshal(v)
-	if e != nil || len(b)+sha256.Size > maxSecretBytes {
+	if e != nil || len(b)+sha256.Size > maxConsoleBytes {
 		return errHandoff
 	}
 	mac := hmac.New(sha256.New, key)
@@ -67,12 +109,38 @@ func PublishConsole(data, workspace string, req Request, r Result, rows []Servic
 }
 
 func ReadConsole(data, workspace, account string, now time.Time) (ConsoleCosts, error) {
-	var empty ConsoleCosts
+	v, e := readConsoleReceipt(data, workspace, account, now)
+	return v.Summary, e
+}
+
+func ReadConsoleMonths(data, workspace, account string, now time.Time) ([]ConsoleCosts, error) {
+	v, e := readConsoleReceipt(data, workspace, account, now)
+	if e != nil || len(v.History) > 13 {
+		return nil, errHandoff
+	}
+	out := []ConsoleCosts{v.Summary}
+	seen := map[string]bool{}
+	for _, prev := range v.History {
+		m := prev.Summary.Period
+		if _, err := time.Parse("2006-01", m); err != nil || m >= v.Summary.Period || seen[m] {
+			return nil, errHandoff
+		}
+		if !prev.Summary.Checked.Equal(v.Summary.Checked) || !latestConsole(data, account, v.Export, prev.Execution, prev.Summary) {
+			return nil, errHandoff
+		}
+		seen[m] = true
+		out = append(out, prev.Summary)
+	}
+	return out, nil
+}
+
+func readConsoleReceipt(data, workspace, account string, now time.Time) (consoleReceipt, error) {
+	var empty consoleReceipt
 	key, e := consoleKey(data, false)
 	if e != nil {
 		return empty, errHandoff
 	}
-	raw, e := readPrivate(filepath.Join(data, "aws-console.json"))
+	raw, e := readPrivateLimit(filepath.Join(data, "aws-console.json"), maxConsoleBytes)
 	if e != nil || len(raw) <= sha256.Size {
 		return empty, errHandoff
 	}
@@ -86,14 +154,17 @@ func ReadConsole(data, workspace, account string, now time.Time) (ConsoleCosts, 
 		return empty, errHandoff
 	}
 	s := v.Summary
-	if s.Period != now.UTC().Format("2006-01") || s.Checked.After(now) || now.Sub(s.Checked) > 20*time.Minute || s.Revision < 1 || s.Rows < 1 || len(s.Services) < 2 {
+	if s.Period != now.UTC().Format("2006-01") || s.Checked.After(now) || now.Sub(s.Checked) > 20*time.Minute || !latestConsole(data, account, v.Export, v.Execution, s) {
 		return empty, errHandoff
 	}
-	ledgerFile := filepath.Join(filepath.Dir(data), "downloads", "aws-"+account, "aws-focus", documentDir(v.Export, s.Period), ledgerName)
+	return v, nil
+}
+func latestConsole(data, account, export, execution string, s ConsoleCosts) bool {
+	if s.Revision < 1 || s.Rows < 1 || len(s.Services) < 2 || execution == "" {
+		return false
+	}
+	ledgerFile := filepath.Join(filepath.Dir(data), "downloads", "aws-"+account, "aws-focus", documentDir(export, s.Period), ledgerName)
 	b, e := readPrivate(ledgerFile)
 	var l ledger
-	if e != nil || json.Unmarshal(b, &l) != nil || len(l.Revisions) != s.Revision || l.Revisions[s.Revision-1] != (ledgerEntry{s.Revision, v.Execution}) {
-		return empty, errHandoff
-	}
-	return s, nil
+	return e == nil && json.Unmarshal(b, &l) == nil && len(l.Revisions) == s.Revision && l.Revisions[s.Revision-1] == (ledgerEntry{s.Revision, execution})
 }

@@ -184,8 +184,12 @@ func (w *workspace) ServeHTTP(out http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now().UTC()
 	switch a.Op {
-	case "show", "service", "assign", "withdraw":
-		result, code := w.show(a, now)
+	case "show", "service", "assign", "withdraw", "settlement", "settle":
+		handle := w.show
+		if a.Op == "settlement" || a.Op == "settle" {
+			handle = w.settle
+		}
+		result, code := handle(a, now)
 		if code != "" {
 			send(out, 409, object{"error": code})
 		} else {

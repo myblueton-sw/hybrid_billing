@@ -58,6 +58,8 @@ Use this index to locate the code behind a question. Each link opens a source di
 | [costpool](../../modules/costpool/), [poolinputs](../../modules/poolinputs/), [sharedpool](../../modules/sharedpool/), [shareuse](../../modules/shareuse/), [allocation](../../modules/allocation/) | Trace cost basis and weights, pool approval, use booking and residual allocation. |
 | [commitment](../../modules/commitment/), [marketplace](../../modules/marketplace/) | Inspect allocation of commitment benefits and marketplace agreements, fees and payouts. |
 
+The [primary reader](../../modules/focusread/console.go) publishes one signed current and historical receipt. The [paired worker](../../modules/focus_import/primary_console.py) validates the active export and current raw inventory before ingestion. [Private settlement](../../apps/api/cmd/hb-aws-connect/settlement.go) resolves assignments against the workspace catalog, checks the snapshot and stores exact amounts and service records in the local journal.
+
 ## Billing and delivery
 
 The [MSP scheduler](../../apps/api/server/demo_recurring.go) reads locked USD allocations, persists partial issues with the ledger and preserves them during manual completion. The [dispatcher](../../apps/api/server/demo_recurring_dispatch.go) maps each customer to its Odoo partner and polls separately from ledger writes. It budgets local receipt recovery, status checks and new submissions independently. Status-only jobs cannot submit an invoice.

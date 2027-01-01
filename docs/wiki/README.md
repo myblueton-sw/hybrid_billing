@@ -21,6 +21,8 @@ A supplier cost can enter through [FOCUS import](../../modules/focus_import/). [
 
 With the scheduler enabled, the [primary demo](menus.md#msp-billing-from-scheduled-demo-deliveries) uses one verified four-month USD source for MSP, enterprise, group and personal views. Each profile allocates the same amounts independently. Adding their totals would count the same costs four times. See the [common basis](../../apps/api/server/demo_portfolio_basis.go). The [scheduled account view](../../apps/console/src/app/CollectedCosts.tsx) shows provider costs. The [pricing preview](../../apps/console/src/app/PortfolioMeter.tsx) compares estimated charges before settlement. The local demo ledger stores saved pricing and issued documents. A fresh checkout does not include the operator’s saved months.
 
+For a [paired primary AWS account](install-and-build.md#primary-aws-account-in-the-private-console), the common scheduler checks verified current files. The private console uses signed service totals for [internal monthly statements](menus.md#personal-monthly-settlement). Private scheduled results omit sample product scenarios and the separate EC2 upload calculator.
+
 ## Trace a monthly bill
 
 | Question | Console path | Implementation |

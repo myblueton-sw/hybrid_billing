@@ -94,6 +94,8 @@ func (o *operator) check(ctx context.Context, deploy bool) status {
 	d.result = r
 	out := status{}
 	checked := time.Now().UTC()
+	var primary []focusread.ServiceCost
+	var prior []focusread.PriorConsole
 	validate := func(x *delivery) (*delivery, error) {
 		if x.result.State != focusread.Complete {
 			return nil, nil
@@ -106,11 +108,6 @@ func (o *operator) check(ctx context.Context, deploy bool) status {
 		if err != nil {
 			return nil, invalidSnapshot
 		}
-		if a.console && x == d {
-			if err := focusread.PublishConsole(filepath.Join(a.root, "console"), "workspace", x.req, x.result, rows, checked); err != nil {
-				return nil, errors.New("console handoff")
-			}
-		}
 		if a.billingWorkspace != "" && (x == d || x == history[0]) {
 			binding := focusread.Handoff{Workspace: a.billingWorkspace, Connection: a.billingConnection, Account: a.account, Period: x.req.Period}
 			if err := binding.Publish(filepath.Join(a.root, "private"), x.req, x.result); err != nil {
@@ -118,7 +115,11 @@ func (o *operator) check(ctx context.Context, deploy bool) status {
 			}
 		}
 
+		if a.console && x == d {
+			primary = rows
+		}
 		if a.console && x != d {
+			prior = append(prior, focusread.PriorConsole{Request: x.req, Result: x.result, Services: rows})
 			out.history = append(out.history, monthEntry{x.req.Period, "received", &focusread.ConsoleCosts{Period: x.req.Period, Checked: checked, Revision: x.result.Revision, Rows: x.result.Rows, Services: rows}})
 		}
 		x.at = checked
@@ -146,6 +147,11 @@ func (o *operator) check(ctx context.Context, deploy bool) status {
 	}
 	switch r.State {
 	case focusread.Complete:
+		if a.console {
+			if e := focusread.PublishConsoleMonths(filepath.Join(a.root, "console"), "workspace", d.req, d.result, primary, checked, prior); e != nil {
+				return failure(errors.New("console handoff"))
+			}
+		}
 		out.State = "received"
 		out.Rows = r.Rows
 		out.Files = len(r.Files)

@@ -38,16 +38,18 @@ func showKey(v ...any) string { b, _ := json.Marshal(v); return hashBytes(b) }
 func (w *workspace) inventory(source string, now time.Time) ([]object, error) {
 	rows := []object{}
 	if source == "" {
-		c, e := focusread.ReadConsole(filepath.Join(filepath.Dir(w.dir), "console"), "workspace", w.primary, now)
+		months, e := focusread.ReadConsoleMonths(filepath.Join(filepath.Dir(w.dir), "console"), "workspace", w.primary, now)
 		if e != nil {
 			return nil, e
 		}
 		scope := showKey(w.binding, "primary")
-		for _, r := range c.Services {
-			if r.Total {
-				continue
+		for _, c := range months {
+			for _, r := range c.Services {
+				if r.Total {
+					continue
+				}
+				rows = append(rows, object{"id": showKey(scope, c.Period, c.Revision, r), "scope": scope, "label": masked(w.primary), "provider": "AWS", "product": r.Service, "month": c.Period, "currency": r.Currency, "amount": r.Amount})
 			}
-			rows = append(rows, object{"id": showKey(scope, c.Period, c.Revision, r), "scope": scope, "label": masked(w.primary), "provider": "AWS", "product": r.Service, "month": c.Period, "currency": r.Currency, "amount": r.Amount})
 		}
 	} else {
 		rev := map[string]string{}

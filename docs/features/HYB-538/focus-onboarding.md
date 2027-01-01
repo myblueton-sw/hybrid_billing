@@ -4,7 +4,7 @@ title: FOCUS onboarding and automatic collection for 21 services
 description: From an empty installation to verified first and recurring reads, with provider-specific consent, minimum inputs and recovery paths.
 status: draft
 ticket: HYB-538
-updated: 2026-12-29
+updated: 2026-12-31
 sources:
   - resource: https://focus.finops.org/get-started/
   - resource: ../../planning/v1.16/source-inventory.json
@@ -223,8 +223,8 @@ Start `hb-api` with absolute paths for `--focus-python` and `--focus-schedule` (
 1. In **Automatic collection**, choose a service and open its setup guide. Enable the provider export, read identity and permissions in the provider's console. Query services also need an authorized view or warehouse. The provider must grant access before the worker can read a report.
 2. Provision credentials in the protected environment of the worker. For example, the connection `azure--ops` uses `HB_SCHEDULE_AZURE__OPS_TOKEN`. The two underscores separate the provider and alias. Use the suffixes from the table above. Named GCP connections require `HB_SCHEDULE_GCP__OPS_CREDENTIALS` pointing at a protected service account file for alias `ops`. AWS and OCI use the specified SDK profile. Restart the worker host after changing its environment.
 3. On the installation host run `python tools/focus_approve.py --data DATA --connection azure--ops --approve`. Replace DATA with the private service data directory. Choose a unique lowercase alphanumeric alias of up to 32 characters. Supply the exact billing account and the requested non-secret source fields. For a paired installation add `--paired` and enter the existing owner account separately. For automated provisioning, supply the same source fields as JSON on standard input, including `ownerAccount` only in paired mode. Keep all credentials out of the JSON and the browser.
-4. The [approval command](../../../tools/focus_approve.py) creates one private `focus-approved/<provider>--<alias>.json` per connection and requests automatic start. Use 0700 directories and 0600 files on POSIX or equivalent protected ACLs. The worker accepts up to 256 definitions. It excludes conflicting bindings for the same provider and account. Legacy `<provider>.json` definitions and `HB_SCHEDULE_<PROVIDER>_<NAME>` variables remain supported.
-5. Check the first verified row count, then follow **Cost explorer** or **Internal billing inputs** on the same row. Approval queues a read. Only a successful delivery establishes access to that data. Missing permission, pending reports and incomplete files may require action. Pausing one account survives restart. To change a source, pause it, update its protected definition and explicitly confirm the changed scope in the console.
+4. The [approval command](../../../tools/focus_approve.py) creates one private `focus-approved/<provider>--<alias>.json` per connection and requests automatic start by default. For [console activation](../../wiki/install-and-build.md#scheduled-provider-collection), add `--manual-start` with a fresh alias and choose **Connect and start collection** after reviewing the approved scope. Use 0700 directories and 0600 files on POSIX or equivalent protected ACLs. The worker accepts up to 256 definitions. It excludes conflicting bindings for the same provider and account. Legacy `<provider>.json` definitions and `HB_SCHEDULE_<PROVIDER>_<NAME>` variables remain supported.
+5. Check the first verified row count, then follow **Cost explorer** or **Internal billing inputs** on the same row. Automatic approval or explicit activation queues a read. Only a successful delivery establishes access to that data. Missing permission, pending reports and incomplete files may require action. Pausing one account survives restart. To change a source, pause it, update its protected definition and explicitly confirm the changed scope in the console.
 
 #### Rotating credentials
 

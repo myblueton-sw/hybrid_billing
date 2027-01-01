@@ -37,7 +37,7 @@ function Results({l,lines}:{l:Locale;lines:Line[]}) {
   </table></div>;
 }
 
-export function InternalMonths({l,history=false}:{l:Locale;history?:boolean}) {
+export function InternalMonths({l,history=false,focused=false}:{l:Locale;history?:boolean;focused?:boolean}) {
   const api=useAdminClient(), t=label(l);
   const [data,setData]=useState<Answer>();
   const [mode,setMode]=useState("file");
@@ -49,7 +49,7 @@ export function InternalMonths({l,history=false}:{l:Locale;history?:boolean}) {
   useEffect(()=>{
     let active=true;
     setData(undefined);setPending(undefined);setFile(undefined);setStatus("");
-    api.internalMonths().then(r=>{if(active&&Array.isArray(r.History)){setData(r as Answer);setMode(r.Sample?"demo-azure":"file")}},()=>{if(active)setStatus("error")});
+    api.internalMonths().then(r=>{if(active&&Array.isArray(r.History)){setData(r as Answer);setMode(r.Sample?"demo-azure":"file")}else if(active)setStatus("error")},()=>{if(active)setStatus("error")});
     return ()=>{active=false};
   },[api]);
   const messages:Record<string,string>={
@@ -88,13 +88,15 @@ export function InternalMonths({l,history=false}:{l:Locale;history?:boolean}) {
     }catch{setStatus("error");setPending(undefined)}
     finally{setBusy(false)}
   }
-  if(!data) return !history&&status==="error"?<p role="status">FOCUS · {messages.error}</p>:null;
+  if(!data) return !history&&status==="error"?<p role="status">FOCUS · {messages.error}</p>:focused?<p role="status">{t("정산 내역을 불러오는 중…","Loading settlements…","جارٍ تحميل التسويات…")}</p>:null;
   if(history&&!data.History.length)return null;
   const title=t("내부 청구 내역","Internal charges","التكاليف الداخلية");
   const saved=<><p>{t("최근 100건 · 월별 최신 버전만 표시합니다. 고객에게 발행되지 않습니다.","Latest 100 monthly records, current versions only. No invoice is issued.","أحدث 100 سجل شهري بالإصدار الحالي فقط. لا تصدر فواتير.")}</p><Results l={l} lines={data.History}/></>;
   if(history)return <details className="im-panel"><summary>{title} ({data.History.length})</summary>{saved}</details>;
-  return <details className="im-panel cloud-rest">
-    <summary>FOCUS · {t("월 정산","Monthly settlement","التسوية الشهرية")}</summary>
+  const Wrapper = focused ? "section" : "details";
+  const Heading = focused ? "h2" : "summary";
+  return <Wrapper className="im-panel cloud-rest">
+    <Heading>FOCUS · {t("월 정산","Monthly settlement","التسوية الشهرية")}</Heading>
     <p>{data.Sample?t("데모 예시를 선택해 계약 자동 매칭과 저장을 확인하세요. 실제 파일은 사용하지 마세요.","Use demo examples only to check contract matching and saving.","استخدم الأمثلة التجريبية فقط لمطابقة العقود والحفظ."):t("AWS 수집분을 선택하거나 Azure, Google Cloud, OCI의 월 누적 CSV를 가져오세요.","Choose an AWS delivery or import a monthly Azure, Google Cloud or OCI CSV.","اختر بيانات AWS أو ملف CSV شهريًا من Azure أو Google Cloud أو OCI.")}</p>
     <form onSubmit={e=>{e.preventDefault();void run()}}>
       <label>{t("수집 원본","Source","المصدر")}<select disabled={busy} value={mode} onChange={e=>{reset();setFile(undefined);setMode(e.target.value)}}>
@@ -111,5 +113,5 @@ export function InternalMonths({l,history=false}:{l:Locale;history?:boolean}) {
     <p role="status">{messages[status]}</p>
     {pending&&<><Results l={l} lines={[data.Line]}/><Button busy={busy} variant="primary" onClick={()=>void run(true)}>{data.Line.Version>1?t("새 버전 저장","Save new version","حفظ إصدار جديد"):t("정산 저장","Save settlement","حفظ التسوية")}</Button></>}
     {data.History.length>0&&<><h3>{title}</h3>{saved}</>}
-  </details>
+  </Wrapper>
 }

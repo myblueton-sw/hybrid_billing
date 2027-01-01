@@ -2,6 +2,7 @@ import argparse
 import os
 import re
 import sys
+from contextlib import closing
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -15,7 +16,7 @@ from modules.focus_import.first_read import (
     put_once,
     require,
 )
-from modules.focus_import.schedule import OBJECTS, secure_dir
+from modules.focus_import.schedule import OBJECTS, Schedule, secure_dir
 from modules.focus_import.file_lock import exclusive_lock
 
 FIELDS = {
@@ -54,7 +55,7 @@ def fields(provider, local):
     )
 
 
-def approve(base, key, c, primary=""):
+def approve(base, key, c, primary="", *, manual_start=False):
     require(base.is_dir(), "storage")
     sources.private(base)
     p = sources.provider(key)
@@ -100,7 +101,10 @@ def approve(base, key, c, primary=""):
             p == "aws" and not c.get("localDelivery") and not c.get("inventory"),
             "configuration",
         )
-    cfg = dict(c, approved=True, autoStart=True, provider=p, workspace="workspace")
+    require(type(manual_start) is bool, "configuration")
+    cfg = dict(
+        c, approved=True, autoStart=not manual_start, provider=p, workspace="workspace"
+    )
     folder = secure_dir(base / "focus-schedule")
     owner = primary or sources.installation(folder)
     effective = sources.window(cfg)
@@ -115,6 +119,18 @@ def approve(base, key, c, primary=""):
     with exclusive_lock(folder / "approve.lock"):
         active = sources.keys(base, FIELDS)
         require(key not in active and len(active) < 256, "existing")
+        if manual_start:
+            schedule = Schedule(
+                dict(
+                    demo=False,
+                    data=str(base),
+                    workspace="workspace",
+                    primary=primary,
+                    catalog={p: "daily"},
+                )
+            )
+            with closing(schedule.db):
+                require(schedule.get(key)["revision"] == 0, "existing")
         for alias in active:
             if sources.provider(alias) == p:
                 prev = sources.definition(base, alias, owner, "workspace")
@@ -133,6 +149,11 @@ def main():
     ap.add_argument("--connection", required=True)
     ap.add_argument("--approve", action="store_true", required=True)
     ap.add_argument("--paired", action="store_true")
+    ap.add_argument(
+        "--manual-start",
+        action="store_true",
+        help="Approve a new source and wait for explicit activation in the console",
+    )
     ap.add_argument(
         "--credential-file",
         action="store_true",
@@ -166,7 +187,9 @@ def main():
         c["credentialFile"] = True
     if args.aws_export:
         c["awsExport"] = args.aws_export
-    binding = approve(args.data, key, c, primary)
+    binding = approve(args.data, key, c, primary, manual_start=args.manual_start)
+    if args.manual_start:
+        print("Approved. Select this account in Add connection to start collection.")
     if binding:
         print("Credential file:", key + ".json", "binding:", binding)
         print("Credential fields:", " or ".join(sources.AUTH[p]))
@@ -184,9 +207,10 @@ def main():
                 for k in auth.split()
             ],
         )
-    print(
-        "Approved for automatic collection. Check the first verified delivery in the console."
-    )
+    if not args.manual_start:
+        print(
+            "Approved for automatic collection. Check the first verified delivery in the console."
+        )
 
 
 if __name__ == "__main__":

@@ -4,7 +4,9 @@ import {join} from "node:path";
 import assert from "node:assert/strict";
 
 const {chromium}=createRequire(import.meta.url)(process.env.HB_PROJECTION_QA_PLAYWRIGHT);
-const [base,db,login,password,id,key,currency,out]=JSON.parse(readFileSync(0,"utf8"));
+const [base,db,login,password,id,key,currency,out,draftOnly]=JSON.parse(readFileSync(0,"utf8"));
+assert.equal(typeof draftOnly,"boolean");
+assert.equal(draftOnly,process.env.HB_ODOO_DRAFT_ONLY==="1");
 assert.match(base,/^http:\/\/127\.0\.0\.1:\d+$/);
 assert.match(db,/^hyb566(kr|ae|sa|us)$/);
 const browser=await chromium.launch({headless:false,executablePath:process.env.HB_PROJECTION_QA_CHROMIUM});
@@ -23,10 +25,15 @@ try{
  await page.getByText(key,{exact:true}).first().waitFor();
  assert.equal(await page.locator("button[name=action_post]:visible").count(),0);
  await page.screenshot({path:join(out,currency+"-draft.png")});
- await approve.click();
- await page.locator(".modal-footer .btn-primary").first().click();
- await page.locator(".o_statusbar_status button[data-value=posted].o_arrow_button_current").waitFor();
- await approve.waitFor({state:"hidden"});
- await page.screenshot({path:join(out,currency+"-posted.png")});
- console.log("PASS",currency,"browser approval");
+ if(draftOnly){
+  await page.locator(".o_statusbar_status button[data-value=draft].o_arrow_button_current").waitFor();
+  console.log("PASS",currency,"draft received",id);
+ }else{
+  await approve.click();
+  await page.locator(".modal-footer .btn-primary").first().click();
+  await page.locator(".o_statusbar_status button[data-value=posted].o_arrow_button_current").waitFor();
+  await approve.waitFor({state:"hidden"});
+  await page.screenshot({path:join(out,currency+"-posted.png")});
+  console.log("PASS",currency,"browser approval");
+ }
 }finally{await browser.close()}

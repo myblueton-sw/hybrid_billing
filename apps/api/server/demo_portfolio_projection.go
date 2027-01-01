@@ -156,8 +156,10 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 			v.SettledAt = stamp(close.At)
 		}
 		if len(close.Documents) > 0 {
-			v.Phase = "issued"
-			v.Split = close.Split
+			if close.Split || len(close.Automatic) == 0 {
+				v.Phase = "issued"
+			}
+			v.Split = close.Split || len(close.Automatic) > 0
 			v.Final = close.Final != nil
 			v.Published = close.Published != nil
 			v.InvoiceCount = len(close.Documents)
@@ -250,7 +252,7 @@ func (l *sampleLedger) view(q portfolioQuery, actor string, m portfolioMapping) 
 				v.Evidence[s.Account] = evidence
 			}
 		}
-		if msp && close.Split {
+		if _, exists := close.Documents[s.Account]; msp && (close.Split || exists && len(close.Automatic) > 0) {
 			if a.Customer == portalCustomer {
 				v.PortalCount++
 			}

@@ -1,4 +1,5 @@
 import argparse
+import http.client
 import json
 import os
 import sys
@@ -15,11 +16,18 @@ class LinearError(RuntimeError):
     pass
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise LinearError("Linear redirect refused")
+
+
 def load_binding():
     with BINDING_PATH.open(encoding="utf-8") as handle:
         binding = json.load(handle)
-    for field in ("workspace", "team", "project", "keyFile", "keyFileEnv", "machines"):
-        if field not in binding:
+    if not isinstance(binding, dict) or not isinstance(binding.get("machines"), dict):
+        raise LinearError("Invalid Linear configuration")
+    for field in ("workspace", "team", "project", "keyFile", "keyFileEnv"):
+        if not isinstance(binding.get(field), str) or not binding[field].strip():
             raise LinearError(f".linear.json is missing {field}")
     return binding
 
@@ -34,6 +42,15 @@ def load_key(binding):
     key = path.read_text(encoding="utf-8").strip()
     if not key:
         raise LinearError(f"Linear key file is empty: {path}")
+    if not key.isascii() or not key.isprintable() or any(c.isspace() for c in key):
+        raise LinearError("Invalid Linear key file")
+    return key
+
+
+def verified_key():
+    binding = load_binding()
+    key = load_key(binding)
+    Linear(binding, key).verify()
     return key
 
 
@@ -52,15 +69,16 @@ class Linear:
             headers={"Authorization": self.key, "Content-Type": "application/json"},
         )
         try:
-            with urllib.request.urlopen(request, timeout=30) as response:
+            opener = urllib.request.build_opener(NoRedirect())
+            with opener.open(request, timeout=30) as response:
                 payload = json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as error:
-            raise LinearError(f"Linear HTTP {error.code}: {error.read().decode('utf-8', 'replace')[:500]}")
-        except urllib.error.URLError as error:
-            raise LinearError(f"Linear unreachable: {error.reason}")
-        if payload.get("errors"):
-            messages = "; ".join(e.get("message", "?") for e in payload["errors"])
-            raise LinearError(f"Linear error: {messages}")
+            error.close()
+            raise LinearError(f"Linear HTTP {error.code}") from None
+        except (OSError, http.client.HTTPException, ValueError):
+            raise LinearError("Linear response unavailable or invalid") from None
+        if not isinstance(payload, dict) or payload.get("errors") or not isinstance(payload.get("data"), dict):
+            raise LinearError("Linear GraphQL request failed")
         return payload["data"]
 
     def verify(self):
@@ -70,27 +88,27 @@ class Linear:
             {"key": self.binding["team"]},
         )
         if data["organization"]["urlKey"] != self.binding["workspace"]:
-            raise LinearError(
-                f"Key belongs to workspace {data['organization']['urlKey']}, "
-                f"expected {self.binding['workspace']}"
-            )
+            raise LinearError("Linear workspace mismatch")
         teams = data["teams"]["nodes"]
-        if len(teams) != 1:
+        if (not isinstance(teams, list) or len(teams) != 1 or teams[0]["key"] != self.binding["team"]
+                or not isinstance(teams[0]["id"], str) or not teams[0]["id"].strip()):
             raise LinearError(f"Team {self.binding['team']} not found in workspace")
         self.team = teams[0]
         self.viewer = data["viewer"]
         detail = self.gql(
             "query($id: String!) { team(id: $id) { states { nodes { id name type } } "
-            "projects(first: 50) { nodes { id name } } } }",
+            "projects(first: 50) { nodes { id name } pageInfo { hasNextPage } } } }",
             {"id": self.team["id"]},
         )["team"]
+        if detail["projects"]["pageInfo"]["hasNextPage"] is not False:
+            raise LinearError("Incomplete Linear project list")
         labels = self.gql(
             "query($id: String!) { team(id: $id) { labels(first: 100) { nodes { id name } } } }",
             {"id": self.team["id"]},
         )["team"]["labels"]
         self.team.update(states=detail["states"], projects=detail["projects"], labels=labels)
         projects = [p for p in self.team["projects"]["nodes"] if p["name"] == self.binding["project"]]
-        if len(projects) != 1:
+        if len(projects) != 1 or not isinstance(projects[0]["id"], str) or not projects[0]["id"].strip():
             raise LinearError(f"Project {self.binding['project']} not found in team {self.team['key']}")
         self.project_id = projects[0]["id"]
         return data

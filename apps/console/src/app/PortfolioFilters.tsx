@@ -5,7 +5,7 @@ import {
 } from "../shared/controls/LiveFilterForm";
 import { useId, useRef, useState } from "react";
 import { Button } from "../shared/controls/Button";
-import { format, periods, clearScope, type Panel } from "./portfolio-model";
+import { periods, clearScope, type Panel } from "./portfolio-model";
 
 export function PortfolioFilters({
   data: d,
@@ -17,7 +17,6 @@ export function PortfolioFilters({
   pending,
 }: Panel & { pending: boolean }) {
   const m = d.Profile === "msp";
-  const compact = ["B08", "I01", "B03", "S03", "S04"].includes(screen) || (screen === "R01" && params.get("analysis") === "ai");
   const sources = ["S03", "S04"].includes(screen) || (screen === "B03" && m);
   const list =
     ["O04", "O01", "U04", "O03", "S01", "B08", "I01"].includes(screen) ||
@@ -59,12 +58,6 @@ export function PortfolioFilters({
     accounts.set(source,source);
     if (source!==x.Account && f.account && inScope(f.account,x.Account)) accounts.set(x.Account,x.Account);
   }
-  const resultOnly = !!(
-    applied.manager ||
-    applied.state ||
-    applied.q ||
-    screen === "U04"
-  );
   const count = Object.values(applied).filter(Boolean).length;
 
   const all = t("All", "전체", "الكل");
@@ -107,7 +100,7 @@ export function PortfolioFilters({
     <div className="pf-scope">
       <LiveFilterForm
         className="pf-directory pf-query"
-        data-compact={compact}
+        data-compact="true"
         onSubmit={(e) => {
           e.preventDefault();
           const next = Object.fromEntries(
@@ -246,46 +239,6 @@ export function PortfolioFilters({
       {!pending && (!!count || !!area) && (
         <div className="pf-match" role="status">
           <span>{active.join(" · ").replaceAll("|", ", ")}</span>
-          {!sources && !compact && !(list && d.Matches === 1) && (
-            <>
-              {resultOnly ? (
-                <span>
-                  {t("Matches", "조회 결과", "مطابق")}{" "}
-                  <bdi>
-                    {d.Matches.toLocaleString()} / {d.Total.toLocaleString()}
-                  </bdi>
-                </span>
-              ) : (
-                <span>
-                  {d.SourceAccounts ? t("Allocations", "배분 항목", "التوزيعات") : t("Billing accounts", "청구 계정", "حسابات الفوترة")}{" "}
-                  <bdi>
-                    {d.AccountCount.toLocaleString()} /{" "}
-                    {d.WholeAccounts.toLocaleString()}
-                  </bdi>
-                </span>
-              )}
-              <strong>
-                {t(
-                  "Selected scope cost",
-                  "선택 범위 원가",
-                  "تكلفة النطاق المحدد",
-                )}{" "}
-                <bdi dir="ltr">
-                  {format(list ? d.Filtered.Cost : d.Summary.Cost)} USD
-                </bdi>
-              </strong>
-            </>
-          )}
-          {!compact && (
-            <span>
-              {t(
-                "Total cost before filters",
-                "필터 적용 전 원가",
-                "إجمالي التكلفة قبل التصفية",
-              )}{" "}
-              <bdi dir="ltr">{format(d.Whole.Cost)} USD</bdi>
-            </span>
-          )}
         </div>
       )}
     </div>

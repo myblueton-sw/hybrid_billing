@@ -34,7 +34,7 @@ async function session(login, review) {
   const state = (name) => page.locator('[data-policy-state="' + name + '"]');
   const shot = (name) => page.screenshot({ path: join(out, name + ".png") });
   const href = (lang) =>
-    url + "/?service=api&lang=" + lang + "#/connections?lang=" + lang;
+    url + "/?service=api&lang=" + lang + "#/connections?practice=1&task=invoices&lang=" + lang;
   const pad = (n) => String(n).padStart(2, "0");
   async function checkSchedule() {
     const selection = await field("contract")

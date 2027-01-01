@@ -11,6 +11,12 @@ The owner requested continuous TW review on 2026-11-04 and questioned `원가 �
 
 | Concept ID / canonical alias | Preferred KO | Preferred EN | AR candidate | Definition and forbidden implications | Current scope |
 | --- | --- | --- | --- | --- | --- |
+| connection-management | 연결 관리 | Manage connections | إدارة الاتصالات | Inspect cloud setups and deliveries. Entry does not confer edit rights. | [S01](../../features/HYB-574/design.md) |
+| connection-add | 연결 추가 | Add connection | إضافة اتصال | Choose a setup path. Creating a setup does not confirm data access. | S01, S02 |
+| setup-resume | 설정 계속하기 | Continue setup | متابعة الإعداد | Return to an unfinished choice. The detail read determines editability. | S01 |
+| registered-sources | 등록된 수집 원천 | Registered sources | مصادر الجمع المسجلة | Inspect source registration evidence, distinct from the setup list. | S01 |
+| connection-details | 상세 보기 | View details | عرض التفاصيل | Inspect account and collection evidence. | S01 |
+| automatic-collection | 자동 수집 | Automatic collection | الجمع التلقائي | Open scheduling controls when available. Does not enable a schedule. | S01, S02 |
 | commitment-scenario | 예상 절감액 / 예상 손실 | Estimated savings / Estimated loss | التوفير المتوقع / خسارة متوقعة | Signed net change against eligible on-demand charges over the selected period under one quote. Alternative RI and SP estimates must not be added. | S04 HYB-558, [calculation](../../../modules/focus_import/commitment_scenario.py), practitioner review pending |
 | cost-assistant | 비용 분석 도우미 | Cost assistant | مساعد تحليل التكاليف | Read-only analysis of one delivery. The next seven days repeat the trailing seven daily net costs. Neither invoice nor guaranteed savings. | S04 HYB-558, [cost evidence](../../../modules/focus_import/cost_assistant.py), native review pending |
 | read-recovery / explicit refresh | 데이터를 다시 불러왔습니다. | Data reloaded. | أُعيد تحميل البيانات. | Successful latest authorized read in the current session scope. Does not assert server mutation, guaranteed freshness or operation completion. | P01–P05; HYB-313 AI design/TW review, rendered verification tracked in feature evidence; native-language acceptance pending |
@@ -1397,3 +1403,11 @@ In the [portfolio](../../../apps/console/src/app/portfolio-model.ts), “Monthly
 “Matching cost” / “조회 원가 합계” / “مجموع التكلفة المطابقة” sums every matching account across pages. “Share of matches” / “조회 원가 중 비중” / “حصة التكلفة المطابقة” uses that sum as the denominator. “Share of provider cost” / “공급사 내 비중” / “حصة تكلفة المزوّد” uses the full selected provider cost. “Excluded from billing” / “청구 제외” / “مستبعد من الفوترة” keeps supplemental usage and estimates visible outside the charge total. The four-month sample closes all customers of one tenant for a month regardless of list filters.
 
 “Selected scope cost” / “선택 범위 원가” / “تكلفة النطاق المحدد” is the cost for the shared portfolio filters. “Total cost before filters” / “필터 적용 전 원가” / “إجمالي التكلفة قبل التصفية” is the authorized scope before those selections. “Matching charges” / “조회 청구액” / “الرسوم المطابقة” are the charges attributable to the matching rows. Opening a document always shows its complete amount. A monthly close always covers the full tenant month.
+
+## S04 commitment comparison
+
+[HYB-568](../../features/HYB-568/plan.md) distinguishes October savings (10월 절감액, توفير أكتوبر) from the separate quarterly adjustment. No purchase (약정 안 함, دون شراء) means no positive offer. Excluded (약정 제외, مستبعد) retains baseline cost without asserting zero savings. September backtest (9월 예측 검증, اختبار توقع سبتمبر) compares a forecast using July and August only with actual September spend.
+
+## HYB-572 product diagnostics
+
+“Effective rate” / “실효 단가” / “السعر الفعلي” describes the billed cost per unit, including the pricing mix. The driver is its contribution to the change in USD. “Savings by offer” / “약정별 예상 절감액” / “التوفير حسب العرض” compares independent alternatives against the same baseline. A negative amount means higher cost. See the [calculation and scope](../../features/HYB-572/plan.md).

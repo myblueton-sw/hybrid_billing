@@ -24,6 +24,11 @@ CASES = {
 
 
 def verify(env):
+    mode = os.environ.get("HB_ODOO_DRAFT_ONLY", "")
+    assert mode in ("", "1")
+    draft_only = mode == "1"
+    if draft_only:
+        assert os.environ.get("HB_SETTINGS_BROWSER") and os.environ.get("HB_COUNTRY_QA_OUTPUT")
     country = env.company.country_id.code.lower()
     assert env.company.chart_template == ("generic_coa" if country == "us" else country)
     currency, scale, code, rate, net, tax_amount, gross = CASES[country]
@@ -147,18 +152,26 @@ def verify(env):
         process = subprocess.Popen([os.environ["HB_QA_BINARY"], "-test.run", "^TestAutomaticOdoo$", "-test.v"],
                                    cwd=root/"apps/api/server", env=config)
         try:
-            for _ in range(1200):
+            for _ in range(1800 if draft_only else 1200):
                 if (work/"draft").exists() or process.poll() is not None:
                     break
                 time.sleep(.1)
             move_id = int((work/"draft").read_text())
             key = observe(move_id)
             move = env["account.move"].browse(move_id)
-            denied(lambda: move.with_user(service).action_hb_approve())
-            denied(lambda: move.with_user(reviewer).action_post())
+            if draft_only:
+                assert key == (work/"issuer").read_text()
+            else:
+                denied(lambda: move.with_user(service).action_hb_approve())
+                denied(lambda: move.with_user(reviewer).action_post())
             base = "http://127.0.0.1:%d" % listener.server_port
-            payload = [base, db, reviewer.login, password, move_id, key, currency, str(output)]
+            payload = [base, db, reviewer.login, password, move_id, key, currency, str(output), draft_only]
             subprocess.run(["node", str(root/"tools/odoo-regional-qa.mjs")], input=json.dumps(payload), text=True, timeout=100, check=True)
+            if draft_only:
+                assert process.wait(timeout=100) == 0
+                assert observe(move_id) == key
+                print("PASS", currency, net, tax_amount, gross, "one unposted draft after recovery", move_id)
+                return
             (work/"done").touch()
             assert process.wait(timeout=25) == 0
             observe(move_id, json.loads((work/"posted").read_text()))

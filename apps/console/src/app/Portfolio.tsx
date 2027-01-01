@@ -1,3 +1,5 @@
+import {Reconcile,ReconcileTabs} from "./MSPOperations";
+import { RecurringInvoices, useReceiptFilters } from "./RecurringInvoices";
 import "./portfolio-cost-summary.css";
 import {DirectoryManager} from "./PortfolioDirectory";
 import {UnitDetail} from "./PortfolioUnitDetail";
@@ -40,11 +42,12 @@ type Props = {
   screen: string;
   csrf: string;
   admin: boolean;
+  operation?: string;
 };
 import { portfolioQuery } from "./portfolio-query";
 const endpoint = "/api/v1/demo/focus-schedule/query";
 import { portfolioHeaders } from "./portfolio-model";
-export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
+export function Portfolio({ l, profile, screen, params, csrf, admin,operation }: Props) {
   const t = tr(l),
     names = labels(profile, t);
   const [snapshot, setSnapshot] = useState<{
@@ -56,11 +59,17 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
   const [error, setError] = useState("");
   const [refresh, load] = useState(0);
   const month = monthOf(params);
+  const reconcile=operation==="S06";
   const href = (
     id: string,
     changes: Record<string, string> = {},
     keep = false,
-  ) => address(l, profile, params, id, changes, keep);
+  ) => {
+    if(operation && (id===screen||reconcile&&id==="S06") && changes.view===undefined) {
+      return address(l,profile,params,operation,reconcile?{...changes,view:params.get("view")!}:changes,keep);
+    }
+    return address(l, profile, params, id, changes, keep);
+  };
   const allowed = menus[profile].includes(screen);
   const groupPolicies = profile === "group" && screen === "B03";
   const query = new URLSearchParams({ profile, month });
@@ -96,7 +105,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
   if (screen === "U04" && !params.has("state")) query.set("state", "review");
   const invoiceList = screen === "I01" && profile === "msp" && !query.has("id");
   const [legacy, setLegacy] = useState("");
-  if (invoiceList && legacy !== month) {
+  if (invoiceList && (reconcile||legacy !== month)) {
     for (const k of ["q", "manager", "page", "sort"]) query.delete(k);
     query.set("documents", "1");
   }
@@ -109,6 +118,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
     for (const key of ["id", "scope", "provider", "account", "service", "q", "manager", "sort", "state", "page"]) query.delete(key);
   }
   const request = endpoint + "?" + query;
+  const receiptFilters = useReceiptFilters(JSON.stringify([csrf, request, operation, params.get("view")]));
   useEffect(() => {
     if (!allowed) return;
     const ac = new AbortController();
@@ -135,7 +145,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
           throw new Error("scope");
         if (
           !ac.signal.aborted &&
-          query.has("documents") &&
+          !reconcile && query.has("documents") &&
           v.Phase === "issued" &&
           !v.Split
         ) {
@@ -188,17 +198,12 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
     </span>
   </>;
   const main = screen === "U01";
-  const summaryView = ["B03","B08","S04"].includes(screen) || (internal && screen==="I01");
   const e = profile === "single_enterprise",
     m = profile === "msp";
   return (
     <div id="content" data-workspace-page={screen} className="pf-wrap">
       <section
-        className={
-          ["I01", "B03", "B08", "S03", "S04"].includes(screen) || (screen === "R01" && params.get("analysis") === "ai")
-            ? "pf pf-workspace"
-            : "pf"
-        }
+        className="pf pf-workspace"
         data-profile={profile}
         data-menu-page={screen}
       >
@@ -206,7 +211,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
           <div className="pf-heading">
             {" "}
             <h1>
-              {main
+              {reconcile?t("MSP reconciliation","MSP 대사","مطابقة MSP"):operation==="B01"?t("Shared costs","공통 비용","التكاليف المشتركة"):operation==="U02"?t("Month close","월 마감","الإقفال الشهري"):groupPolicies?t("Group allocations","그룹 비용 배분","توزيع تكاليف المجموعة"):main
                 ? {
                     msp: t(
                       "Customer billing overview",
@@ -279,6 +284,29 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
                   "عينة متعددة الخدمات",
                 )}
               </small>
+            )}
+            {data?.Basis && !error && !pending && allowed && (
+              <div className="pf-basis">
+                <details>
+                  <summary>{t("Cost basis", "집계 기준", "أساس التكلفة")}</summary>
+                  <div className="pf-tools">{basisAmounts}</div>
+                  <p>{t(
+                    "Scheduled FOCUS billed costs. Usage-only records and estimates are excluded. Profiles simulate different assignments of the same costs and quantities. List searches narrow the rows only.",
+                    "자동 수집한 FOCUS 청구 비용에서 사용량 전용 자료와 추정액을 제외했습니다. 각 이용 유형은 같은 원가와 수량을 다르게 배분한 데모입니다. 목록 검색은 표시할 행만 좁힙니다.",
+                    "تكاليف الفوترة المجمّعة تلقائيًا من FOCUS، باستثناء بيانات الاستخدام وحدها والتقديرات. يعرض كل نمط توزيعًا تجريبيًا مختلفًا للتكاليف والكميات نفسها. يقتصر بحث القائمة على الصفوف المعروضة."
+                  )}</p>
+                  {profile === "group" && <p>{t(
+                    "Each row includes only direct assignments. Subunits count once in the total.",
+                    "각 행은 직접 귀속 원가이며 하위 조직은 합계에 한 번만 포함됩니다.",
+                    "يعرض كل صف التخصيص المباشر وتُحتسب كل وحدة فرعية مرة واحدة في المجموع."
+                  )}</p>}
+                  {internal && <p>{t(
+                    "Internal shares are included in cost. This source requires separate approval. Earlier demo approvals have not been carried over.",
+                    "내부 부담액은 원가에 포함됩니다. 이 원본은 별도 승인이 필요하며 이전 데모 승인 내역은 승계하지 않습니다.",
+                    "التكلفة تشمل الحصص الداخلية. يتطلب هذا المصدر اعتمادًا منفصلًا ولا تنتقل إليه اعتمادات البيانات التجريبية السابقة."
+                  )}</p>}
+                </details>
+              </div>
             )}
           </div>
           <div className="pf-tools">
@@ -364,31 +392,15 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
                 ))}
               </select>
             </label>
+            {m && !reconcile && invoiceList && admin && data?.Tenant==="Mirae" && <RecurringInvoices month={month} l={l} csrf={csrf} reload={()=>load(x=>x+1)}/>}
             <RefreshButton size="compact" onClick={() => load((x) => x + 1)}>
               {t("Refresh", "새로 고침", "تحديث")}
             </RefreshButton>
           </div>
         </div>
-        {data?.Basis && !error && !pending && allowed && !manage && (
-          <div className="pf-basis">
-            {!summaryView && basisAmounts}
-            <details>
-              <summary>{t("Cost basis", "집계 기준", "أساس التكلفة")}</summary>
-              {summaryView && <div className="pf-tools">{basisAmounts}</div>}
-              <p>{t(
-                "Scheduled FOCUS billed costs. Usage-only records and estimates are excluded. Profiles simulate different assignments of the same costs and quantities. List searches narrow the rows only.",
-                "자동 수집한 FOCUS 청구 비용에서 사용량 전용 자료와 추정액을 제외했습니다. 각 이용 유형은 같은 원가와 수량을 다르게 배분한 데모입니다. 목록 검색은 표시할 행만 좁힙니다.",
-                "تكاليف الفوترة المجمّعة تلقائيًا من FOCUS، باستثناء بيانات الاستخدام وحدها والتقديرات. يعرض كل نمط توزيعًا تجريبيًا مختلفًا للتكاليف والكميات نفسها. يقتصر بحث القائمة على الصفوف المعروضة."
-              )}</p>
-              {internal && <p>{t(
-                "Internal shares are included in cost. This source requires separate approval. Earlier demo approvals have not been carried over.",
-                "내부 부담액은 원가에 포함됩니다. 이 원본은 별도 승인이 필요하며 이전 데모 승인 내역은 승계하지 않습니다.",
-                "التكلفة تشمل الحصص الداخلية. يتطلب هذا المصدر اعتمادًا منفصلًا ولا تنتقل إليه اعتمادات البيانات التجريبية السابقة."
-              )}</p>}
-            </details>
-          </div>
-        )}
-        {!manage && allowed &&
+        {reconcile && flow && <ReconcileTabs p={flow}/>}
+        {reconcile && flow && !error && <PortfolioFilters {...flow} screen="S06" pending={pending}/>}
+        {!reconcile && !manage && allowed &&
           !error &&
           flow &&
           data &&
@@ -420,6 +432,8 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
             <p role="status">
               {t("Loading…", "불러오는 중…", "جارٍ التحميل…")}
             </p>
+          ) : reconcile ? (
+            <Reconcile filters={receiptFilters} p={flow} l={l} csrf={csrf}/>
           ) : data.Directory && (manage==="unit"||manage==="group"||manage==="policy") ? (
             <DirectoryManager key={data.Directory.Revision+manage+mode+month} mode={mode} p={flow} book={data.Directory} kind={manage}/>
           ) : groupPolicies ? (
@@ -437,16 +451,6 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
           ) : data.Detail ? (
             <>
               {internal && <InternalSummary {...flow} />}
-              {!internal && !(m && screen === "I01" && data.Split) &&
-                Object.keys(clearScope).some((k) => params.get(k)) && (
-                  <small>
-                    {t(
-                      "Full details · List filters do not apply.",
-                      "전체 상세 내역 · 목록 필터는 적용되지 않습니다.",
-                      "التفاصيل الكاملة · لا تنطبق فلاتر القائمة.",
-                    )}
-                  </small>
-                )}
               {m && screen === "I01" && data.Invoices?.length ? (
                 <SplitInvoices
                   {...flow}
@@ -573,7 +577,7 @@ export function Portfolio({ l, profile, screen, params, csrf, admin }: Props) {
                 <CostAnalysis {...p} />
               ) : sources ? (
                 <Sources key={screen + params.toString()} {...flow} />
-              ) : screen === "I01" && m && data.Phase !== "issued" ? (
+              ) : screen === "I01" && m && data.Phase !== "issued" && !data.Invoices?.length ? (
                 <section className="pf-list">
                   <h2>
                     {t(

@@ -40,6 +40,7 @@ func run(args []string, stop <-chan os.Signal) error {
 	unattended := fs.Bool("unattended-invoices", false, "enable independently confirmed monthly system issuance policies")
 	planDir := fs.String("invoice-plan-dir", "", "private monthly policies and permanent period claims")
 	scheduleInvoices := fs.Bool("invoice-scheduler", false, "enable session-bound scheduling of approved self invoices")
+	demoOdoo := fs.String("demo-odoo-month", "", "enable one synthetic invoice for the previous month in the local Korean Odoo lab")
 	issuance := fs.Bool("demo-issuance", false, "enable scoped sample invoice workflow")
 	seed := fs.String("seed", server.SeedSample, "sample or none")
 	publication := fs.String("portal-publication", "", "trusted ERP customer release file outside the public web root, @sample for replay, or @sample-reissues for synthetic releases in the demo data directory")
@@ -97,7 +98,7 @@ func run(args []string, stop <-chan os.Signal) error {
 			return errors.New("invoice evidence mode requires a fresh data directory")
 		}
 	}
-	s, err := server.New(server.Config{UnattendedInvoices: *unattended, InvoicePlanDir: *planDir, InvoiceEvidenceDir: *evidenceDir, SampleInvoiceCurrency: *sampleCurrency, InvoiceScheduler: *scheduleInvoices, DemoIssuance: *issuance, SchedulePython: *schedulePython, ScheduleScript: *scheduleScript, AWSCostAccount: *costAccount, PersistDemo: *seed == server.SeedSample && *evidenceDir == "", PortalPublication: *publication, ReplayPath: *replay, Origins: list, Data: *data, Seed: *seed, Log: log, Readers: routes, Access: *access, Org: *org, Plugins: *licenses, ServiceCatalog: catalog, License: server.LicenseSettings{Installation: *licenseInstallation}, IntakeScanner: *scanner, Focus: focus, ReconcileSample: *seed == server.SeedSample && *evidenceDir == "", DemoGrants: *seed == server.SeedSample})
+	s, err := server.New(server.Config{DemoOdooMonth: *demoOdoo, UnattendedInvoices: *unattended, InvoicePlanDir: *planDir, InvoiceEvidenceDir: *evidenceDir, SampleInvoiceCurrency: *sampleCurrency, InvoiceScheduler: *scheduleInvoices, DemoIssuance: *issuance, SchedulePython: *schedulePython, ScheduleScript: *scheduleScript, AWSCostAccount: *costAccount, PersistDemo: *seed == server.SeedSample && *evidenceDir == "", PortalPublication: *publication, ReplayPath: *replay, Origins: list, Data: *data, Seed: *seed, Log: log, Readers: routes, Access: *access, Org: *org, Plugins: *licenses, ServiceCatalog: catalog, License: server.LicenseSettings{Installation: *licenseInstallation}, IntakeScanner: *scanner, Focus: focus, ReconcileSample: *seed == server.SeedSample && *evidenceDir == "", DemoGrants: *seed == server.SeedSample})
 	if err != nil {
 		return err
 	}

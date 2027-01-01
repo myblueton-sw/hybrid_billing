@@ -1,3 +1,4 @@
+import { t as connectionText } from "../modules/onboarding/setup/screen-copy";
 import { collectionScope } from "./service-navigation";
 import { analysisTitle, invoiceTitle } from "./owner-book";
 import { useService } from "../service/context";
@@ -27,6 +28,8 @@ export function entryUnavailable(id: string): boolean {
 }
 export default function ServiceNavigation({
   locale,
+  unified=false,
+  ledger=false,
   business=false,
   entries,
   active,
@@ -39,6 +42,8 @@ export default function ServiceNavigation({
   mode = { profile: "msp", known: true },
 }: {
   locale: Locale;
+  unified?:boolean;
+  ledger?:boolean;
   business?:boolean;
   entries: PlanningScreen[];
   active?: string;
@@ -58,7 +63,7 @@ export default function ServiceNavigation({
     const group = sectionFor(active ?? "");
     if (!developer) setExpanded(group ? { [group.key]: true } : {});
   }, [active, developer]);
-  const current = active ? parentFor(active) : undefined;
+  const current = unified && active === "S02" ? "S01" : active ? parentFor(active) : undefined;
   const allowed = new Set(entries.filter(s=>developer || (caseQueue && s.id==="B11") || !interimScreen(s.id)).map((s) => s.id));
   const currentShown = serviceSections.some((g) =>
     navigationScreenIds(g, allowed, profile).includes(current ?? ""),
@@ -90,7 +95,7 @@ export default function ServiceNavigation({
         onNavigate(s.path, schedule(s.path));
       }}
     >
-      <span>{local(locale, screenLabel(s.id, profile))}</span>
+      <span>{unified && s.id==="S01" ? connectionText(locale,"journey.title") : ledger && s.id==="B08"?local(locale,["월 정산","Monthly settlement","التسوية الشهرية"]):ledger && s.id==="B01"?local(locale,["공통 비용","Shared costs","التكاليف المشتركة"]):ledger&&s.id==="I01"?local(locale,["청구서 목록","Invoice list","قائمة الفواتير"]):local(locale, screenLabel(s.id, profile))}</span>
       {!(caseQueue && s.id==="B11") && entryUnavailable(s.id) && " "}
       {!(caseQueue && s.id==="B11") && entryUnavailable(s.id) && <NotYetAvailable l={locale} />}
       {developer && <small>{s.id}</small>}
@@ -98,12 +103,13 @@ export default function ServiceNavigation({
   );
   const section = (group: ServiceSection) => {
     const pages = navigationScreenIds(group, allowed, profile).flatMap((id) => {
+      if (unified && id === "S02" && allowed.has("S01")) return [];
       const found = entries.find((s) => s.id === id);
       return found ? [found] : [];
     });
     if (!pages.length) return null;
     const compact = group.key === "costs" && !searching && !developer;
-    const common = ["S04", "B03", "S02"];
+    const common = ["S04", "B03", unified && allowed.has("S01") ? "S01" : "S02"];
     const additional = compact ? pages.filter(s => !common.includes(s.id)) : [];
     if (group.direct)
       return (

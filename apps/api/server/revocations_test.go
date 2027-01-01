@@ -131,7 +131,49 @@ func TestReadDuringRevocations(t *testing.T) {
 	wg.Wait()
 }
 
+func rejectsWithoutDemo(expr ast.Expr) bool {
+	switch x := expr.(type) {
+	case *ast.ParenExpr:
+		return rejectsWithoutDemo(x.X)
+	case *ast.BinaryExpr:
+		return x.Op == token.LOR && (rejectsWithoutDemo(x.X) || rejectsWithoutDemo(x.Y))
+	case *ast.UnaryExpr:
+		call, ok := x.X.(*ast.CallExpr)
+		if !ok || x.Op != token.NOT || len(call.Args) != 0 {
+			return false
+		}
+		method, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok || method.Sel.Name != "issuanceDemo" {
+			return false
+		}
+		receiver, ok := method.X.(*ast.Ident)
+		return ok && receiver.Name == "s"
+	}
+	return false
+}
+
+func demoGuardPrecedes(body *ast.BlockStmt, grant token.Pos) bool {
+	for _, stmt := range body.List {
+		check, ok := stmt.(*ast.IfStmt)
+		if !ok || check.End() >= grant || !rejectsWithoutDemo(check.Cond) || len(check.Body.List) != 1 {
+			continue
+		}
+		ret, ok := check.Body.List[0].(*ast.ReturnStmt)
+		if ok && len(ret.Results) == 1 {
+			id, ok := ret.Results[0].(*ast.Ident)
+			if ok && id.Name == "ErrConfig" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func TestGrantChangesHaveFixedCallSites(t *testing.T) {
+	guarded := map[string]int{
+		"demo_odoo.go startDemoOdoo AddGrant":       0,
+		"demo_recurring.go startRecurring AddGrant": 0,
+	}
 	allowed := map[string]bool{
 		"grantauthorityfacts.go Apply AddGrant":             true,
 		"candidateseed.go seedChargeCandidates AddGrant":    true,
@@ -161,6 +203,9 @@ func TestGrantChangesHaveFixedCallSites(t *testing.T) {
 		"demogrants.go seedContractIssue AddGrant":          true,
 		"closingcommands.go grantClosing AddGrant":          true,
 	}
+	for site := range guarded {
+		allowed[site] = true
+	}
 	entries, _ := os.ReadDir(".")
 	found := []string{}
 	for _, e := range entries {
@@ -186,6 +231,12 @@ func TestGrantChangesHaveFixedCallSites(t *testing.T) {
 				if sel != nil && (sel.Sel.Name == "AddGrant" || sel.Sel.Name == "RevokeGrant" || sel.Sel.Name == "RevokeDelegation") {
 					site := name + " " + fn.Name.Name + " " + sel.Sel.Name
 					found = append(found, site)
+					if _, demo := guarded[site]; demo {
+						guarded[site]++
+						if !demoGuardPrecedes(fn.Body, call.Pos()) {
+							t.Errorf("missing issuance demo guard before %s", site)
+						}
+					}
 					if !allowed[site] {
 						t.Errorf("unexpected grant change at %s", site)
 					}
@@ -197,6 +248,11 @@ func TestGrantChangesHaveFixedCallSites(t *testing.T) {
 				}
 				return true
 			})
+		}
+	}
+	for site, count := range guarded {
+		if count != 1 {
+			t.Errorf("expected one guarded grant call at %s, got %d", site, count)
 		}
 	}
 	sort.Strings(found)

@@ -3,8 +3,8 @@ type: Reference
 title: Console menu and action reference
 description: Screen names, routes, related work, profile differences and unavailable actions.
 status: draft
-ticket: HYB-567
-updated: 2026-12-30
+ticket: HYB-574
+updated: 2026-12-31
 ---
 
 # Console menu and action reference
@@ -16,6 +16,8 @@ Search by the Korean label, English label, screen ID or hash route. Each ID open
 The tables use [service navigation](../../apps/console/src/app/service-ia.ts) and [screen purposes](../../apps/console/src/planning/purposes.ts) for the MSP profile. The purpose describes the intended task. A **pending** entry opens an interim panel for administrators. Its arrow points to related work available from that panel. Other entries can depend on the session, service mode and data. See [dispatch rules](../../apps/console/src/app/ScreenBody.tsx) and [interim destinations](../../apps/console/src/app/interim-panels.ts).
 
 [Navigation](../../apps/console/src/app/ServiceNavigation.tsx) filters entries by the allowed set. A related screen normally opens under its parent. If the parent is hidden, an allowed child may appear directly. Blank sections disappear. Home and Reports link directly.
+
+Long administrator pages have a **Back to top** button after the content. It returns keyboard focus to the main area and keeps the current URL and filters. Under **Help**, choose **Contribution and support** for the project repository.
 
 ## Profile differences
 
@@ -124,7 +126,7 @@ Order for `single_enterprise` is B03 → S04 → B01 → B06 → B07.
 
 | Screen | Menu label | Route | Parent or audience | Task and availability |
 | --- | --- | --- | --- | --- |
-| [S04](../../apps/console/src/modules/sources/screens.json) | 비용 탐색기 / Cost explorer | `#/source-data` | Direct entry | Explore collected source costs by month, provider and account, and inspect the rows and runs behind them. In the scheduled view (`#/source-data?schedule=1`), administrators can choose Analyze below a verified supplier service table for cost changes, a seven-day scenario and savings checks. Qwen can suggest a next check supported by the cost data. Local Qwen can analyze categorical signals from verified costs. For AWS EC2, compare assumed quotes on one SKU. In **Product cost analysis**, [download and upload the six-provider example](README.md#product-cost-analysis) for a separate three-month simulation. Use **AWS EC2 · RI and Savings Plans calculator** for the single-SKU template. Estimates and usage-only deliveries are excluded. |
+| [S04](../../apps/console/src/modules/sources/screens.json) | 비용 탐색기 / Cost explorer | `#/source-data` | Direct entry | Explore collected source costs by month, provider and account, and inspect the rows and runs behind them. In the scheduled view (`#/source-data?schedule=1`), administrators can choose Analyze below a verified supplier service table for cost changes, a seven-day scenario and savings checks. Qwen can suggest a next check supported by the cost data. Local Qwen can analyze categorical signals from verified costs. For AWS EC2, compare assumed quotes on one SKU. In **Product cost analysis**, [download and upload the six-provider example](README.md#product-cost-analysis) to compare October costs, matched commitment offers, signed savings and the September backtest. Expand a product to inspect scope and excluded resources. Use **AWS EC2 · RI and Savings Plans calculator** for the single-SKU template. Estimates and usage-only deliveries are excluded. |
 | [B01](../../apps/console/src/modules/pricing/screens.json) · [spec](../../docs/ui/screens/B01/spec.md) | 인프라 원가 구성 / Infrastructure cost composition | `#/cost-pools` | Direct entry | See how infrastructure costs are composed before they are allocated. |
 | [B02](../../apps/console/src/modules/sources/screens.json) | 계측·자산 이력 / Metering and asset history | `#/meters` | B01 | Review VM collection, assets, daily usage records, attribution and usage statements. |
 | [B03](../../apps/console/src/modules/pricing/screens.json) · [spec](../../docs/ui/screens/B03/spec.md) | 비용 배분 / Cost allocation | `#/allocations` | Direct entry | Define how shared costs are split across organizations and contracts. |
@@ -133,12 +135,22 @@ Order for `single_enterprise` is B03 → S04 → B01 → B06 → B07.
 
 ## 데이터 수집 / Data collection
 
+In the signed-in service administrator console, open **Costs → Manage connections**. When both destinations are available, **Add connection** opens S02 from the list. Search the 21 services by name or collection method. Select the provider. If one account is approved, check its masked identifier. If there are several, choose one explicitly. Check the UTC boundary dates and interval, then select **Connect and start collection** for a staged source or **Resume collection** for a paused one. The dates omit the exact boundary times. **Queued** means the worker has work pending. Look for the verified delivery before using costs. **Manage collection** opens receipt details and controls. A changed or missing account requires a fresh choice. Use **Set up AWS export** only for an AWS export. **Practice with demo data** is a separate sample action. An entry in the directory does not establish permission, availability or billing eligibility.
+
+The installation administrator can search **Scheduled accounts** by service, masked account or status. **Manage** opens the exact account. The list distinguishes the last verified delivery from the next planned check. AWS export setups appear separately and have their own identifiers. A missing worker, failed access check or unapproved account requires administrator attention. Expand **Administrator checklist** and choose the purpose and copy it to share privately. Copying neither sends a request nor creates an approval. Verify workspace, source, dates and potential charges before authorizing. Approval can start collection. Keep credentials outside the console.
+
+In the operations demo, the scheduled sample and practice catalog have separate histories. The demo catalog only simulates collection. Expand a service name for fields, file size and demo cost. Choose **Set up** to work on that service. Storage settings are below the catalog.
+
+Choose **Continue setup** for an unfinished row. The wizard reloads the setup and shows read-only details for masked access. **View details** opens the account and delivery information, including timestamps and versions. The list keeps holds and refusals visible. Use **Received inputs** for file history or **Automatic collection** for the schedule when available.
+
+Open **More** for **Registered sources**, support, security, diagnostics, **Monthly settlement** and **Invoice automation**. Scroll the row on a narrow screen. Direct registration links open the evidence alone. Switching between the list, registration and settlement retains the settlement selection in this screen. Leaving the screen can discard unsaved inputs. Invoice tools appear according to their own availability checks. Private account setup, portfolio views and local inspection keep separate navigation. See [the journey design](../features/HYB-574/design.md).
+
 Administrators can open **Automatic collection** at `#/onboarding?schedule=1`. Choose a service and billing account to check the last successful delivery, retry or pause that account. The cost and monthly billing links on the same row retain the connection. For server-managed credentials, the operator can [configure file rotation](../features/HYB-538/focus-onboarding.md#rotating-credentials) without entering secrets in the console. A connection waiting for its first file has no verified cost yet. In the scheduled cost explorer, choose the provider, billing account, UTC collection window and billing month with currency. The end date is exclusive. The monthly input view retains these selections and excludes estimates, usage-only reports and unassigned periods. The UTC dates can differ from the provider’s billing calendar. Check the [provider rules and examples](../features/HYB-538/provider-contracts.md) before comparing month totals. Verified supplier costs remain provisional until close. The demo worker fills four months from November 2025 through February 2026 for two accounts per provider. The 50,002-row stress test stops collection for the selected account and leaves monthly costs unchanged. Resume collection to continue. See [provider permissions and scheduled collection](../features/HYB-538/focus-onboarding.md#scheduled-collection) for the installation steps and exclusions.
 
 | Screen | Menu label | Route | Parent or audience | Task and availability |
 | --- | --- | --- | --- | --- |
-| [S01](../../apps/console/src/modules/onboarding/screens.json) | 연결 / Connections | `#/connections` | Direct entry | Choose **Help → Administrator guide → Connections** and expand **Odoo 19 setup** for roles, installation, commands, approval and copyable examples. [Read the runbook](install-and-build.md#erp-connect). Source connections and permissions remain separate. |
-| [S02](../../apps/console/src/modules/onboarding/screens.json) · [spec](../../docs/ui/screens/S02/spec.md) | 온보딩 / Onboarding | `#/onboarding` | S01 | Set up a new cloud billing source step by step and hand it over for activation. |
+| [S01](../../apps/console/src/modules/onboarding/screens.json) | 연결 관리 / Manage connections | `#/connections` | Direct entry | Choose **Help → Administrator guide → Connections** and expand **Odoo 19 setup** for roles, installation, commands, approval and copyable examples. [Read the runbook](install-and-build.md#erp-connect). Source connections and permissions remain separate. |
+| [S02](../../apps/console/src/modules/onboarding/screens.json) · [spec](../../docs/ui/screens/S02/spec.md) | 연결 추가 / Add connection | `#/onboarding` | S01 | Set up a new cloud billing source step by step and hand it over for activation. |
 | [S03](../../apps/console/src/modules/sources/screens.json) · [spec](../../docs/ui/screens/S03/spec.md) | 수집 내역 / Received inputs | `#/imports` | Direct entry | Check received source files, quarantined files and whether each period is complete. |
 | [S05](../../apps/console/src/modules/sources/screens.json) | 증빙 / Evidence | `#/evidence` | S03 | Find the original source files and preserved evidence behind collected data. |
 
@@ -151,7 +163,17 @@ Administrators can open **Automatic collection** at `#/onboarding?schedule=1`. C
 
 ## 관리 설정 / Administration
 
-For service administrators, **Connections → Invoice automation → Manage settings** opens [monthly issuance and Odoo settings](install-and-build.md#manage-the-schedule-in-connections). Select the contract and dates, check the connection and request approval. Another authorized operator reviews the same settings. Use **Help → Administrator guide → Connections** for Odoo setup.
+The demo MSP operator can open **All operations tools** for the same customer, contract, allocation, shared cost, monthly settlement and invoice views. The operations shortcut retains the month, customer, provider, billing account and business service. **Open separate exercise** switches to the independent training records. **MSP ledger** returns to the portfolio data.
+
+In **Reconciliation** (`#/reconciliation?practice=1&portfolio=msp&view=erp`), choose the month. Check direct and shared costs against assigned cost, or margin plus cost against calculated charges. **Cross-check** compares charges with issued amounts. **Odoo entries** includes manual invoices in the issued total. An absent or unmatched receipt needs investigation. Posting requires a matching Odoo confirmation. Selecting a different month never issues a document.
+
+On a configured Mirae demo, **MSP invoices → Invoice schedules and Odoo** and **Manage connections → More → Invoice automation → Invoice schedules and Odoo** share the same schedule. Search for an individual contract or choose all contracts. Review exceptions before requesting approval. The second administrator can review the pending rule in **Approval inbox → Invoice schedule approvals**. General approvals have a separate count. The first can filter Odoo results by customer, contract, invoice, entry or status.
+
+In **Manual invoices**, review the count and total for the whole month, regardless of the invoice list filters. Select **Request transfer** beside the intended month. A second administrator reviews **Approval inbox → Odoo transfer approval**. Once finance posts each draft, match its reference in **Odoo results** or **Reconciliation → Odoo entries**. The latter retains the detailed search, status and available page during a refresh of the same selection. **Clear filters** resets the detail controls only.
+
+On the enabled local demo, use **Costs → Manage connections → More → Invoice automation** to compare the issued invoice number and posted Odoo entry number. The finance reviewer posts the draft in Odoo.
+
+For service administrators, **Manage connections → More → Invoice automation → Manage settings** opens [monthly issuance and Odoo settings](install-and-build.md#manage-the-schedule-in-connections). Select the contract and dates, check the connection and request approval. Another authorized operator reviews the same settings. Use **Help → Administrator guide → Connections** for Odoo setup.
 
 
 | Screen | Menu label | Route | Parent or audience | Task and availability |
@@ -221,3 +243,5 @@ Use **My inquiries** or the invoice form to submit an inquiry or a correction re
 All four profiles show **Cost analysis** directly below Home. For scheduled MSP costs the AI tab counts explicit GPU training, inference, retrieval workloads and provider AI classifications first. It reports other costs mapped to the AI business service separately. The share uses filtered cost as its denominator. Usage groups combine category, provider, service, SKU and unit. The service table and category breakdown show the same cost from two perspectives. GPU and vector costs without confirmed AI use remain outside the AI total. The GPU tab includes unconfirmed use and shows supplier billed hours by allocation ID.
 
 In the MSP sidebar, Home stays visible. Customers, Costs and Billing expand to show their pages. Menu search shows matching pages directly. In the operator sidebar, Costs shows the explorer, allocation and service setup. Expand More cost tools for infrastructure, commitments, marketplace, connections, history and reconciliation.
+
+Open **Cost basis** beside a demo page title for source totals and scope. On **Home**, compare the selected month's cost with the previous month and check calculated charges and margin in the MSP view. **Customers** shows the full customer when you open a result. **Contracts** also breaks the total down by contract, including markup, cost, charges and margin. In **Invoices**, select a document number for its issued amount and underlying cost. Expand **Calculation** for the breakdown. Pending corrections are separate from applied adjustments.

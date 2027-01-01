@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -77,9 +78,15 @@ func (s *Server) scheduleCommand(ctx context.Context, a scheduleAction) ([]byte,
 	cmd := exec.CommandContext(ctx, s.cfg.SchedulePython, "-I", s.cfg.ScheduleScript)
 	for _, entry := range os.Environ() {
 		key, _, _ := strings.Cut(entry, "=")
+		if key == "HB_PRODUCT_DEADLINE_MS" {
+			continue
+		}
 		if key == "SYSTEMROOT" || key == "SystemRoot" || key == "WINDIR" || !job.Demo && (strings.HasPrefix(key, "HB_SCHEDULE_") || key == "HOME" || key == "USERPROFILE" || key == "GOOGLE_APPLICATION_CREDENTIALS") {
 			cmd.Env = append(cmd.Env, entry)
 		}
+	}
+	if deadline, ok := ctx.Deadline(); ok && job.Action == "scenario" {
+		cmd.Env = append(cmd.Env, "HB_PRODUCT_DEADLINE_MS="+strconv.FormatInt(deadline.UnixMilli(), 10))
 	}
 	cmd.Env = append(cmd.Env, "PYTHONUTF8=1")
 	cmd.Stdin = bytes.NewReader(raw)

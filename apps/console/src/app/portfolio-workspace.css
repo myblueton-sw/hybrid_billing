@@ -27,6 +27,16 @@
   margin: 0;
   border-block-end: 1px solid var(--border-divider);
 }
+@media (min-width: 70rem) {
+  .pf-workspace .pf-measures:has(> div:nth-child(3):last-child) {
+    grid-template-columns: 1.35fr 1fr 1fr;
+  }
+}
+.pf-contracts {
+  display: grid;
+  gap: var(--space-8);
+  min-inline-size: 0;
+}
 .pf-measures > div {
   min-inline-size: 0;
   padding-inline: var(--space-20);

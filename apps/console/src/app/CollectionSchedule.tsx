@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
+import { objectSources, scheduleText, useSchedule } from "./schedule-view";
+import { ProviderJourney, providerInfo } from "./ProviderJourney";
 import { text } from "../shared/copy";
 import { Button } from "../shared/controls/Button";
 import type { Locale } from "../shared/types";
 import "./collection-schedule.css";
-import { focusAccess } from "./focus-access";
-import { guides } from "./FocusDirectory";
-import { instructions, type Provider } from "./ProviderSetup";
+
 import {
   CollectedCosts,
   connectionLabel,
@@ -13,29 +13,6 @@ import {
 } from "./CollectedCosts";
 
 import { providerNames as services } from "./provider-names";
-const objectSources = new Set(
-  "aws azure oci alibaba huawei nebius ovh stackit tencent".split(" "),
-);
-type Item = {
-  id: string;
-  status: string;
-  revision: number;
-  pin?: string;
-  account?: string;
-  exhausted?: boolean;
-  seconds: number;
-  attempts: number;
-  next: number;
-  enabled: boolean;
-  start?: string;
-  end?: string;
-  last?: number;
-  rows?: number;
-  bytes?: number;
-  parts?: number;
-  manifest?: boolean;
-};
-type View = { items?: Item[]; inactive?: boolean };
 type Props = {
   l: Locale;
   csrf: string;
@@ -59,83 +36,19 @@ export function CollectionSchedule({
   const setId = (next: string) => {
     location.hash = collectorLink("onboarding", l, next);
   };
-  const api = demo
-    ? "/api/v1/demo/focus-schedule"
-    : native
-      ? "/api/v1/focus-schedule"
-      : "/api/owner/focus-schedule";
+
   const costs = screen !== "S02";
-  const [view, setView] = useState<View>();
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const pending = useRef<AbortController | null>(null);
-  const load = useCallback(
-    async (command?: object) => {
-      pending.current?.abort();
-      const ac = new AbortController();
-      pending.current = ac;
-      if (command) setBusy(true);
-      try {
-        const r = await fetch(api, {
-          method: command ? "POST" : "GET",
-          cache: "no-store",
-          headers: {
-            "X-HB-Local-Client": "1",
-            "X-HB-Client": "console",
-            "X-CSRF-Token": csrf,
-            "Content-Type": "application/json",
-          },
-          body: command ? JSON.stringify(command) : undefined,
-          signal: ac.signal,
-        });
-        if (!r.ok) throw Error(String(r.status));
-        const result: View = await r.json();
-        if (!ac.signal.aborted) {
-          setView(result);
-          setError("");
-        }
-      } catch (e) {
-        if (!ac.signal.aborted) {
-          setView(undefined);
-          setError(e instanceof Error ? e.message : "failed");
-        }
-      } finally {
-        if (!ac.signal.aborted) setBusy(false);
-      }
-    },
-    [api, csrf],
+  const { api, view, available, error, busy, load } = useSchedule(
+    csrf,
+    demo,
+    native,
+    costs,
   );
-  useEffect(() => {
-    if (!costs) void load();
-    return () => pending.current?.abort();
-  }, [load, costs]);
-  const items = view?.items ?? [];
-  const available = items.filter(
-    (x) =>
-      x.pin ||
-      !items.some((y) => y.pin && y.id.split("--")[0] === x.id.split("--")[0]),
-  );
-  const item = chosen
-    ? available.find((x) => x.id === chosen)
-    : available.find((x) => x.pin) ?? available[0];
-  const id = item?.id ?? chosen;
+  const item = available.find((x) => x.id === chosen);
+  const id = item?.id ?? "";
   const provider = id.split("--")[0];
-  const labels: Record<string, string> = {
-    azure: "Azure",
-    atlas: "MongoDB",
-    redis: "Redis",
-    ovh: "OVHCloud",
-  };
-  const name = labels[provider] ?? services[provider];
-  const access = focusAccess(l)[name as keyof ReturnType<typeof focusAccess>];
-  const guide = guides[name] ?? instructions(l)[provider as Provider]?.docs;
+  const { guide, method } = providerInfo(l, provider);
   const accounts = available.filter((x) => x.id.split("--")[0] === provider);
-  useEffect(() => {
-    if (!busy && view?.items && (!demo || view.items.some((s) => s.enabled))) {
-      const timer = setTimeout(() => void load(), demo ? 2200 : 10000);
-      return () => clearTimeout(timer);
-    }
-  }, [view, busy, demo, load]);
   useEffect(() => {
     if (!costs)
       onState(JSON.stringify([id, item?.revision, error]), [
@@ -144,7 +57,7 @@ export function CollectionSchedule({
       ]);
   }, [costs, onState, id, item?.revision, error]);
   const change = (action: string) => {
-    if (item && !busy)
+    if (item?.pin && !busy)
       void load({
         provider: item.id,
         revision: item.revision,
@@ -152,74 +65,7 @@ export function CollectionSchedule({
         action,
       });
   };
-  const status: Record<string, string> = {
-    reapprove: t("Scope changed", "수집 범위 변경", "تغيّر النطاق"),
-    report_failed: t("Report failed", "보고서 생성 실패", "فشل التقرير"),
-    interrupted: t(
-      "Collection interrupted",
-      "수집기 실행 중단",
-      "انقطع تشغيل أداة الجمع",
-    ),
-    ready: t("Ready to start", "시작 가능", "جاهز للبدء"),
-    paused: t("Paused", "일시 중지", "متوقف مؤقتًا"),
-    queued: t("Queued", "실행 대기", "في الانتظار"),
-    running: t("Checking delivery", "전송 데이터 확인 중", "جارٍ فحص الدفعة"),
-    success: t("Verified", "수집 검증 완료", "تم التحقق"),
-    unchanged: t("No changes", "변경 없음", "لا تغيير"),
-    report_pending: t(
-      "Preparing report",
-      "보고서 준비 중",
-      "جارٍ إعداد التقرير",
-    ),
-    approval: t("Setup required", "관리자 설정 필요", "يلزم إعداد المسؤول"),
-    identity: t("Check identity", "인증 확인 필요", "تحقق من الهوية"),
-    permission: t(
-      "Check read access",
-      "읽기 권한 확인 필요",
-      "تحقق من إذن القراءة",
-    ),
-    waiting: t("Waiting for delivery", "원본 대기", "بانتظار البيانات"),
-    partial: t("Incomplete delivery", "수집 결과 불완전", "دفعة ناقصة"),
-    changed_delivery: t(
-      "Files changed during collection",
-      "수집 중 파일 변경",
-      "تغيرت الملفات أثناء الجمع",
-    ),
-    too_large: t(
-      "Reduce the source window",
-      "수집 기간 축소 필요",
-      "قلّص فترة الجمع",
-    ),
-    scope: t("Check account scope", "계정 범위 확인 필요", "تحقق من النطاق"),
-    period: t("Check the period", "기간 확인 필요", "تحقق من الفترة"),
-    sdk: t(
-      "Connector dependency missing",
-      "수집기 설치 확인 필요",
-      "تحقق من تثبيت الموصل",
-    ),
-    reconcile_submission: t(
-      "Check the existing report request",
-      "기존 보고서 요청 확인 필요",
-      "تحقق من طلب التقرير السابق",
-    ),
-  };
-  const label = (x: Item) =>
-    x.exhausted
-      ? t(
-          "Stopped · check source",
-          "자동 중지 · 확인 필요",
-          "توقف · تحقق من المصدر",
-        )
-      : (status[x.status] ??
-        t(
-          "Check the source configuration",
-          "원본 설정 확인 필요",
-          "تحقق من إعداد المصدر",
-        ));
-  const time = (n?: number) =>
-    n
-      ? new Date(n * 1000).toISOString().slice(0, 19).replace("T", " ") + " UTC"
-      : "—";
+  const { label, time, interval } = scheduleText(l);
   const number = (n?: number) => (n === undefined ? "—" : n.toLocaleString(l));
   const headings = [
     t("Service", "서비스", "الخدمة"),
@@ -246,6 +92,16 @@ export function CollectionSchedule({
         onState={onState}
       />
     );
+  if (!chosen)
+    return (
+      <section className="fs-schedule">
+        <ProviderJourney
+          {...{ l, demo, native, view, available, error, load, busy }}
+          params={new URLSearchParams(location.hash.split("?")[1])}
+          mode="schedule"
+        />
+      </section>
+    );
   const statusId = "collection-status";
   return (
     <section className="fs-schedule">
@@ -264,11 +120,8 @@ export function CollectionSchedule({
                 "تعمل المصادر المعتمدة لهذه المساحة فقط. قد تفرض الخدمة رسوم استخدام.",
               )}
         </p>
-        {demo && (
-          <a
-            className="df-shortcut"
-            href={collectorLink("source-data", l, id)}
-          >
+        {demo && item && (
+          <a className="df-shortcut" href={collectorLink("source-data", l, id)}>
             {t(
               "View collected costs",
               "수집 비용 보기",
@@ -322,29 +175,15 @@ export function CollectionSchedule({
       ) : (
         <>
           <div className="fs-bar">
-            <label>
-              {headings[0]}
-              <select
-                data-field="provider"
-                value={provider}
-                disabled={busy}
-                onChange={(e) =>
-                  setId(
-                    available.find(
-                      (x) => x.id.split("--")[0] === e.target.value,
-                    )!.id,
-                  )
-                }
-              >
-                {[...new Set(available.map((x) => x.id.split("--")[0]))].map(
-                  (k) => (
-                    <option key={k} value={k}>
-                      {services[k]}
-                    </option>
-                  ),
-                )}
-              </select>
-            </label>
+            <div>
+              <span>{headings[0]}</span>
+              <strong>
+                <bdi>{services[provider]}</bdi>
+              </strong>
+              <Button blocked={busy} onClick={() => setId("")}>
+                {t("Change service", "서비스 변경", "تغيير الخدمة")}
+              </Button>
+            </div>
             <label>
               {t("Billing account", "청구 계정", "حساب الفوترة")}
               <select
@@ -363,55 +202,20 @@ export function CollectionSchedule({
               </select>
             </label>
           </div>
-          {!demo && access && (
+          {!demo && (
             <div className="fs-controls">
-              <strong>{access.method}</strong>
-              <span>{access.access}</span>
+              <strong>{method}</strong>
               {guide && (
                 <a href={guide} target="_blank" rel="noreferrer">
                   {t("Setup guide", "설정 안내", "دليل الإعداد")} ↗
                 </a>
               )}
-              <details>
-                <summary>
-                  {t("Add an account", "계정 추가", "إضافة حساب")}
-                </summary>
-                <p>
-                  {access.next}{" "}
-                  {t(
-                    "Grant read access, then have the server operator approve the account and its source. Each account runs separately.",
-                    "조회 권한을 부여한 뒤 서버 관리자에게 청구 계정과 원본 승인을 요청하세요. 계정마다 별도로 수집합니다.",
-                    "امنح حق القراءة ثم اطلب اعتماد الحساب ومصدره من مشغل الخادم. يعمل كل حساب بشكل مستقل.",
-                  )}
-                </p>
-                <p>
-                  {t(
-                    "On the server, replace DATA with the private data folder and team with a unique alias. Follow the prompts. Keep credentials in the worker environment.",
-                    "서버에서 DATA는 비공개 데이터 폴더로, team은 계정별 별칭으로 바꿔 실행하세요. 안내에 따라 원본을 지정하고 인증 정보는 수집기 환경에만 설정하세요.",
-                    "على الخادم استبدل DATA بمجلد البيانات الخاص وteam باسم حساب فريد. اتبع التعليمات واحفظ بيانات الاعتماد في بيئة الجمع فقط.",
-                  )}
-                </p>
-                <code dir="ltr">
-                  python tools/focus_approve.py --data DATA --connection{" "}
-                  {provider}--team --approve{!native ? " --paired" : ""}
-                </code>
-              </details>
             </div>
           )}
           <div className="fs-bar fs-meta">
             <div>
               <span>{t("Check interval", "확인 주기", "فترة الفحص")}</span>
-              <strong>
-                {item.seconds === 30
-                  ? t("30 seconds", "30초", "30 ثانية")
-                  : item.seconds === 900
-                    ? t("15 minutes", "15분", "15 دقيقة")
-                    : item.seconds === 3600
-                      ? t("Hourly", "매시간", "كل ساعة")
-                      : item.seconds === 21600
-                        ? t("Every six hours", "6시간", "كل ست ساعات")
-                        : t("Daily", "매일", "يوميًا")}
-              </strong>
+              <strong>{interval(item.seconds)}</strong>
             </div>
             <div>
               <span>{t("Next check", "다음 확인", "الفحص التالي")}</span>
@@ -426,7 +230,7 @@ export function CollectionSchedule({
               </strong>
             </div>
           </div>
-          {item.status === "approval" ? (
+          {!item.pin || item.status === "approval" ? (
             <p>
               {t(
                 "Ask your administrator to approve this service's billing scope and read identity on the server.",
@@ -446,8 +250,12 @@ export function CollectionSchedule({
                 <bdi dir="ltr">
                   {item.start} – {item.end}
                 </bdi>{" "}
-                {t("(end excluded)", "(종료일 제외)", "(باستثناء النهاية)")} ·{" "}
-                {t("Checks", "확인 횟수", "الفحوص")}{" "}
+                {t(
+                  "(UTC dates only, times omitted)",
+                  "(UTC 기준 날짜, 시각 생략)",
+                  "(تواريخ UTC دون الأوقات)",
+                )}{" "}
+                · {t("Checks", "확인 횟수", "الفحوص")}{" "}
                 <bdi data-attempts={item.attempts}>{number(item.attempts)}</bdi>
                 {item.last &&
                   objectSources.has(provider) &&

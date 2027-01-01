@@ -18,7 +18,7 @@ async function session(login, review) {
     viewport: { width: 1440, height: 960 },
   });
   const errors = [];
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(30000);
   page.on("pageerror", (e) => errors.push(e.name));
   page.on("response", async (r) => {
     if (r.url().includes("automation"))
@@ -34,9 +34,41 @@ async function session(login, review) {
   const state = (name) => page.locator('[data-policy-state="' + name + '"]');
   const shot = (name) => page.screenshot({ path: join(out, name + ".png") });
   const href = (lang) =>
-    url + "/?service=api&lang=" + lang + "#/connections?lang=" + lang;
+    url + "/?service=api&lang=" + lang + "#/connections?practice=1&task=invoices&lang=" + lang;
   const pad = (n) => String(n).padStart(2, "0");
+  async function checkSchedule() {
+    const selection = await field("contract")
+      .locator("option:checked")
+      .textContent();
+    for (const v of [p.Contract, p.First, p.Currency])
+      assert.ok(selection.includes(v));
+    assert.equal(
+      await field("time").inputValue(),
+      pad(plan.Hour) + ":" + pad(plan.Minute),
+    );
+    assert.equal(await field("last").inputValue(), p.Last);
+    if (p.Currency === "USD")
+      assert.equal(await field("zone").inputValue(), plan.Zone);
+    else assert.equal(await field("zone").count(), 0);
+    if (p.Route) {
+      const s = p.Route.Scope;
+      for (const [key, value] of Object.entries({
+        connection: s.Connection,
+        company: s.Company,
+        partner: s.Customer,
+        product: s.Product,
+        tax: s.Tax,
+        send: "yes",
+        delivery: p.Route.PerLine ? "lines" : "aggregate",
+      }))
+        assert.equal(await field(key).inputValue(), String(value));
+    }
+  }
   async function fill() {
+    if (p.Currency === "USD") {
+      assert.equal(await field("zone").inputValue(), "UTC");
+      await field("zone").selectOption(plan.Zone);
+    }
     await field("day").fill(String(plan.Day));
     await field("time").fill(pad(plan.Hour) + ":" + pad(plan.Minute));
     await field("last").fill(p.Last);
@@ -70,6 +102,7 @@ async function session(login, review) {
         await open.click();
         await state("new").waitFor();
         await fill();
+        await checkSchedule();
         for (const width of [1440, 390]) {
           await page.setViewportSize({ width, height: 960 });
           await page.waitForTimeout(150);
@@ -92,11 +125,26 @@ async function session(login, review) {
     await state(review ? "pending" : "new").waitFor();
     if (!review) await fill();
     else assert.ok(await field("day").isDisabled());
+    await checkSchedule();
+    if (review && p.Currency === "USD")
+      assert.ok(await field("zone").isDisabled());
     await field("reason").fill("Verify approved monthly schedule");
     const submit = review ? "confirm" : "configure";
     if (p.Route) {
       assert.equal(await field("send").inputValue(), "yes");
       if (!review) {
+        if (p.Currency === "USD") {
+          assert.equal(p.First, "2026-10");
+          assert.equal(plan.Zone, "America/Los_Angeles");
+          await field("day").fill("1");
+          await field("time").fill("01:30");
+          await action("probe").click();
+          await page.locator("[data-clock-help]").waitFor();
+          assert.equal(await action(submit).count(), 0);
+          await shot("clock");
+          await field("day").fill(String(plan.Day));
+          await field("time").fill(pad(plan.Hour) + ":" + pad(plan.Minute));
+        }
         await field("tax").fill("987654321");
         await action("probe").click();
         await page
@@ -113,11 +161,14 @@ async function session(login, review) {
     await action(submit).click();
     await state(review ? "active" : "pending").waitFor();
     if (!review) assert.equal(await action("confirm").count(), 0);
+    if (p.Currency === "USD") assert.ok(await field("zone").isDisabled());
     await shot(review ? "active" : "pending");
     if (review) {
       await page.reload();
       await open.click();
       await state("active").waitFor();
+      await checkSchedule();
+      if (p.Currency === "USD") assert.ok(await field("zone").isDisabled());
       assert.equal(await field("day").inputValue(), String(plan.Day));
     }
     assert.deepEqual(errors, []);
@@ -130,9 +181,9 @@ async function session(login, review) {
       e.stack
         .split("\n")
         .filter((line) => line.includes("invoice-settings-qa"))
-        .at(-1),
+        .at(0),
     );
-    await shot("failure");
+    await shot("failure").catch(() => {});
     throw e;
   } finally {
     await browser.close();

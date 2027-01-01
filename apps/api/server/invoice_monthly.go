@@ -10,6 +10,8 @@ import (
 	"time"
 )
 
+const pacificZone = "America/Los_Angeles"
+
 type monthlyPlan struct {
 	Workspace, Contract, Currency, Zone string
 	Day, Hour, Minute                   int
@@ -18,13 +20,17 @@ type monthlyPlan struct {
 func (p monthlyPlan) due(period string) (time.Time, error) {
 	month, err := time.Parse("2006-01", period)
 	r, ok := selfRegion(p.Currency)
-	if err != nil || !ok || p.Zone != r.Zone || p.Day < 1 || p.Day > 31 || p.Hour < 0 || p.Hour > 23 || p.Minute < 0 || p.Minute > 59 {
+	if err != nil || !ok || (p.Zone != r.Zone && !(p.Currency == "USD" && p.Zone == pacificZone)) || p.Day < 1 || p.Day > 31 || p.Hour < 0 || p.Hour > 23 || p.Minute < 0 || p.Minute > 59 {
 		return time.Time{}, ErrConfig
 	}
 	loc, err := time.LoadLocation(p.Zone)
 	if err != nil {
 		return time.Time{}, ErrConfig
 	}
+	return p.localDue(month, loc)
+}
+
+func (p monthlyPlan) localDue(month time.Time, loc *time.Location) (time.Time, error) {
 	next := month.AddDate(0, 1, 0)
 	day := min(p.Day, next.AddDate(0, 1, -1).Day())
 	at := time.Date(next.Year(), next.Month(), day, p.Hour, p.Minute, 0, 0, loc)
@@ -32,6 +38,33 @@ func (p monthlyPlan) due(period string) (time.Time, error) {
 		return time.Time{}, ErrConfig
 	}
 	return at, nil
+}
+
+func (m mandate) validSchedule() bool {
+	plan, p := m.Plan, m.Policy
+	region, ok := selfRegion(plan.Currency)
+	if !ok || (!m.Managed && plan.Zone != region.Zone) || p.First > p.Last {
+		return false
+	}
+	for _, period := range []string{p.First, p.Last} {
+		if _, err := plan.due(period); err != nil {
+			return false
+		}
+	}
+	if plan.Zone == pacificZone && (plan.Hour == 1 || plan.Hour == 2) {
+		loc, err := time.LoadLocation(plan.Zone)
+		if err != nil {
+			return false
+		}
+		first, _ := time.Parse("2006-01", p.First)
+		last, _ := time.Parse("2006-01", p.Last)
+		for month := first.AddDate(0, 1, 0); month.Before(last); month = month.AddDate(0, 1, 0) {
+			if _, err := plan.localDue(month, loc); err != nil {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func monthlyDir(dir string) bool {

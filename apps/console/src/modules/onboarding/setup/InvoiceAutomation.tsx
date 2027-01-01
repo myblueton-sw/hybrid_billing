@@ -53,6 +53,7 @@ type Page = {
   Next: string;
 };
 type Input = {
+  zone: string;
   day: string;
   time: string;
   last: string;
@@ -70,6 +71,7 @@ const path = "/bill-runs/automation/settings";
 const pad = (v: number) => String(v).padStart(2, "0");
 const id = (r: Row) => r.Period + "_" + r.Contract;
 const initial = (r: Row): Input => ({
+  zone: r.Zone,
   day: String(r.Day),
   time: pad(r.Hour) + ":" + pad(r.Minute),
   last: r.Last,
@@ -175,10 +177,11 @@ function Settings({
     return () => clearTimeout(timer);
   }, [verified]);
   const serial = useRef(0);
+  const clockHelp = useRef<HTMLParagraphElement>(null);
   const alert = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (error) alert.current?.focus();
+    if (error) (clockHelp.current ?? alert.current)?.focus();
   }, [error]);
   const row = page?.Items.find((r) => id(r) === choice);
   const receipt = row?.DemoResult;
@@ -302,6 +305,7 @@ function Settings({
         last: values.last,
         delivery: values.delivery,
       });
+      if (row.Currency === "USD") fields.zone = values.zone;
       if (erp) fields.send = values.send;
       if (erp)
         for (const k of [
@@ -537,6 +541,7 @@ function Settings({
                   {t("Day of next month", "다음 달 발행일", "يوم الشهر التالي")}
                   <input
                     name="day"
+                    dir="ltr"
                     required
                     type="number"
                     min="1"
@@ -564,8 +569,67 @@ function Settings({
                   />
                 </label>
               </div>
+              {values.zone === "America/Los_Angeles" &&
+                error &&
+                editable &&
+                /^0[12]:/.test(values.time) && (
+                  <p
+                    tabIndex={-1}
+                    ref={clockHelp}
+                    role="alert"
+                    data-clock-help=""
+                  >
+                    {t(
+                      "Check each scheduled month for a clock change. If the time repeats or is skipped, choose another time such as 09:00.",
+                      "서머타임 전환일을 확인하세요. 발행 시각이 중복되거나 사라지는 달이 있으면 09:00 등 다른 시각을 선택하세요.",
+                      "تحقق من تغير التوقيت في كل شهر. إذا تكرر الوقت أو لم يكن متاحًا، فاختر وقتًا آخر مثل 09:00.",
+                    )}
+                  </p>
+                )}
+              {row.Currency === "USD" &&
+              row.State !== "host" &&
+              row.State !== "blocked" ? (
+                <>
+                  <label>
+                    {t(
+                      "Schedule time zone",
+                      "발행 일정 시간대",
+                      "المنطقة الزمنية لجدول الإصدار",
+                    )}
+                    <select
+                      name="zone"
+                      value={values.zone}
+                      onChange={(e) => update("zone", e.target.value)}
+                    >
+                      <option value="UTC">UTC</option>
+                      <option value="America/Los_Angeles">
+                        America/Los_Angeles
+                      </option>
+                    </select>
+                  </label>
+                  <p>
+                    {t(
+                      "The issue time, billing month and Odoo invoice date use this time zone. Tax jurisdiction stays the same.",
+                      "발행 시각, 청구 월과 Odoo 청구서 날짜에 적용됩니다. 과세 관할은 바뀌지 않습니다.",
+                      "يُحدّد وقت الإصدار وشهر الفوترة وتاريخ فاتورة Odoo وفق هذه المنطقة. لا تتغير الولاية الضريبية.",
+                    )}
+                  </p>
+                  {values.zone === "America/Los_Angeles" && !error && (
+                    <p>
+                      {t(
+                        "Times that repeat or disappear when the clocks change are unavailable.",
+                        "서머타임 전환으로 중복되거나 사라지는 시각은 선택할 수 없습니다.",
+                        "لا يمكن اختيار الأوقات التي تتكرر أو تختفي عند تغيير التوقيت.",
+                      )}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p>
+                  <bdi>{row.Zone}</bdi>
+                </p>
+              )}
               <p>
-                <bdi>{row.Zone}</bdi> ·{" "}
                 {t(
                   "Short months use the last day.",
                   "해당 일이 없는 달은 말일에 발행합니다.",

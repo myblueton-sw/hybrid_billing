@@ -16,6 +16,7 @@ from werkzeug.serving import make_server
 
 
 CASES = {
+    "us": ("USD", 2, "sale_tax_template", "8.25", "13.86", "1.14", "15.00"),
     "kr": ("KRW", 0, "l10n_kr_Sales_10_ti", "10", "14", "1", "15"),
     "ae": ("AED", 2, "uae_sale_tax_5_dubai", "5", "14.28", "0.72", "15.00"),
     "sa": ("SAR", 2, "sa_sales_tax_15", "15", "13.04", "1.96", "15.00"),
@@ -28,7 +29,8 @@ def verify(env):
     draft_only = mode == "1"
     if draft_only:
         assert os.environ.get("HB_SETTINGS_BROWSER") and os.environ.get("HB_COUNTRY_QA_OUTPUT")
-    country = env.company.chart_template
+    country = env.company.country_id.code.lower()
+    assert env.company.chart_template == ("generic_coa" if country == "us" else country)
     currency, scale, code, rate, net, tax_amount, gross = CASES[country]
     db = "hyb566" + country
     assert __debug__ and env.cr.dbname == db and env.company.country_id.code.lower() == country
@@ -40,6 +42,15 @@ def verify(env):
     company = env.company
     journal = env["account.journal"].search([("type", "=", "sale"), ("company_id", "=", company.id)], limit=1)
     tax = env.ref(f"account.{company.id}_{code}")
+    address = {}
+    if country == "us":
+        assert company.tax_calculation_rounding_method == "round_per_line"
+        state = env["res.country.state"].search([("country_id", "=", company.country_id.id), ("code", "=", "CA")])
+        state.ensure_one()
+        address = dict(state_id=state.id, city="San Francisco", zip="94105")
+        company.write(dict(address, name="HB Test Seller Inc. (Delaware)", company_registry="US-DE-TEST-569"))
+        group = env["account.tax.group"].create({"name": "Synthetic SF sale", "company_id": company.id})
+        tax = tax.copy({"name": "Synthetic SF sale 8.25%", "amount": float(rate), "tax_group_id": group.id})
     assert journal and tax and tax.price_include == (country == "kr")
 
     def actor(role, groups):
@@ -59,7 +70,7 @@ def verify(env):
 
     service = actor("Regional submission", ["hb_connect.service"])
     reviewer = actor("Finance reviewer", ["hb_connect.finance", "account.group_account_invoice"])
-    partner = env["res.partner"].create({"name": "Regional test customer", "country_id": company.country_id.id, "company_id": company.id})
+    partner = env["res.partner"].create({**address, "name": "Regional test customer", "country_id": company.country_id.id, "company_id": company.id})
     product = env["product.product"].create({"name": "Cloud usage", "type": "service", "company_id": company.id})
     scope = dict(Workspace="sample-workspace", Entity="sample-le-seller", Connection="regional-"+country,
                  Provider="odoo19", Currency=currency, Company=company.id, Customer=partner.id, Product=product.id, Tax=tax.id)
@@ -75,6 +86,23 @@ def verify(env):
         assert company.tax_calculation_rounding_method == "round_globally"
         params.set_param(param, json.dumps(dict(cfg, PerLine=True)))
         denied(lambda: client.hb_exchange(scope, {}, "check"))
+    if country == "us":
+        params.set_param(param, json.dumps(dict(cfg, Rate="10")))
+        denied(lambda: client.hb_exchange(scope, {}, "check"))
+        params.set_param(param, json.dumps(cfg))
+        with env.cr.savepoint():
+            company.tax_calculation_rounding_method = "round_globally"
+            denied(lambda: client.hb_exchange(scope, {}, "check"))
+            company.tax_calculation_rounding_method = "round_per_line"
+        assert client.hb_exchange(scope, {}, "check") == {"State": "mapping_checked", "PerLine": True, "RatePPM": 82500}
+        with env.cr.savepoint() as sample:
+            line = dict(Net="0.07", Tax="0.01", Gross="0.08")
+            rounding = dict(Key="us-cent-check", Date=fields.Date.today().isoformat(), Net="0.14",
+                            Tax="0.02", Gross="0.16", Lines=[line, line])
+            result = client.hb_exchange(scope, rounding, "submit")
+            assert result["State"] == "draft" and result["Tax"] == "0.02"
+            sample.close(rollback=True)
+        assert not env["account.move"].search_count([]) and not env["hb.receipt"].search_count([])
     params.set_param(param, json.dumps(cfg))
     assert client.hb_exchange(scope, {}, "check")["State"] == "mapping_checked"
     for key in ("Company", "Customer"):
@@ -102,6 +130,14 @@ def verify(env):
             assert len(move.invoice_line_ids) == (1 if country == "sa" else 2)
             for actual, expected in zip((move.amount_untaxed, move.amount_tax, move.amount_total), (net, tax_amount, gross)):
                 assert Decimal(str(actual)) == Decimal(expected)
+            if country == "us":
+                assert move.invoice_date.isoformat() == "2026-11-17"
+                assert move.company_id.company_registry == "US-DE-TEST-569" and move.company_id.name.endswith("(Delaware)")
+                for party in (move.company_id, move.partner_id, move.partner_shipping_id):
+                    assert (party.country_id.code, party.state_id.code, party.city, party.zip) == ("US", "CA", "San Francisco", "94105")
+                amounts = sorted((Decimal(str(line.price_subtotal)), Decimal(str(line.price_total))) for line in move.invoice_line_ids)
+                assert amounts == [(Decimal("4.39"), Decimal("4.75")), (Decimal("9.47"), Decimal("10.25"))]
+                assert move.invoice_line_ids.tax_ids == fresh["account.tax"].browse(tax.id)
             if posted:
                 assert move.state == "posted" and receipt.approver.id == reviewer.id and posted["Key"] == move.ref
                 assert posted["ID"] == move_id and posted["Number"] == receipt.number == move.name
@@ -116,7 +152,7 @@ def verify(env):
         process = subprocess.Popen([os.environ["HB_QA_BINARY"], "-test.run", "^TestAutomaticOdoo$", "-test.v"],
                                    cwd=root/"apps/api/server", env=config)
         try:
-            for _ in range(1800 if draft_only else 300):
+            for _ in range(1800 if draft_only else 1200):
                 if (work/"draft").exists() or process.poll() is not None:
                     break
                 time.sleep(.1)

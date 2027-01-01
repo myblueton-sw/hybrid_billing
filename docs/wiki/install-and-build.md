@@ -3,8 +3,8 @@ type: Runbook
 title: Build Hybrid Billing and run the local demo
 description: Build the Go API and React console from a clean checkout, load synthetic usage and inspect a monthly bill run.
 status: draft
-ticket: HYB-567
-updated: 2026-12-31
+ticket: HYB-569
+updated: 2027-01-01
 sources:
   - resource: ../../go.mod
   - resource: ../../apps/api/cmd/hb-api/main.go
@@ -164,6 +164,8 @@ Enable `--unattended-invoices` together with the scheduler, evidence and plan di
 
 On an enabled service host, open **Manage connections → More → Invoice automation → Manage settings**. Two different human operators need direct closing and issue rights for the customer, issuer, contract and applicable month. Select an approved original in an open period. Confirm the customer, issuer, currency and time zone. Set the last billing month and the local day and time in the following month. A missing calendar day moves to the last day. The host checks only on the scheduled local date.
 
+For USD schedules in **Manage settings**, leave UTC selected or choose **America/Los_Angeles** for a Pacific operating clock. Both operators should check the time zone before approval. The scheduler selects the previous billing month by that local clock. ERP Connect uses the local issue date in Odoo. Existing UTC policies keep their time zone. The manual scheduler and host-managed files retain their configured regional zone. If a selected hour is missing or repeated during a clock change in any scheduled month, choose a different local time.
+
 For Odoo, install or upgrade the [companion](../../integrations/odoo/hb_connect/__manifest__.py) to 19.0.1.3.0. Complete the [ERP Connect host setup](#erp-connect) first. Keep the API key on the service host. Match the displayed host and database, connection ID, company, customer, product, sales tax and rounding mode to the binding. Choose **Send draft after issue** to enable delivery. Saving only the connection leaves automatic delivery off. Enter a reason and check the connection. A check expires after five minutes. Correct mismatched IDs, rate or rounding before retrying.
 
 Submit the proposal. The other operator opens the same settings, checks the saved values and connection independently, enters a reason and approves. A finance reviewer separately approves posting inside Odoo. Revoke the policy before editing it. After a restart, submit and approve again for eligible periods. Preserve unresolved outbox records for reconciliation. Never replace an outstanding delivery with a new submission.
@@ -233,9 +235,12 @@ Use the tax record for the intended sale and verify the actual Odoo settings wit
 
 | Test chart | Sales tax | Odoo parameter additions | Approved route fields |
 | --- | --- | --- | --- |
+| United States, USD | Synthetic 8.25%, excluded | `"PerLine":true` | `"Aggregate":false,"PerLine":true` |
 | South Korea, KRW | 10% TI, included | `"PriceIncluded":true,"PerLine":true` | `"Aggregate":false,"PerLine":true` |
 | UAE, AED | 5% DU, excluded | `"PerLine":true` | `"Aggregate":false,"PerLine":true` |
 | Saudi Arabia, SAR | 15%, excluded | Neither option | `"Aggregate":true` |
+
+The US test uses a Delaware-incorporated seller with a San Francisco operating address and a San Francisco service customer. The disposable US company uses the generic chart and a dedicated test tax. Neither incorporation nor the schedule time zone selects the tax rate. Verify the approved tax evidence and actual Odoo mapping independently.
 
 Use JSON booleans. Set the Odoo parameters alongside Journal and Rate. Set the route fields after Database. Omitted Odoo options default to false. A tax-inclusive mapping uses the approved gross as the unit price. The default uses net. Verify that the tax record matches the selected mode.
 

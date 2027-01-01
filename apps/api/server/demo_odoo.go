@@ -146,7 +146,7 @@ func (s *Server) applyDemoOdoo(ctx commands.Context) (commands.Outcome, error) {
 		delete(s.automation.checks, ctx.User)
 		return result("active", active.Digest)
 	}
-	if action != "probe" && action != "configure" || f["last"] != d.period || f["delivery"] != "lines" || f["send"] != "yes" {
+	if f["zone"] != "" || action != "probe" && action != "configure" || f["last"] != d.period || f["delivery"] != "lines" || f["send"] != "yes" {
 		return fail()
 	}
 	a := d.route.Scope

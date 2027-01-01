@@ -63,7 +63,12 @@
   color: inherit;
   background: transparent;
 }
-.invoice-grid :disabled {
+dialog.modal-dialog.invoice-settings
+  .invoice-grid
+  fieldset
+  :is(input, select):disabled {
+  color: inherit !important;
+  background-color: transparent !important;
   opacity: 1;
   -webkit-text-fill-color: currentColor;
 }
@@ -122,10 +127,24 @@ dialog.modal-dialog.invoice-settings .modal-dialog-footer [data-act="revoke"] {
   margin-block-start: var(--space-8);
 }
 @media (max-width: 767px) {
-  dialog.modal-dialog.invoice-settings .modal-dialog-footer [data-act="revoke"] {
+  dialog.modal-dialog.invoice-settings
+    .modal-dialog-footer
+    [data-act="revoke"] {
     order: 1;
     flex-basis: 100%;
   }
+}
+
+.invoice-settings select[name="zone"] {
+  max-inline-size: 28ch;
+}
+
+dialog.invoice-settings[dir="rtl"] .invoice-grid input[dir="ltr"] {
+  text-align: right;
+}
+.invoice-grid [data-clock-help] {
+  font-weight: var(--weight-strong);
+  margin-block: 0 var(--space-12);
 }
 .invoice-grid [data-delivery] {
   margin-block-start: var(--space-24);

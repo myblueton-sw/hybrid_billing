@@ -39,7 +39,7 @@ func (s *Server) billRunIssueDefinitions() []commands.Definition {
 	for _, name := range []string{"day", "hour", "minute", "company", "partner", "product", "tax"} {
 		auto.Fields = append(auto.Fields, commands.Field{Name: name, Type: commands.Integer})
 	}
-	auto.Fields = append(auto.Fields, commands.Field{Name: "last", Type: commands.ID}, commands.Field{Name: "connection", Type: commands.ID}, commands.Field{Name: "send", Type: commands.Enum, Values: []string{"yes", "no"}}, commands.Field{Name: "delivery", Type: commands.Enum, Values: []string{"off", "aggregate", "lines"}}, commands.Field{Name: "draft_digest", Type: commands.ID})
+	auto.Fields = append(auto.Fields, commands.Field{Name: "zone", Type: commands.Enum, Values: []string{"UTC", pacificZone}}, commands.Field{Name: "last", Type: commands.ID}, commands.Field{Name: "connection", Type: commands.ID}, commands.Field{Name: "send", Type: commands.Enum, Values: []string{"yes", "no"}}, commands.Field{Name: "delivery", Type: commands.Enum, Values: []string{"off", "aggregate", "lines"}}, commands.Field{Name: "draft_digest", Type: commands.ID})
 	return []commands.Definition{definition, schedule, auto}
 }
 

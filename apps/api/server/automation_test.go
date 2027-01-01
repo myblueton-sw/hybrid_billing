@@ -68,12 +68,19 @@ func exerciseAutomatic(t *testing.T, w issuedWorld, a actor, h *taxFixture) {
 	if t.Name() == "TestAutomaticOdoo" {
 		var scope erpconnect.Scope
 		f.must(json.Unmarshal([]byte(os.Getenv("HB_AUTO_SCOPE")), &scope))
-		perLine := scope.Currency == "KRW" || scope.Currency == "AED"
+		perLine := scope.Currency == "USD" || scope.Currency == "KRW" || scope.Currency == "AED"
 		p.Route = &autoRoute{Scope: scope, Origin: os.Getenv("HB_ODOO_ORIGIN"), Database: os.Getenv("HB_ODOO_DATABASE"), Aggregate: !perLine, PerLine: perLine}
 	}
 	r, ok := selfRegion(p.Currency)
 	if !ok || r.Zone == "" {
 		t.Fatal("unrecognized region")
+	}
+	managed := strings.HasPrefix(t.Name(), "TestInvoiceSettings") || t.Name() == "TestAutomaticOdoo" && os.Getenv("HB_SETTINGS_BROWSER") != ""
+	if managed && p.Currency == "USD" {
+		r.Zone = pacificZone
+		if h.terms.Jurisdiction != "US-CA-SF" || h.terms.Profile.RatePPM != 82500 || p.Issuer != "sample-le-seller" {
+			t.Fatal("US evidence mismatch")
+		}
 	}
 	loc, e := time.LoadLocation(r.Zone)
 	f.must(e)
@@ -84,7 +91,6 @@ func exerciseAutomatic(t *testing.T, w issuedWorld, a actor, h *taxFixture) {
 		f.must(os.WriteFile(filepath.Join(dir, prefix+w.contract+".json"), data, 0600))
 	}
 	plan := monthlyPlan{SampleWorkspace, w.contract, r.Currency, r.Zone, when.Day(), when.Hour(), when.Minute()}
-	managed := strings.HasPrefix(t.Name(), "TestInvoiceSettings") || t.Name() == "TestAutomaticOdoo" && os.Getenv("HB_SETTINGS_BROWSER") != ""
 	if managed {
 		settingsExercise(t, w, p, plan)
 	} else {
@@ -131,6 +137,28 @@ func exerciseAutomatic(t *testing.T, w issuedWorld, a actor, h *taxFixture) {
 		m := s.automation.policies[w.contract]
 		if s.attemptAutomatic(m, s.clock()) != "waiting" {
 			t.Fatal("early")
+		}
+		if managed && p.Currency == "USD" {
+			var stored mandate
+			if !readPrivate(dir, settingsName(w.contract), &stored) || stored.Plan.Zone != pacificZone || stored.Digest != "" {
+				t.Fatal("missing Pacific schedule")
+			}
+			if when.Format(time.DateOnly) == when.UTC().Format(time.DateOnly) {
+				t.Fatal("Pacific date boundary not exercised")
+			}
+			v := scheduledInvoice{workspace: p.Workspace, contract: p.Contract, draft: w.draft, digest: d.Digest}
+			write("plan-", plan)
+			if _, _, e := s.monthlyTime(v, s.clock()); e != ErrConfig {
+				t.Fatal("manual accepted Pacific override")
+			}
+			f.must(os.Remove(filepath.Join(dir, "plan-"+w.contract+".json")))
+			stored.Plan.Zone = "UTC"
+			write("settings-", stored)
+			if s.attemptAutomatic(m, when) != "authority" {
+				t.Fatal("unapproved time zone")
+			}
+			stored.Plan.Zone = pacificZone
+			write("settings-", stored)
 		}
 		plan.Minute = (plan.Minute + 1) % 60
 		write("plan-", plan)

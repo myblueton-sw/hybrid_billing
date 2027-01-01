@@ -46,6 +46,9 @@ func TestLocalDemoOdooSchedule(t *testing.T) {
 			t.Fatalf("unexpected %s outcome %v", ctx.Fields["action"], e)
 		}
 	}
+	ctx.Fields["zone"] = "America/Los_Angeles"
+	check(false)
+	delete(ctx.Fields, "zone")
 	ctx.Fields["last"] = "2026-02"
 	check(false)
 	ctx.Fields["last"] = d.period

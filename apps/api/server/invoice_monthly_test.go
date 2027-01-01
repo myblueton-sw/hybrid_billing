@@ -47,3 +47,35 @@ func TestInvoiceClaimAcrossWorkers(t *testing.T) {
 		t.Fatal("restart scope")
 	}
 }
+
+func TestInvoiceCalendarPacific(t *testing.T) {
+	m := mandate{Managed: true, Policy: autoPolicy{First: "2026-10", Last: "2026-10"}, Plan: monthlyPlan{Currency: "USD", Zone: pacificZone, Day: 31, Hour: 23, Minute: 45}}
+	at, e := m.Plan.due(m.Policy.First)
+	if e != nil || !m.validSchedule() || at.UTC().Format(time.RFC3339) != "2026-12-01T07:45:00Z" || at.Format(time.DateOnly) != "2026-11-30" {
+		t.Fatal(at, e)
+	}
+	if (&Server{}).attemptAutomatic(m, at) != "authority" {
+		t.Fatal("lost local billing month")
+	}
+	m.Managed = false
+	if m.validSchedule() {
+		t.Fatal("legacy override")
+	}
+	m.Managed = true
+	m.Plan.Currency = "AED"
+	if m.validSchedule() {
+		t.Fatal("cross-region override")
+	}
+	m.Plan.Currency = "USD"
+	m.Policy.First, m.Policy.Last = "2026-01", "2026-12"
+	for _, v := range [][2]int{{8, 2}, {1, 1}} {
+		m.Plan.Day, m.Plan.Hour = v[0], v[1]
+		if m.validSchedule() {
+			t.Fatal("DST transition", v)
+		}
+	}
+	m.Plan.Hour = 9
+	if !m.validSchedule() {
+		t.Fatal("regular hour")
+	}
+}

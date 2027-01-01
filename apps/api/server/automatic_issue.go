@@ -133,11 +133,7 @@ func (s *Server) autoReady(m mandate, v scheduledInvoice, obs financialDraftObse
 
 func (s *Server) attemptAutomatic(m mandate, now time.Time) string {
 	p := m.Policy
-	r, ok := selfRegion(p.Currency)
-	if !ok {
-		return "scope"
-	}
-	loc, e := time.LoadLocation(r.Zone)
+	loc, e := time.LoadLocation(m.Plan.Zone)
 	if e != nil {
 		return "zone"
 	}

@@ -8,7 +8,7 @@ const [base,db,login,password,id,key,currency,out,draftOnly]=JSON.parse(readFile
 assert.equal(typeof draftOnly,"boolean");
 assert.equal(draftOnly,process.env.HB_ODOO_DRAFT_ONLY==="1");
 assert.match(base,/^http:\/\/127\.0\.0\.1:\d+$/);
-assert.match(db,/^hyb566(kr|ae|sa)$/);
+assert.match(db,/^hyb566(kr|ae|sa|us)$/);
 const browser=await chromium.launch({headless:false,executablePath:process.env.HB_PROJECTION_QA_CHROMIUM});
 try{
  const page=await browser.newPage({viewport:{width:1440,height:960}});

@@ -528,6 +528,7 @@ var holdRoutes = map[string]holdRule{
 	"/api/v1/me/sessions/end":                {holdAllow, "ends sessions"},
 	"/api/v1/me/password":                    {holdAllow, "changes the caller's own password"},
 	"/api/v1/me/reauthenticate":              {holdAllow, "password confirmation for the allowed step-up commands"},
+	"/api/v1/auth/signup":                    {holdRefuse, reasonChange},
 	"/api/v1/auth/login":                     {holdNoInvitations, "signs in to existing memberships only, so administrators can read and reduce"},
 	"/api/v1/auth/logout":                    {holdAllow, "ends a session"},
 	"/api/v1/auth/link":                      {holdAllow, "reads a link without using it"},

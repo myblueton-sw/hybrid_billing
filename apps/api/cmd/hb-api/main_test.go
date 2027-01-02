@@ -595,3 +595,10 @@ func TestRatingTypesFlag(t *testing.T) {
 		}
 	}
 }
+
+func TestLocalSignupRefusesInbound(t *testing.T) {
+	err := run([]string{"--local-signup", "--seed", "none", "--connector-inbound-address", "127.0.0.1:0"}, nil)
+	if err == nil || err.Error() != "local signup does not allow an inbound connector listener" {
+		t.Fatal("expected refusal before connector setup")
+	}
+}

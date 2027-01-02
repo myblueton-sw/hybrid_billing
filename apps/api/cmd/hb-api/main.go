@@ -42,6 +42,7 @@ func run(args []string, stop <-chan os.Signal) error {
 	scheduleInvoices := fs.Bool("invoice-scheduler", false, "enable session-bound scheduling of approved self invoices")
 	demoOdoo := fs.String("demo-odoo-month", "", "enable one synthetic invoice for the previous month in the local Korean Odoo lab")
 	issuance := fs.Bool("demo-issuance", false, "enable scoped sample invoice workflow")
+	signup := fs.Bool("local-signup", false, "allow first account signup on a trusted local machine with a new private data directory")
 	seed := fs.String("seed", server.SeedSample, "sample or none")
 	publication := fs.String("portal-publication", "", "trusted ERP customer release file outside the public web root, @sample for replay, or @sample-reissues for synthetic releases in the demo data directory")
 	replay := fs.String("focus-replay", "", "pinned FOCUS 1.0 summary for sample workspaces only")
@@ -69,6 +70,9 @@ func run(args []string, stop <-chan os.Signal) error {
 	licensesGiven()
 	if !server.Loopback(*listen) {
 		return errors.New("listen address must be loopback")
+	}
+	if *signup && inbound.enabled() {
+		return errors.New("local signup does not allow an inbound connector listener")
 	}
 	if err := inbound.check(); err != nil {
 		return err
@@ -98,7 +102,7 @@ func run(args []string, stop <-chan os.Signal) error {
 			return errors.New("invoice evidence mode requires a fresh data directory")
 		}
 	}
-	s, err := server.New(server.Config{DemoOdooMonth: *demoOdoo, UnattendedInvoices: *unattended, InvoicePlanDir: *planDir, InvoiceEvidenceDir: *evidenceDir, SampleInvoiceCurrency: *sampleCurrency, InvoiceScheduler: *scheduleInvoices, DemoIssuance: *issuance, SchedulePython: *schedulePython, ScheduleScript: *scheduleScript, AWSCostAccount: *costAccount, PersistDemo: *seed == server.SeedSample && *evidenceDir == "", PortalPublication: *publication, ReplayPath: *replay, Origins: list, Data: *data, Seed: *seed, Log: log, Readers: routes, Access: *access, Org: *org, Plugins: *licenses, ServiceCatalog: catalog, License: server.LicenseSettings{Installation: *licenseInstallation}, IntakeScanner: *scanner, Focus: focus, ReconcileSample: *seed == server.SeedSample && *evidenceDir == "", DemoGrants: *seed == server.SeedSample})
+	s, err := server.New(server.Config{LocalSignup: *signup, DemoOdooMonth: *demoOdoo, UnattendedInvoices: *unattended, InvoicePlanDir: *planDir, InvoiceEvidenceDir: *evidenceDir, SampleInvoiceCurrency: *sampleCurrency, InvoiceScheduler: *scheduleInvoices, DemoIssuance: *issuance, SchedulePython: *schedulePython, ScheduleScript: *scheduleScript, AWSCostAccount: *costAccount, PersistDemo: *seed == server.SeedSample && *evidenceDir == "", PortalPublication: *publication, ReplayPath: *replay, Origins: list, Data: *data, Seed: *seed, Log: log, Readers: routes, Access: *access, Org: *org, Plugins: *licenses, ServiceCatalog: catalog, License: server.LicenseSettings{Installation: *licenseInstallation}, IntakeScanner: *scanner, Focus: focus, ReconcileSample: *seed == server.SeedSample && *evidenceDir == "", DemoGrants: *seed == server.SeedSample})
 	if err != nil {
 		return err
 	}

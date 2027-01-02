@@ -45,6 +45,7 @@ var postRoutes = []postRoute{
 	{"/api/v1/me/password", false},
 	{"/api/v1/me/reauthenticate", false},
 	{"/api/v1/auth/login", false},
+	{"/api/v1/auth/signup", false},
 	{"/api/v1/auth/logout", false},
 	{"/api/v1/auth/link", false},
 	{"/api/v1/auth/redeem", false},

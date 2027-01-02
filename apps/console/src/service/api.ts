@@ -23,6 +23,7 @@ export type LinkInfo =
   | { purpose: "set" | "reset"; login: string }
   | { purpose: "activate" };
 export type Failure =
+  | "signup_closed"
   | "unauthenticated"
   | "limited"
   | "link"
@@ -41,6 +42,7 @@ export class ServiceError extends Error {
 type Fetch = typeof fetch;
 const base = "/api/v1";
 function failureOf(status: number, code: string): Failure {
+  if (status === 409 && code === "signup_closed") return "signup_closed";
   if (status === 429) return "limited";
   if (code === "link_invalid") return "link";
   if (code === "password_form") return "password";
@@ -53,6 +55,7 @@ async function send(
   f: Fetch,
   path: string,
   init: RequestInit,
+  onSignup?: (open: boolean) => void,
 ): Promise<Response> {
   let r: Response;
   try {
@@ -64,6 +67,7 @@ async function send(
   } catch {
     throw new ServiceError("unavailable");
   }
+  onSignup?.(r.status === 401 && r.headers.get("X-HB-Local-Signup") === "open");
   if (r.ok) return r;
   let code = "";
   try {
@@ -133,9 +137,9 @@ export function serviceClient(f: Fetch = fetch.bind(globalThis)) {
     return withProfile(session(body));
   };
   return {
-    async current(): Promise<Session | null> {
+    async current(onSignup?: (open: boolean) => void): Promise<Session | null> {
       try {
-        const r = await send(f, "/session", { headers: client });
+        const r = await send(f, "/session", { headers: client }, onSignup);
         const current = session(await r.json());
         const kind = r.headers.get("X-HB-Login-Kind");
         if (kind === "private" || kind === "demo") current.loginKind = kind;
@@ -145,6 +149,9 @@ export function serviceClient(f: Fetch = fetch.bind(globalThis)) {
           return null;
         throw e;
       }
+    },
+    async signup(email: string, password: string): Promise<void> {
+      await post("/auth/signup", { email, password });
     },
     async login(login: string, password: string): Promise<Session | OrganizationChoice> {
       const body = await (await post("/auth/login", { login, password })).json();

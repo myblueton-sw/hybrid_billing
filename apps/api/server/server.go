@@ -76,6 +76,7 @@ var (
 var DefaultOrigins = []string{"http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"}
 
 type Config struct {
+	LocalSignup                    bool
 	UnattendedInvoices             bool
 	DemoOdooMonth                  string
 	InvoicePlanDir                 string
@@ -363,6 +364,9 @@ func cutScheme(origin string) (string, bool) {
 }
 
 func New(cfg Config) (*Server, error) {
+	if cfg.LocalSignup && !signupConfig(cfg) {
+		return nil, ErrConfig
+	}
 	if cfg.DemoOdooMonth != "" && (!cfg.DemoIssuance || !cfg.PersistDemo || cfg.InvoicePlanDir != "" || cfg.InvoiceScheduler || cfg.InvoiceEvidenceDir != "" || cfg.UnattendedInvoices) {
 		return nil, ErrConfig
 	}

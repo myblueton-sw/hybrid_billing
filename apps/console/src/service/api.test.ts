@@ -197,3 +197,20 @@ test("a malformed link response cannot grant an invitation", async () => {
     await assert.rejects(serviceClient(f).peek("t"), (err: ServiceError) => err.failure === "link");
   }
 });
+
+test("local signup requires the server signal and submits only email and password", async () => {
+  const { f, calls } = fake([
+    [401, { code: "unauthenticated" }, { "X-HB-Local-Signup": "open" }],
+    [200, { csrf_token: "test" }],
+    [204, {}],
+    [409, { code: "signup_closed" }],
+  ]);
+  const client = serviceClient(f);
+  let open = false;
+  await client.current(value => { open = value; });
+  assert.equal(open, true);
+  await client.signup("user@example.invalid", "sample");
+  assert.equal(calls[2].url, "/api/v1/auth/signup");
+  assert.deepEqual(JSON.parse(String(calls[2].init.body)), { email: "user@example.invalid", password: "sample" });
+  await assert.rejects(client.signup("user@example.invalid", "sample"), (e: ServiceError) => e.failure === "signup_closed");
+});

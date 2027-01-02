@@ -382,7 +382,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) activating(token string) bool {
-	if !s.boot.live || !s.clock().Before(s.boot.expires) {
+	if s.cfg.LocalSignup || !s.boot.live || !s.clock().Before(s.boot.expires) {
 		return false
 	}
 	raw, err := decodeToken(token)
@@ -435,7 +435,7 @@ func (s *Server) redeem(w http.ResponseWriter, r *http.Request) {
 	case refused:
 		code = string(commands.DependencyUnavailable)
 	case activate:
-		code = s.activate(r.Context(), body)
+		code = s.activate(r.Context(), body, false)
 	default:
 		code = s.setPassword(r.Context(), body)
 	}
@@ -519,7 +519,7 @@ func (s *Server) resettable(login string) bool {
 	return err != nil || answer.Role() != identity.Administrator
 }
 
-func (s *Server) activate(ctx context.Context, body map[string]string) string {
+func (s *Server) activate(ctx context.Context, body map[string]string, signup bool) string {
 	login, ok := NormalizeLogin(body["login"])
 	email := body["email"]
 	if !ok || email == "" || len(email) > 254 || !strings.Contains(email, "@") {
@@ -538,7 +538,7 @@ func (s *Server) activate(ctx context.Context, body map[string]string) string {
 	}
 	s.domain.Lock()
 	defer s.domain.Unlock()
-	if !s.activating(body["token"]) {
+	if signup && !s.signupOpen() || !signup && !s.activating(body["token"]) {
 		return CodeLinkInvalid
 	}
 	if s.held() {
@@ -571,7 +571,9 @@ func (s *Server) activate(ctx context.Context, body map[string]string) string {
 	}
 	s.activationBundles(s.bootUser, s.clock())
 	s.boot.live = false
-	_ = os.Remove(s.boot.file)
+	if !signup {
+		_ = os.Remove(s.boot.file)
+	}
 	s.counter++
 	return ""
 }

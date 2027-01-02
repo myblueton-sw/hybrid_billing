@@ -3,7 +3,7 @@ type: Runbook
 title: Build Hybrid Billing and run the local demo
 description: Build the Go API and React console from a clean checkout, load synthetic usage and inspect a monthly bill run.
 status: draft
-ticket: HYB-575
+ticket: HYB-577
 updated: 2027-01-02
 sources:
   - resource: ../../go.mod
@@ -137,6 +137,18 @@ This mode excludes persistent demo state, the USD reconciliation fixture, replay
 3. Send `bill_run.schedule_issue` against the open cycle with contract, document, document_digest, issue_at in RFC 3339 UTC and the usual request ID, expected revision and rationale. Choose a future instant within five minutes and within current authentication validity. Retain the returned job. Each draft allows one queued job. The in-memory queue holds 256 jobs. Restart discards pending work.
 4. Check the scheduled_invoice result and the private `<job>.json` receipt under the data directory for Number, Draft, DraftDigest and SnapshotDigest. A write failure or existing receipt returns reconcile. Never retry issuance to recreate a receipt. Expired sessions, changed evidence, lost permissions or delays over 30 seconds prevent issue. Reconcile any uncertain result against the issued document before further action. A worker panic places the server on hold. Complete the issue stage separately with `bill_run.issue_complete`.
 5. The publication administrator separately supplies a current document.read grant in `sample-reissues.json` under the data directory. Bind scheduled_snapshot to the workspace, customer, draft, draft digest, invoice number, issuer, currency, period and snapshot digest as DownloadRevision. Only document.download with csv permits the download. The [browser test](../../apps/api/server/invoice_scheduler_test.go) includes the exact grant construction. Issued amounts always come from the stored snapshot.
+
+## Local account signup
+
+Use a trusted machine for this optional single-administrator trial. Any local process can claim the first account before you do. Keep the API and console on loopback and do not forward either port. Use a new, nonexistent data path under a private directory. From the repository root, run the following with the normal console on port 8831 and its API proxy on 8820.
+
+```sh
+go run ./apps/api/cmd/hb-api -seed none -local-signup -listen 127.0.0.1:8820 -console-origin http://127.0.0.1:8831 -data ../hb-local-trial
+```
+
+Within one hour, open the [service landing](http://127.0.0.1:8831/?service=api&lang=en) and choose **Create account**. Only the first signup can succeed. Use a unique trial password. No activation file is issued. To test the collector, supply the worker options below at startup. Never use production data in this trial.
+
+The account exists in memory until the API stops. A new trial requires a different directory. The old directory remains on disk and cannot be reused for enrollment. Existing installations retain their own access rules. This mode excludes inbound connector listeners, paired AWS accounts and external readers.
 
 ## Scheduled provider collection
 

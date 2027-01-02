@@ -3,7 +3,7 @@ type: Reference
 title: Console menu and action reference
 description: Screen names, routes, related work, profile differences and unavailable actions.
 status: draft
-ticket: HYB-576
+ticket: HYB-577
 updated: 2027-01-02
 ---
 
@@ -21,11 +21,9 @@ Long administrator pages have a **Back to top** button after the content. It ret
 
 ## Create account
 
-On the service sign-in page, select **Create account** below the sign-in controls. Use the same site that issued the file or invitation.
+On a [new local trial](install-and-build.md#local-account-signup), choose **Create account** on the sign-in page. Enter your email address and a new password. The first account becomes the local administrator. After automatic sign-in, select a provider. The trial account lasts only while this server runs. No external cloud permissions come with signup.
 
-- For the first administrator of a private installation, select the current activation.txt from the private data directory. The browser reads it locally and submits the one-time token for validation. Enter the login email, contact email and password. After creation, follow **Sign in** to reach connection selection. Provider access still requires separate approval.
-- For an existing workspace, paste the full invitation link from the administrator. Check the assigned login before setting its password. Password reset links belong in the original recovery flow.
-- A demo account only opens the sample workspace. A private activation file belongs on its own installation. Keep activation files and invitation links private.
+On an existing workspace use **Join with invitation** and paste your administrator’s invitation link from the same site. Password recovery and direct installation links remain separate. The sample sign-in only accesses the demo workspace.
 
 ## Profile differences
 

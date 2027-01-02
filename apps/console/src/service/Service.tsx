@@ -1,4 +1,4 @@
-import { CreateAccount, createTitle, type Grant } from "./CreateAccount";
+import { Invitation, createTitle } from "./CreateAccount";
 import { CorrectionReview } from "../app/SplitInvoices";
 import { CustomerInvoices, portalRoute } from "../modules/customer-portal/pages/workspace/CustomerInvoices";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -49,8 +49,8 @@ export function Notice({ locale: l }: { locale: Locale }) {
   );
 }
 
-function entryUrl(view: "signin" | "create", locale: Locale, owner = false) {
-  const portal = !owner && typeof location !== "undefined" && portalRoute(location.hash);
+function entryUrl(view: "signin" | "create", locale: Locale) {
+  const portal = typeof location !== "undefined" && portalRoute(location.hash);
   return serviceUrl(view, locale) + (portal ? "#/portal/overview" : "");
 }
 
@@ -187,7 +187,79 @@ function failureMessage(l: Locale, e: unknown, fallback = c.failed): string {
   return fallback(l);
 }
 
-export function SignIn({ locale: l, client, status, onSession, notice }: {
+function Signup({ locale: l, client }: { locale: Locale; client: ServiceClient }) {
+  const t = (en: string, ko: string, ar: string) => localText(l, en, ko, ar);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [created, setCreated] = useState(false);
+  const [closed, setClosed] = useState(false);
+  const [message, setMessage] = useState("");
+  const [problems, setProblems] = useState<Problems>([]);
+  const [tick, setTick] = useState(0);
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (busy || created || closed) return;
+    const login = email.trim();
+    const issues: Problems = [];
+    if (!loginValid(login) || !/^[^@\s]+@[^@\s]+$/.test(login)) {
+      issues.push({ field: "signup-email", message: login ? t("Enter a valid email address.", "올바른 이메일 주소를 입력하세요.", "أدخل عنوان بريد إلكتروني صالحًا.") : c.enterEmail(l) });
+    }
+    const problem = passwordProblem(l, password, login);
+    if (problem) issues.push({ field: "signup-password", message: problem });
+    setProblems(issues);
+    setMessage("");
+    setTick(n => n + 1);
+    if (issues.length) return;
+    setBusy(true);
+    try {
+      await client.signup(login, password);
+      setCreated(true);
+      const session = await client.login(login, password);
+      if ("user" in session && session.role === "administrator" && session.workspace === "workspace") {
+        sessionChanged();
+        location.replace(serviceUrl("signin", l) + "#/onboarding?setup=choose&lang=" + l);
+      }
+    } catch (error) {
+      if (error instanceof ServiceError && error.failure === "signup_closed") setClosed(true);
+      else setMessage(failureMessage(l, error, c.check));
+    } finally {
+      setPassword("");
+      setBusy(false);
+    }
+  };
+  const error = (field: string) => problems.find(p => p.field === field)?.message;
+  return (
+    <div className="service-columns">
+      <section className="service-task account-entry">
+        <h1>{createTitle(l)}</h1>
+        {created || closed ? <p role="status">{created
+          ? t("Account created. Sign in to continue.", "계정을 만들었습니다. 로그인해 계속하세요.", "تم إنشاء الحساب. سجّل الدخول للمتابعة.")
+          : t("Registration is closed. Sign in or ask your administrator for an invitation.", "가입이 마감되었습니다. 로그인하거나 관리자에게 초대를 요청하세요.", "التسجيل مغلق. سجّل الدخول أو اطلب دعوة من المسؤول.")}</p>
+        : <>
+          <p className="service-lead">{t(
+            "This is the first administrator account. It lasts until this local server stops.",
+            "첫 관리자 계정입니다. 이 로컬 서버를 종료하면 계정이 삭제됩니다.",
+            "هذا حساب المسؤول الأول. ينتهي الحساب عند إيقاف الخادم المحلي.",
+          )}</p>
+          {(problems.length > 0 || message) && <Summary locale={l} title={message || c.check(l)} problems={problems} focusKey={tick} />}
+          <form noValidate onSubmit={submit} aria-busy={busy}>
+            <TextField locale={l} id="signup-email" label={c.email(l)} value={email} onChange={setEmail} autoComplete="username" type="email" error={error("signup-email")} />
+            <PasswordField locale={l} id="signup-password" label={c.password(l)} value={password} onChange={setPassword} autoComplete="new-password"
+              hint={c.rule(l)} error={error("signup-password")} />
+            <div className="signup-actions">
+              <button className="primary service-submit" type="submit" disabled={busy}>{busy ? c.saving(l) : createTitle(l)}</button>
+            </div>
+          </form>
+        </>}
+        <a className="account-return" href={entryUrl("signin", l)}>{c.backSignIn(l)}</a>
+      </section>
+    </div>
+  );
+}
+
+export function SignIn({ locale: l, client, status, onSession, notice, signup = false }: {
+  signup?: boolean;
   locale: Locale; client: ServiceClient; status: string; onSession: (s: Session, owner?: boolean) => void; notice?: ReactNode;
 }) {
   const [choice, setChoice] = useState<(OrganizationChoice & { expires: number; issuer: ServiceClient }) | null>(null);
@@ -338,7 +410,7 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
         </form>
         <div className="account-start">
           <span>{localText(l, "New to Hybrid Billing?", "처음이신가요?", "هل تستخدم Hybrid Billing لأول مرة؟")}</span>
-          <a id="create-account" href={entryUrl("create", l)}>{createTitle(l)}</a>
+          <a id="create-account" href={entryUrl("create", l)}>{signup ? createTitle(l) : localText(l, "Join with invitation", "초대로 가입", "الانضمام بدعوة")}</a>
         </div>
         {(demo || preview) && (
           <details className="service-demo">
@@ -384,7 +456,7 @@ type LinkState =
   | { kind: "ready"; info: LinkInfo }
   | { kind: "done"; info: LinkInfo };
 
-export function Activate({ locale: l, client, token, purpose, ownerGrant = false }: { locale: Locale; client: ServiceClient; token: string; purpose?: Grant["purpose"]; ownerGrant?: boolean }) {
+export function Activate({ locale: l, client, token, purpose }: { locale: Locale; client: ServiceClient; token: string; purpose?: "set" }) {
   const [state, setState] = useState<LinkState>(token ? { kind: "checking" } : { kind: "invalid" });
   const [login, setLogin] = useState(""), [contact, setContact] = useState(""), [first, setFirst] = useState(""), [second, setSecond] = useState("");
   const [problems, setProblems] = useState<Problems>([]), [message, setMessage] = useState(""), [busy, setBusy] = useState(false), [tick, setTick] = useState(0);
@@ -423,8 +495,8 @@ export function Activate({ locale: l, client, token, purpose, ownerGrant = false
         <section className="service-task">
           <h1>{c.linkTitle(l)}</h1>
           <p className="service-lead">{c.linkBody(l)}</p>
-          {purpose && <a className="account-return" href={entryUrl("create", l, ownerGrant)}>{c.tryAgain(l)}</a>}
-          <a className="primary service-submit service-button-link" href={entryUrl("signin", l, ownerGrant)}>{c.goSignIn(l)}</a>
+          {purpose && <a className="account-return" href={entryUrl("create", l)}>{c.tryAgain(l)}</a>}
+          <a className="primary service-submit service-button-link" href={entryUrl("signin", l)}>{c.goSignIn(l)}</a>
         </section>
       </div>
     );
@@ -437,9 +509,9 @@ export function Activate({ locale: l, client, token, purpose, ownerGrant = false
           <h1 tabIndex={-1} ref={heading}>{titles[1](l)}</h1>
           <p className="service-lead">{c.doneBody(l)}</p>
           <a className="primary service-submit service-button-link" href={
-            purpose === "activate" && !ownerConsole
+            info.purpose === "activate" && !ownerConsole
               ? serviceUrl("signin", l) + "&next=connections"
-              : entryUrl("signin", l, ownerGrant)
+              : entryUrl("signin", l)
           }>{c.signIn(l)}</a>
         </section>
       </div>
@@ -502,9 +574,9 @@ export function Activate({ locale: l, client, token, purpose, ownerGrant = false
             {busy ? c.saving(l) : purpose ? createTitle(l) : info.purpose === "activate" ? c.activateButton(l) : c.setButton(l)}
           </button>
         </form>
-        {purpose && <a className="account-return" href={entryUrl("signin", l, ownerGrant)}>{c.backSignIn(l)}</a>}
+        {purpose && <a className="account-return" href={entryUrl("signin", l)}>{c.backSignIn(l)}</a>}
       </section>
-      {purpose !== "activate" && <aside className="service-help"><h2>{c.aboutLink(l)}</h2><p>{c.aboutLinkBody(l)}</p></aside>}
+      {info.purpose !== "activate" && <aside className="service-help"><h2>{c.aboutLink(l)}</h2><p>{c.aboutLinkBody(l)}</p></aside>}
     </div>
   );
 }
@@ -537,8 +609,9 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
     return () => window.removeEventListener("hashchange", update);
   }, []);
   const params = new URLSearchParams(location.search);
-  const [grant, setGrant] = useState<Grant | null>(null);
-  const grantClient = useMemo(() => grant?.owner ? ownerClient() : client, [grant, client]);
+  const [grant, setGrant] = useState("");
+  const [signupOpen, setSignupOpen] = useState(false);
+  const signup = signupOpen && !ownerConsole && !portalRoute(hash);
   const activating = location.pathname === "/activate";
   const [token] = useState(() => fragmentToken(location.hash));
   const [status, setStatus] = useState(() => params.get("status") ?? "");
@@ -592,7 +665,8 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
     if (activating) return;
     const expected = sessionRef.current;
     let active = true;
-    client.current().then(
+    let available = false;
+    client.current(open => { available = open; }).then(
       async (s) => {
         if (!active || sessionRef.current !== expected) return;
         const owner = ownerConsole && s ? await restoreOwnerCosts(s) : false;
@@ -602,6 +676,7 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
           setStatus("ended");
           return;
         }
+        setSignupOpen(!s && available);
         setOwnerCosts(owner);
         setFailed(false);
         setSession(s);
@@ -656,16 +731,16 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
   }
   if (params.get("view") === "create" && session === null && !failed) {
     return <Frame locale={locale} onLocale={changeLocale}>
-      {grant
-        ? <Activate locale={locale} client={grantClient} token={grant.token} purpose={grant.purpose} ownerGrant={grant.owner} />
-        : <CreateAccount locale={locale} onGrant={setGrant} back={entryUrl("signin", locale)} />}
+      {signup ? <Signup locale={locale} client={client} /> : grant
+        ? <Activate locale={locale} client={client} token={grant} purpose="set" />
+        : <Invitation locale={locale} onGrant={setGrant} back={entryUrl("signin", locale)} />}
     </Frame>;
   }
   if (params.get("view") === "help") return <Frame locale={locale} onLocale={changeLocale}><Help locale={locale} /></Frame>;
   if (session === undefined && !failed) return <Frame locale={locale} onLocale={changeLocale}><p className="service-loading" role="status">{c.loading(locale)}</p></Frame>;
   return (
     <Frame locale={locale} onLocale={changeLocale}>
-      <SignIn
+      <SignIn signup={signup}
         locale={locale} client={client} status={failed ? "" : status}
         notice={failed ? (
           <div className="service-status service-unavailable" role="alert" key={check}>

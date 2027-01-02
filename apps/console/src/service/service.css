@@ -500,8 +500,7 @@
   line-height: 36px;
   margin-block-end: var(--space-24);
 }
-.service-entry .service-task .account-start,
-.service-entry .service-task .account-invite {
+.service-entry .service-task .account-start {
   margin-block-start: var(--space-24);
   padding-block-start: var(--space-24);
   border-block-start: 1px solid var(--border-divider);
@@ -523,29 +522,6 @@
 .service-entry .account-return {
   margin-block-start: var(--space-16);
 }
-.account-file {
-  display: grid;
-  position: relative;
-  place-items: center;
-  min-block-size: 44px;
-  font-weight: var(--weight-strong);
-  background: var(--surface-base);
-  border: 1px solid var(--border-input);
-}
-.account-file:hover {
-  background: var(--n-hover);
-}
-.account-file:focus-within {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-.account-file input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  block-size: 100%;
-  cursor: pointer;
-}
 .service-entry .service-columns .account-entry .service-field {
   gap: var(--space-8);
 }
@@ -558,4 +534,24 @@
 }
 .service-entry .service-demo {
   margin-block-start: var(--space-16);
+}
+
+.service-entry .service-columns .service-task .signup-actions {
+  display: flex;
+  justify-content: flex-start;
+}
+.service-entry .account-entry .account-return {
+  border-block-start: 1px solid var(--border-divider);
+  inline-size: 100%;
+  margin-block-start: var(--space-24);
+  padding-block-start: var(--space-12);
+}
+.service-entry .account-entry .service-summary {
+  border-radius: 0;
+}
+.service-entry .account-entry .service-field .service-field-error {
+  order: 1;
+}
+.service-entry .service-task.account-entry .service-field input[aria-invalid="true"] {
+  border-color: var(--border-input);
 }

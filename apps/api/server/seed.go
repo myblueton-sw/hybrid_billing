@@ -73,7 +73,7 @@ func writeExclusive(path string, data []byte) error {
 }
 
 func (s *Server) Start() error {
-	if err := checkData(s.cfg.Data); err != nil {
+	if err := s.prepareData(); err != nil {
 		return err
 	}
 	if err := s.openDemoCheckpoint(); err != nil {
@@ -192,14 +192,19 @@ func (s *Server) Start() error {
 	}
 	if s.cfg.Seed == SeedNone {
 		s.boot = activation{verifier: verifier, expires: now.Add(time.Hour), live: true, file: link}
-		activationPath := "/activate"
-		if s.cfg.AWSCostAccount != "" {
-			activationPath += "?owner=1&lang=ko"
+		if !s.cfg.LocalSignup {
+			activationPath := "/activate"
+			if s.cfg.AWSCostAccount != "" {
+				activationPath += "?owner=1&lang=ko"
+			}
+			lines = []string{s.cfg.Origins[0] + activationPath + "#" + encode(secret)}
 		}
-		lines = []string{s.cfg.Origins[0] + activationPath + "#" + encode(secret)}
 	}
-	if err := writeExclusive(link, []byte(strings.Join(lines, "\n")+"\n")); err != nil {
-		return err
+	if !s.cfg.LocalSignup {
+		if err := writeExclusive(link, []byte(strings.Join(lines, "\n")+"\n")); err != nil {
+			return err
+		}
+		s.log.Info("activation links written", "file", link)
 	}
 	if len(s.cfg.Readers) > 0 {
 		if err := s.writeReaderSecret(); err != nil {
@@ -208,7 +213,6 @@ func (s *Server) Start() error {
 	} else if err := os.Remove(filepath.Join(s.cfg.Data, ReaderSecretFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	s.log.Info("activation links written", "file", link)
 	if err := s.openLicense(); err != nil {
 		return err
 	}

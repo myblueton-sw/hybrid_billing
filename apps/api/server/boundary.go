@@ -240,6 +240,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("POST /api/v1/focus-schedule", s.focusSchedule)
 	}
 	mux.HandleFunc("POST /api/v1/auth/login", s.login)
+	mux.HandleFunc("POST /api/v1/auth/signup", s.signup)
 	mux.HandleFunc("POST /api/v1/auth/logout", s.logout)
 	mux.HandleFunc("POST /api/v1/auth/link", s.peek)
 	mux.HandleFunc("POST /api/v1/auth/redeem", s.redeem)
@@ -310,6 +311,11 @@ func (s *Server) current(w http.ResponseWriter, r *http.Request) {
 	}
 	found, ok := s.sessionFromCookie(r)
 	if !ok {
+		s.domain.RLock()
+		if s.signupOpen() && Loopback(r.RemoteAddr) {
+			w.Header().Set("X-HB-Local-Signup", "open")
+		}
+		s.domain.RUnlock()
 		failCode(w, commands.Unauthenticated, request)
 		return
 	}

@@ -190,3 +190,10 @@ test("invalid choices cannot become a session", async () => {
   const { f } = fake([[200, { csrf_token: "pre" }], [200, { selection_token: "once", workspaces: ["a", "a"] }]]);
   await assert.rejects(serviceClient(f).login("a@b.c", "pw"), ServiceError);
 });
+
+test("a malformed link response cannot grant an invitation", async () => {
+  for (const info of [{ purpose: "unknown", login: "user" }, { purpose: "set" }, { purpose: "set", login: " " }, null]) {
+    const { f } = fake([[200, { csrf_token: "p" }], [200, info]]);
+    await assert.rejects(serviceClient(f).peek("t"), (err: ServiceError) => err.failure === "link");
+  }
+});

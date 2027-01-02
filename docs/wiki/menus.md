@@ -3,8 +3,8 @@ type: Reference
 title: Console menu and action reference
 description: Screen names, routes, related work, profile differences and unavailable actions.
 status: draft
-ticket: HYB-575
-updated: 2027-01-01
+ticket: HYB-576
+updated: 2027-01-02
 ---
 
 # Console menu and action reference
@@ -18,6 +18,14 @@ The tables use [service navigation](../../apps/console/src/app/service-ia.ts) an
 [Navigation](../../apps/console/src/app/ServiceNavigation.tsx) filters entries by the allowed set. A related screen normally opens under its parent. If the parent is hidden, an allowed child may appear directly. Blank sections disappear. Home and Reports link directly.
 
 Long administrator pages have a **Back to top** button after the content. It returns keyboard focus to the main area and keeps the current URL and filters. Under **Help**, choose **Contribution and support** for the project repository.
+
+## Create account
+
+On the service sign-in page, select **Create account** below the sign-in controls. Use the same site that issued the file or invitation.
+
+- For the first administrator of a private installation, select the current activation.txt from the private data directory. The browser reads it locally and submits the one-time token for validation. Enter the login email, contact email and password. After creation, follow **Sign in** to reach connection selection. Provider access still requires separate approval.
+- For an existing workspace, paste the full invitation link from the administrator. Check the assigned login before setting its password. Password reset links belong in the original recovery flow.
+- A demo account only opens the sample workspace. A private activation file belongs on its own installation. Keep activation files and invitation links private.
 
 ## Profile differences
 

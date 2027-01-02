@@ -20,9 +20,9 @@ export function shellLocale(hash: string, fallback: Locale): Locale {
   return localeOf(hash.split("?")[1] ?? "", fallback);
 }
 
-export function serviceUrl(view: "signin" | "help", l: Locale, status = ""): string {
+export function serviceUrl(view: "signin" | "help" | "create", l: Locale, status = ""): string {
   const q = new URLSearchParams({ service: "api", lang: l });
-  if (view === "help") q.set("view", "help");
+  if (view !== "signin") q.set("view", view);
   if (status) q.set("status", status);
   return "/?" + q.toString();
 }

@@ -1,3 +1,4 @@
+import { CreateAccount, createTitle, type Grant } from "./CreateAccount";
 import { CorrectionReview } from "../app/SplitInvoices";
 import { CustomerInvoices, portalRoute } from "../modules/customer-portal/pages/workspace/CustomerInvoices";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -48,6 +49,11 @@ export function Notice({ locale: l }: { locale: Locale }) {
   );
 }
 
+function entryUrl(view: "signin" | "create", locale: Locale, owner = false) {
+  const portal = !owner && typeof location !== "undefined" && portalRoute(location.hash);
+  return serviceUrl(view, locale) + (portal ? "#/portal/overview" : "");
+}
+
 function Frame({ locale: l, children, onLocale }: { locale: Locale; children: ReactNode; onLocale: (l: Locale) => void }) {
   useLayoutEffect(() => {
     document.documentElement.lang = l;
@@ -61,7 +67,7 @@ function Frame({ locale: l, children, onLocale }: { locale: Locale; children: Re
       <Notice locale={l} />
       <div className="service-access">
         <div className="service-identity">
-          <a className="brand service-brand" dir="ltr" href={serviceUrl("signin", l)}>
+          <a className="brand service-brand" dir="ltr" href={entryUrl("signin", l)}>
             <img className="brand-logo" src={logo} width="155" height="32" alt="Hybrid Billing" />
           </a>
           <p>{c.costManagement(l)}<br />{c.customerBilling(l)}</p>
@@ -330,8 +336,12 @@ export function SignIn({ locale: l, client, status, onSession, notice }: {
             <a href={serviceUrl("help", l)}>{c.cantSignIn(l)}</a>
           </div>
         </form>
+        <div className="account-start">
+          <span>{localText(l, "New to Hybrid Billing?", "처음이신가요?", "هل تستخدم Hybrid Billing لأول مرة؟")}</span>
+          <a id="create-account" href={entryUrl("create", l)}>{createTitle(l)}</a>
+        </div>
         {(demo || preview) && (
-          <details className="service-demo" open={!unified}>
+          <details className="service-demo">
             <summary>{c.demoAccounts(l)}</summary>
             {demo && <p className="service-hint">{c.demoAccountsHint(l)}</p>}
             <div className="service-demo-accounts">
@@ -374,7 +384,7 @@ type LinkState =
   | { kind: "ready"; info: LinkInfo }
   | { kind: "done"; info: LinkInfo };
 
-export function Activate({ locale: l, client, token }: { locale: Locale; client: ServiceClient; token: string }) {
+export function Activate({ locale: l, client, token, purpose, ownerGrant = false }: { locale: Locale; client: ServiceClient; token: string; purpose?: Grant["purpose"]; ownerGrant?: boolean }) {
   const [state, setState] = useState<LinkState>(token ? { kind: "checking" } : { kind: "invalid" });
   const [login, setLogin] = useState(""), [contact, setContact] = useState(""), [first, setFirst] = useState(""), [second, setSecond] = useState("");
   const [problems, setProblems] = useState<Problems>([]), [message, setMessage] = useState(""), [busy, setBusy] = useState(false), [tick, setTick] = useState(0);
@@ -384,7 +394,7 @@ export function Activate({ locale: l, client, token }: { locale: Locale; client:
     if (!token) return;
     let live = true;
     client.peek(token).then(
-      (info) => live && setState({ kind: "ready", info }),
+      (info) => live && setState(purpose && purpose !== info.purpose ? { kind: "invalid" } : { kind: "ready", info }),
       (e) => {
         if (!live) return;
         if (e instanceof ServiceError && e.failure === "link") setState({ kind: "invalid" });
@@ -392,7 +402,7 @@ export function Activate({ locale: l, client, token }: { locale: Locale; client:
       },
     );
     return () => { live = false; };
-  }, [client, token, attempt]);
+  }, [client, token, attempt, purpose]);
   useEffect(() => { if (state.kind === "done") heading.current?.focus(); }, [state.kind]);
   if (state.kind === "checking") return <div className="service-columns"><section className="service-task"><h1 role="status">{c.checking(l)}</h1></section></div>;
   if (state.kind === "retry")
@@ -413,7 +423,8 @@ export function Activate({ locale: l, client, token }: { locale: Locale; client:
         <section className="service-task">
           <h1>{c.linkTitle(l)}</h1>
           <p className="service-lead">{c.linkBody(l)}</p>
-          <a className="primary service-submit service-button-link" href={serviceUrl("signin", l)}>{c.goSignIn(l)}</a>
+          {purpose && <a className="account-return" href={entryUrl("create", l, ownerGrant)}>{c.tryAgain(l)}</a>}
+          <a className="primary service-submit service-button-link" href={entryUrl("signin", l, ownerGrant)}>{c.goSignIn(l)}</a>
         </section>
       </div>
     );
@@ -425,7 +436,11 @@ export function Activate({ locale: l, client, token }: { locale: Locale; client:
         <section className="service-task">
           <h1 tabIndex={-1} ref={heading}>{titles[1](l)}</h1>
           <p className="service-lead">{c.doneBody(l)}</p>
-          <a className="primary service-submit service-button-link" href={serviceUrl("signin", l)}>{c.signIn(l)}</a>
+          <a className="primary service-submit service-button-link" href={
+            purpose === "activate" && !ownerConsole
+              ? serviceUrl("signin", l) + "&next=connections"
+              : entryUrl("signin", l, ownerGrant)
+          }>{c.signIn(l)}</a>
         </section>
       </div>
     );
@@ -466,7 +481,7 @@ export function Activate({ locale: l, client, token }: { locale: Locale; client:
   return (
     <div className="service-columns">
       <section className="service-task">
-        <h1>{titles[0](l)}</h1>
+        <h1>{purpose ? createTitle(l) : titles[0](l)}</h1>
         {info.purpose !== "activate" && (
           <dl className="service-account"><dt>{c.email(l)}</dt><dd><bdi dir="ltr">{info.login}</bdi></dd></dl>
         )}
@@ -484,11 +499,12 @@ export function Activate({ locale: l, client, token }: { locale: Locale; client:
           <PasswordField locale={l} id="link-new" label={c.newPassword(l)} value={first} onChange={setFirst} autoComplete="new-password" hint={c.rule(l)} error={error("link-new")} />
           <PasswordField locale={l} id="link-confirm" label={c.confirmPassword(l)} value={second} onChange={setSecond} autoComplete="new-password" error={error("link-confirm")} />
           <button className="primary service-submit" type="submit" aria-disabled={busy}>
-            {busy ? c.saving(l) : info.purpose === "activate" ? c.activateButton(l) : c.setButton(l)}
+            {busy ? c.saving(l) : purpose ? createTitle(l) : info.purpose === "activate" ? c.activateButton(l) : c.setButton(l)}
           </button>
         </form>
+        {purpose && <a className="account-return" href={entryUrl("signin", l, ownerGrant)}>{c.backSignIn(l)}</a>}
       </section>
-      <aside className="service-help"><h2>{c.aboutLink(l)}</h2><p>{c.aboutLinkBody(l)}</p></aside>
+      {purpose !== "activate" && <aside className="service-help"><h2>{c.aboutLink(l)}</h2><p>{c.aboutLinkBody(l)}</p></aside>}
     </div>
   );
 }
@@ -521,6 +537,8 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
     return () => window.removeEventListener("hashchange", update);
   }, []);
   const params = new URLSearchParams(location.search);
+  const [grant, setGrant] = useState<Grant | null>(null);
+  const grantClient = useMemo(() => grant?.owner ? ownerClient() : client, [grant, client]);
   const activating = location.pathname === "/activate";
   const [token] = useState(() => fragmentToken(location.hash));
   const [status, setStatus] = useState(() => params.get("status") ?? "");
@@ -636,6 +654,13 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
       </ServiceContext.Provider>
     );
   }
+  if (params.get("view") === "create" && session === null && !failed) {
+    return <Frame locale={locale} onLocale={changeLocale}>
+      {grant
+        ? <Activate locale={locale} client={grantClient} token={grant.token} purpose={grant.purpose} ownerGrant={grant.owner} />
+        : <CreateAccount locale={locale} onGrant={setGrant} back={entryUrl("signin", locale)} />}
+    </Frame>;
+  }
   if (params.get("view") === "help") return <Frame locale={locale} onLocale={changeLocale}><Help locale={locale} /></Frame>;
   if (session === undefined && !failed) return <Frame locale={locale} onLocale={changeLocale}><p className="service-loading" role="status">{c.loading(locale)}</p></Frame>;
   return (
@@ -648,7 +673,8 @@ export function ServiceRoot({ app, client: given }: { app: ReactNode; client?: S
             <Button onClick={() => setCheck((n) => n + 1)}>{c.tryAgain(locale)}</Button>
           </div>
         ) : undefined} onSession={(s,owner=false) => {
-          const target = owner && (!location.hash || location.hash.split("?")[0]==="#/home") ? "#/source-data?view=overview" : location.hash;
+          const firstAdmin = params.get("next") === "connections" && !owner && s.workspace === "workspace" && s.role === "administrator";
+          const target = firstAdmin ? "#/onboarding?setup=choose" : owner && (!location.hash || location.hash.split("?")[0]==="#/home") ? "#/source-data?view=overview" : location.hash;
           history.replaceState(null, "", "/?service=api&lang=" + locale + afterSignIn(target, locale));
           setHash(location.hash);
           setOwnerCosts(owner);

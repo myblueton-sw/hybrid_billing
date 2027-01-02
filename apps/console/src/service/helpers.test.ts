@@ -86,3 +86,19 @@ test("signing in drops all ten list positions and the M04 selections and open fo
   for (const name of [...listCursors, ...signInDropped]) assert.equal(q.get(name), null, name);
   for (const [name, value] of Object.entries(kept)) assert.equal(q.get(name), value, name);
 });
+
+test("account creation validates the entire local activation link", async () => {
+  const { accountGrant } = await import("./account-grant");
+  const origin = "http://localhost:8879";
+  const token = "a".repeat(43);
+  const link = origin + "/activate#" + token;
+  assert.deepEqual(accountGrant(link + "\n", origin, false), { token, owner: false });
+  const owner = origin + "/activate?owner=1&lang=ko#" + token;
+  assert.deepEqual(accountGrant(owner, origin, true), { token, owner: true });
+  for (const bad of [owner, token, link + "a", link + "\n" + link, link.replace("8879", "8869"),
+    link.replace("localhost", "user@localhost"), link.replace("#", "?next=/home#"),
+    link.replace("/activate", "/reset"), link.replace("/activate", "/x/../activate")]) {
+    assert.equal(accountGrant(bad, origin, false), null);
+  }
+  assert.equal(serviceUrl("create", "ko"), "/?service=api&lang=ko&view=create");
+});

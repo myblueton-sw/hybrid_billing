@@ -171,9 +171,10 @@ export function serviceClient(f: Fetch = fetch.bind(globalThis)) {
     async peek(token: string): Promise<LinkInfo> {
       const r = await post("/auth/link", { token });
       const j = await r.json();
-      return j.purpose === "activate"
-        ? { purpose: "activate" }
-        : { purpose: j.purpose === "reset" ? "reset" : "set", login: String(j.login) };
+      if (j?.purpose === "activate") return { purpose: "activate" };
+      if ((j?.purpose === "set" || j?.purpose === "reset") && typeof j.login === "string" && j.login.trim())
+        return { purpose: j.purpose, login: j.login };
+      throw new ServiceError("link");
     },
     async redeem(
       token: string,

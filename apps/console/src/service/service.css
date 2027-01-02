@@ -477,3 +477,85 @@
 .service-organizations + .service-actions .button {
   min-block-size: 44px;
 }
+
+.service-entry .service-access {
+  background: var(--surface-canvas);
+}
+.service-entry .service-main {
+  align-self: start;
+}
+.service-entry .service-access .service-main .service-task {
+  inline-size: min(440px, 100%);
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.service-entry .service-access .service-task :is(input, button, .service-button-link) {
+  border-radius: 0;
+}
+.service-entry .service-access .service-task h1 {
+  font-size: var(--text-28);
+  line-height: 36px;
+  margin-block-end: var(--space-24);
+}
+.service-entry .service-task .account-start,
+.service-entry .service-task .account-invite {
+  margin-block-start: var(--space-24);
+  padding-block-start: var(--space-24);
+  border-block-start: 1px solid var(--border-divider);
+}
+.account-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+.service-entry .account-start a,
+.service-entry .account-return {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  font-weight: var(--weight-strong);
+}
+.service-entry .account-return {
+  margin-block-start: var(--space-16);
+}
+.account-file {
+  display: grid;
+  position: relative;
+  place-items: center;
+  min-block-size: 44px;
+  font-weight: var(--weight-strong);
+  background: var(--surface-base);
+  border: 1px solid var(--border-input);
+}
+.account-file:hover {
+  background: var(--n-hover);
+}
+.account-file:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.account-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  block-size: 100%;
+  cursor: pointer;
+}
+.service-entry .service-columns .account-entry .service-field {
+  gap: var(--space-8);
+}
+.service-entry .account-entry .service-field,
+.service-entry .account-entry form {
+  grid-template-columns: minmax(0, 1fr);
+}
+.service-entry .account-entry .service-field-error {
+  border: 0;
+}
+.service-entry .service-demo {
+  margin-block-start: var(--space-16);
+}
